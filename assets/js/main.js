@@ -79,6 +79,21 @@
     });
   }
 
+  // Blog category filtering
+  const blogFilters = document.querySelectorAll("[data-blog-filter]");
+  const blogCards = document.querySelectorAll("[data-blog-category]");
+  if (blogFilters.length && blogCards.length) {
+    blogFilters.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const cat = chip.dataset.blogFilter;
+        blogFilters.forEach((c) => c.classList.toggle("active", c === chip));
+        blogCards.forEach((card) => {
+          card.hidden = cat !== "all" && card.dataset.blogCategory !== cat;
+        });
+      });
+    });
+  }
+
   // Click-to-play video embeds
   document.querySelectorAll(".video-embed-box").forEach((box) => {
     box.addEventListener("click", () => {

@@ -21,6 +21,9 @@ const serviceBySlug = new Map(site.services.map((service) => [service.slug, serv
 const tutorialData = readJSON("data/tutorials.json");
 const tutorials = tutorialData.tutorials;
 const tutorialBySlug = new Map(tutorials.map((t) => [t.slug, t]));
+const postData = readJSON("data/posts.json");
+const posts = postData.posts;
+const postBySlug = new Map(posts.map((p) => [p.slug, p]));
 
 const write = (file, contents) => {
   const target = path.join(dist, file);
@@ -129,6 +132,32 @@ function videoObjectJsonLd(t, url) {
         url: urls.for("/assets/img/logo-480.webp"),
       },
     },
+  };
+}
+
+function blogPostingJsonLd(p, url) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    headline: p.title,
+    description: p.excerpt,
+    image: urls.for("/assets/img/share-card.png"),
+    author: {
+      "@type": "Organization",
+      name: p.author || site.brand.name,
+      url: urls.home,
+    },
+    publisher: {
+      "@type": "EducationalOrganization",
+      name: site.brand.name,
+      logo: {
+        "@type": "ImageObject",
+        url: urls.for("/assets/img/logo-480.webp"),
+      },
+    },
+    datePublished: `${p.date}T08:00:00+01:00`,
+    dateModified: `${p.date}T08:00:00+01:00`,
   };
 }
 
@@ -2195,6 +2224,219 @@ function renderTutorial(t) {
   };
 }
 
+function renderBlogIndex() {
+  const featured = posts.find((p) => p.featured) || posts[0];
+  const regular = posts.filter((p) => p !== featured);
+
+  const heroCard = `
+  <article class="blog-hero-card">
+    <div class="blog-hero-content">
+      <div class="blog-meta-row">
+        <span class="blog-cat-tag">${esc(featured.category)}</span>
+        <span class="blog-read-tag">${esc(featured.readTime)}</span>
+        <span class="blog-date">${esc(featured.date)}</span>
+      </div>
+      <h2><a href="/blog/${esc(featured.slug)}/">${esc(featured.title)}</a></h2>
+      <p class="blog-hero-excerpt">${esc(featured.excerpt)}</p>
+      <div class="blog-hero-foot">
+        <span class="blog-author-byline">By ${esc(featured.author)}</span>
+        <a class="button button-quiet" href="/blog/${esc(featured.slug)}/">Read full article ${svgIcons.arrowRight}</a>
+      </div>
+    </div>
+  </article>`;
+
+  const cards = regular.map((p) => `
+  <article class="blog-card" data-blog-category="${esc(p.categorySlug)}">
+    <div class="blog-card-meta">
+      <span class="blog-cat-tag">${esc(p.category)}</span>
+      <span class="blog-read-tag">${esc(p.readTime)}</span>
+    </div>
+    <h2 class="blog-card-title"><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></h2>
+    <p class="blog-card-excerpt">${esc(p.excerpt)}</p>
+    <div class="blog-card-foot">
+      <span class="blog-date">${esc(p.date)}</span>
+      <a class="text-link" href="/blog/${esc(p.slug)}/">Read guide ${svgIcons.arrowRight}</a>
+    </div>
+  </article>`).join("");
+
+  const filters = postData.categories.map((c) =>
+    `<button class="filter-chip${c.id === "all" ? " active" : ""}" type="button" data-blog-filter="${esc(c.id)}">${esc(c.name)}</button>`
+  ).join("");
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Blog", "/blog/"]])}
+  <section class="page-head wrap">
+    <span class="section-tag">Insights &amp; Practical Guides</span>
+    <h1>OCATECH Tech Blog &amp; Guides</h1>
+    <p class="course-lead-copy">In-depth articles, career advice and practical tutorials on web development, data analysis, CCTV security and digital business in Nigeria.</p>
+  </section>
+
+  <section class="section blog-hub-section wrap">
+    ${heroCard}
+
+    <div class="filter-chips-wrap blog-filter-wrap" role="group" aria-label="Filter blog posts by category">
+      ${filters}
+    </div>
+
+    <div class="blog-grid">
+      ${cards}
+    </div>
+  </section>
+
+  <section class="section blog-hub-cta wrap">
+    <div class="paths-cta-card">
+      <div class="paths-cta-text">
+        <span class="path-badge">Practical Lab Training</span>
+        <h2>Turn reading into real-world career capability</h2>
+        <p>Reading our guides gives you the strategy. Practicing in our Onitsha training lab with desktop computers and uninterrupted power gives you the career confidence. Explore our diploma and certificate courses today.</p>
+        <div class="hero-actions">
+          <a class="button" href="/courses/">Browse all 17 courses</a>
+          <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH, I read your blog and would like to ask about training courses.")}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </section>`;
+
+  return {
+    title: "Tech Blog & Practical Guides | OCATECH Digital Solutions",
+    description: "In-depth articles and career guides on digital skills, web engineering, Excel, CCTV installation and business technology in Nigeria.",
+    canonical: urls.for("/blog/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Blog", urls.for("/blog/")]])],
+  };
+}
+
+function renderBlogPost(p) {
+  const url = urls.for(`/blog/${p.slug}/`);
+  const course = p.courseSlug ? courseBySlug.get(p.courseSlug) : null;
+  const service = p.serviceSlug ? serviceBySlug.get(p.serviceSlug) : null;
+  const related = posts.filter((other) => other.slug !== p.slug && (other.track === p.track || other.categorySlug === p.categorySlug)).slice(0, 3);
+  if (related.length < 3) {
+    for (const other of posts) {
+      if (other.slug !== p.slug && !related.includes(other)) related.push(other);
+      if (related.length >= 3) break;
+    }
+  }
+
+  const tocHtml = p.toc && p.toc.length ? `
+  <nav class="blog-toc" aria-label="Table of contents">
+    <div class="toc-title">Table of contents</div>
+    <ol class="toc-list">
+      ${p.toc.map((item) => `<li><a href="#${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}
+    </ol>
+  </nav>` : "";
+
+  const faqHtml = p.faq && p.faq.length ? `
+  <section class="blog-faq-section" id="faq">
+    <h2>Frequently asked questions</h2>
+    ${renderFaq(p.faq)}
+  </section>` : "";
+
+  let promoCard = "";
+  if (course) {
+    promoCard = `
+    <aside class="blog-sidebar-card">
+      <span class="path-badge">In-Person Training</span>
+      <h3>${esc(course.title)}</h3>
+      <p class="sidebar-card-summary">${esc(course.summary)}</p>
+      <div class="course-card-meta-list">
+        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} practical cohort</span></div>
+        <div class="meta-row"><span class="meta-icon">${svgIcons.laptop}</span> <span>Desktop computers provided</span></div>
+        <div class="meta-row"><span class="meta-icon">${svgIcons.award}</span> <span>Recognized certificate</span></div>
+      </div>
+      <div class="sidebar-card-cta">
+        <a class="button button-block" href="/courses/${esc(course.slug)}/">View course details</a>
+        <a class="button button-block button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I read your article "${p.title}" and would like to enroll in the ${course.title} course.`)}" target="_blank" rel="noopener noreferrer">Inquire on WhatsApp</a>
+      </div>
+    </aside>`;
+  } else if (service) {
+    promoCard = `
+    <aside class="blog-sidebar-card">
+      <span class="path-badge">Technical Service</span>
+      <h3>${esc(service.name)}</h3>
+      <p class="sidebar-card-summary">${esc(service.summary)}</p>
+      <div class="sidebar-card-cta">
+        <a class="button button-block" href="/quote/?service=${esc(service.slug)}">Request free site inspection</a>
+        <a class="button button-block button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I read your article "${p.title}" and need a quote for ${service.name}.`)}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+      </div>
+    </aside>`;
+  }
+
+  const relatedCards = related.map((r) => `
+  <article class="blog-card" data-blog-category="${esc(r.categorySlug)}">
+    <div class="blog-card-meta">
+      <span class="blog-cat-tag">${esc(r.category)}</span>
+      <span class="blog-read-tag">${esc(r.readTime)}</span>
+    </div>
+    <h3 class="blog-card-title"><a href="/blog/${esc(r.slug)}/">${esc(r.title)}</a></h3>
+    <p class="blog-card-excerpt">${esc(r.excerpt)}</p>
+    <div class="blog-card-foot">
+      <a class="text-link" href="/blog/${esc(r.slug)}/">Read article ${svgIcons.arrowRight}</a>
+    </div>
+  </article>`).join("");
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Blog", "/blog/"], [p.title, `/blog/${p.slug}/`]])}
+  <article class="blog-post-page wrap">
+    <header class="blog-post-header">
+      <div class="blog-meta-row">
+        <span class="blog-cat-tag">${esc(p.category)}</span>
+        <span class="blog-read-tag">${esc(p.readTime)}</span>
+        <span class="blog-date">${esc(p.date)}</span>
+      </div>
+      <h1>${esc(p.title)}</h1>
+      <p class="blog-post-lead">${esc(p.excerpt)}</p>
+    </header>
+
+    <div class="blog-post-grid">
+      <div class="blog-main-content">
+        ${tocHtml}
+        <div class="blog-body-text">
+          ${p.bodyHtml}
+        </div>
+        ${faqHtml}
+
+        <div class="blog-author-card">
+          <div class="author-avatar-icon" aria-hidden="true">
+            ${svgIcons.grad}
+          </div>
+          <div class="author-info">
+            <span class="author-label">Published by</span>
+            <div class="author-name">${esc(p.author)}</div>
+            <p class="author-desc">Instructors and technical practitioners at OCATECH Digital Solutions, training students and deploying commercial tech systems in Onitsha, Anambra State.</p>
+            <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I have a question about your article: "${p.title}"`)}" target="_blank" rel="noopener noreferrer">Ask the team on WhatsApp</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="blog-sidebar-content">
+        ${promoCard}
+      </div>
+    </div>
+
+    <section class="related-blog-section">
+      <h2>Related guides &amp; articles</h2>
+      <div class="blog-grid">
+        ${relatedCards}
+      </div>
+    </section>
+  </article>`;
+
+  const jsonLd = [
+    blogPostingJsonLd(p, url),
+    breadcrumbJsonLd([["Home", urls.home], ["Blog", urls.for("/blog/")] , [p.title, url]]),
+  ];
+  if (p.faq && p.faq.length) {
+    jsonLd.push(faqJsonLd(p.faq, url));
+  }
+
+  return {
+    title: `${p.title} | OCATECH`,
+    description: p.excerpt.slice(0, 155),
+    canonical: url,
+    inner,
+    jsonLd,
+  };
+}
+
 // ── Verify JS (inline tiny script for client-side result display) ─────────────
 const verifyJs = `(() => {
   const form = document.querySelector('#verify-form');
@@ -2268,6 +2510,7 @@ const pages = [
   ["courses/index.html", renderCourses()],
   ["paths/index.html", renderPaths()],
   ["tutorials/index.html", renderTutorialsIndex()],
+  ["blog/index.html", renderBlogIndex()],
   ["showcase/index.html", renderShowcase()],
   ["services/index.html", renderServices()],
   ["about/index.html", renderAbout()],
@@ -2288,6 +2531,12 @@ const pages = [
 for (const guide of guides) {
   pages.push([`guides/${guide.slug}/index.html`, renderGuide(guide)]);
 }
+
+for (const post of posts) {
+  pages.push([`blog/${post.slug}/index.html`, renderBlogPost(post)]);
+  sitemapPaths.push(`/blog/${post.slug}/`);
+}
+sitemapPaths.push("/blog/");
 
 for (const t of tutorials) {
   pages.push([`tutorials/${t.slug}/index.html`, renderTutorial(t)]);
