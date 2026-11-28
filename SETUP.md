@@ -35,7 +35,7 @@ The chat and form routes are live now. A 404 means the deploy did not include `w
 | Name | Value |
 |---|---|
 | `GROQ_API_KEY` | The key from Groq |
-| `GROQ_MODEL` | `openai/gpt-oss-20b` |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` |
 | `IP_SALT` | A long random phrase; keep it private |
 
 4. Click **Save and Deploy**, or retry the latest deployment.
@@ -107,6 +107,8 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill it in. `.dev.va
 ## 7. Update the site later
 
 - Course details: edit `data/courses.json`, then commit and push.
+- Blog posts: edit `data/posts.json`, then commit and push. Each entry needs `slug`, `title`, `categorySlug`, `date`, `excerpt`, `toc`, `bodyHtml`, and `faq`. Follow the existing entries as a template.
+- Tutorial videos: edit `data/tutorials.json` under the `tutorials` array. Add the YouTube video ID, a slug, title, track, summary, tools, and steps (chapter timestamps). The thumbnail is pulled automatically from YouTube.
 - Phone, email, address, social links or flags: edit `data/site.json`, then commit and push.
 - Exact words: edit `content/site.mjs`, then commit and push.
 - To read leads: open D1 → **SQL editor** and run `SELECT * FROM leads ORDER BY created_at DESC LIMIT 20;`.
@@ -123,7 +125,8 @@ Cloudflare rebuilds after each push. Check the build result in **Workers & Pages
    - Add property: URL prefix `https://ict.ocatech.workers.dev/`.
    - Verify via HTML tag or Cloudflare DNS.
    - In the left menu under **Sitemaps**, submit: `https://ict.ocatech.workers.dev/sitemap.xml`.
-   - Use **URL Inspection** to request indexing for your key pages: Home `/`, Courses `/courses/`, Fees `/fees/`, Services `/services/`, Free Class `/free-class/`.
+   - Use **URL Inspection** to request indexing for your key pages: Home `/`, Courses `/courses/`, Services `/services/`, Blog `/blog/`, Tutorials `/tutorials/`, Apply `/apply/`.
+   - Request indexing for each new blog post and tutorial page as you add them — paste the full URL into the URL Inspection bar and click **Request Indexing**.
 3. **Bing Webmaster Tools**:
    - Go to https://www.bing.com/webmasters and sign in.
    - Import your site directly from Google Search Console (one click), or add `https://ict.ocatech.workers.dev/` and submit the sitemap URL.
@@ -188,7 +191,46 @@ A printable QR code is also available at `assets/img/review-qr.svg` to print and
 - Workers: 100,000 requests per day. Static asset requests are free; chat and form requests use the Worker allowance.
 - Static assets: 25 MiB per file and 20,000 files per version. The video is about 4.1 MB.
 - D1 Free: 500 MB per database and 5 GB total storage.
-- Groq Free: `openai/gpt-oss-20b` is available; limits can change, so check https://console.groq.com/docs/rate-limits if traffic grows.
+- Groq Free: `llama-3.3-70b-versatile` is the active model; limits can change, so check https://console.groq.com/docs/rate-limits if traffic grows.
 - Resend Free: 100 emails per day and 3,000 per month, with the test-sender restriction above.
 
 Recheck these limits if the site grows.
+
+## 13. Adding a new blog post (quick reference)
+
+1. Open `data/posts.json` in GitHub (click the file → pencil icon to edit).
+2. Copy an existing post object `{ … }` from inside the `"posts": [ … ]` array and paste it after the last one, separated by a comma.
+3. Fill in the fields:
+   - `slug` — URL-safe name, e.g. `"how-to-use-canva-in-nigeria"` (no spaces, all lowercase, hyphens only)
+   - `title` — the full article headline
+   - `categorySlug` — one of `career`, `business`, `hardware`, `data`
+   - `date` — today's date as `"YYYY-MM-DD"`
+   - `readTime` — estimate, e.g. `"6 min read"`
+   - `author` — `"OCATECH Academic Team"` or the trainer's name
+   - `courseSlug` — the slug of the course this article links to (from `data/courses.json`)
+   - `featured` — `true` for one hero post at a time; `false` for all others
+   - `excerpt` — 1–2 sentence summary shown on the blog index
+   - `toc` — list of section headings with `id` and `title`
+   - `bodyHtml` — the full article as HTML (write your content in a word processor, then convert to HTML, or write it directly)
+   - `faq` — 3 questions and answers as `["Question?", "Answer."]` pairs
+4. Click **Commit changes**. The site rebuilds automatically in about 30 seconds.
+5. Go to Google Search Console → URL Inspection, paste the new post URL (e.g. `https://ict.ocatech.workers.dev/blog/how-to-use-canva-in-nigeria/`) and click **Request Indexing**.
+
+## 14. Adding a new tutorial video (quick reference)
+
+1. Find the YouTube video ID — it is the part after `v=` in the YouTube URL (e.g. `dQw4w9WgXcQ`).
+2. Open `data/tutorials.json` and add a new entry inside the `"tutorials": [ … ]` array.
+3. Fill in:
+   - `slug` — URL-safe name matching the video title
+   - `youtubeId` — the video ID from step 1
+   - `title` — the video title
+   - `track` — one of `office`, `data`, `web`, `networking`, `marketing`
+   - `category` — human-readable category name
+   - `duration` — approximate length, e.g. `"18 mins"`
+   - `courseSlug` — the most relevant course slug
+   - `summary` — 1–2 sentences describing what viewers will learn
+   - `tools` — list of software used, e.g. `["Microsoft Excel"]`
+   - `published` — video publish date as `"YYYY-MM-DD"`
+   - `steps` — chapter timestamps as `{ "time": "00:00", "title": "…" }` objects (check the YouTube video description for chapters)
+4. Commit and push. The tutorial page is built automatically.
+5. Request indexing in Google Search Console as above.
