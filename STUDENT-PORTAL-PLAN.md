@@ -210,6 +210,17 @@ CREATE TABLE IF NOT EXISTS portal_admin_sessions (
 
 ---
 
+### Phase 8: Progressive Web App (PWA) — [x] COMPLETED (commit 2ae4d43)
+* **Tasks:**
+  1. [x] **Web App Manifest (`dist/manifest.json`):** `name: "OCATECH Student Portal"`, `short_name: "OCATECH"`, `start_url: "/portal/"`, `display: "standalone"`, brand colours `#071125` / `#012d96`, icons 192×192 and 512×512.
+  2. [x] **Service Worker (`assets/js/portal-sw.js` → `dist/portal-sw.js`):** Network-first for portal HTML shells with cache fallback; cache-first for fingerprinted `/assets/*`; network-only for all `/api/*` calls. Pre-caches portal login, dashboard and admin shells on install. Old caches purged on activate.
+  3. [x] **SW Registration:** Registered from `portal-dashboard.js` after page load with scope `/`. Non-fatal — silently ignored if SW is unsupported.
+  4. [x] **`<link rel="manifest">` + `<meta name="theme-color">`:** Injected into the `<head>` of all three portal pages (login, dashboard, admin) via `extraHead` in `layout.mjs` shell.
+  5. [x] **HTTP headers:** `portal-sw.js` served `no-cache`/`no-store` + `Service-Worker-Allowed: /`; `manifest.json` with 1-hour public cache.
+* **Deliverable:** Portal is installable as a home-screen app on Android and iOS. Students can open `/portal/` offline after their first visit; cached assets load instantly on repeat visits.
+
+---
+
 ## 4. Security & Privacy Safeguards
 
 1. **HttpOnly Cookie Authentication:** Sessions cannot be read or stolen by malicious client-side JavaScript.
