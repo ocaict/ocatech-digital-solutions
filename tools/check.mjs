@@ -148,7 +148,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/admin/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 

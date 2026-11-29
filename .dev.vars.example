@@ -7,4 +7,5 @@ IP_SALT=replace-with-a-long-random-string
 RESEND_FROM=OCATECH website <onboarding@resend.dev>
 PAYSTACK_SECRET_KEY=
 PAYSTACK_PUBLIC_KEY=
+ADMIN_PASSWORD=ocatech2026
 TURNSTILE_SECRET=

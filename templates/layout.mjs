@@ -73,6 +73,7 @@ export function header(site, shared, assets, canonicalPath) {
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
       ${nav}
+      <a class="nav-portal-link" href="/portal/login/">Portal</a>
       <a class="button button-small" href="/apply/" data-track="apply_start">Apply</a>
       <a class="button button-small button-wa" href="${esc(wa)}" data-track="whatsapp_click">${esc(shared.buttons.whatsapp)}</a>
     </nav>
@@ -89,6 +90,7 @@ export function footer(site, shared) {
     ["For teams", "/training-for-teams/"],
     ["Local guides", "/guides/"],
     ["Verify certificate", "/verify/"],
+    ["Student portal", "/portal/login/"],
     ["Apply", "/apply/"],
     ["Privacy", "/privacy/"],
   ];

@@ -104,7 +104,26 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 > **Note on Callback URLs**: You do NOT need to change your existing Paystack dashboard callback URL! The OCATECH payment system sends its own dynamic callback URL with every payment request, automatically overriding the dashboard setting without interfering with any other app connected to your Paystack account.
 > Students can pay **Full Tuition**, a **50% 1st Installment**, or a **₦10,000 Seat Reservation Deposit**, or choose **In-person / Bank Transfer**. All payments are verified server-side and recorded in the D1 `payments` table with instant email alerts.
 
-## 7. Test the website
+## 7. Student Portal & Center Desk Back-Office
+
+The website includes a complete Student Learning Portal and a Center Desk Admin Back-Office:
+
+### Center Desk Admin Back-Office (`/portal/admin/`)
+- **URL:** https://ict.ocatech.workers.dev/portal/admin/
+- **Default password:** `ocatech2026` (To change it, add a secret variable `ADMIN_PASSWORD` in Cloudflare Settings → Runtime variables and secrets).
+- **What desk attendants can do:**
+  1. **Register Walk-In Students:** Enter student name, phone, course, and amount paid at the desk (Cash, POS, or Bank Transfer). An official Student ID (`OCA-2026-XXX`) is automatically generated with a default 4-digit PIN (the last 4 digits of their phone).
+  2. **Record Offline Payments:** When a student pays a second installment in cash or via POS at the center, find them in the directory and click **Record Cash/POS**. The balance is instantly updated.
+  3. **One-Click PIN Reset:** If a student forgets their PIN, click **Reset PIN** to restore it to the last 4 digits of their phone.
+  4. **Graduate & Issue Certificates:** Click **Graduate** to mark coursework complete and issue their verifiable certificate into `/verify/`.
+  5. **Upload Course Resources:** Publish PDF lecture notes, software links, and zip files for any of the 17 courses.
+
+### Student Learning Portal (`/portal/login/`)
+- **URL:** https://ict.ocatech.workers.dev/portal/login/
+- **Sign In:** Students enter their registered Phone Number or Student ID + 4-digit PIN.
+- **Features:** Students can view their timetable/schedule, see their tuition breakdown, pay any remaining balance online via Paystack, download weekly course materials, and access their verifiable graduation certificate.
+
+## 8. Test the website
 
 1. Open https://ict.ocatech.workers.dev/.
 2. Tap **Ask a question**. Try:
@@ -120,7 +139,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 
 For local work, copy `.dev.vars.example` to `.dev.vars` and fill it in. `.dev.vars` is git-ignored.
 
-## 7. Update the site later
+## 9. Update the site later
 
 - Course details: edit `data/courses.json`, then commit and push.
 - Blog posts: edit `data/posts.json`, then commit and push. Each entry needs `slug`, `title`, `categorySlug`, `date`, `excerpt`, `toc`, `bodyHtml`, and `faq`. Follow the existing entries as a template.
@@ -132,7 +151,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill it in. `.dev.va
 
 Cloudflare rebuilds after each push. Check the build result in **Workers & Pages → ict → Deployments**.
 
-## 8. Search Console and Bing Webmaster Tools
+## 10. Search Console and Bing Webmaster Tools
 
 1. **Google Business Profile**:
    - Add `https://ict.ocatech.workers.dev/` to the website field of your Google Business Profile.
@@ -147,7 +166,7 @@ Cloudflare rebuilds after each push. Check the build result in **Workers & Pages
    - Go to https://www.bing.com/webmasters and sign in.
    - Import your site directly from Google Search Console (one click), or add `https://ict.ocatech.workers.dev/` and submit the sitemap URL.
 
-## 9. WhatsApp Business setup
+## 11. WhatsApp Business setup
 
 Configure these in the WhatsApp Business app (Settings → Business tools):
 
@@ -161,7 +180,7 @@ Configure these in the WhatsApp Business app (Settings → Business tools):
 3. **Away message**:
    - “Hello! Thank you for contacting OCATECH Digital Solutions. We have received your message and will reply during our center hours (Monday–Saturday, 8AM–6PM). You can explore our courses at https://ict.ocatech.workers.dev/courses/”
 
-## 10. Click tracking & analytics in D1
+## 12. Click tracking & analytics in D1
 
 The website logs anonymous action clicks to the `events` table in your D1 database. To view statistics, open **Cloudflare Dashboard → Storage & Databases → D1 → ocatech-db → Console** and run these SQL queries:
 
@@ -178,9 +197,9 @@ The website logs anonymous action clicks to the `events` table in your D1 databa
   SELECT event, SUM(count) AS grand_total FROM events GROUP BY event ORDER BY grand_total DESC;
   ```
 
-## 11. Issuing certificates for online verification
+## 13. Issuing certificates for online verification
 
-When students graduate and receive their certificates, add a row in the `certificates` table in D1 so employers or clients can verify them at `/verify/`:
+When students graduate and receive their certificates, you can issue them with one click in the **Center Desk Admin Back-Office** (`/portal/admin/`), or add a row directly in the `certificates` table in D1 so employers or clients can verify them at `/verify/`:
 
 ```sql
 INSERT INTO certificates (code, name, course, issued_on)
@@ -192,7 +211,7 @@ To revoke a certificate if needed:
 UPDATE certificates SET revoked = 1 WHERE code = 'OCA-2026-001';
 ```
 
-## 12. Google reviews template (for students)
+## 14. Google reviews template (for students)
 
 Send this WhatsApp message to students after their practical class or when they complete a course:
 
@@ -212,7 +231,7 @@ A printable QR code is also available at `assets/img/review-qr.svg` to print and
 
 Recheck these limits if the site grows.
 
-## 13. Adding a new blog post (quick reference)
+## 15. Adding a new blog post (quick reference)
 
 1. Open `data/posts.json` in GitHub (click the file → pencil icon to edit).
 2. Copy an existing post object `{ … }` from inside the `"posts": [ … ]` array and paste it after the last one, separated by a comma.
@@ -232,7 +251,7 @@ Recheck these limits if the site grows.
 4. Click **Commit changes**. The site rebuilds automatically in about 30 seconds.
 5. Go to Google Search Console → URL Inspection, paste the new post URL (e.g. `https://ict.ocatech.workers.dev/blog/how-to-use-canva-in-nigeria/`) and click **Request Indexing**.
 
-## 14. Adding a new tutorial video (quick reference)
+## 16. Adding a new tutorial video (quick reference)
 
 1. Find the YouTube video ID — it is the part after `v=` in the YouTube URL (e.g. `dQw4w9WgXcQ`).
 2. Open `data/tutorials.json` and add a new entry inside the `"tutorials": [ … ]` array.

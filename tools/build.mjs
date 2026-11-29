@@ -54,6 +54,9 @@ const assets = {
   form: copyHashed("assets/js/form.js"),
   chat: copyHashed("assets/js/chat.js"),
   receipt: copyHashed("assets/js/receipt.js"),
+  portalLogin: copyHashed("assets/js/portal-login.js"),
+  portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
+  portalAdmin: copyHashed("assets/js/portal-admin.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -1710,6 +1713,9 @@ function renderPaymentSuccess() {
       </div>
 
       <div class="receipt-actions">
+        <a class="button" href="/portal/login/">
+          Sign In to Student Portal
+        </a>
         <a class="button button-wa" id="wa-confirm-btn" href="https://wa.me/${esc(site.contact.whatsapp.number)}" target="_blank" rel="noopener noreferrer">
           Notify Admissions on WhatsApp <span class="sr-only">(opens in a new tab)</span>
         </a>
@@ -1730,6 +1736,360 @@ function renderPaymentSuccess() {
     jsonLd: [],
     noindex: true,
     extraScripts: [assets.receipt],
+  };
+}
+
+function renderPortalLogin() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"]])}
+<section class="page-head wrap text-center portal-hero">
+  <span class="eyebrow">Student Hub</span>
+  <h1>Student Portal Login</h1>
+  <p class="section-lead">Access your lecture materials, track fee balance, download practice assets, and check your timetable.</p>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-card" id="login-card">
+      <div id="login-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+      
+      <form id="portal-login-form" class="portal-form">
+        <div class="form-group">
+          <label for="login-identifier">Phone Number or Student ID</label>
+          <input type="text" id="login-identifier" name="identifier" placeholder="e.g. 08165321429 or OCA-2026-001" autocomplete="username" required>
+          <small class="form-help">Enter the phone number used during registration or your assigned Student ID.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="login-pin">4-Digit Security PIN</label>
+          <input type="password" id="login-pin" name="pin" pattern="[0-9]{4}" maxlength="4" inputmode="numeric" placeholder="••••" autocomplete="current-password" required>
+          <small class="form-help">Default PIN is the last 4 digits of your phone number.</small>
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="button button-full">
+          Sign In to Portal
+        </button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p>Forgot your PIN or need help? <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH,%20I%20need%20help%20resetting%20my%20Student%20Portal%20PIN." target="_blank" rel="noopener noreferrer">Reset via WhatsApp</a></p>
+        <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Center Desk &amp; Staff Login</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Student Portal Login | OCATECH Digital Solutions",
+    description: "Access your OCATECH student account: download course materials, check your timetable, and track or pay your tuition balance.",
+    canonical: urls.for("/portal/login/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")]])],
+    extraScripts: [assets.portalLogin],
+  };
+}
+
+function renderPortalDashboard() {
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">OCATECH Student Portal</span>
+      <h1 id="student-name">Student Dashboard</h1>
+      <p class="section-lead" id="student-course">Loading enrolled course…</p>
+    </div>
+    <div class="portal-head-actions">
+      <span id="student-id-badge" class="badge-student-id">Loading ID…</span>
+      <span id="student-status-badge" class="student-badge badge-active">Active</span>
+      <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign Out</button>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div id="portal-loading" class="text-center py-8">
+      <p class="text-lead">Loading your dashboard details…</p>
+    </div>
+
+    <div id="portal-dashboard-content" class="hidden">
+      <div class="portal-banner">
+        <div class="portal-banner-icon" aria-hidden="true">${svgIcons.clock}</div>
+        <div>
+          <strong>Class Schedule &amp; Timetable:</strong>
+          <span id="student-batch">Loading schedule…</span>
+          <span class="portal-banner-sub">· Center lab open Mon–Sat 8:00 AM – 6:00 PM</span>
+        </div>
+      </div>
+
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Tuition &amp; Fees Breakdown</h2>
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Total Course Fee</span>
+            <strong class="metric-val" id="metric-total-fee">₦0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Amount Paid</span>
+            <strong class="metric-val metric-val-highlight" id="metric-amount-paid">₦0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Balance Remaining</span>
+            <strong class="metric-val" id="metric-balance-due">₦0</strong>
+          </div>
+        </div>
+
+        <div id="balance-notice" class="portal-balance-alert hidden">
+          <p>You have an outstanding tuition balance. You can clear your balance online right now via Paystack or at the center desk (Cash/POS).</p>
+          <div class="portal-balance-actions">
+            <button type="button" id="pay-balance-btn" class="button button-pay">Pay Remaining Balance via Paystack</button>
+          </div>
+        </div>
+
+        <div id="paid-full-badge" class="alert-box alert-success hidden">
+          <strong>Tuition Fully Paid:</strong> Your account is fully cleared. You have full access to all lab facilities and practical sessions.
+        </div>
+      </div>
+
+      <div class="portal-section-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Course Materials &amp; Resources</h2>
+            <p class="text-muted">Download syllabus notes, practical assets, and software tools for your course.</p>
+          </div>
+        </div>
+
+        <div id="materials-empty" class="materials-empty-box">
+          <p>Digital lecture notes, practice templates, and cheat sheets will be posted here by your trainer as classes progress.</p>
+          <p class="text-muted">Desktop computers with all required software installed are always available for your use in the lab.</p>
+        </div>
+
+        <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
+      </div>
+
+      <div class="portal-section-card" id="cert-status-wrap">
+        <div class="cert-card cert-card-pending">
+          <div class="cert-icon" aria-hidden="true">${svgIcons.award}</div>
+          <div>
+            <h3>Certification Status: In Progress</h3>
+            <p>Complete your course modules, hands-on lab practicals, and final capstone project defense to be awarded your verifiable certificate.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Security &amp; PIN Settings</h2>
+        <div class="change-pin-wrap">
+          <form id="change-pin-form" class="pin-form-grid">
+            <div id="pin-msg-box" class="alert-box hidden" role="alert"></div>
+            <div class="form-group">
+              <label for="pin-current">Current PIN</label>
+              <input type="password" id="pin-current" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+            </div>
+            <div class="form-group">
+              <label for="pin-new">New 4-Digit PIN</label>
+              <input type="password" id="pin-new" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+            </div>
+            <div class="form-group">
+              <label for="pin-confirm">Confirm New PIN</label>
+              <input type="password" id="pin-confirm" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+            </div>
+            <div class="form-group-btn">
+              <button type="submit" id="pin-submit-btn" class="button button-quiet">Update Security PIN</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Student Dashboard | OCATECH Digital Solutions",
+    description: "Official OCATECH student learning portal: study materials, fees status, and verifiable certifications.",
+    canonical: urls.for("/portal/"),
+    inner,
+    jsonLd: [],
+    noindex: true,
+    extraScripts: [assets.portalDashboard],
+  };
+}
+
+function renderPortalAdmin() {
+  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
+
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">Internal Administration</span>
+      <h1>Center Desk &amp; Student Manager</h1>
+      <p class="section-lead">Manage walk-in registrations, record offline cash payments, and upload course resources.</p>
+    </div>
+    <div class="portal-head-actions">
+      <button type="button" id="admin-logout-btn" class="button button-small button-quiet">Admin Sign Out</button>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div id="admin-login-section" class="portal-card">
+      <h2 class="portal-card-heading text-center">Center Desk Sign In</h2>
+      <p class="text-center text-muted">Enter administrative access credentials to open back-office tools.</p>
+      <div id="admin-login-error" class="alert-box alert-error hidden" role="alert"></div>
+
+      <form id="admin-login-form" class="portal-form">
+        <div class="form-group">
+          <label for="admin-password">Desk Admin Password</label>
+          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter admin password" required>
+        </div>
+        <button type="submit" id="admin-login-submit" class="button button-full">Sign In as Admin</button>
+      </form>
+    </div>
+
+    <div id="admin-dashboard-section" class="hidden">
+      <!-- Section 1: Walk-in Quick Enrolment -->
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Register Walk-In Student (Cash / POS)</h2>
+        <p class="text-muted">Register a new student who paid at the front desk. An official Student ID and login PIN will be automatically generated.</p>
+        <div id="walkin-msg" class="alert-box hidden" role="alert"></div>
+
+        <form id="walkin-form" class="admin-form-grid">
+          <div class="form-group">
+            <label for="walkin-name">Student Full Name *</label>
+            <input type="text" id="walkin-name" placeholder="e.g. Emeka Okafor" required>
+          </div>
+          <div class="form-group">
+            <label for="walkin-phone">Phone Number *</label>
+            <input type="tel" id="walkin-phone" placeholder="e.g. 08165321429" required>
+          </div>
+          <div class="form-group">
+            <label for="walkin-email">Email Address (Optional)</label>
+            <input type="email" id="walkin-email" placeholder="student@example.com">
+          </div>
+          <div class="form-group">
+            <label for="walkin-course">Enrolled Course *</label>
+            <select id="walkin-course" required>
+              ${courseOptions}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="walkin-batch">Batch Schedule</label>
+            <select id="walkin-batch">
+              <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
+              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
+              <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="walkin-paid">Amount Paid Today (₦)</label>
+            <input type="number" id="walkin-paid" min="0" step="500" placeholder="e.g. 30000">
+          </div>
+          <div class="form-group">
+            <label for="walkin-channel">Payment Method</label>
+            <select id="walkin-channel">
+              <option value="cash_at_center">Cash at Center Desk</option>
+              <option value="pos_at_center">POS Terminal at Center</option>
+              <option value="bank_transfer">Bank Transfer</option>
+            </select>
+          </div>
+          <div class="form-group-btn">
+            <button type="submit" id="walkin-submit-btn" class="button">Register Walk-In Student</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Section 2: Student Directory & Search -->
+      <div class="portal-section-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Student Directory &amp; Records</h2>
+            <p class="text-muted">Search enrolled students to record installment payments, reset forgotten PINs, or issue graduation certificates.</p>
+          </div>
+          <div class="admin-dir-actions">
+            <span id="student-count-badge" class="badge-count">0 Students</span>
+            <button type="button" id="refresh-students-btn" class="button button-small button-quiet">Refresh</button>
+          </div>
+        </div>
+
+        <div class="admin-search-bar">
+          <input type="search" id="admin-search-input" placeholder="Search by name, phone number, or Student ID…">
+        </div>
+
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Student</th>
+                <th scope="col">Course &amp; Batch</th>
+                <th scope="col">Paid / Total</th>
+                <th scope="col">Balance</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="students-table-body">
+              <tr><td colspan="7" class="text-center py-4">Loading student records…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 3: Upload Course Materials -->
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Publish Course Material / Resource</h2>
+        <p class="text-muted">Add downloadable lecture notes, cheat sheets, or software installation links to students’ learning dashboards.</p>
+        <div id="mat-msg" class="alert-box hidden" role="alert"></div>
+
+        <form id="mat-form" class="admin-form-grid">
+          <div class="form-group">
+            <label for="mat-course">Select Course *</label>
+            <select id="mat-course" required>
+              ${courseOptions}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="mat-week">Curriculum Week Number *</label>
+            <input type="number" id="mat-week" min="1" max="52" value="1" required>
+          </div>
+          <div class="form-group">
+            <label for="mat-title">Resource Title *</label>
+            <input type="text" id="mat-title" placeholder="e.g. Week 1: Introduction to Web Architecture &amp; HTML5" required>
+          </div>
+          <div class="form-group">
+            <label for="mat-type">Resource Format</label>
+            <select id="mat-type">
+              <option value="pdf">PDF Document / Slides</option>
+              <option value="zip">ZIP Practice Project / Code</option>
+              <option value="software">Software Setup Tool</option>
+              <option value="link">Reference Guide / Link</option>
+            </select>
+          </div>
+          <div class="form-group form-col-full">
+            <label for="mat-url">Resource Download URL *</label>
+            <input type="url" id="mat-url" placeholder="https://..." required>
+          </div>
+          <div class="form-group form-col-full">
+            <label for="mat-desc">Description / Instructions</label>
+            <textarea id="mat-desc" rows="2" placeholder="Brief note on what students should practice with this material…"></textarea>
+          </div>
+          <div class="form-group-btn">
+            <button type="submit" id="mat-submit-btn" class="button">Publish Resource</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Desk Admin Portal | OCATECH Digital Solutions",
+    description: "OCATECH Center Desk administration back-office for student management and cash receipts.",
+    canonical: urls.for("/portal/admin/"),
+    inner,
+    jsonLd: [],
+    noindex: true,
+    extraScripts: [assets.portalAdmin],
   };
 }
 
@@ -2605,7 +2965,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/review/", "/fees/", "/free-class/", "/training-for-teams/", "/verify/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/review/", "/fees/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -2653,6 +3013,9 @@ const pages = [
   ["free-class/index.html", renderFreeClass()],
   ["training-for-teams/index.html", renderTeams()],
   ["verify/index.html", renderVerify()],
+  ["portal/login/index.html", renderPortalLogin()],
+  ["portal/index.html", renderPortalDashboard()],
+  ["portal/admin/index.html", renderPortalAdmin()],
   ["guides/index.html", renderGuidesIndex()],
   ["404.html", render404()],
 ];
