@@ -5291,3 +5291,376 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   display: block;
   margin-top: .25rem;
 }
+
+/* ── Course Prospectus & Admission Handbill (Printable) ────────────────────────── */
+.prospectus-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+.prospectus-toolbar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: .85rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.prospectus-toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .88rem;
+  color: var(--text-muted);
+}
+
+.prospectus-toolbar-actions {
+  display: flex;
+  gap: .6rem;
+}
+
+.prospectus-sheet {
+  background: #fff;
+  color: #071125;
+  border-radius: 12px;
+  padding: 2.25rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+
+.prospectus-brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #071125;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+
+.prospectus-org-title {
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #012d96;
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+
+.prospectus-org-tagline {
+  font-size: .85rem;
+  font-weight: 700;
+  color: #ff6600;
+  margin: .25rem 0 0;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.prospectus-org-sub {
+  font-size: .78rem;
+  color: #4b5563;
+  margin: .25rem 0 0;
+}
+
+.prospectus-head-badge {
+  text-align: right;
+}
+
+.prospectus-badge-pill {
+  display: inline-block;
+  background: #012d96;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 700;
+  padding: .3rem .65rem;
+  border-radius: 4px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.prospectus-head-session {
+  font-size: .75rem;
+  font-weight: 600;
+  color: #6b7280;
+  margin-top: .3rem;
+}
+
+.prospectus-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: .6rem;
+  margin-bottom: 1.25rem;
+}
+
+.prospectus-highlight-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: .5rem .65rem;
+  text-align: center;
+}
+
+.prospectus-hl-title {
+  font-size: .75rem;
+  font-weight: 700;
+  color: #012d96;
+  margin: 0;
+}
+
+.prospectus-hl-desc {
+  font-size: .68rem;
+  color: #475569;
+  margin: .15rem 0 0;
+  line-height: 1.2;
+}
+
+.prospectus-tracks-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .85rem;
+  margin-bottom: 1.25rem;
+}
+
+.prospectus-track-block {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.prospectus-track-header {
+  background: #f1f5f9;
+  padding: .4rem .65rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.prospectus-track-name {
+  font-size: .8rem;
+  font-weight: 700;
+  color: #071125;
+  margin: 0;
+}
+
+.prospectus-track-badge {
+  font-size: .65rem;
+  font-weight: 700;
+  padding: .15rem .4rem;
+  border-radius: 3px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.prospectus-course-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .75rem;
+}
+
+.prospectus-course-table th,
+.prospectus-course-table td {
+  padding: .35rem .6rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.prospectus-course-table th {
+  background: #fafafa;
+  color: #64748b;
+  font-size: .65rem;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.prospectus-course-name {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.prospectus-course-tools {
+  font-size: .65rem;
+  color: #64748b;
+  display: block;
+}
+
+.prospectus-course-fee {
+  font-weight: 700;
+  color: #012d96;
+  white-space: nowrap;
+}
+
+.prospectus-divider {
+  border: 0;
+  border-top: 1px dashed #cbd5e1;
+  margin: 1rem 0;
+}
+
+.prospectus-page-break {
+  margin: 1.5rem 0;
+  border-top: 2px dashed #94a3b8;
+  text-align: center;
+  position: relative;
+}
+
+.prospectus-page-break::after {
+  content: "PAGE 2 — ADMISSIONS, SCHEDULE & ENROLLMENT";
+  display: inline-block;
+  position: relative;
+  top: -9px;
+  background: #fff;
+  padding: 0 .75rem;
+  font-size: .68rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: .05em;
+}
+
+.prospectus-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .85rem;
+  margin-bottom: 1rem;
+}
+
+.prospectus-info-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: .65rem .85rem;
+}
+
+.prospectus-info-title {
+  font-size: .8rem;
+  font-weight: 700;
+  color: #012d96;
+  margin: 0 0 .35rem;
+}
+
+.prospectus-info-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: .72rem;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.prospectus-info-list li {
+  margin-bottom: .25rem;
+}
+
+.prospectus-qr-section {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: .75rem 1rem;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.prospectus-qr-box {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.prospectus-qr-img {
+  background: #fff;
+  padding: .35rem;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prospectus-qr-text h4 {
+  font-size: .78rem;
+  font-weight: 700;
+  color: #071125;
+  margin: 0;
+}
+
+.prospectus-qr-text p {
+  font-size: .68rem;
+  color: #475569;
+  margin: .2rem 0 0;
+  line-height: 1.25;
+}
+
+.prospectus-bottom-bar {
+  border-top: 1px solid #cbd5e1;
+  padding-top: .65rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .72rem;
+  color: #64748b;
+}
+
+.prospectus-address-text {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* ── Print Specific Rules ── */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+
+  body {
+    background: #fff !important;
+    color: #071125 !important;
+  }
+
+  .site-header,
+  .site-footer,
+  .mobile-action-bar,
+  .chat-launcher,
+  .prospectus-toolbar,
+  .no-print {
+    display: none !important;
+  }
+
+  .prospectus-wrap {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .prospectus-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  .prospectus-page-break {
+    page-break-before: always;
+    break-before: page;
+    margin: 0 !important;
+    padding-top: 4mm;
+    border: none !important;
+  }
+
+  .prospectus-page-break::after {
+    display: none !important;
+  }
+
+  .prospectus-track-block {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+}

@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { esc, json, page, wa } from "../templates/layout.mjs";
+import { generateSvgQr } from "./qr.mjs";
 import {
   shared, home, coursesPage, pathsPage, showcasePage, courseTemplate, services, about,
   apply as applyCopy, quote as quoteCopy, contact, faq, homeFaqCount, privacy, notFound, chat,
@@ -474,7 +475,10 @@ function renderCourses() {
     <strong>Not sure what comes next?</strong>
     <p>Explore our step-by-step career roadmaps to see how courses connect from beginner to advanced.</p>
   </div>
-  <a class="button button-small button-quiet" href="/paths/">View Learning Paths ${svgIcons.arrowRight}</a>
+  <div class="banner-actions">
+    <a class="button button-small button-quiet" href="/paths/">View Learning Paths ${svgIcons.arrowRight}</a>
+    <a class="button button-small button-outline" href="/prospectus/">Print Prospectus (A4)</a>
+  </div>
 </div>
 </section>
 <section class="section"><div class="wrap">
@@ -2737,7 +2741,10 @@ function renderFees() {
       <p>You can split your tuition across two or three payments. Options are available at the center. We will give you payment details directly.</p>
       <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
       <p>Payment is accepted by ${esc(site.offer.paymentMethods.join(", "))} at the center.</p>
-      <a class="button" href="/apply/">Apply for a course ${svgIcons.arrowRight}</a>
+      <div class="fees-actions-row">
+        <a class="button" href="/apply/">Apply for a course ${svgIcons.arrowRight}</a>
+        <a class="button button-outline" href="/prospectus/">Download / Print Prospectus (A4 PDF)</a>
+      </div>
     </div>
   </div>
 </section>`;
@@ -2747,6 +2754,181 @@ function renderFees() {
     canonical: urls.for("/fees/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Course fees", urls.for("/fees/")]])],
+  };
+}
+
+// ── Official Course Prospectus & Admission Handbill (Printable A4) ────────────
+function renderProspectus() {
+  const waUrl = `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH Admissions Desk, I would like to inquire about course enrollment.")}`;
+  const applyUrl = urls.for("/apply/");
+  const waQrSvg = generateSvgQr(waUrl, 84, "#012d96");
+  const webQrSvg = generateSvgQr(applyUrl, 84, "#012d96");
+
+  const page1Tracks = ["foundation", "web", "design-media"];
+  const page2Tracks = ["data-ai", "security-networking", "business"];
+
+  function renderTrackCard(trackId) {
+    const t = trackById.get(trackId);
+    const courses = courseData.filter((c) => c.track === trackId);
+    if (!courses.length) return "";
+
+    const rows = courses.map((c) => `
+      <tr>
+        <td>
+          <div class="prospectus-course-name">${esc(c.title)}</div>
+          <span class="prospectus-course-tools">${esc(c.tools?.slice(0, 3).join(", ") || c.level)}</span>
+        </td>
+        <td class="text-center">${esc(c.duration || "6 weeks")}</td>
+        <td class="text-right prospectus-course-fee">₦${formatNaira(c.fee)}</td>
+      </tr>
+    `).join("");
+
+    return `
+      <div class="prospectus-track-block">
+        <div class="prospectus-track-header">
+          <h3 class="prospectus-track-name">${esc(t?.name || trackId)}</h3>
+          <span class="prospectus-track-badge">${courses.length} Programs</span>
+        </div>
+        <table class="prospectus-course-table">
+          <thead>
+            <tr>
+              <th scope="col">Course Program</th>
+              <th scope="col" class="text-center">Duration</th>
+              <th scope="col" class="text-right">Tuition</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const p1TrackCards = page1Tracks.map(renderTrackCard).join("");
+  const p2TrackCards = page2Tracks.map(renderTrackCard).join("");
+
+  const inner = `
+<div class="prospectus-wrap">
+  <div class="prospectus-toolbar no-print">
+    <div class="prospectus-toolbar-info">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+      <span><strong>Print-Ready Prospectus:</strong> Formatted for standard A4 paper or PDF export.</span>
+    </div>
+    <div class="prospectus-toolbar-actions">
+      <button type="button" id="print-prospectus-btn" class="button button-pay">Print / Save as PDF</button>
+      <a href="/courses/" class="button button-outline">Browse Online Catalog</a>
+    </div>
+  </div>
+
+  <article class="prospectus-sheet" id="prospectus-document">
+    <!-- PAGE 1 HEADER -->
+    <header class="prospectus-brand-row">
+      <div>
+        <h1 class="prospectus-org-title">OCATECH DIGITAL SOLUTIONS</h1>
+        <p class="prospectus-org-tagline">Choose OCATECH, Choose Excellence</p>
+        <p class="prospectus-org-sub">Practical ICT Hub &amp; Computer Training Institute · Business Reg. BN 9677251</p>
+        <p class="prospectus-org-sub"><strong>Center Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
+      </div>
+      <div class="prospectus-head-badge">
+        <span class="prospectus-badge-pill">Official Prospectus</span>
+        <div class="prospectus-head-session">Current Admissions Session</div>
+        <div class="prospectus-head-session">Phone: 0816 532 1429</div>
+      </div>
+    </header>
+
+    <!-- KEY TRAINING GUARANTEES -->
+    <div class="prospectus-highlights-grid">
+      <div class="prospectus-highlight-box">
+        <h4 class="prospectus-hl-title">1 Student : 1 Computer</h4>
+        <p class="prospectus-hl-desc">Every student gets a dedicated desktop workstation during practical lab classes.</p>
+      </div>
+      <div class="prospectus-highlight-box">
+        <h4 class="prospectus-hl-title">Uninterrupted Power</h4>
+        <p class="prospectus-hl-desc">Solar inverter systems and backup generator ensure practical classes never stop.</p>
+      </div>
+      <div class="prospectus-highlight-box">
+        <h4 class="prospectus-hl-title">Verifiable Certification</h4>
+        <p class="prospectus-hl-desc">Awarded after capstone project defense with instant online QR code verification.</p>
+      </div>
+      <div class="prospectus-highlight-box">
+        <h4 class="prospectus-hl-title">Flexible Class Batches</h4>
+        <p class="prospectus-hl-desc">Morning (10AM), Afternoon (1PM), Evening (4PM), and Saturday Weekend tracks.</p>
+      </div>
+    </div>
+
+    <!-- PAGE 1 TRACKS -->
+    <div class="prospectus-tracks-grid">
+      ${p1TrackCards}
+    </div>
+
+    <!-- PAGE BREAK -->
+    <div class="prospectus-page-break"></div>
+
+    <!-- PAGE 2 TRACKS -->
+    <div class="prospectus-tracks-grid">
+      ${p2TrackCards}
+    </div>
+
+    <!-- ADMISSION TERMS & PAYMENT INFO -->
+    <div class="prospectus-info-grid">
+      <div class="prospectus-info-card">
+        <h4 class="prospectus-info-title">Admissions &amp; Practical Training Policy</h4>
+        <ul class="prospectus-info-list">
+          <li><strong>Rolling Admissions:</strong> No waiting for university semesters; start immediately upon registration.</li>
+          <li><strong>Zero Experience Required:</strong> Programs start from computer fundamentals with hands-on trainer support.</li>
+          <li><strong>Free Software Setup:</strong> Trainers install all required industry developer tools on your laptop for free.</li>
+          <li><strong>Student Portal Access:</strong> Access downloadable lecture notes, ID cards, and class schedules online.</li>
+        </ul>
+      </div>
+
+      <div class="prospectus-info-card">
+        <h4 class="prospectus-info-title">Tuition &amp; Flexible Installment Terms</h4>
+        <ul class="prospectus-info-list">
+          <li><strong>Transparent Pricing:</strong> No hidden registration, practical, or examination charges.</li>
+          <li><strong>Flexible Installments:</strong> Pay a starting deposit upon enrollment with remaining balance spread over training.</li>
+          <li><strong>Payment Methods:</strong> Cash at center desk, POS terminal, or direct bank transfer.</li>
+          <li><strong>Official Receipt:</strong> Official fee statement issued for every payment installment.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SCANNABLE QR CODES -->
+    <div class="prospectus-qr-section">
+      <div class="prospectus-qr-box">
+        <div class="prospectus-qr-img">${waQrSvg}</div>
+        <div class="prospectus-qr-text">
+          <h4>Scan to WhatsApp Admissions</h4>
+          <p>Instant enrollment inquiries &amp; seat booking.<br>WhatsApp: <strong>0816 532 1429</strong></p>
+        </div>
+      </div>
+      <div class="prospectus-qr-box">
+        <div class="prospectus-qr-img">${webQrSvg}</div>
+        <div class="prospectus-qr-text">
+          <h4>Scan to Apply Online</h4>
+          <p>Explore full course roadmaps &amp; register online.<br>Website: <strong>${esc(urls.home.replace(/^https?:\/\//, ""))}</strong></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROSPECTUS FOOTER -->
+    <footer class="prospectus-bottom-bar">
+      <div>
+        <span class="prospectus-address-text">OCATECH DIGITAL SOLUTIONS</span> · 62 New Market Road, Onitsha, Anambra State
+      </div>
+      <div>
+        Mon–Sat: 8:00 AM – 6:00 PM · Verified at ${esc(urls.for("/verify/"))}
+      </div>
+    </footer>
+  </article>
+</div>`;
+
+  return {
+    title: "Official Course Prospectus & Admission Handbill | OCATECH Digital Solutions",
+    description: "Download and print the complete OCATECH Digital Solutions course catalog, practical curriculum, tuition fees, and admission guidelines for Onitsha center.",
+    canonical: urls.for("/prospectus/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Course Prospectus", urls.for("/prospectus/")]])],
   };
 }
 
@@ -3551,7 +3733,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/review/", "/fees/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3596,6 +3778,7 @@ const pages = [
   ["payment-success/index.html", renderPaymentSuccess()],
   ["review/index.html", renderReview()],
   ["fees/index.html", renderFees()],
+  ["prospectus/index.html", renderProspectus()],
   ["free-class/index.html", renderFreeClass()],
   ["training-for-teams/index.html", renderTeams()],
   ["verify/index.html", renderVerify()],

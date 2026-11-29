@@ -166,4 +166,10 @@
       headings.forEach((h) => observer.observe(h));
     }
   }
+
+  // Prospectus Print Handler
+  const printProspectusBtn = document.querySelector("#print-prospectus-btn");
+  if (printProspectusBtn) {
+    printProspectusBtn.addEventListener("click", () => window.print());
+  }
 })();
