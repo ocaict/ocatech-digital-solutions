@@ -4330,3 +4330,293 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
 .hidden {
   display: none !important;
 }
+
+/* ── Statement Modal & Fee Receipt ──────────────────────────────────────────── */
+.portal-fee-actions { margin-top: 1rem; }
+
+.statement-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  z-index: 1000;
+  overflow-y: auto;
+  padding: 2rem 1rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.statement-sheet {
+  background: #fff;
+  color: #000;
+  max-width: 760px;
+  width: 100%;
+  padding: 2.5rem;
+  border-radius: 8px;
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.statement-sheet-actions {
+  display: flex;
+  gap: .75rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.statement-header { margin-bottom: 1.5rem; }
+
+.statement-brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.statement-org-name {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #012d96;
+  margin: 0 0 .2rem;
+}
+
+.statement-org-sub,
+.statement-org-contact {
+  margin: 0;
+  font-size: .8rem;
+  color: #444;
+}
+
+.statement-badge-seal {
+  background: #012d96;
+  color: #fff;
+  font-weight: 800;
+  font-size: .68rem;
+  padding: .5rem .75rem;
+  border-radius: 4px;
+  letter-spacing: .1em;
+  align-self: flex-start;
+  white-space: nowrap;
+}
+
+.statement-divider {
+  border: none;
+  border-top: 2px solid #012d96;
+  margin: 1rem 0;
+}
+
+.statement-doc-title {
+  font-size: 1rem;
+  text-align: center;
+  color: #071125;
+  font-weight: 700;
+  margin: 0 0 1.5rem;
+  letter-spacing: .03em;
+}
+
+.statement-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.stmt-lbl {
+  font-size: .75rem;
+  color: #666;
+  display: block;
+}
+
+.stmt-val {
+  font-size: .9rem;
+  color: #000;
+  display: block;
+  font-weight: 600;
+}
+
+.statement-summary-box {
+  background: #f4f7ff;
+  border: 1px solid #c5d3f0;
+  border-radius: 6px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stmt-summary-item {
+  display: flex;
+  justify-content: space-between;
+  padding: .3rem 0;
+  border-bottom: 1px solid #dde6f7;
+  font-size: .9rem;
+}
+
+.stmt-summary-item:last-child { border: none; }
+
+.stmt-highlight {
+  font-weight: 700;
+  color: #012d96;
+}
+
+.stmt-status {
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .2rem .5rem;
+  border-radius: 4px;
+}
+
+.status-cleared {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-due {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.statement-table-wrap { margin-bottom: 1.5rem; }
+
+.statement-table-heading {
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #444;
+  margin-bottom: .5rem;
+}
+
+.statement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .85rem;
+}
+
+.statement-table th {
+  background: #012d96;
+  color: #fff;
+  padding: .5rem .75rem;
+  text-align: left;
+  font-size: .78rem;
+}
+
+.statement-table td {
+  padding: .5rem .75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.statement-table td code {
+  font-size: .75rem;
+  background: #f1f5f9;
+  padding: .1rem .3rem;
+  border-radius: 3px;
+}
+
+.statement-stamp-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.statement-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2px solid #012d96;
+  border-radius: 50%;
+  padding: 1rem;
+  width: 110px;
+  height: 110px;
+  justify-content: center;
+  gap: .2rem;
+  text-align: center;
+  opacity: .7;
+}
+
+.stamp-company {
+  font-size: .55rem;
+  font-weight: 700;
+  color: #012d96;
+  letter-spacing: .05em;
+}
+
+.stamp-verified {
+  font-size: .65rem;
+  font-weight: 800;
+  color: #ff6600;
+}
+
+.stamp-loc {
+  font-size: .55rem;
+  color: #012d96;
+}
+
+.statement-disclaimer {
+  font-size: .72rem;
+  color: #999;
+  margin-top: .75rem;
+  text-align: right;
+  max-width: 400px;
+}
+
+/* Receipt success banner in admin portal */
+.receipt-success-banner {
+  background: rgba(63, 178, 0, .1);
+  border: 1px solid rgba(63, 178, 0, .35);
+  border-radius: 10px;
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.receipt-success-title {
+  font-size: 1rem;
+  margin: 0 0 .4rem;
+  color: var(--green, #3fb200);
+}
+
+.receipt-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-top: .75rem;
+}
+
+.btn-statement {
+  border-color: rgba(70, 206, 255, .4);
+  color: var(--cyan, #46ceff);
+  background: rgba(70, 206, 255, .08);
+}
+
+.btn-statement:hover {
+  background: rgba(70, 206, 255, .2);
+}
+
+/* ── Print-only styles (for statement sheet) ────────────────────────────────── */
+@media print {
+  body > *:not(.statement-modal-backdrop) {
+    display: none !important;
+  }
+
+  .statement-modal-backdrop {
+    position: static;
+    background: none;
+    padding: 0;
+    display: block;
+  }
+
+  .statement-sheet {
+    box-shadow: none;
+    border-radius: 0;
+    padding: 1.5cm;
+    max-width: 100%;
+    font-size: 10pt;
+  }
+
+  .no-print,
+  .statement-sheet-actions {
+    display: none !important;
+  }
+
+  .receipt-success-banner {
+    display: none !important;
+  }
+}

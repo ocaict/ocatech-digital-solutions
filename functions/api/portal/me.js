@@ -35,6 +35,18 @@ export async function onRequestGet(context) {
     certificate = certRow || null;
   } catch {}
 
+  // Fetch payment installment history for this student
+  let payments = [];
+  try {
+    const { results } = await env.DB.prepare(`
+      SELECT reference, amount_paid, balance_due, plan, channel, paid_at, status
+      FROM payments
+      WHERE (phone = ? OR name = ?) AND status = 'success'
+      ORDER BY paid_at DESC
+    `).bind(student.phone, student.name).all();
+    payments = results || [];
+  } catch {}
+
   return jsonResponse({
     ok: true,
     student: {
@@ -51,6 +63,7 @@ export async function onRequestGet(context) {
       status: student.status,
       enrolled_at: student.enrolled_at,
       certificate,
+      payments,
     },
   });
 }

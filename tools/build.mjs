@@ -1851,6 +1851,110 @@ function renderPortalDashboard() {
         <div id="paid-full-badge" class="alert-box alert-success hidden">
           <strong>Tuition Fully Paid:</strong> Your account is fully cleared. You have full access to all lab facilities and practical sessions.
         </div>
+
+        <div class="portal-fee-actions">
+          <button type="button" id="view-statement-btn" class="button button-quiet button-small">
+            Download / Print Official Fee Statement
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Statement of Account Sheet -->
+      <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
+        <div class="statement-sheet">
+          <div class="statement-sheet-actions no-print">
+            <button type="button" id="print-sheet-btn" class="button button-small">Print / Save as PDF</button>
+            <button type="button" id="close-sheet-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div class="statement-header">
+            <div class="statement-brand-row">
+              <div>
+                <h2 class="statement-org-name">OCATECH DIGITAL SOLUTIONS</h2>
+                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center · Reg. BN 9677251</p>
+                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State · Phone: 0816 532 1429</p>
+              </div>
+              <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
+            </div>
+            <div class="statement-divider"></div>
+            <h3 id="stmt-title" class="statement-doc-title">OFFICIAL STUDENT FEE STATEMENT &amp; RECEIPT</h3>
+          </div>
+
+          <div class="statement-meta-grid">
+            <div>
+              <span class="stmt-lbl">Student Name:</span>
+              <strong id="stmt-name" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Student ID:</span>
+              <strong id="stmt-id" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Enrolled Program:</span>
+              <strong id="stmt-course" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Class Batch:</span>
+              <strong id="stmt-batch" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Phone Number:</span>
+              <strong id="stmt-phone" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Enrolment Date:</span>
+              <strong id="stmt-date" class="stmt-val">—</strong>
+            </div>
+          </div>
+
+          <div class="statement-summary-box">
+            <div class="stmt-summary-item">
+              <span>Total Course Tuition:</span>
+              <strong id="stmt-total">₦0</strong>
+            </div>
+            <div class="stmt-summary-item">
+              <span>Total Paid to Date:</span>
+              <strong id="stmt-paid">₦0</strong>
+            </div>
+            <div class="stmt-summary-item stmt-highlight">
+              <span>Balance Remaining:</span>
+              <strong id="stmt-balance">₦0</strong>
+            </div>
+            <div class="stmt-summary-item">
+              <span>Account Status:</span>
+              <strong id="stmt-status-pill" class="stmt-status">—</strong>
+            </div>
+          </div>
+
+          <div class="statement-table-wrap">
+            <h4 class="statement-table-heading">Payment Installments Ledger</h4>
+            <table class="statement-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Channel / Method</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="stmt-payments-body">
+                <tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="statement-footer">
+            <div class="statement-stamp-block">
+              <div class="statement-stamp">
+                <span class="stamp-company">OCATECH DIGITAL SOLUTIONS</span>
+                <span class="stamp-verified">OFFICIALLY VERIFIED</span>
+                <span class="stamp-loc">ONITSHA CENTER</span>
+              </div>
+              <p class="statement-disclaimer">Computer generated official statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="portal-section-card">
@@ -2019,6 +2123,18 @@ function renderPortalAdmin() {
           <input type="search" id="admin-search-input" placeholder="Search by name, phone number, or Student ID…">
         </div>
 
+        <div id="admin-receipt-alert" class="receipt-success-banner hidden">
+          <div class="receipt-success-content">
+            <h3 class="receipt-success-title">Payment Recorded Successfully</h3>
+            <p id="admin-receipt-text">Details…</p>
+          </div>
+          <div class="receipt-btn-group">
+            <button type="button" class="button button-small" id="quick-print-receipt">Print Fee Statement</button>
+            <a class="button button-small button-wa" id="quick-wa-receipt" target="_blank" rel="noopener noreferrer">Send WhatsApp Receipt</a>
+            <button type="button" class="button button-quiet button-small" id="dismiss-receipt-btn">Dismiss</button>
+          </div>
+        </div>
+
         <div class="table-responsive">
           <table class="admin-table">
             <thead>
@@ -2081,6 +2197,104 @@ function renderPortalAdmin() {
             <button type="submit" id="mat-submit-btn" class="button">Publish Resource</button>
           </div>
         </form>
+      </div>
+
+      <!-- Printable Statement of Account Sheet for Admin -->
+      <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
+        <div class="statement-sheet">
+          <div class="statement-sheet-actions no-print">
+            <button type="button" id="print-sheet-btn" class="button button-small">Print / Save as PDF</button>
+            <button type="button" id="close-sheet-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div class="statement-header">
+            <div class="statement-brand-row">
+              <div>
+                <h2 class="statement-org-name">OCATECH DIGITAL SOLUTIONS</h2>
+                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center · Reg. BN 9677251</p>
+                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State · Phone: 0816 532 1429</p>
+              </div>
+              <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
+            </div>
+            <div class="statement-divider"></div>
+            <h3 id="stmt-title" class="statement-doc-title">OFFICIAL STUDENT FEE STATEMENT &amp; RECEIPT</h3>
+          </div>
+
+          <div class="statement-meta-grid">
+            <div>
+              <span class="stmt-lbl">Student Name:</span>
+              <strong id="stmt-name" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Student ID:</span>
+              <strong id="stmt-id" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Enrolled Program:</span>
+              <strong id="stmt-course" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Class Batch:</span>
+              <strong id="stmt-batch" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Phone Number:</span>
+              <strong id="stmt-phone" class="stmt-val">—</strong>
+            </div>
+            <div>
+              <span class="stmt-lbl">Enrolment Date:</span>
+              <strong id="stmt-date" class="stmt-val">—</strong>
+            </div>
+          </div>
+
+          <div class="statement-summary-box">
+            <div class="stmt-summary-item">
+              <span>Total Course Tuition:</span>
+              <strong id="stmt-total">₦0</strong>
+            </div>
+            <div class="stmt-summary-item">
+              <span>Total Paid to Date:</span>
+              <strong id="stmt-paid">₦0</strong>
+            </div>
+            <div class="stmt-summary-item stmt-highlight">
+              <span>Balance Remaining:</span>
+              <strong id="stmt-balance">₦0</strong>
+            </div>
+            <div class="stmt-summary-item">
+              <span>Account Status:</span>
+              <strong id="stmt-status-pill" class="stmt-status">—</strong>
+            </div>
+          </div>
+
+          <div class="statement-table-wrap">
+            <h4 class="statement-table-heading">Payment Installments Ledger</h4>
+            <table class="statement-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Channel / Method</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="stmt-payments-body">
+                <tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="statement-footer">
+            <div class="statement-stamp-block">
+              <div class="statement-stamp">
+                <span class="stamp-company">OCATECH DIGITAL SOLUTIONS</span>
+                <span class="stamp-verified">OFFICIALLY VERIFIED</span>
+                <span class="stamp-loc">ONITSHA CENTER</span>
+              </div>
+              <p class="statement-disclaimer">Computer generated official statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

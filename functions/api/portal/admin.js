@@ -134,9 +134,8 @@ export async function onRequestPost(context) {
         batchSchedule
       ).run();
 
-      // If money paid at desk, record payment voucher
+      const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
       if (amountPaid > 0) {
-        const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
         await env.DB.prepare(`
           INSERT INTO payments (reference, name, phone, email, course, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'desk_payment', 'center_cash_pos', 'success', ?, datetime('now'))
@@ -157,6 +156,18 @@ export async function onRequestPost(context) {
         ok: true,
         message: `Student registered successfully! Student ID: ${studentId}, Default PIN: ${defaultPin}`,
         student: { student_id: studentId, name, phone, default_pin: defaultPin },
+        receipt: amountPaid > 0 ? {
+          reference: ref,
+          student_id: studentId,
+          name,
+          phone,
+          course: courseTitle,
+          amount_paid: amountPaid,
+          balance_due: balanceDue,
+          total_fee: totalFee,
+          channel,
+          paid_at: new Date().toISOString(),
+        } : null,
       });
     } catch (err) {
       console.error("New student insert error:", err);
@@ -203,6 +214,18 @@ export async function onRequestPost(context) {
     return jsonResponse({
       ok: true,
       message: `Payment of ₦${amount.toLocaleString()} recorded. Remaining balance: ₦${newBalance.toLocaleString()}`,
+      receipt: {
+        reference: ref,
+        student_id: student.student_id,
+        name: student.name,
+        phone: student.phone,
+        course: student.course_title,
+        amount_paid: amount,
+        balance_due: newBalance,
+        total_fee: student.total_fee,
+        channel,
+        paid_at: new Date().toISOString(),
+      },
     });
   }
 
@@ -280,6 +303,28 @@ export async function onRequestGet(context) {
   const isAdmin = await verifyAdminSession(env.DB, request, env);
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
+  }
+
+  // Single student statement of account / receipt lookup
+  if (action === "student-receipt") {
+    const studentId = clean(url.searchParams.get("student_id"), 40);
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    const { results } = await env.DB.prepare(`
+      SELECT reference, amount_paid, balance_due, plan, channel, paid_at, status
+      FROM payments
+      WHERE (phone = ? OR name = ?) AND status = 'success'
+      ORDER BY paid_at DESC
+    `).bind(student.phone, student.name).all();
+
+    return jsonResponse({
+      ok: true,
+      student,
+      payments: results || [],
+    });
   }
 
   // Search or list students

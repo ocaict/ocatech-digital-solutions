@@ -24,6 +24,29 @@
   const matMsg = document.querySelector("#mat-msg");
   const matSubmitBtn = document.querySelector("#mat-submit-btn");
 
+  // Receipt & Statement Elements
+  const receiptAlert = document.querySelector("#admin-receipt-alert");
+  const receiptText = document.querySelector("#admin-receipt-text");
+  const quickPrintBtn = document.querySelector("#quick-print-receipt");
+  const quickWaBtn = document.querySelector("#quick-wa-receipt");
+  const dismissReceiptBtn = document.querySelector("#dismiss-receipt-btn");
+
+  const statementModal = document.querySelector("#statement-modal");
+  const printSheetBtn = document.querySelector("#print-sheet-btn");
+  const closeSheetBtn = document.querySelector("#close-sheet-btn");
+
+  const stmtName = document.querySelector("#stmt-name");
+  const stmtId = document.querySelector("#stmt-id");
+  const stmtCourse = document.querySelector("#stmt-course");
+  const stmtBatch = document.querySelector("#stmt-batch");
+  const stmtPhone = document.querySelector("#stmt-phone");
+  const stmtDate = document.querySelector("#stmt-date");
+  const stmtTotal = document.querySelector("#stmt-total");
+  const stmtPaid = document.querySelector("#stmt-paid");
+  const stmtBalance = document.querySelector("#stmt-balance");
+  const stmtStatusPill = document.querySelector("#stmt-status-pill");
+  const stmtPaymentsBody = document.querySelector("#stmt-payments-body");
+
   let allStudents = [];
 
   async function checkAuth() {
@@ -165,6 +188,7 @@
           <td>
             <div class="admin-table-actions">
               ${bal > 0 ? `<button class="btn-action btn-pay" data-action="pay" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}" data-bal="${bal}">Record Cash/POS</button>` : ""}
+              <button class="btn-action btn-statement" data-action="statement" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Statement</button>
               <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Reset PIN</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
             </div>
@@ -223,11 +247,20 @@
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) throw new Error(data.message || "Failed to record payment.");
 
-          alert(data.message || "Payment recorded successfully!");
+          if (data.receipt) {
+            showReceiptAlert(data.receipt);
+          } else {
+            alert(data.message || "Payment recorded successfully!");
+          }
           loadStudents(searchInput ? searchInput.value.trim() : "");
         } catch (err) {
           alert(err.message);
         }
+      }
+
+      // View Statement
+      if (action === "statement") {
+        openStudentStatement(studentId);
       }
 
       // Reset PIN
@@ -372,6 +405,133 @@
           matSubmitBtn.textContent = "Publish Resource";
         }
       }
+    });
+  }
+
+  // ---- Receipt Alert Banner ----
+  function showReceiptAlert(receipt) {
+    if (!receiptAlert) return;
+    if (receiptText) {
+      receiptText.textContent = `Payment of ₦${Number(receipt.amount_paid).toLocaleString("en-NG")} recorded for ${receipt.name} (${receipt.student_id}). Balance: ₦${Number(receipt.balance_due).toLocaleString("en-NG")}.`;
+    }
+    if (quickPrintBtn) {
+      quickPrintBtn.onclick = () => openStudentStatement(receipt.student_id);
+    }
+    if (quickWaBtn) {
+      const paidAt = receipt.paid_at ? new Date(receipt.paid_at).toLocaleDateString("en-NG") : "Today";
+      const msg = [
+        "Official Payment Receipt — OCATECH Digital Solutions.",
+        "",
+        `Student: ${receipt.name}`,
+        `Student ID: ${receipt.student_id}`,
+        `Course: ${receipt.course}`,
+        `Amount Paid: ₦${Number(receipt.amount_paid).toLocaleString("en-NG")}`,
+        `Balance Due: ₦${Number(receipt.balance_due).toLocaleString("en-NG")}`,
+        `Ref: ${receipt.reference}`,
+        `Date: ${paidAt}`,
+        "",
+        "Portal Login: https://ict.ocatech.workers.dev/portal/login/",
+        "Default PIN: last 4 digits of phone.",
+      ].join("\n");
+      quickWaBtn.href = `https://wa.me/2348165321429?text=${encodeURIComponent(msg)}`;
+    }
+    receiptAlert.classList.remove("hidden");
+  }
+
+  if (dismissReceiptBtn) {
+    dismissReceiptBtn.addEventListener("click", () => {
+      if (receiptAlert) receiptAlert.classList.add("hidden");
+    });
+  }
+
+  // ---- Statement Modal (Admin) ----
+  async function openStudentStatement(studentId) {
+    try {
+      const res = await fetch(
+        `/api/portal/admin?action=student-receipt&student_id=${encodeURIComponent(studentId)}`,
+        { credentials: "same-origin" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) throw new Error(data.message || "Could not load statement.");
+      populateAdminStatement(data.student, data.payments || []);
+      if (statementModal) statementModal.classList.remove("hidden");
+    } catch (err) {
+      alert("Could not load statement: " + err.message);
+    }
+  }
+
+  function populateAdminStatement(s, payments) {
+    if (!s) return;
+    const total = Number(s.total_fee || 0);
+    const paid = Number(s.amount_paid || 0);
+    const bal = Math.max(0, Number(s.balance_due || 0));
+
+    if (stmtName) stmtName.textContent = s.name;
+    if (stmtId) stmtId.textContent = s.student_id;
+    if (stmtCourse) stmtCourse.textContent = s.course_title || s.course;
+    if (stmtBatch) stmtBatch.textContent = s.batch_schedule || "Regular Class Batch";
+    if (stmtPhone) stmtPhone.textContent = s.phone;
+    if (stmtDate) {
+      stmtDate.textContent = s.enrolled_at
+        ? new Date(s.enrolled_at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
+        : "Confirmed";
+    }
+
+    if (stmtTotal) stmtTotal.textContent = `₦${total.toLocaleString("en-NG")}`;
+    if (stmtPaid) stmtPaid.textContent = `₦${paid.toLocaleString("en-NG")}`;
+    if (stmtBalance) stmtBalance.textContent = `₦${bal.toLocaleString("en-NG")}`;
+
+    if (stmtStatusPill) {
+      if (bal === 0) {
+        stmtStatusPill.textContent = "TUITION FULLY CLEARED";
+        stmtStatusPill.className = "stmt-status status-cleared";
+      } else {
+        stmtStatusPill.textContent = "PARTIAL PAYMENT (BALANCE DUE)";
+        stmtStatusPill.className = "stmt-status status-due";
+      }
+    }
+
+    if (stmtPaymentsBody) {
+      const list = Array.isArray(payments) ? payments : [];
+      if (list.length === 0) {
+        stmtPaymentsBody.innerHTML = `<tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>`;
+      } else {
+        stmtPaymentsBody.innerHTML = list.map((p) => {
+          const dt = p.paid_at
+            ? new Date(p.paid_at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
+            : "Confirmed";
+          const channelName = p.channel === "card" || p.channel === "paystack"
+            ? "Online Paystack"
+            : p.channel === "pos_at_center"
+            ? "POS Terminal at Center"
+            : p.channel === "bank_transfer"
+            ? "Bank Transfer"
+            : "Cash at Center Desk";
+          return `
+            <tr>
+              <td>${escapeHtml(dt)}</td>
+              <td><code>${escapeHtml(p.reference || "OCA-REF")}</code></td>
+              <td>${escapeHtml(channelName)}</td>
+              <td><strong>₦${Number(p.amount_paid || 0).toLocaleString("en-NG")}</strong></td>
+              <td>₦${Number(p.balance_due || 0).toLocaleString("en-NG")}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+  }
+
+  if (printSheetBtn) {
+    printSheetBtn.addEventListener("click", () => window.print());
+  }
+
+  if (closeSheetBtn && statementModal) {
+    closeSheetBtn.addEventListener("click", () => statementModal.classList.add("hidden"));
+  }
+
+  if (statementModal) {
+    statementModal.addEventListener("click", (e) => {
+      if (e.target === statementModal) statementModal.classList.add("hidden");
     });
   }
 
