@@ -3797,12 +3797,13 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
 .blog-toc { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--cyan); border-radius: 8px; padding: 1.25rem 1.5rem; margin-bottom: 2.25rem; }
 .toc-title { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--cyan); margin-bottom: .65rem; }
 .toc-list { margin: 0; padding-left: 1.25rem; display: grid; gap: .4rem; font-size: .92rem; }
-.toc-list a { color: var(--text); text-decoration: none; }
+.toc-list a { color: var(--text); text-decoration: none; transition: color .15s ease, border-color .15s ease; border-left: 2px solid transparent; padding-left: 0.25rem; }
 .toc-list a:hover { color: var(--cyan); text-decoration: underline; }
+.toc-list a.active { color: var(--cyan); font-weight: 600; border-left-color: var(--cyan); }
 
 .blog-body-text { font-size: 1.05rem; line-height: 1.75; color: var(--text-soft, #cbd5e1); }
-.blog-body-text h2 { font-size: 1.45rem; margin: 2.4rem 0 .85rem; color: #fff; scroll-margin-top: 5rem; }
-.blog-body-text h3 { font-size: 1.2rem; margin: 1.8rem 0 .6rem; color: #fff; scroll-margin-top: 5rem; }
+.blog-body-text h2 { font-size: 1.45rem; margin: 2.4rem 0 .85rem; color: #fff; scroll-margin-top: 5.5rem; }
+.blog-body-text h3 { font-size: 1.2rem; margin: 1.8rem 0 .6rem; color: #fff; scroll-margin-top: 5.5rem; }
 .blog-body-text p { margin-bottom: 1.35rem; }
 .blog-body-text ul, .blog-body-text ol { margin-bottom: 1.5rem; padding-left: 1.35rem; line-height: 1.65; }
 .blog-body-text li { margin-bottom: .5rem; }
@@ -3815,7 +3816,7 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
 .blog-callout h3 { margin: 0 0 .5rem; font-size: 1.15rem; color: #fff; }
 .blog-callout p { margin: 0 0 1rem; font-size: .92rem; color: var(--muted); }
 
-.blog-faq-section { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+.blog-faq-section { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--border); scroll-margin-top: 5.5rem; }
 .blog-faq-section h2 { margin-bottom: 1.25rem; font-size: 1.35rem; }
 
 .blog-author-card { display: flex; gap: 1.25rem; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-top: 3rem; }
