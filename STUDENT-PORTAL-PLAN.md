@@ -1,0 +1,188 @@
+# OCATECH Student Portal — Architecture & Implementation Plan
+
+> **Objective:** Build a lightweight, phone-fast, zero-dependency Student Portal & Desk Admin Back-Office for **OCATECH Digital Solutions** (62 New Market Road, Onitsha).  
+> **Cost:** $0/month ongoing — runs entirely on existing Cloudflare Pages + Functions + Cloudflare D1 SQLite database.  
+> **Key Strength:** Unified ledger syncing online Paystack payments with in-person center cash/POS desk payments.
+
+---
+
+## 1. Core Philosophy & Flow
+
+### No Complex Passwords
+* In Nigeria, students frequently forget alphanumeric passwords and jam administrative support lines with reset requests.
+* **Authentication Model:** **Phone Number** (or Student ID) + **4-digit PIN** (defaulting to the last 4 digits of the student's phone number).
+* **Reset Flow:** 1-click reset to default via WhatsApp or Desk Admin in 5 seconds.
+
+### Automatic Provisioning (Zero Separate Signup)
+* **Online Enrolments (`/apply/` or Paystack):** Account is created automatically upon application/payment. Default PIN and Student ID are issued on the spot.
+* **Offline Walk-Ins (Center Desk):** Receptionist registers the student in the Desk Admin panel in 30 seconds. Account activates immediately.
+
+---
+
+## 2. Database Schema (D1 SQL)
+
+A unified migration script (`db/portal-schema.sql`) creating four lightweight tables:
+
+```sql
+-- 1. Enrolled Students
+CREATE TABLE IF NOT EXISTS students (
+  student_id TEXT PRIMARY KEY,               -- e.g. 'OCA-2026-001'
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL UNIQUE,                -- Main login identifier
+  email TEXT,
+  course_slug TEXT NOT NULL,
+  course_title TEXT NOT NULL,
+  pin_hash TEXT NOT NULL,                    -- SHA-256 hash of 4-digit PIN
+  total_fee INTEGER NOT NULL,                -- Full tuition in Naira
+  amount_paid INTEGER NOT NULL DEFAULT 0,    -- Total paid to date
+  balance_due INTEGER NOT NULL DEFAULT 0,    -- Outstanding balance
+  batch_schedule TEXT,                       -- e.g. 'Mon/Wed/Fri (10am–12pm)'
+  status TEXT NOT NULL DEFAULT 'active',     -- 'active', 'completed', 'paused'
+  enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+  notes TEXT
+);
+
+-- 2. Course Materials & Practice Resources
+CREATE TABLE IF NOT EXISTS materials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  week_num INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL,
+  description TEXT,
+  download_url TEXT NOT NULL,
+  file_type TEXT DEFAULT 'pdf',             -- 'pdf', 'zip', 'doc', 'link'
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 3. Student Session Tokens (HttpOnly Cookie Auth)
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  token TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+);
+
+-- 4. Admin Session Tokens
+CREATE TABLE IF NOT EXISTS portal_admin_sessions (
+  token TEXT PRIMARY KEY,
+  role TEXT NOT NULL DEFAULT 'admin',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);
+```
+
+---
+
+## 3. Phase-by-Phase Implementation Steps
+
+### Phase 1: Database Migration & Serverless Auth Core
+* **Tasks:**
+  1. Create `db/portal-schema.sql` and integrate into `db/schema.sql`.
+  2. Implement native Web Crypto PIN hashing (`SHA-256` + salt) inside serverless functions.
+  3. Implement secure authentication endpoints in `functions/api/portal/`:
+     * `POST /api/portal/login`: Validates Phone + PIN, issues secure HttpOnly `SameSite=Strict` cookie (`ocatech_student_session`).
+     * `POST /api/portal/logout`: Clears cookie and invalidates session token in D1.
+     * `GET /api/portal/me`: Validates cookie, returns student profile, tuition status, and assigned batch.
+     * `POST /api/portal/change-pin`: Allows student to update their 4-digit PIN anytime.
+  4. Wire routes in `functions/worker.js`.
+* **Deliverable:** Working, tested serverless auth API with zero external dependencies.
+
+---
+
+### Phase 2: Student Dashboard & Course Materials Hub
+* **Tasks:**
+  1. **Login Page (`/portal/login/`):**
+     * Clean, responsive dark-UI login box.
+     * Phone Number + 4-digit PIN input.
+     * *"Forgot PIN? Reset via WhatsApp"* shortcut.
+     * Accessible error alerts and focus management.
+  2. **Student Dashboard (`/portal/`):**
+     * **Header Card:** Student Name, Student ID badge (`OCA-2026-XXX`), Enrolled Course, and Batch Schedule.
+     * **Tuition & Balance Card:**
+       * Total Course Fee, Amount Paid, and Balance Due.
+       * If balance > 0: High-visibility **"Pay Remaining ₦XX,000 via Paystack"** button (initializes Paystack for exact balance due).
+       * If balance = 0: Green *"Tuition Fully Paid"* badge with printable digital receipt.
+     * **Course Materials Tab:**
+       * Downloadable lecture notes, practice templates, and cheat sheets sorted by week.
+       * Official software installation links (VS Code, Python, CapCut, Figma, etc.).
+     * **Certificate Status Card:**
+       * Shows completion progress; once graduated, renders certificate download button and direct link to public verification (`/verify/?code=OCA-...`).
+  3. **Endpoints:**
+     * `GET /api/portal/materials`: Returns materials for the student's specific enrolled course.
+     * `POST /api/portal/pay-balance`: Creates Paystack transaction for the remaining balance.
+* **Deliverable:** Fully functional student dashboard allowing students to study, track balance, pay remaining fees, and download files.
+
+---
+
+### Phase 3: Center Desk Admin Back-Office (`/portal/admin/`)
+* **Tasks:**
+  1. **Admin Authentication:**
+     * Admin login protected by `ADMIN_PASSWORD` (stored encrypted in Cloudflare dashboard variables).
+  2. **Desk Cashier & Student Management Interface:**
+     * **Directory View:** Search students by Phone, Name, or Student ID.
+     * **Quick Walk-In Registration:**
+       * Form: Student Name, Phone, Email, Course, Batch, Amount Paid Today, Payment Channel (Cash, POS, Bank Transfer).
+       * Auto-generates Student ID and sets default PIN.
+     * **Record Offline Payment:**
+       * Select student -> Enter installment amount received at desk -> Balance recalculates automatically.
+     * **One-Click PIN Reset:**
+       * Instantly resets student's PIN back to the last 4 digits of their phone.
+     * **Materials Uploader:**
+       * Add a new resource title, week number, and download link for any of the 17 courses.
+     * **Graduate Student & Issue Certificate:**
+       * Marks student as graduated and inserts official record into D1 `certificates` table for verification at `/verify/`.
+  3. **Endpoints:**
+     * `POST /api/portal/admin/login`
+     * `GET /api/portal/admin/students`
+     * `POST /api/portal/admin/students/new`
+     * `POST /api/portal/admin/students/payment`
+     * `POST /api/portal/admin/students/reset-pin`
+     * `POST /api/portal/admin/materials/add`
+* **Deliverable:** Self-service administrative back-office for managing students, cash payments, and course resources.
+
+---
+
+### Phase 4: Integration with Existing Online Flows
+* **Tasks:**
+  1. **Update Paystack Verify (`/functions/api/pay/verify.js`):**
+     * When an online payment succeeds, auto-create/update the student in `students` table.
+     * Provide portal login details directly on the `/payment-success/` voucher page.
+  2. **Update Standard Application (`/functions/api/apply.js`):**
+     * When an in-person application is submitted, create a pre-enrolment record in `students` with `amount_paid: 0`.
+  3. **Nav & Footer Update:**
+     * Add clean "Student Portal" link in footer and mobile menu.
+* **Deliverable:** Total end-to-end synergy between website admissions, Paystack, and the portal.
+
+---
+
+### Phase 5: Design, Accessibility & Quality Assurance
+* **Tasks:**
+  1. Style everything using OCATECH brand tokens (`#071125` navy, `#FF6600` orange, `#00E5FF` cyan, `#00CC88` green).
+  2. Strict CSP validation (no inline styles or scripts).
+  3. Mobile-first testing at 360px viewport.
+  4. Ensure zero build errors in `tools/check.mjs`.
+  5. Run Lighthouse audit to confirm performance and accessibility scores ≥ 90.
+* **Deliverable:** Production-grade, secure, fast portal ready for active classes.
+
+---
+
+## 4. Security & Privacy Safeguards
+
+1. **HttpOnly Cookie Authentication:** Sessions cannot be read or stolen by malicious client-side JavaScript.
+2. **Encrypted Passwords & PINs:** PINs are hashed using salted SHA-256 before storage; plain PINs are never stored in D1.
+3. **Restricted Materials Access:** Students can only view and download resources assigned to their specific enrolled course.
+4. **Rate Limiting:** Protects the login endpoint against brute-force guessing (>5 failed attempts temporarily throttles the IP).
+5. **No Banking Secrets:** Paystack handles all card numbers and banking data on their PCI-DSS Level 1 servers; OCATECH never touches card details.
+
+---
+
+## 5. Summary Timeline
+
+| Stage | Focus | Effort |
+|---|---|:---:|
+| **Phase 1** | Database schema, Web Crypto auth, and session cookies | 1-2 hours |
+| **Phase 2** | Student Login & Dashboard (Tuition ledger, balance pay, resources) | 2-3 hours |
+| **Phase 3** | Desk Admin Back-Office (Student search, cash payments, PIN reset) | 2 hours |
+| **Phase 4** | Paystack auto-provisioning & Nav integration | 1 hour |
+| **Phase 5** | Design polish, CSP check, check.mjs, and deploy | 1 hour |
