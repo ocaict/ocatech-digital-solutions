@@ -47,6 +47,27 @@
   const stmtStatusPill = document.querySelector("#stmt-status-pill");
   const stmtPaymentsBody = document.querySelector("#stmt-payments-body");
 
+  // Virtual ID Card Elements
+  const viewIdCardBtn = document.querySelector("#view-id-card-btn");
+  const idCardModal = document.querySelector("#id-card-modal");
+  const printIdCardBtn = document.querySelector("#print-id-card-btn");
+  const closeIdCardBtn = document.querySelector("#close-id-card-btn");
+  const idCardName = document.querySelector("#id-card-name");
+  const idCardNumber = document.querySelector("#id-card-number");
+  const idCardCourse = document.querySelector("#id-card-course");
+  const idCardBatch = document.querySelector("#id-card-batch");
+  const idAvatarCircle = document.querySelector("#id-avatar-circle");
+  const idQrContainer = document.querySelector("#id-qr-container");
+  const idCardVerifyLink = document.querySelector("#id-card-verify-link");
+
+  // Syllabus & Roadmap Elements
+  const syllabusDuration = document.querySelector("#syllabus-duration");
+  const syllabusLevel = document.querySelector("#syllabus-level");
+  const syllabusToolsWrap = document.querySelector("#syllabus-tools-wrap");
+  const syllabusOutcomesList = document.querySelector("#syllabus-outcomes-list");
+  const syllabusProgressPill = document.querySelector("#syllabus-progress-pill");
+  const capstoneProjectText = document.querySelector("#capstone-project-text");
+
   let currentStudent = null;
 
   async function init() {
@@ -64,6 +85,7 @@
 
       currentStudent = data.student;
       renderStudentData(data.student, data.certificate);
+      renderSyllabus(data.student);
       loadMaterials();
 
       if (loadingState) loadingState.classList.add("hidden");
@@ -375,6 +397,403 @@
       }
     }
   }
+
+  // ---- Course Syllabus & Learning Roadmap ----
+  function renderSyllabus(s) {
+    if (!s) return;
+    if (syllabusDuration) syllabusDuration.textContent = s.duration || "6 weeks";
+    if (syllabusLevel) syllabusLevel.textContent = s.level || "Beginner";
+
+    if (syllabusToolsWrap) {
+      const tools = Array.isArray(s.tools) ? s.tools : [];
+      if (tools.length > 0) {
+        syllabusToolsWrap.innerHTML = tools.map((t) => `<span class="tool-pill">${escapeHtml(t)}</span>`).join("");
+      } else {
+        syllabusToolsWrap.innerHTML = `<span class="text-muted">Standard lab tools</span>`;
+      }
+    }
+
+    if (capstoneProjectText) {
+      capstoneProjectText.textContent = s.final_project || "Complete and defend your assigned course practical project before your lead instructor.";
+    }
+
+    if (syllabusOutcomesList) {
+      const outcomes = Array.isArray(s.outcomes) ? s.outcomes : [];
+      if (outcomes.length === 0) {
+        syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Weekly hands-on lab practicals are assigned by your trainer during class.</li>`;
+        return;
+      }
+
+      const storageKey = `ocatech_progress_${s.student_id}`;
+      let completedMap = {};
+      try {
+        completedMap = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      } catch {}
+
+      function updateProgressBadge() {
+        const checkedCount = Object.values(completedMap).filter(Boolean).length;
+        const total = outcomes.length;
+        const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+        if (syllabusProgressPill) {
+          syllabusProgressPill.textContent = `${checkedCount} / ${total} Completed (${pct}%)`;
+          if (pct === 100) {
+            syllabusProgressPill.className = "syllabus-progress-badge syllabus-progress-complete";
+          } else {
+            syllabusProgressPill.className = "syllabus-progress-badge";
+          }
+        }
+      }
+
+      syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => {
+        const isChecked = !!completedMap[idx];
+        return `
+          <li class="syllabus-checklist-item">
+            <label class="syllabus-item-label">
+              <input type="checkbox" class="syllabus-checkbox" data-index="${idx}" ${isChecked ? "checked" : ""}>
+              <span class="syllabus-item-text">${escapeHtml(item)}</span>
+            </label>
+          </li>
+        `;
+      }).join("");
+
+      updateProgressBadge();
+
+      syllabusOutcomesList.addEventListener("change", (e) => {
+        if (!e.target.classList.contains("syllabus-checkbox")) return;
+        const idx = e.target.getAttribute("data-index");
+        completedMap[idx] = e.target.checked;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(completedMap));
+        } catch {}
+        updateProgressBadge();
+      });
+    }
+  }
+
+  // ---- Virtual Student ID Card Modal ----
+  function populateIdCard(s) {
+    if (!s) return;
+    if (idCardName) idCardName.textContent = s.name;
+    if (idCardNumber) idCardNumber.textContent = s.student_id;
+    if (idCardCourse) idCardCourse.textContent = s.course_title;
+    if (idCardBatch) idCardBatch.textContent = s.batch_schedule || "Regular Class Batch";
+
+    if (idAvatarCircle) {
+      const parts = (s.name || "").trim().split(/\s+/).filter(Boolean);
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : (s.name ? s.name.slice(0, 2).toUpperCase() : "ST");
+      idAvatarCircle.textContent = initials;
+    }
+
+    const verifyUrl = `https://ict.ocatech.workers.dev/verify/?code=${encodeURIComponent(s.student_id)}`;
+
+    if (idQrContainer) {
+      idQrContainer.innerHTML = QRCode.generateSVG(verifyUrl, 100);
+    }
+
+    if (idCardVerifyLink) {
+      idCardVerifyLink.href = verifyUrl;
+      idCardVerifyLink.textContent = verifyUrl;
+    }
+  }
+
+  if (viewIdCardBtn && idCardModal) {
+    viewIdCardBtn.addEventListener("click", () => {
+      populateIdCard(currentStudent);
+      idCardModal.classList.remove("hidden");
+    });
+  }
+
+  if (printIdCardBtn) {
+    printIdCardBtn.addEventListener("click", () => window.print());
+  }
+
+  if (closeIdCardBtn && idCardModal) {
+    closeIdCardBtn.addEventListener("click", () => idCardModal.classList.add("hidden"));
+  }
+
+  if (idCardModal) {
+    idCardModal.addEventListener("click", (e) => {
+      if (e.target === idCardModal) idCardModal.classList.add("hidden");
+    });
+  }
+
+  // Standalone QR Code Generator (Zero external dependencies)
+  const QRCode = (() => {
+    const PAD0 = 0xec, PAD1 = 0x11;
+
+    function QRBitBuffer() {
+      this.buffer = [];
+      this.length = 0;
+    }
+    QRBitBuffer.prototype = {
+      get: function(index) { return ((this.buffer[Math.floor(index / 8)] >>> (7 - index % 8)) & 1) == 1; },
+      put: function(num, length) { for (let i = 0; i < length; i++) this.putBit(((num >>> (length - i - 1)) & 1) == 1); },
+      putBit: function(bit) {
+        const bufIndex = Math.floor(this.length / 8);
+        if (this.buffer.length <= bufIndex) this.buffer.push(0);
+        if (bit) this.buffer[bufIndex] |= (0x80 >>> (this.length % 8));
+        this.length++;
+      }
+    };
+
+    const QRMath = {
+      glog: function(n) { if (n < 1) throw new Error("glog(" + n + ")"); return QRMath.LOG_TABLE[n]; },
+      gexp: function(n) {
+        while (n < 0) n += 255;
+        while (n >= 255) n -= 255;
+        return QRMath.EXP_TABLE[n];
+      },
+      EXP_TABLE: new Array(256),
+      LOG_TABLE: new Array(256)
+    };
+    for (let i = 0; i < 8; i++) QRMath.EXP_TABLE[i] = 1 << i;
+    for (let i = 8; i < 256; i++) QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4] ^ QRMath.EXP_TABLE[i - 5] ^ QRMath.EXP_TABLE[i - 6] ^ QRMath.EXP_TABLE[i - 8];
+    for (let i = 0; i < 255; i++) QRMath.LOG_TABLE[QRMath.EXP_TABLE[i]] = i;
+
+    function QRPolynomial(num, shift) {
+      let offset = 0;
+      while (offset < num.length && num[offset] == 0) offset++;
+      this.num = new Array(num.length - offset + shift);
+      for (let i = 0; i < num.length - offset; i++) this.num[i] = num[i + offset];
+      for (let i = 0; i < shift; i++) this.num[this.num.length - shift + i] = 0;
+    }
+    QRPolynomial.prototype = {
+      getLength: function() { return this.num.length; },
+      get: function(index) { return this.num[index]; },
+      multiply: function(e) {
+        const num = new Array(this.getLength() + e.getLength() - 1);
+        for (let i = 0; i < this.getLength(); i++) {
+          for (let j = 0; j < e.getLength(); j++) {
+            num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i)) + QRMath.glog(e.get(j)));
+          }
+        }
+        return new QRPolynomial(num, 0);
+      },
+      mod: function(e) {
+        if (this.getLength() - e.getLength() < 0) return this;
+        const ratio = QRMath.glog(this.get(0)) - QRMath.glog(e.get(0));
+        const num = new Array(this.getLength());
+        for (let i = 0; i < this.getLength(); i++) num[i] = this.get(i);
+        for (let i = 0; i < e.getLength(); i++) num[i] ^= QRMath.gexp(QRMath.glog(e.get(i)) + ratio);
+        return new QRPolynomial(num, 0).mod(e);
+      }
+    };
+
+    const QRRSBlock = {
+      TOTAL_DATA: [0, 16, 28, 44, 64, 86, 108, 124, 154, 182, 216],
+      TOTAL_EC:   [0, 10, 16, 26, 36, 48, 64,  72,  88,  110, 130],
+      RS_BLOCKS: [
+        [],
+        [[1, 26, 16]],
+        [[1, 44, 28]],
+        [[1, 70, 44]],
+        [[2, 50, 32]],
+        [[2, 67, 43]],
+        [[4, 43, 27]],
+        [[4, 49, 31]],
+        [[4, 60, 38]],
+        [[5, 58, 36]],
+        [[5, 69, 43]]
+      ]
+    };
+
+    function QRCodeModel(typeNumber) {
+      this.typeNumber = typeNumber;
+      this.modules = null;
+      this.moduleCount = 0;
+      this.dataList = [];
+    }
+    QRCodeModel.prototype = {
+      addData: function(data) { this.dataList.push(data); },
+      isDark: function(row, col) { return this.modules[row][col]; },
+      getModuleCount: function() { return this.moduleCount; },
+      make: function() {
+        this.moduleCount = this.typeNumber * 4 + 17;
+        this.modules = new Array(this.moduleCount);
+        for (let row = 0; row < this.moduleCount; row++) {
+          this.modules[row] = new Array(this.moduleCount);
+          for (let col = 0; col < this.moduleCount; col++) this.modules[row][col] = null;
+        }
+        this.setupPositionProbePattern(0, 0);
+        this.setupPositionProbePattern(this.moduleCount - 7, 0);
+        this.setupPositionProbePattern(0, this.moduleCount - 7);
+        this.setupPositionAdjustPattern();
+        this.setupTimingPattern();
+        this.setupTypeInfo();
+        this.mapData(this.createData(), 0);
+      },
+      setupPositionProbePattern: function(row, col) {
+        for (let r = -1; r <= 7; r++) {
+          if (row + r <= -1 || this.moduleCount <= row + r) continue;
+          for (let c = -1; c <= 7; c++) {
+            if (col + c <= -1 || this.moduleCount <= col + c) continue;
+            if ((0 <= r && r <= 6 && (c == 0 || c == 6)) || (0 <= c && c <= 6 && (r == 0 || r == 6)) || (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
+              this.modules[row + r][col + c] = true;
+            } else {
+              this.modules[row + r][col + c] = false;
+            }
+          }
+        }
+      },
+      setupTimingPattern: function() {
+        for (let i = 8; i < this.moduleCount - 8; i++) {
+          if (this.modules[i][6] === null) this.modules[i][6] = (i % 2 == 0);
+          if (this.modules[6][i] === null) this.modules[6][i] = (i % 2 == 0);
+        }
+      },
+      setupPositionAdjustPattern: function() {
+        const pos = [
+          [], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+        ][this.typeNumber] || [];
+        for (let i = 0; i < pos.length; i++) {
+          for (let j = 0; j < pos.length; j++) {
+            const row = pos[i], col = pos[j];
+            if (this.modules[row][col] !== null) continue;
+            for (let r = -2; r <= 2; r++) {
+              for (let c = -2; c <= 2; c++) {
+                this.modules[row + r][col + c] = (Math.abs(r) == 2 || Math.abs(c) == 2 || (r == 0 && c == 0));
+              }
+            }
+          }
+        }
+      },
+      setupTypeInfo: function() {
+        const bits = 0x5412;
+        for (let i = 0; i < 15; i++) {
+          const mod = ((bits >> i) & 1) == 1;
+          if (i < 6) this.modules[i][8] = mod;
+          else if (i < 8) this.modules[i + 1][8] = mod;
+          else this.modules[this.moduleCount - 15 + i][8] = mod;
+
+          if (i < 8) this.modules[8][this.moduleCount - i - 1] = mod;
+          else if (i < 9) this.modules[8][15 - i - 1 + 1] = mod;
+          else this.modules[8][15 - i - 1] = mod;
+        }
+        this.modules[this.moduleCount - 8][8] = true;
+      },
+      createData: function() {
+        const buffer = new QRBitBuffer();
+        buffer.put(4, 4);
+        const text = this.dataList.join("");
+        const bytes = [];
+        for (let i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 0xff);
+        buffer.put(bytes.length, this.typeNumber < 10 ? 8 : 16);
+        for (let i = 0; i < bytes.length; i++) buffer.put(bytes[i], 8);
+
+        const totalDataCount = QRRSBlock.TOTAL_DATA[this.typeNumber];
+        if (buffer.length + 4 <= totalDataCount * 8) buffer.put(0, 4);
+        while (buffer.length % 8 != 0) buffer.putBit(false);
+        while (true) {
+          if (buffer.length >= totalDataCount * 8) break;
+          buffer.put(PAD0, 8);
+          if (buffer.length >= totalDataCount * 8) break;
+          buffer.put(PAD1, 8);
+        }
+        return this.createBytes(buffer);
+      },
+      createBytes: function(buffer) {
+        const rsBlocks = QRRSBlock.RS_BLOCKS[this.typeNumber];
+        let offset = 0;
+        const dcdata = [], ecdata = [];
+        for (let r = 0; r < rsBlocks.length; r++) {
+          const count = rsBlocks[r][0], totalCount = rsBlocks[r][1], dataCount = rsBlocks[r][2];
+          const ecCount = totalCount - dataCount;
+          for (let c = 0; c < count; c++) {
+            const raw = [];
+            for (let i = 0; i < dataCount; i++) raw.push(buffer.buffer[i + offset]);
+            offset += dataCount;
+            const rsPoly = this.getErrorCorrectPolynomial(ecCount);
+            const rawPoly = new QRPolynomial(raw, rsPoly.getLength() - 1);
+            const modPoly = rawPoly.mod(rsPoly);
+            const ec = new Array(rsPoly.getLength() - 1);
+            for (let i = 0; i < ec.length; i++) {
+              const modIndex = i + modPoly.getLength() - ec.length;
+              ec[i] = (modIndex >= 0) ? modPoly.get(modIndex) : 0;
+            }
+            dcdata.push(raw);
+            ecdata.push(ec);
+          }
+        }
+        const totalCodeCount = QRRSBlock.TOTAL_DATA[this.typeNumber] + QRRSBlock.TOTAL_EC[this.typeNumber];
+        const data = new Array(totalCodeCount);
+        let index = 0;
+        let maxDc = 0, maxEc = 0;
+        for (let i = 0; i < dcdata.length; i++) {
+          if (dcdata[i].length > maxDc) maxDc = dcdata[i].length;
+          if (ecdata[i].length > maxEc) maxEc = ecdata[i].length;
+        }
+        for (let i = 0; i < maxDc; i++) {
+          for (let r = 0; r < dcdata.length; r++) {
+            if (i < dcdata[r].length) data[index++] = dcdata[r][i];
+          }
+        }
+        for (let i = 0; i < maxEc; i++) {
+          for (let r = 0; r < ecdata.length; r++) {
+            if (i < ecdata[r].length) data[index++] = ecdata[r][i];
+          }
+        }
+        return data;
+      },
+      getErrorCorrectPolynomial: function(errorCorrectLength) {
+        let a = new QRPolynomial([1], 0);
+        for (let i = 0; i < errorCorrectLength; i++) {
+          a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0));
+        }
+        return a;
+      },
+      mapData: function(data, maskPattern) {
+        let inc = -1, row = this.moduleCount - 1, bitIndex = 7, byteIndex = 0;
+        for (let col = this.moduleCount - 1; col > 0; col -= 2) {
+          if (col == 6) col--;
+          while (true) {
+            for (let c = 0; c < 2; c++) {
+              if (this.modules[row][col - c] === null) {
+                let dark = false;
+                if (byteIndex < data.length) {
+                  dark = ((data[byteIndex] >>> bitIndex) & 1) == 1;
+                }
+                const mask = ((row + col - c) % 2 == 0);
+                if (mask) dark = !dark;
+                this.modules[row][col - c] = dark;
+                bitIndex--;
+                if (bitIndex == -1) { byteIndex++; bitIndex = 7; }
+              }
+            }
+            row += inc;
+            if (row < 0 || this.moduleCount <= row) {
+              row -= inc; inc = -inc; break;
+            }
+          }
+        }
+      }
+    };
+
+    return {
+      generateSVG: function(text, size = 100) {
+        const len = text.length;
+        let typeNum = 1;
+        const limits = [0, 14, 26, 42, 62, 84, 106, 122, 152, 180, 213];
+        for (let i = 1; i <= 10; i++) {
+          if (len <= limits[i]) { typeNum = i; break; }
+        }
+        const qr = new QRCodeModel(typeNum);
+        qr.addData(text);
+        qr.make();
+        const count = qr.getModuleCount();
+        const paths = [];
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              paths.push(`M${c},${r}h1v1h-1z`);
+            }
+          }
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count} ${count}" width="${size}" height="${size}" aria-hidden="true" shape-rendering="crispEdges"><rect width="${count}" height="${count}" fill="#ffffff"/><path d="${paths.join("")}" fill="#071125"/></svg>`;
+      }
+    };
+  })();
 
   function escapeHtml(str) {
     if (!str) return "";

@@ -1,3 +1,4 @@
+import { config } from "../../generated/chat-facts.mjs";
 import {
   COOKIE_NAME,
   jsonResponse,
@@ -47,6 +48,8 @@ export async function onRequestGet(context) {
     payments = results || [];
   } catch {}
 
+  const courseMeta = config.courseCatalog ? config.courseCatalog[student.course_slug] : null;
+
   return jsonResponse({
     ok: true,
     student: {
@@ -62,6 +65,11 @@ export async function onRequestGet(context) {
       batch_schedule: student.batch_schedule || "Schedule assigned on Day 1",
       status: student.status,
       enrolled_at: student.enrolled_at,
+      duration: courseMeta?.duration || "6 weeks",
+      level: courseMeta?.level || "Beginner",
+      outcomes: courseMeta?.outcomes || [],
+      tools: courseMeta?.tools || [],
+      final_project: courseMeta?.finalProject || "",
       certificate,
       payments,
     },

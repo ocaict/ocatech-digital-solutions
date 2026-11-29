@@ -168,6 +168,28 @@ CREATE TABLE IF NOT EXISTS portal_admin_sessions (
 
 ---
 
+### Phase 6: Academic Progression & Desk Financial Tools — [x] COMPLETED
+* **Tasks:**
+  1. [x] **Downloadable Official Fee Statement & Receipt (`#view-statement-btn`):**
+     * High-res printable statement modal with official OCATECH seal, installment payment ledger, and PDF print stylesheet.
+  2. [x] **1-Tap WhatsApp Receipt Generator for Desk Staff:**
+     * Direct WhatsApp dispatch formatting full payment details, reference, balance due, and portal login instructions.
+  3. [x] **Curriculum Syllabus & Learning Roadmap (`#syllabus-section`):**
+     * Displays duration, skill level, and tools taught for the student's enrolled course.
+     * Interactive outcomes checklist that calculates percentage progress and persists locally (`localStorage`).
+     * Capstone defense project requirement card to prepare students for graduation.
+  4. [x] **Virtual Student ID Card with Built-in QR Code (`#view-id-card-btn`):**
+     * Digital ID badge with avatar initials, student ID, course, batch, session, and verified enrollment chip.
+     * Self-contained, zero-dependency SVG QR Code generator linking to public verification (`/verify/?code=OCA-2026-XXX`).
+     * 1-Click Print/Save as PDF.
+  5. [x] **Desk Admin Financial & Ops Summary Bar:**
+     * Real-time metrics tracking Total Tuition Billed, Total Collected to Date, Outstanding Balances, and Active/Graduated student ratio.
+  6. [x] **1-Click Export Student Roster to CSV (`#export-csv-btn`):**
+     * Instant client-side CSV export of the full student ledger compatible with Microsoft Excel and Google Sheets.
+* **Deliverable:** End-to-end academic tracking, verifiable digital credentials, and comprehensive back-office operational tools.
+
+---
+
 ## 4. Security & Privacy Safeguards
 
 1. **HttpOnly Cookie Authentication:** Sessions cannot be read or stolen by malicious client-side JavaScript.

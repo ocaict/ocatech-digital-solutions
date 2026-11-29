@@ -12,7 +12,14 @@
   const searchInput = document.querySelector("#admin-search-input");
   const studentsTbody = document.querySelector("#students-table-body");
   const refreshStudentsBtn = document.querySelector("#refresh-students-btn");
+  const exportCsvBtn = document.querySelector("#export-csv-btn");
   const studentCountBadge = document.querySelector("#student-count-badge");
+
+  // Summary Metrics Elements
+  const metricBilled = document.querySelector("#admin-metric-billed");
+  const metricCollected = document.querySelector("#admin-metric-collected");
+  const metricOutstanding = document.querySelector("#admin-metric-outstanding");
+  const metricCounts = document.querySelector("#admin-metric-counts");
 
   // Walk-in Form
   const walkinForm = document.querySelector("#walkin-form");
@@ -150,6 +157,7 @@
 
   function renderStudents(students) {
     if (studentCountBadge) studentCountBadge.textContent = `${students.length} Students`;
+    updateFinancialSummary(students);
     if (!studentsTbody) return;
 
     if (students.length === 0) {
@@ -209,8 +217,66 @@
     });
   }
 
+  function updateFinancialSummary(students) {
+    let billed = 0;
+    let collected = 0;
+    let outstanding = 0;
+    let active = 0;
+    let grad = 0;
+
+    for (const s of students) {
+      billed += Number(s.total_fee || 0);
+      collected += Number(s.amount_paid || 0);
+      outstanding += Math.max(0, Number(s.balance_due || 0));
+      if (s.status === "completed") grad++;
+      else active++;
+    }
+
+    if (metricBilled) metricBilled.textContent = `₦${billed.toLocaleString("en-NG")}`;
+    if (metricCollected) metricCollected.textContent = `₦${collected.toLocaleString("en-NG")}`;
+    if (metricOutstanding) metricOutstanding.textContent = `₦${outstanding.toLocaleString("en-NG")}`;
+    if (metricCounts) metricCounts.textContent = `${active} Active / ${grad} Graduated`;
+  }
+
   if (refreshStudentsBtn) {
     refreshStudentsBtn.addEventListener("click", () => loadStudents(searchInput ? searchInput.value.trim() : ""));
+  }
+
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", () => {
+      if (!allStudents || allStudents.length === 0) {
+        alert("No student records available to export.");
+        return;
+      }
+      const headers = [
+        "Student ID", "Full Name", "Phone", "Email", "Course Title",
+        "Total Fee (NGN)", "Amount Paid (NGN)", "Balance Due (NGN)",
+        "Batch Schedule", "Status", "Enrolled Date"
+      ];
+      const rows = allStudents.map((s) => [
+        `"${(s.student_id || "").replace(/"/g, '""')}"`,
+        `"${(s.name || "").replace(/"/g, '""')}"`,
+        `"${(s.phone || "").replace(/"/g, '""')}"`,
+        `"${(s.email || "").replace(/"/g, '""')}"`,
+        `"${(s.course_title || "").replace(/"/g, '""')}"`,
+        Number(s.total_fee || 0),
+        Number(s.amount_paid || 0),
+        Number(s.balance_due || 0),
+        `"${(s.batch_schedule || "").replace(/"/g, '""')}"`,
+        `"${(s.status || "active").replace(/"/g, '""')}"`,
+        `"${(s.enrolled_at || "").replace(/"/g, '""')}"`,
+      ]);
+
+      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      link.setAttribute("download", `ocatech-students-${dateStr}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
   }
 
   // Handle Action Buttons in Table

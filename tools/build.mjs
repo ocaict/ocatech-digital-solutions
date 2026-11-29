@@ -1803,6 +1803,7 @@ function renderPortalDashboard() {
     <div class="portal-head-actions">
       <span id="student-id-badge" class="badge-student-id">Loading ID…</span>
       <span id="student-status-badge" class="student-badge badge-active">Active</span>
+      <button type="button" id="view-id-card-btn" class="button button-small button-outline">Student ID Card</button>
       <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign Out</button>
     </div>
   </div>
@@ -1973,6 +1974,114 @@ function renderPortalDashboard() {
         <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
       </div>
 
+      <!-- Curriculum Syllabus & Learning Roadmap -->
+      <div class="portal-section-card" id="syllabus-section">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Curriculum Syllabus &amp; Learning Roadmap</h2>
+            <p class="text-muted">Master practical modules step-by-step. Mark items complete as you build skills in the lab.</p>
+          </div>
+          <div class="syllabus-progress-badge" id="syllabus-progress-pill">0 / 0 Completed (0%)</div>
+        </div>
+
+        <div class="syllabus-meta-row" id="syllabus-meta-row">
+          <div class="syllabus-meta-item">
+            <span class="stmt-lbl">COURSE DURATION</span>
+            <span class="stmt-val" id="syllabus-duration">—</span>
+          </div>
+          <div class="syllabus-meta-item">
+            <span class="stmt-lbl">SKILL LEVEL</span>
+            <span class="stmt-val" id="syllabus-level">—</span>
+          </div>
+          <div class="syllabus-meta-item">
+            <span class="stmt-lbl">PRIMARY TOOLS TAUGHT</span>
+            <div id="syllabus-tools-wrap" class="syllabus-tools-pills"></div>
+          </div>
+        </div>
+
+        <div class="syllabus-checklist-wrap">
+          <h3 class="syllabus-subhead">Practical Learning Outcomes</h3>
+          <ul id="syllabus-outcomes-list" class="syllabus-checklist" aria-label="Course learning milestones">
+            <li class="syllabus-empty-item">Loading curriculum topics…</li>
+          </ul>
+        </div>
+
+        <div class="capstone-defense-card" id="capstone-box">
+          <div class="capstone-icon" aria-hidden="true">${svgIcons.award}</div>
+          <div class="capstone-content">
+            <h4 class="capstone-title">Graduation Capstone Project Requirement</h4>
+            <p id="capstone-project-text" class="capstone-desc">Complete your course practical modules to unlock your final defense brief.</p>
+            <p class="capstone-requirement-note">Must be defended before your lead instructor at 62 New Market Road to qualify for an official certificate.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Virtual Student ID Card Modal -->
+      <div id="id-card-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="id-card-title">
+        <div class="id-card-modal-sheet">
+          <div class="id-card-modal-actions no-print">
+            <button type="button" id="print-id-card-btn" class="button button-small">Print / Save ID Card</button>
+            <button type="button" id="close-id-card-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div class="student-id-card" id="student-id-card-element">
+            <div class="id-card-top-bar">
+              <div class="id-brand-wrap">
+                <span class="id-brand-logo-text">OCATECH</span>
+                <span class="id-brand-sub">DIGITAL SOLUTIONS</span>
+              </div>
+              <div class="id-badge-pill" id="id-card-title">STUDENT ID</div>
+            </div>
+
+            <div class="id-card-body">
+              <div class="id-avatar-wrap">
+                <div class="id-avatar-circle" id="id-avatar-circle">ST</div>
+                <span class="id-verified-chip">VERIFIED ENROLMENT</span>
+              </div>
+
+              <div class="id-info-col">
+                <h3 class="id-student-name" id="id-card-name">Student Full Name</h3>
+                <div class="id-field">
+                  <span class="id-lbl">STUDENT ID</span>
+                  <span class="id-val text-cyan" id="id-card-number">OCA-2026-000</span>
+                </div>
+                <div class="id-field">
+                  <span class="id-lbl">COURSE</span>
+                  <span class="id-val" id="id-card-course">Course Name</span>
+                </div>
+                <div class="id-field-row">
+                  <div class="id-field">
+                    <span class="id-lbl">BATCH</span>
+                    <span class="id-val" id="id-card-batch">Regular</span>
+                  </div>
+                  <div class="id-field">
+                    <span class="id-lbl">ACADEMIC SESSION</span>
+                    <span class="id-val">2026</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="id-qr-col">
+                <div class="id-qr-frame" id="id-qr-container">
+                  <!-- SVG QR Code rendered by JS -->
+                </div>
+                <span class="id-qr-sub">Scan to Verify</span>
+              </div>
+            </div>
+
+            <div class="id-card-footer">
+              <span>62 New Market Road, Onitsha · Tel: 0816 532 1429</span>
+              <span class="id-footer-right">ICT Hub &amp; Training Center</span>
+            </div>
+          </div>
+
+          <div class="id-verify-link-wrap no-print">
+            <span class="text-muted">Public Verification Link:</span>
+            <a id="id-card-verify-link" class="id-verify-anchor" target="_blank" rel="noopener noreferrer">https://ict.ocatech.workers.dev/verify/</a>
+          </div>
+        </div>
+      </div>
+
       <div class="portal-section-card" id="cert-status-wrap">
         <div class="cert-card cert-card-pending">
           <div class="cert-icon" aria-hidden="true">${svgIcons.award}</div>
@@ -2054,6 +2163,26 @@ function renderPortalAdmin() {
     </div>
 
     <div id="admin-dashboard-section" class="hidden">
+      <!-- Operations & Financial Reconciliation Summary -->
+      <div class="metrics-grid admin-metrics-grid">
+        <div class="metric-card">
+          <span class="metric-label">Total Tuition Billed</span>
+          <strong class="metric-val" id="admin-metric-billed">₦0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Total Collected to Date</span>
+          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">₦0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Outstanding Balances</span>
+          <strong class="metric-val text-orange" id="admin-metric-outstanding">₦0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Active / Graduated</span>
+          <strong class="metric-val" id="admin-metric-counts">0 / 0</strong>
+        </div>
+      </div>
+
       <!-- Section 1: Walk-in Quick Enrolment -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Register Walk-In Student (Cash / POS)</h2>
@@ -2115,6 +2244,7 @@ function renderPortalAdmin() {
           </div>
           <div class="admin-dir-actions">
             <span id="student-count-badge" class="badge-count">0 Students</span>
+            <button type="button" id="export-csv-btn" class="button button-small button-outline">Export Roster (CSV)</button>
             <button type="button" id="refresh-students-btn" class="button button-small button-quiet">Refresh</button>
           </div>
         </div>
@@ -3316,7 +3446,15 @@ export const config = ${json({
   courseCatalog: Object.fromEntries(
     courseData.map((course) => [
       course.slug,
-      { title: course.title, fee: course.fee || 0, duration: course.duration || "" }
+      {
+        title: course.title,
+        fee: course.fee || 0,
+        duration: course.duration || "",
+        level: course.level || "Beginner",
+        outcomes: course.outcomes || [],
+        tools: course.tools || [],
+        finalProject: course.finalProject || "",
+      }
     ])
   ),
   serviceSlugs: site.services.map((service) => service.slug),
