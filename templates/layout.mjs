@@ -16,7 +16,7 @@ export function markExternalLinks(html) {
   });
 }
 
-export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], chatSrc = "" }) {
+export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], chatSrc = "", extraHead = "" }) {
   const ld = jsonLd.map((item) => `<script type="application/ld+json">${json(item)}</script>`).join("\n");
   const robots = noindex ? "noindex, nofollow" : "index, follow";
   return markExternalLinks(`<!doctype html>
@@ -47,6 +47,7 @@ export function shell({ title, description, canonical, body, assets, jsonLd = []
 <link rel="preload" href="${assets.font}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets.css}">
 ${ld}
+${extraHead}
 </head>
 <body class="${esc(bodyClass)}">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -224,5 +225,5 @@ ${inner}
 ${footer(site, shared)}
 ${chatEnabled ? chatButton(shared.chat) : ""}
 ${mobileActionBar(site, shared)}`;
-  return shell({ ...meta, assets, body, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "" });
+  return shell({ ...meta, assets, body, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "", extraHead: meta.extraHead || "" });
 }

@@ -922,4 +922,13 @@
   }
 
   init();
+
+  // Register service worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/portal-sw.js', { scope: '/' }).catch(() => {
+        // SW registration is non-critical; silently ignore failures
+      });
+    });
+  }
 })();
