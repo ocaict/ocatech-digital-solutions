@@ -28,6 +28,9 @@
   const materialsList = document.querySelector("#materials-list");
   const materialsEmpty = document.querySelector("#materials-empty");
 
+  const softwareList = document.querySelector("#software-list");
+  const softwareCountBadge = document.querySelector("#software-count-badge");
+
   const certStatusWrap = document.querySelector("#cert-status-wrap");
 
   const logoutBtn = document.querySelector("#portal-logout-btn");
@@ -105,6 +108,7 @@
       currentStudent = data.student;
       renderStudentData(data.student, data.certificate);
       renderSyllabus(data.student);
+      renderSoftwareToolkit(data.student.course_slug);
       loadMaterials();
 
       if (loadingState) loadingState.classList.add("hidden");
@@ -196,6 +200,261 @@
     }
 
     renderProjectSubmission(s.project_submission);
+  }
+
+  // ── Official Course Software & Developer Toolkit ──────────────────────────────
+  function renderSoftwareToolkit(courseSlug = "") {
+    if (!softwareList) return;
+
+    const slug = String(courseSlug).toLowerCase();
+    let trackKey = "foundation";
+
+    if (slug.includes("web") || slug.includes("react") || slug.includes("frontend") || slug.includes("backend") || slug.includes("wordpress") || slug.includes("full-stack")) {
+      trackKey = "web";
+    } else if (slug.includes("python") || slug.includes("data") || slug.includes("ai")) {
+      trackKey = "data-ai";
+    } else if (slug.includes("design") || slug.includes("graphic") || slug.includes("video")) {
+      trackKey = "design-media";
+    } else if (slug.includes("security") || slug.includes("hardware") || slug.includes("network") || slug.includes("ccna") || slug.includes("cyber")) {
+      trackKey = "security-networking";
+    }
+
+    const softwareCatalog = {
+      web: [
+        {
+          name: "Visual Studio Code",
+          category: "Code Editor",
+          badge: "Official Microsoft",
+          desc: "The industry-standard code editor for HTML, CSS, JavaScript, React, and Node.js. Fast, customizable, and essential for all web developer practicals.",
+          url: "https://code.visualstudio.com/Download",
+          tip: "Download the Windows / Mac User Installer",
+        },
+        {
+          name: "Node.js (LTS Version)",
+          category: "JavaScript Runtime & NPM",
+          badge: "Official Node.js",
+          desc: "Runs JavaScript outside the browser and provides the npm package manager. Required for React, Vite, Express, and full-stack project builds.",
+          url: "https://nodejs.org/en/download",
+          tip: "Choose the 'LTS' (Long Term Support) version",
+        },
+        {
+          name: "Git & Git Bash",
+          category: "Version Control",
+          badge: "Open Source",
+          desc: "Track codebase history, collaborate with teammates, and push your capstone projects to GitHub repositories.",
+          url: "https://git-scm.com/downloads",
+          tip: "Default installation settings recommended",
+        },
+        {
+          name: "GitHub Desktop",
+          category: "Visual Git Client",
+          badge: "Official GitHub",
+          desc: "Simple visual interface for managing Git repositories without having to memorize complex terminal commands.",
+          url: "https://desktop.github.com/",
+          tip: "Sign in with your free GitHub account",
+        },
+        {
+          name: "Google Chrome",
+          category: "Web Browser & DevTools",
+          badge: "Google",
+          desc: "Includes built-in Developer Tools (F12) for inspecting HTML DOM elements, debugging CSS flexbox/grid, and network requests.",
+          url: "https://www.google.com/chrome/",
+          tip: "Essential browser for testing web layouts",
+        },
+        {
+          name: "Postman",
+          category: "API Testing Suite",
+          badge: "Free Developer Edition",
+          desc: "Test backend REST API endpoints, inspect JSON responses, and simulate form data submissions before building frontends.",
+          url: "https://www.postman.com/downloads/",
+          tip: "Recommended for Backend & Full-Stack tracks",
+        },
+      ],
+      "data-ai": [
+        {
+          name: "Python 3.12+",
+          category: "Programming Language",
+          badge: "Official Python.org",
+          desc: "Core programming language for data analysis, automation scripts, and machine learning models.",
+          url: "https://www.python.org/downloads/",
+          tip: "⚠️ Important: Check 'Add python.exe to PATH' during install",
+        },
+        {
+          name: "Visual Studio Code",
+          category: "Code Editor & Jupyter",
+          badge: "Official Microsoft",
+          desc: "Write Python scripts and run interactive Jupyter notebooks directly inside your editor with the Microsoft Python extension.",
+          url: "https://code.visualstudio.com/Download",
+          tip: "Install the 'Python' extension (Ctrl+Shift+X)",
+        },
+        {
+          name: "Power BI Desktop",
+          category: "Business Intelligence",
+          badge: "Official Microsoft",
+          desc: "Design interactive executive dashboards, import Excel/SQL datasets, and create visual business reports.",
+          url: "https://www.microsoft.com/en-us/download/details.aspx?id=58494",
+          tip: "Free Windows PC desktop edition",
+        },
+        {
+          name: "Anaconda Individual Edition",
+          category: "Data Science Platform",
+          badge: "Open Source",
+          desc: "Includes Jupyter Notebook, NumPy, Pandas, Matplotlib, and Scikit-Learn pre-packaged in one installer.",
+          url: "https://www.anaconda.com/download",
+          tip: "Complete all-in-one data science suite",
+        },
+        {
+          name: "Git for Windows",
+          category: "Version Control",
+          badge: "Open Source",
+          desc: "Manage data project versions and publish analyses and portfolio notebooks to GitHub.",
+          url: "https://git-scm.com/downloads",
+          tip: "Recommended for all data practitioners",
+        },
+      ],
+      "design-media": [
+        {
+          name: "Figma Desktop App",
+          category: "UI/UX & Graphic Design",
+          badge: "Official Figma",
+          desc: "Design wireframes, mobile app interfaces, flyers, social media banners, and interactive prototypes collaboratively.",
+          url: "https://www.figma.com/downloads/",
+          tip: "Includes local font helper support",
+        },
+        {
+          name: "CapCut Desktop",
+          category: "Video Editing",
+          badge: "ByteDance Official",
+          desc: "Fast, modern video editing software for TikTok, YouTube, Instagram reels, auto-captions, and marketing commercials.",
+          url: "https://www.capcut.com/tools/desktop-video-editor",
+          tip: "Free video editing with hardware acceleration",
+        },
+        {
+          name: "DaVinci Resolve",
+          category: "Cinema Video & Color Grading",
+          badge: "Blackmagic Design",
+          desc: "Hollywood-standard professional video editing, visual effects, and color grading for advanced multimedia students.",
+          url: "https://www.blackmagicdesign.com/products/davinciresolve",
+          tip: "Download the free standard edition",
+        },
+        {
+          name: "Google Fonts",
+          category: "Typography Catalog",
+          badge: "Google Open Source",
+          desc: "Download and install hundreds of free, high-quality typography font families for your design compositions.",
+          url: "https://fonts.google.com/",
+          tip: "Browse, download font ZIPs, and install to Windows",
+        },
+        {
+          name: "Unsplash & Pexels",
+          category: "High-Res Stock Imagery",
+          badge: "Free Asset Libraries",
+          desc: "Royalty-free high-resolution photography and textures to use in client commercial design projects.",
+          url: "https://unsplash.com/",
+          tip: "100% free commercial stock photos",
+        },
+      ],
+      "security-networking": [
+        {
+          name: "Cisco Packet Tracer",
+          category: "Network Simulation Lab",
+          badge: "Cisco Official",
+          desc: "Simulate routers, switches, IP addresses, Wi-Fi access points, and cabling in a virtual environment without buying hardware.",
+          url: "https://www.netacad.com/courses/packet-tracer",
+          tip: "Enroll in Cisco's free intro course to get download link",
+        },
+        {
+          name: "Wireshark",
+          category: "Packet Analyzer",
+          badge: "Official Wireshark",
+          desc: "The world's foremost network protocol analyzer. Inspect live network packets, troubleshoot connections, and analyze security.",
+          url: "https://www.wireshark.org/download.html",
+          tip: "Windows x64 installer recommended",
+        },
+        {
+          name: "Oracle VirtualBox",
+          category: "Virtualization Lab",
+          badge: "Oracle Open Source",
+          desc: "Run Kali Linux, Ubuntu Server, or Windows Server inside virtual machines on your PC safely for security testing.",
+          url: "https://www.virtualbox.org/wiki/Downloads",
+          tip: "Essential for isolated cybersecurity lab testing",
+        },
+        {
+          name: "Rufus",
+          category: "Bootable Drive Utility",
+          badge: "Open Source Utility",
+          desc: "Format and create bootable USB flash drives for installing Windows, Linux, and PC diagnostics recovery tools.",
+          url: "https://rufus.ie/",
+          tip: "Lightweight portable single-file tool",
+        },
+      ],
+      foundation: [
+        {
+          name: "WPS Office Suite",
+          category: "Office Productivity",
+          badge: "Kingsoft Official",
+          desc: "Complete, lightweight office suite fully compatible with Microsoft Word (.docx), Excel (.xlsx), and PowerPoint (.pptx).",
+          url: "https://www.wps.com/",
+          tip: "Great free alternative for practicing at home",
+        },
+        {
+          name: "MonkeyType",
+          category: "Keyboard Speed & Accuracy",
+          badge: "Web Training App",
+          desc: "Clean, customizable typing test app used in the lab to train students from 15 WPM to 50+ WPM professional typing speed.",
+          url: "https://monkeytype.com/",
+          tip: "Practice 10 minutes daily to build speed",
+        },
+        {
+          name: "Google Chrome",
+          category: "Web Browser & Search",
+          badge: "Google",
+          desc: "Fast, secure web browser for online research, email management, and web navigation practice.",
+          url: "https://www.google.com/chrome/",
+          tip: "Standard internet browser for daily practice",
+        },
+        {
+          name: "Canva Free",
+          category: "Visual Graphics & Docs",
+          badge: "Canva",
+          desc: "Create professional business documents, CVs, invoices, presentations, and social media flyers with zero prior design skills.",
+          url: "https://www.canva.com/",
+          tip: "Sign up with your personal Google account",
+        },
+      ],
+    };
+
+    const tools = softwareCatalog[trackKey] || softwareCatalog.foundation;
+    if (softwareCountBadge) softwareCountBadge.textContent = `${tools.length} Recommended Tools`;
+
+    const downloadIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    const appIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+
+    softwareList.innerHTML = tools.map((t) => `
+      <div class="software-card">
+        <div>
+          <div class="software-head">
+            <div class="software-title-row">
+              <div class="software-icon-box">${appIcon}</div>
+              <div>
+                <h3 class="software-name">${escapeHtml(t.name)}</h3>
+                <span class="software-category">${escapeHtml(t.category)}</span>
+              </div>
+            </div>
+            <span class="software-badge">${escapeHtml(t.badge)}</span>
+          </div>
+          <p class="software-desc">${escapeHtml(t.desc)}</p>
+        </div>
+        <div>
+          <div class="software-action-row">
+            <span class="software-guide-tip">${escapeHtml(t.tip)}</span>
+            <a class="button button-small button-outline" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer">
+              Download ${downloadIcon}
+            </a>
+          </div>
+        </div>
+      </div>
+    `).join("");
   }
 
   async function loadMaterials() {

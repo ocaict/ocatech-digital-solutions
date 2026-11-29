@@ -5664,3 +5664,125 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
     break-inside: avoid !important;
   }
 }
+
+/* ── Essential Software & Developer Toolkit ─────────────────────────────────────── */
+.software-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.software-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform .2s ease, border-color .2s ease;
+}
+
+.software-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(70, 206, 255, .4);
+}
+
+.software-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .6rem;
+}
+
+.software-title-row {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.software-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: rgba(1, 45, 150, .25);
+  border: 1px solid rgba(70, 206, 255, .3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+
+.software-name {
+  font-size: .95rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.software-category {
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+.software-badge {
+  font-size: .65rem;
+  font-weight: 700;
+  padding: .2rem .5rem;
+  border-radius: 999px;
+  background: rgba(70, 206, 255, .1);
+  color: var(--cyan);
+  border: 1px solid rgba(70, 206, 255, .3);
+  white-space: nowrap;
+}
+
+.software-desc {
+  font-size: .82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin: 0 0 1rem;
+  flex-grow: 1;
+}
+
+.software-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-top: .75rem;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+}
+
+.software-guide-tip {
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+.software-lab-note {
+  background: rgba(1, 45, 150, .12);
+  border: 1px solid rgba(70, 206, 255, .25);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: .85rem;
+}
+
+.software-lab-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: .1rem;
+}
+
+.software-lab-note p {
+  margin: 0;
+  font-size: .85rem;
+  color: var(--text);
+  line-height: 1.5;
+}

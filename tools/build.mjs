@@ -1985,6 +1985,26 @@ function renderPortalDashboard() {
         <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
       </div>
 
+      <!-- Essential Course Software & Developer Toolkit -->
+      <div class="portal-section-card" id="software-toolkit-section">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Essential Course Software &amp; Tools</h2>
+            <p class="text-muted">Direct official download links for software, developer tools, and environments required for your practical classes.</p>
+          </div>
+          <span class="badge-count" id="software-count-badge">Official Clean Downloads</span>
+        </div>
+
+        <div class="software-grid" id="software-list">
+          <!-- Dynamically populated based on enrolled course -->
+        </div>
+
+        <div class="software-lab-note">
+          <span class="software-lab-icon" aria-hidden="true">💡</span>
+          <p><strong>Free Center Lab Assistance:</strong> Having trouble downloading or installing at home? Desktop PCs with all tools are always provided in the center lab, and our instructors at 62 New Market Road will gladly install and configure all required software for free on your personal laptop.</p>
+        </div>
+      </div>
+
       <!-- Curriculum Syllabus & Learning Roadmap -->
       <div class="portal-section-card" id="syllabus-section">
         <div class="portal-card-header-flex">
