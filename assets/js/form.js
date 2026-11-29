@@ -110,13 +110,73 @@
 
   preselect();
 
+  // Payment calculator & method toggle
+  const amountDisplay = document.querySelector("#pay-amount-display");
+  const balanceDisplay = document.querySelector("#pay-balance-display");
+  const instOptions = document.querySelector("#installment-options");
+  const payPreview = document.querySelector("#pay-amount-preview");
+  const submitBtn = form.querySelector("button[type='submit']");
+  const arrowSvg = '<svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+  const updatePaymentPreview = () => {
+    if (!amountDisplay || !course) return;
+    const selectedOpt = course.options[course.selectedIndex];
+    const fee = Number(selectedOpt?.dataset?.fee || 0);
+    const isPaystack = form.elements.payment_method?.value === "paystack";
+
+    if (instOptions) instOptions.hidden = !isPaystack;
+    if (payPreview) payPreview.hidden = !isPaystack;
+
+    if (!isPaystack) {
+      if (submitBtn) submitBtn.innerHTML = `Submit Application ${arrowSvg}`;
+      return;
+    }
+
+    if (!fee) {
+      amountDisplay.textContent = "Select a course to view fee";
+      if (balanceDisplay) balanceDisplay.textContent = "";
+      if (submitBtn) submitBtn.innerHTML = `Proceed to Payment ${arrowSvg}`;
+      return;
+    }
+
+    const plan = form.elements.payment_plan?.value || "half";
+    let amount = fee;
+    let balance = 0;
+    let note = "";
+
+    if (plan === "half") {
+      amount = Math.round(fee / 2);
+      balance = fee - amount;
+      note = `(Balance of ₦${balance.toLocaleString()} paid mid-course)`;
+    } else if (plan === "deposit") {
+      amount = Math.min(10000, fee);
+      balance = fee - amount;
+      note = `(Balance of ₦${balance.toLocaleString()} paid on Day 1)`;
+    } else {
+      amount = fee;
+      balance = 0;
+      note = "(Full Tuition — 100% complete)";
+    }
+
+    amountDisplay.textContent = `₦${amount.toLocaleString()}`;
+    if (balanceDisplay) balanceDisplay.textContent = note;
+    if (submitBtn) {
+      submitBtn.innerHTML = `Pay ₦${amount.toLocaleString()} with Paystack ${arrowSvg}`;
+    }
+  };
+
+  if (course) course.addEventListener("change", updatePaymentPreview);
+  form.querySelectorAll("input[name='payment_method']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
+  form.querySelectorAll("input[name='payment_plan']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
+  updatePaymentPreview();
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!validate()) return;
     form.classList.add("is-sending");
     const button = form.querySelector("button[type='submit']");
-    const label = button.textContent;
-    button.textContent = messages.sending;
+    const originalContent = button.innerHTML;
+    button.textContent = messages.sending || "Processing...";
     const payload = Object.fromEntries(new FormData(form).entries());
     try {
       ["utm_source", "utm_medium", "utm_campaign", "referrer"].forEach((k) => {
@@ -126,6 +186,35 @@
         }
       });
     } catch {}
+
+    const isPaystack = type() === "learn" && payload.payment_method === "paystack";
+
+    if (isPaystack) {
+      button.textContent = "Connecting to Paystack...";
+      try {
+        const response = await fetch("/api/pay/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok || !result.authorization_url) {
+          errors.textContent = result.message || "Could not connect to payment gateway. Please select 'Pay in Person' or retry.";
+          errors.hidden = false;
+          return;
+        }
+        location.href = result.authorization_url;
+        return;
+      } catch {
+        errors.textContent = "Network error. Please try again or select 'Pay in Person'.";
+        errors.hidden = false;
+        return;
+      } finally {
+        form.classList.remove("is-sending");
+        button.innerHTML = originalContent;
+      }
+    }
+
     try {
       const response = await fetch("/api/apply", {
         method: "POST",
@@ -145,7 +234,7 @@
       errors.hidden = false;
     } finally {
       form.classList.remove("is-sending");
-      button.textContent = label;
+      button.innerHTML = originalContent;
     }
   });
 })();

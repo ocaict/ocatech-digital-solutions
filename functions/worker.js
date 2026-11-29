@@ -1,5 +1,10 @@
 import { onRequestPost as applyPost } from "./api/apply.js";
 import { onRequestPost as chatPost } from "./api/chat.js";
+import { onRequestPost as trackPost } from "./api/track.js";
+import { onRequestPost as verifyPost } from "./api/verify.js";
+import { onRequestPost as payInitPost } from "./api/pay/init.js";
+import { onRequestGet as payVerifyGet } from "./api/pay/verify.js";
+import { onRequestGet as payReceiptGet } from "./api/pay/receipt.js";
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -41,6 +46,15 @@ export default {
 
     if (pathname === "/api/apply") return postOnly(request, env, ctx, applyPost);
     if (pathname === "/api/chat") return postOnly(request, env, ctx, chatPost);
+    if (pathname === "/api/track") return postOnly(request, env, ctx, trackPost);
+    if (pathname === "/api/verify") return postOnly(request, env, ctx, verifyPost);
+    if (pathname === "/api/pay/init") return postOnly(request, env, ctx, payInitPost);
+    if (pathname === "/api/pay/verify") {
+      return secure(await payVerifyGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/pay/receipt") {
+      return secure(await payReceiptGet({ request, env, ctx, params: {} }));
+    }
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
     return env.ASSETS.fetch(request);

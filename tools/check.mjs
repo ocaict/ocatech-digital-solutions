@@ -148,8 +148,9 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  if ((route === "/404.html" || route === "/success/") && !noindex) fail(`${rel}: should be noindex.`);
-  if (route !== "/404.html" && route !== "/success/" && noindex) fail(`${rel}: should not be noindex.`);
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/";
+  if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
+  if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 
   const ldScripts = [...html.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   if (ldScripts.length === 0 && route !== "/services/" && route !== "/about/" && route !== "/contact/" && route !== "/privacy/") note(`${rel}: no structured data.`);

@@ -25,6 +25,8 @@ const postData = readJSON("data/posts.json");
 const posts = postData.posts;
 const postBySlug = new Map(posts.map((p) => [p.slug, p]));
 
+const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
+
 const write = (file, contents) => {
   const target = path.join(dist, file);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -51,6 +53,7 @@ const assets = {
   picker: copyHashed("assets/js/picker.js"),
   form: copyHashed("assets/js/form.js"),
   chat: copyHashed("assets/js/chat.js"),
+  receipt: copyHashed("assets/js/receipt.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -79,6 +82,7 @@ const svgIcons = {
   laptop: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
   award: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>`,
   card: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
+  checkCircle: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   globe: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
   bot: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>`,
   "bar-chart": `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
@@ -1145,7 +1149,7 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`).join("")}</optgroup>`).join("");
+  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
   const statusOptions = (applyCopy.statuses || []).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
   const goalOptions = (applyCopy.goals || []).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
   const laptopOptions = (applyCopy.laptopOptions || []).map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
@@ -1294,6 +1298,51 @@ function renderApply() {
               <textarea id="message" name="message" rows="3" maxlength="600" placeholder="Any specific questions, requirements or additional details..."></textarea>
               <span class="counter" id="message-count" aria-live="polite">0/600</span>
             </p>
+
+            <fieldset class="form-fieldset payment-fieldset">
+              <legend>Payment Preference <span class="req">*</span></legend>
+              <div class="payment-method-grid">
+                <label class="pay-option-card">
+                  <input type="radio" name="payment_method" value="paystack" checked>
+                  <div class="pay-option-content">
+                    <div class="pay-option-header">
+                      <strong>Pay Online with Paystack</strong>
+                      <span class="pay-badge-secure">Instant · Card · Transfer · USSD</span>
+                    </div>
+                    <p class="pay-option-desc">Secure immediate enrolment. Choose full tuition or an installment plan below:</p>
+                    <div class="installment-chips" id="installment-options">
+                      <label class="inst-chip">
+                        <input type="radio" name="payment_plan" value="half" checked>
+                        <span>50% 1st Installment</span>
+                      </label>
+                      <label class="inst-chip">
+                        <input type="radio" name="payment_plan" value="deposit">
+                        <span>₦10,000 Seat Deposit</span>
+                      </label>
+                      <label class="inst-chip">
+                        <input type="radio" name="payment_plan" value="full">
+                        <span>Full Tuition</span>
+                      </label>
+                    </div>
+                    <div class="pay-amount-preview" id="pay-amount-preview">
+                      <span class="preview-label">Amount to pay today:</span>
+                      <strong class="preview-amount" id="pay-amount-display">Select a course to view fee</strong>
+                      <span class="preview-balance" id="pay-balance-display"></span>
+                    </div>
+                  </div>
+                </label>
+
+                <label class="pay-option-card">
+                  <input type="radio" name="payment_method" value="in_person">
+                  <div class="pay-option-content">
+                    <div class="pay-option-header">
+                      <strong>Pay Later / In Person / Center Transfer</strong>
+                    </div>
+                    <p class="pay-option-desc">Submit your application now and pay at our center desk (62 New Market Road, Onitsha) via POS, cash, or direct bank transfer before class begins.</p>
+                  </div>
+                </label>
+              </div>
+            </fieldset>
 
             <p class="honeypot" aria-hidden="true">
               <label for="website">Website</label>
@@ -1603,6 +1652,85 @@ function renderSuccess() {
 <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.continue)}</a>
 <p><a class="text-link" href="/">Back to home</a></p></section>`;
   return { title: "Details received | OCATECH", description: "Your details have been received.", canonical: urls.for("/success/"), inner, jsonLd: [], noindex: true };
+}
+
+function renderPaymentSuccess() {
+  const inner = `<section class="page-head wrap text-center payment-success-hero">
+  <div class="payment-success-badge" aria-hidden="true">${svgIcons.checkCircle}</div>
+  <span class="eyebrow">Payment Confirmed</span>
+  <h1>Welcome to OCATECH Digital Solutions</h1>
+  <p class="section-lead">Your payment has been received and verified. Your training workstation is secured.</p>
+</section>
+
+<section class="section">
+  <div class="wrap receipt-wrap">
+    <div class="receipt-card" id="receipt-card">
+      <div class="receipt-header">
+        <div>
+          <h2 class="receipt-title">Official Enrolment Voucher</h2>
+          <p class="receipt-subtitle">OCATECH Digital Solutions · 62 New Market Road, Onitsha</p>
+        </div>
+        <span class="receipt-status-pill">Paid Online</span>
+      </div>
+
+      <div class="receipt-grid" id="receipt-details">
+        <div class="receipt-item">
+          <span class="receipt-label">Payment Reference</span>
+          <strong class="receipt-val" id="rec-ref">Loading...</strong>
+        </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Student Name</span>
+          <strong class="receipt-val" id="rec-name">Loading...</strong>
+        </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Course Enrolled</span>
+          <strong class="receipt-val" id="rec-course">Loading...</strong>
+        </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Payment Plan</span>
+          <strong class="receipt-val" id="rec-plan">Loading...</strong>
+        </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Amount Paid Today</span>
+          <strong class="receipt-val receipt-val-highlight" id="rec-amount">Loading...</strong>
+        </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Balance Remaining</span>
+          <strong class="receipt-val" id="rec-balance">Loading...</strong>
+        </div>
+      </div>
+
+      <div class="receipt-instructions">
+        <h3>Next Steps for Your First Class</h3>
+        <ul>
+          <li><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr Bigs at Ogbommanu).</li>
+          <li><strong>What to bring:</strong> Pen and notebook. Desktop computers with uninterrupted power are provided for all classes.</li>
+          <li><strong>Class hours:</strong> Monday to Saturday, 8:00 AM – 6:00 PM. Morning and afternoon batches available.</li>
+        </ul>
+      </div>
+
+      <div class="receipt-actions">
+        <a class="button button-wa" id="wa-confirm-btn" href="https://wa.me/${esc(site.contact.whatsapp.number)}" target="_blank" rel="noopener noreferrer">
+          Notify Admissions on WhatsApp <span class="sr-only">(opens in a new tab)</span>
+        </a>
+        <button class="button button-quiet" type="button" id="print-receipt-btn">
+          Print / Save Voucher
+        </button>
+        <p><a class="text-link" href="/">Return to Homepage</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Payment Confirmed | OCATECH Digital Solutions",
+    description: "Official payment receipt and enrolment voucher for OCATECH Digital Solutions.",
+    canonical: urls.for("/payment-success/"),
+    inner,
+    jsonLd: [],
+    noindex: true,
+    extraScripts: [assets.receipt],
+  };
 }
 
 function renderReview() {
@@ -2496,7 +2624,7 @@ function emitPage(file, meta) {
     "img-src 'self' data: https://i.ytimg.com",
     "font-src 'self'",
     `connect-src 'self'${site.flags.enableTurnstile ? " https://challenges.cloudflare.com" : ""}`,
-    "form-action 'self' https://wa.me",
+    "form-action 'self' https://wa.me https://checkout.paystack.com",
     `frame-src ${frameSources.length ? frameSources.join(" ") : "'none'"}`,
     "upgrade-insecure-requests",
   ].join("; ");
@@ -2519,6 +2647,7 @@ const pages = [
   ["contact/index.html", renderContact()],
   ["privacy/index.html", renderPrivacy()],
   ["success/index.html", renderSuccess()],
+  ["payment-success/index.html", renderPaymentSuccess()],
   ["review/index.html", renderReview()],
   ["fees/index.html", renderFees()],
   ["free-class/index.html", renderFreeClass()],
@@ -2603,6 +2732,12 @@ export const config = ${json({
   siteUrl: urls.home,
   whatsappNumber: site.contact.whatsapp.number,
   courseSlugs: courseData.map((course) => course.slug),
+  courseCatalog: Object.fromEntries(
+    courseData.map((course) => [
+      course.slug,
+      { title: course.title, fee: course.fee || 0, duration: course.duration || "" }
+    ])
+  ),
   serviceSlugs: site.services.map((service) => service.slug),
   handoff: chat.handoff,
   whatsappText: shared.whatsappPresets.general,

@@ -88,7 +88,23 @@ Resend’s test sender can only deliver to the email address on your Resend acco
 
 A live test was received on 26 Nov 2026. The test enquiries named **Route Test** and **Resend Test** can be deleted from the D1 `leads` table.
 
-## 6. Test the website
+## 6. Add Paystack Secret Key for online payments & installments
+
+1. Log in to your Paystack dashboard at https://dashboard.paystack.com/#/settings/developer.
+2. Under **API Keys & Webhooks**, copy your **Secret Key** (`sk_live_...` for live payments, or `sk_test_...` for testing).
+3. In Cloudflare, open **Workers & Pages → ict → Settings → Runtime variables and secrets**.
+4. Click **Add**, set:
+
+| Name | Value |
+|---|---|
+| `PAYSTACK_SECRET_KEY` | Your Paystack Secret Key (`sk_live_...` or `sk_test_...`) |
+
+5. Tick **Encrypt** (or choose type **Secret**) and click **Deploy**.
+
+> **Note on Callback URLs**: You do NOT need to change your existing Paystack dashboard callback URL! The OCATECH payment system sends its own dynamic callback URL with every payment request, automatically overriding the dashboard setting without interfering with any other app connected to your Paystack account.
+> Students can pay **Full Tuition**, a **50% 1st Installment**, or a **₦10,000 Seat Reservation Deposit**, or choose **In-person / Bank Transfer**. All payments are verified server-side and recorded in the D1 `payments` table with instant email alerts.
+
+## 7. Test the website
 
 1. Open https://ict.ocatech.workers.dev/.
 2. Tap **Ask a question**. Try:

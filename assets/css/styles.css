@@ -3832,3 +3832,46 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
 
 .related-blog-section { margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--border); }
 .related-blog-section h2 { margin-bottom: 1.5rem; font-size: 1.4rem; }
+
+/* ── Paystack & Payment Options ─────────────────────────────────────────── */
+.payment-fieldset { margin: 1.5rem 0; border: none; padding: 0; }
+.payment-fieldset legend { font-size: .95rem; font-weight: 700; color: #fff; margin-bottom: .75rem; }
+.payment-method-grid { display: grid; gap: 1rem; }
+.pay-option-card { display: flex; align-items: flex-start; gap: 1rem; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 1.25rem; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.pay-option-card:hover { border-color: rgba(255, 102, 0, 0.4); }
+.pay-option-card:has(input:checked) { border-color: var(--orange); background: rgba(255, 102, 0, 0.04); }
+.pay-option-card input[type="radio"] { margin-top: 4px; accent-color: var(--orange); }
+.pay-option-content { flex: 1; }
+.pay-option-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-bottom: .35rem; }
+.pay-option-header strong { font-size: 1rem; color: #fff; }
+.pay-badge-secure { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--green); background: rgba(0, 204, 136, 0.12); padding: 2px 8px; border-radius: 12px; }
+.pay-option-desc { font-size: .88rem; color: var(--muted); margin: 0 0 .75rem; line-height: 1.45; }
+.installment-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.inst-chip { display: inline-flex; align-items: center; gap: .4rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: .82rem; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.inst-chip:has(input:checked) { border-color: var(--cyan); background: rgba(0, 229, 255, 0.1); color: #fff; font-weight: 600; }
+.inst-chip input { margin: 0; accent-color: var(--cyan); }
+.pay-amount-preview { background: var(--navy); border: 1px solid var(--border); border-radius: 8px; padding: .85rem 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-top: .75rem; }
+.preview-label { font-size: .82rem; color: var(--muted); }
+.preview-amount { font-size: 1.25rem; color: var(--orange); font-weight: 800; }
+.preview-balance { font-size: .8rem; color: var(--cyan); }
+
+/* ── Payment Success & Voucher ──────────────────────────────────────────── */
+.payment-success-hero { padding-top: 2rem; margin-bottom: 2rem; }
+.payment-success-badge { width: 54px; height: 54px; border-radius: 50%; background: rgba(0, 204, 136, 0.15); color: var(--green); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+.receipt-wrap { max-width: 680px; margin: 0 auto; }
+.receipt-card { background: var(--surface); border: 2px solid var(--green); border-radius: 12px; padding: 2rem; box-shadow: 0 16px 40px rgba(0, 204, 136, 0.1); }
+.receipt-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+.receipt-title { font-size: 1.25rem; margin: 0 0 4px; color: #fff; }
+.receipt-subtitle { font-size: .85rem; color: var(--muted); margin: 0; }
+.receipt-status-pill { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--green); background: rgba(0, 204, 136, 0.15); border: 1px solid rgba(0, 204, 136, 0.3); padding: 4px 10px; border-radius: 20px; }
+.receipt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.75rem; }
+@media (max-width: 540px) { .receipt-grid { grid-template-columns: 1fr; } }
+.receipt-item { display: flex; flex-direction: column; gap: 4px; }
+.receipt-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.receipt-val { font-size: 1rem; color: #fff; }
+.receipt-val-highlight { color: var(--orange); font-size: 1.25rem; font-weight: 800; }
+.receipt-instructions { background: var(--navy); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.75rem; }
+.receipt-instructions h3 { margin: 0 0 .6rem; font-size: 1rem; color: var(--cyan); }
+.receipt-instructions ul { margin: 0; padding-left: 1.2rem; font-size: .9rem; line-height: 1.6; color: var(--text-soft, #cbd5e1); }
+.receipt-instructions li { margin-bottom: .35rem; }
+.receipt-actions { display: grid; gap: .75rem; text-align: center; }
