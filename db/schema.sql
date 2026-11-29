@@ -65,3 +65,47 @@ CREATE TABLE IF NOT EXISTS payments (
   channel TEXT,
   paid_at TEXT
 );
+
+-- Portal Tables
+CREATE TABLE IF NOT EXISTS students (
+  student_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL UNIQUE,
+  email TEXT,
+  course_slug TEXT NOT NULL,
+  course_title TEXT NOT NULL,
+  pin_hash TEXT NOT NULL,
+  total_fee INTEGER NOT NULL,
+  amount_paid INTEGER NOT NULL DEFAULT 0,
+  balance_due INTEGER NOT NULL DEFAULT 0,
+  batch_schedule TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+  notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS materials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  week_num INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL,
+  description TEXT,
+  download_url TEXT NOT NULL,
+  file_type TEXT DEFAULT 'pdf',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  token TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS portal_admin_sessions (
+  token TEXT PRIMARY KEY,
+  role TEXT NOT NULL DEFAULT 'admin',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);

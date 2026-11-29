@@ -5,6 +5,13 @@ import { onRequestPost as verifyPost } from "./api/verify.js";
 import { onRequestPost as payInitPost } from "./api/pay/init.js";
 import { onRequestGet as payVerifyGet } from "./api/pay/verify.js";
 import { onRequestGet as payReceiptGet } from "./api/pay/receipt.js";
+import { onRequestPost as portalLoginPost } from "./api/portal/login.js";
+import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
+import { onRequestGet as portalMeGet } from "./api/portal/me.js";
+import { onRequestPost as portalChangePinPost } from "./api/portal/change-pin.js";
+import { onRequestGet as portalMaterialsGet } from "./api/portal/materials.js";
+import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
+import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -55,6 +62,23 @@ export default {
     if (pathname === "/api/pay/receipt") {
       return secure(await payReceiptGet({ request, env, ctx, params: {} }));
     }
+
+    // Portal routes
+    if (pathname === "/api/portal/login") return postOnly(request, env, ctx, portalLoginPost);
+    if (pathname === "/api/portal/logout") return postOnly(request, env, ctx, portalLogoutPost);
+    if (pathname === "/api/portal/me") {
+      return secure(await portalMeGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/portal/change-pin") return postOnly(request, env, ctx, portalChangePinPost);
+    if (pathname === "/api/portal/materials") {
+      return secure(await portalMaterialsGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);
+    if (pathname === "/api/portal/admin") {
+      if (request.method === "POST") return secure(await portalAdminPost({ request, env, ctx, params: {} }));
+      return secure(await portalAdminGet({ request, env, ctx, params: {} }));
+    }
+
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
     return env.ASSETS.fetch(request);

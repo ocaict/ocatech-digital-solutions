@@ -1,4 +1,5 @@
 import { config } from "../../generated/chat-facts.mjs";
+import { normalizePhone, hashPin } from "../portal/auth-helper.js";
 
 const htmlRedirect = (location, status = 303) => new Response(null, {
   status,
@@ -98,6 +99,47 @@ export async function onRequestGet(context) {
             await env.DB.prepare(`
               UPDATE leads SET status = 'paid' WHERE id = ?
             `).bind(row.lead_id).run();
+          }
+
+          if (row) {
+            try {
+              const cleanPhone = normalizePhone(row.phone);
+              const defaultPin = cleanPhone.slice(-4) || "1234";
+              const pinHash = await hashPin(defaultPin, env.IP_SALT || "ocatech-pin-salt-2026");
+
+              const existingStudent = await env.DB.prepare("SELECT student_id, amount_paid, total_fee FROM students WHERE phone = ?")
+                .bind(cleanPhone).first();
+
+              if (!existingStudent) {
+                const countRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM students").first();
+                const nextNum = (countRow?.total || 0) + 1;
+                const studentId = `OCA-2026-${String(nextNum).padStart(3, "0")}`;
+
+                await env.DB.prepare(`
+                  INSERT INTO students (student_id, name, phone, email, course_slug, course_title, pin_hash, total_fee, amount_paid, balance_due, status)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+                `).bind(
+                  studentId,
+                  row.name,
+                  cleanPhone,
+                  row.email || null,
+                  row.course,
+                  row.course,
+                  pinHash,
+                  row.total_fee,
+                  row.amount_paid,
+                  row.balance_due
+                ).run();
+              } else {
+                const newPaid = (existingStudent.amount_paid || 0) + (row.amount_paid || 0);
+                const newBal = Math.max(0, (existingStudent.total_fee || row.total_fee) - newPaid);
+                await env.DB.prepare(`
+                  UPDATE students SET amount_paid = ?, balance_due = ? WHERE student_id = ?
+                `).bind(newPaid, newBal, existingStudent.student_id).run();
+              }
+            } catch (studentErr) {
+              console.error("Auto student provisioning error:", studentErr);
+            }
           }
         } catch (dbErr) {
           console.error("D1 update error in pay/verify:", dbErr);
