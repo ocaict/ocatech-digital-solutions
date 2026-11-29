@@ -73,7 +73,22 @@
   const copyBroadcastTextBtn = document.querySelector("#copy-broadcast-text-btn");
   const broadcastResultBadge = document.querySelector("#broadcast-result-badge");
 
+  // Edit Student Modal Elements
+  const editModal = document.querySelector("#edit-student-modal");
+  const editForm = document.querySelector("#edit-student-form");
+  const editMsg = document.querySelector("#edit-student-msg");
+  const editId = document.querySelector("#edit-student-id");
+  const editName = document.querySelector("#edit-student-name");
+  const editPhone = document.querySelector("#edit-student-phone");
+  const editEmail = document.querySelector("#edit-student-email");
+  const editCourse = document.querySelector("#edit-student-course");
+  const editBatch = document.querySelector("#edit-student-batch");
+  const editFee = document.querySelector("#edit-student-fee");
+  const closeEditModalBtn = document.querySelector("#close-edit-modal-btn");
+  const cancelEditBtn = document.querySelector("#cancel-edit-btn");
+
   let allStudents = [];
+  const studentsMap = new Map();
 
   async function checkAuth() {
     try {
@@ -170,6 +185,10 @@
         ? `/api/portal/admin?action=students&q=${encodeURIComponent(query)}`
         : "/api/portal/admin?action=students";
       const res = await fetch(url, { credentials: "same-origin" });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
       if (!res.ok) throw new Error("Fetch failed");
       const data = await res.json();
       allStudents = data.students || [];
@@ -182,10 +201,12 @@
   function renderStudents(students) {
     if (studentCountBadge) studentCountBadge.textContent = `${students.length} Students`;
     updateFinancialSummary(students);
+    studentsMap.clear();
+    students.forEach((s) => studentsMap.set(s.student_id, s));
     if (!studentsTbody) return;
 
     if (students.length === 0) {
-      studentsTbody.innerHTML = `<tr><td colspan="8" class="text-center py-4">No enrolled students found.</td></tr>`;
+      studentsTbody.innerHTML = `<tr><td colspan="7" class="text-center py-4">No enrolled students found.</td></tr>`;
       return;
     }
 
@@ -221,8 +242,10 @@
             <div class="admin-table-actions">
               ${bal > 0 ? `<button class="btn-action btn-pay" data-action="pay" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}" data-bal="${bal}">Record Cash/POS</button>` : ""}
               <button class="btn-action btn-statement" data-action="statement" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Statement</button>
+              <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
               <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Reset PIN</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
+              <button class="btn-action btn-danger" data-action="delete" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Delete</button>
             </div>
           </td>
         </tr>
@@ -393,6 +416,97 @@
           alert(err.message);
         }
       }
+
+      // Edit Student
+      if (action === "edit") {
+        const s = studentsMap.get(studentId);
+        if (!s || !editModal) return;
+
+        if (editId) editId.value = s.student_id;
+        if (editName) editName.value = s.name || "";
+        if (editPhone) editPhone.value = s.phone || "";
+        if (editEmail) editEmail.value = s.email || "";
+        if (editCourse) editCourse.value = s.course_slug || "";
+        if (editBatch) editBatch.value = s.batch_schedule || "Morning (10:00 AM – 12:00 PM)";
+        if (editFee) editFee.value = s.total_fee || "";
+
+        if (editMsg) {
+          editMsg.classList.add("hidden");
+          editMsg.textContent = "";
+        }
+        editModal.classList.remove("hidden");
+      }
+
+      // Delete Student
+      if (action === "delete") {
+        if (!window.confirm(`Permanently delete student ${studentName} (${studentId})?\n\nThis will remove their enrollment, certificate, attendance records, and project submissions completely.`)) return;
+
+        try {
+          const res = await fetch("/api/portal/admin?action=delete-student", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ student_id: studentId }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.message || "Failed to delete student.");
+
+          alert(data.message || "Student deleted successfully.");
+          loadStudents(searchInput ? searchInput.value.trim() : "");
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+    });
+  }
+
+  // Edit Student Form Handler
+  if (editForm) {
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const student_id = editId?.value.trim();
+      const name = editName?.value.trim();
+      const phone = editPhone?.value.trim();
+      const email = editEmail?.value.trim() || null;
+      const course_slug = editCourse?.value;
+      const batch_schedule = editBatch?.value;
+      const total_fee = Number(editFee?.value);
+
+      if (!student_id || !name || !phone) {
+        setMsg(editMsg, "Please fill in all required fields.", "error");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/portal/admin?action=update-student", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id, name, phone, email, course_slug, batch_schedule, total_fee }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Failed to update student.");
+
+        setMsg(editMsg, data.message || "Student updated successfully!", "success");
+        setTimeout(() => {
+          if (editModal) editModal.classList.add("hidden");
+          loadStudents(searchInput ? searchInput.value.trim() : "");
+        }, 900);
+      } catch (err) {
+        setMsg(editMsg, err.message, "error");
+      }
+    });
+  }
+
+  if (closeEditModalBtn) {
+    closeEditModalBtn.addEventListener("click", () => {
+      if (editModal) editModal.classList.add("hidden");
+    });
+  }
+
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener("click", () => {
+      if (editModal) editModal.classList.add("hidden");
     });
   }
 
@@ -634,6 +748,10 @@
     try {
       const url = `/api/portal/admin?action=attendance&date=${encodeURIComponent(date)}&batch=${encodeURIComponent(batch)}`;
       const res = await fetch(url, { credentials: "same-origin" });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.ok) throw new Error(data.message || "Failed to load attendance.");
@@ -732,6 +850,10 @@
     if (!projectsTableBody) return;
     try {
       const res = await fetch("/api/portal/admin?action=project-submissions", { credentials: "same-origin" });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.message || "Failed to load projects.");
 

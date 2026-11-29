@@ -1841,10 +1841,11 @@ function renderPortalDashboard() {
             <span class="metric-label">Balance Remaining</span>
             <strong class="metric-val" id="metric-balance-due">₦0</strong>
           </div>
-          <div class="metric-card">
+          <div class="metric-card metric-interactive" id="metric-attendance-card" role="button" tabindex="0" title="Click to view detailed attendance history">
             <span class="metric-label">Lab Attendance</span>
             <strong class="metric-val" id="metric-attendance">100%</strong>
             <small class="text-muted" id="metric-attendance-sub">0 / 0 Classes</small>
+            <span class="metric-link-text">View History</span>
           </div>
         </div>
 
@@ -2116,6 +2117,44 @@ function renderPortalDashboard() {
           <div class="id-verify-link-wrap no-print">
             <span class="text-muted">Public Verification Link:</span>
             <a id="id-card-verify-link" class="id-verify-anchor" target="_blank" rel="noopener noreferrer">https://ict.ocatech.workers.dev/verify/</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attendance History Modal -->
+      <div id="attendance-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="att-modal-title">
+        <div class="attendance-log-sheet">
+          <div class="modal-head-row">
+            <h3 id="att-modal-title" class="modal-head-title">Lab Attendance Record</h3>
+            <button type="button" id="close-att-modal-btn" class="button button-quiet button-small">Close</button>
+          </div>
+          <div class="statement-summary-box">
+            <div class="stmt-summary-item">
+              <span>Classes Held:</span>
+              <strong id="att-total-classes">0</strong>
+            </div>
+            <div class="stmt-summary-item">
+              <span>Classes Attended:</span>
+              <strong id="att-attended-classes">0</strong>
+            </div>
+            <div class="stmt-summary-item stmt-highlight">
+              <span>Attendance Rate:</span>
+              <strong id="att-rate-pct">100%</strong>
+            </div>
+          </div>
+          <div class="statement-table-wrap">
+            <h4 class="statement-table-heading">Roll-Call Log</h4>
+            <table class="attendance-log-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="att-log-body">
+                <tr><td colspan="2" class="text-center py-2">No roll-call sessions recorded yet.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -2573,6 +2612,55 @@ function renderPortalAdmin() {
               <p class="statement-disclaimer">Computer generated official statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Edit Student Details Modal -->
+      <div id="edit-student-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-student-title">
+        <div class="admin-edit-modal-sheet">
+          <div class="modal-head-row">
+            <h3 id="edit-student-title" class="modal-head-title">Edit Student Record</h3>
+            <button type="button" id="close-edit-modal-btn" class="button button-quiet button-small">Close</button>
+          </div>
+          <div id="edit-student-msg" class="alert-box hidden" role="alert"></div>
+          <form id="edit-student-form" class="admin-form-grid">
+            <input type="hidden" id="edit-student-id">
+            <div class="form-group form-col-full">
+              <label for="edit-student-name">Full Name *</label>
+              <input type="text" id="edit-student-name" required>
+            </div>
+            <div class="form-group">
+              <label for="edit-student-phone">Phone Number *</label>
+              <input type="tel" id="edit-student-phone" required>
+            </div>
+            <div class="form-group">
+              <label for="edit-student-email">Email Address</label>
+              <input type="email" id="edit-student-email">
+            </div>
+            <div class="form-group">
+              <label for="edit-student-course">Course Program *</label>
+              <select id="edit-student-course" required>
+                ${courseOptions}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-student-batch">Class Batch *</label>
+              <select id="edit-student-batch" required>
+                <option value="Morning (10:00 AM – 12:00 PM)">Morning (10:00 AM – 12:00 PM)</option>
+                <option value="Afternoon (1:00 PM – 3:00 PM)">Afternoon (1:00 PM – 3:00 PM)</option>
+                <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
+                <option value="Weekend (Saturday Intensive)">Weekend (Saturday Intensive)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-student-fee">Agreed Total Tuition (₦) *</label>
+              <input type="number" id="edit-student-fee" min="0" step="500" required>
+            </div>
+            <div class="form-group form-col-full modal-action-row">
+              <button type="submit" id="save-edit-btn" class="button button-small">Save Changes</button>
+              <button type="button" id="cancel-edit-btn" class="button button-quiet button-small">Cancel</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>

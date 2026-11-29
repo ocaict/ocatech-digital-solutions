@@ -58,8 +58,8 @@ export async function onRequestGet(context) {
     projectSubmission = sub || null;
   } catch {}
 
-  // Fetch attendance statistics
-  let attendance = { total_classes: 0, attended_classes: 0, percentage: 100 };
+  // Fetch attendance statistics & recent log
+  let attendance = { total_classes: 0, attended_classes: 0, percentage: 100, logs: [] };
   try {
     const attRow = await env.DB.prepare(`
       SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS attended
@@ -70,6 +70,10 @@ export async function onRequestGet(context) {
       attendance.attended_classes = attRow.attended || 0;
       attendance.percentage = Math.round((attRow.attended / attRow.total) * 100);
     }
+    const { results } = await env.DB.prepare(`
+      SELECT date, status FROM attendance WHERE student_id = ? ORDER BY date DESC LIMIT 30
+    `).bind(student.student_id).all();
+    attendance.logs = results || [];
   } catch {}
 
   const courseMeta = config.courseCatalog ? config.courseCatalog[student.course_slug] : null;

@@ -221,6 +221,16 @@ CREATE TABLE IF NOT EXISTS portal_admin_sessions (
 
 ---
 
+### Phase 9: Admin Student Edit/Delete, Student Attendance History & Session Guards — [x] COMPLETED
+* **Tasks:**
+  1. [x] **Admin Student Edit Modal (`#edit-student-modal` & `action=update-student`):** Center admin can update student name, phone, email, course program, batch schedule, and agreed total tuition. Recalculates balance due automatically.
+  2. [x] **Admin Student Delete (`action=delete-student`):** 1-click student removal with cascading deletion of student records, certificates, attendance, project submissions, and sessions.
+  3. [x] **Student Attendance History Modal (`#attendance-modal`):** Students can click their Attendance Metric Card to view total classes held, attended, rate percentage, and recent roll-call log with date and Present/Absent badges.
+  4. [x] **Session Expiry Guards:** All student dashboard and admin portal background API calls intercept HTTP 401 Unauthorized and redirect smoothly to login.
+* **Deliverable:** Fully rounded back-office student lifecycle management and transparent attendance logs for students.
+
+---
+
 ## 4. Security & Privacy Safeguards
 
 1. **HttpOnly Cookie Authentication:** Sessions cannot be read or stolen by malicious client-side JavaScript.

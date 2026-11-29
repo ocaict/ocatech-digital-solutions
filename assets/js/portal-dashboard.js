@@ -14,6 +14,13 @@
   const balanceDueEl = document.querySelector("#metric-balance-due");
   const metricAttendance = document.querySelector("#metric-attendance");
   const metricAttendanceSub = document.querySelector("#metric-attendance-sub");
+  const metricAttendanceCard = document.querySelector("#metric-attendance-card");
+  const attendanceModal = document.querySelector("#attendance-modal");
+  const closeAttModalBtn = document.querySelector("#close-att-modal-btn");
+  const attTotalClasses = document.querySelector("#att-total-classes");
+  const attAttendedClasses = document.querySelector("#att-attended-classes");
+  const attRatePct = document.querySelector("#att-rate-pct");
+  const attLogBody = document.querySelector("#att-log-body");
   const balanceNotice = document.querySelector("#balance-notice");
   const payBalanceBtn = document.querySelector("#pay-balance-btn");
   const paidFullBadge = document.querySelector("#paid-full-badge");
@@ -194,6 +201,10 @@
   async function loadMaterials() {
     try {
       const res = await fetch("/api/portal/materials", { credentials: "same-origin" });
+      if (res.status === 401) {
+        window.location.href = "/portal/login/";
+        return;
+      }
       if (!res.ok) throw new Error("Materials failed");
       const data = await res.json();
 
@@ -241,14 +252,20 @@
           credentials: "same-origin",
         });
 
-        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          window.location.href = "/portal/login/";
+          return;
+        }
 
-        if (!res.ok || !data.ok || !data.authorizationUrl) {
+        const data = await res.json().catch(() => ({}));
+        const authUrl = data.authorization_url || data.authorizationUrl;
+
+        if (!res.ok || !data.ok || !authUrl) {
           throw new Error(data.message || "Failed to initialize balance checkout.");
         }
 
         // Redirect to Paystack
-        window.location.href = data.authorizationUrl;
+        window.location.href = authUrl;
       } catch (err) {
         alert(err.message || "Could not start payment. Please check your internet connection.");
         payBalanceBtn.disabled = false;
@@ -312,6 +329,11 @@
           credentials: "same-origin",
           body: JSON.stringify({ currentPin, newPin }),
         });
+
+        if (res.status === 401) {
+          window.location.href = "/portal/login/";
+          return;
+        }
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
@@ -410,6 +432,11 @@
           body: JSON.stringify({ project_title, project_url, notes }),
         });
 
+        if (res.status === 401) {
+          window.location.href = "/portal/login/";
+          return;
+        }
+
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.message || "Failed to submit project.");
 
@@ -453,6 +480,59 @@
     statementModal.addEventListener("click", (e) => {
       if (e.target === statementModal) statementModal.classList.add("hidden");
     });
+  }
+
+  // Attendance History Modal
+  if (metricAttendanceCard && attendanceModal) {
+    metricAttendanceCard.addEventListener("click", () => {
+      if (currentStudent && currentStudent.attendance) {
+        populateAttendanceModal(currentStudent.attendance);
+      }
+      attendanceModal.classList.remove("hidden");
+    });
+    metricAttendanceCard.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        metricAttendanceCard.click();
+      }
+    });
+  }
+
+  if (closeAttModalBtn && attendanceModal) {
+    closeAttModalBtn.addEventListener("click", () => attendanceModal.classList.add("hidden"));
+  }
+
+  if (attendanceModal) {
+    attendanceModal.addEventListener("click", (e) => {
+      if (e.target === attendanceModal) attendanceModal.classList.add("hidden");
+    });
+  }
+
+  function populateAttendanceModal(att) {
+    if (!att) return;
+    if (attTotalClasses) attTotalClasses.textContent = att.total_classes || 0;
+    if (attAttendedClasses) attAttendedClasses.textContent = att.attended_classes || 0;
+    if (attRatePct) attRatePct.textContent = `${att.percentage || 100}%`;
+
+    if (attLogBody) {
+      const logs = Array.isArray(att.logs) ? att.logs : [];
+      if (logs.length === 0) {
+        attLogBody.innerHTML = `<tr><td colspan="2" class="text-center py-2">No roll-call sessions recorded yet.</td></tr>`;
+      } else {
+        attLogBody.innerHTML = logs.map((l) => {
+          const isPres = l.status === "present";
+          const pill = isPres
+            ? `<span class="badge-att-present">Present</span>`
+            : `<span class="badge-att-absent">Absent</span>`;
+          return `
+            <tr>
+              <td><strong>${escapeHtml(l.date)}</strong></td>
+              <td>${pill}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
   }
 
   function populateStatement() {

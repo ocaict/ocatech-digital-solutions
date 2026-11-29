@@ -4310,6 +4310,22 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   display: inline-flex;
   align-items: center;
 }
+.btn-edit {
+  border-color: rgba(70, 206, 255, .4);
+  color: var(--cyan);
+  background: rgba(70, 206, 255, .08);
+}
+.btn-edit:hover {
+  background: rgba(70, 206, 255, .2);
+}
+.btn-danger {
+  border-color: rgba(255, 68, 68, .4);
+  color: #ff6666;
+  background: rgba(255, 68, 68, .08);
+}
+.btn-danger:hover {
+  background: rgba(255, 68, 68, .2);
+}
 .alert-box {
   padding: .85rem 1.15rem;
   border-radius: 8px;
@@ -5176,4 +5192,102 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   align-items: center;
   gap: .75rem;
   margin-top: .5rem;
+}
+
+/* ── Admin Edit Modal & Attendance Log Modal ────────────────────────────────────── */
+.admin-edit-modal-sheet,
+.attendance-log-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: #fff;
+  max-width: 600px;
+  width: 100%;
+  padding: 1.75rem;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-head-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 0;
+  color: #fff;
+}
+
+.modal-action-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.attendance-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88rem;
+}
+
+.attendance-log-table th,
+.attendance-log-table td {
+  padding: .65rem .75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.attendance-log-table th {
+  color: var(--muted);
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.badge-att-present {
+  display: inline-block;
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: rgba(63, 178, 0, .15);
+  color: var(--green);
+  border: 1px solid rgba(63, 178, 0, .4);
+}
+
+.badge-att-absent {
+  display: inline-block;
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: rgba(255, 68, 68, .15);
+  color: #ff8080;
+  border: 1px solid rgba(255, 68, 68, .4);
+}
+
+.metric-interactive {
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.metric-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(70, 206, 255, .5);
+}
+
+.metric-link-text {
+  font-size: .75rem;
+  color: var(--cyan);
+  text-decoration: underline;
+  display: block;
+  margin-top: .25rem;
 }

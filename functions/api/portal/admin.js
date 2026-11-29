@@ -269,6 +269,65 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: true, message: `Student marked graduated. Certificate code: ${student.student_id}` });
   }
 
+  // 6b. Update Student Details
+  if (action === "update-student") {
+    const studentId = clean(body.student_id, 40);
+    const name = clean(body.name, 80);
+    const rawPhone = clean(body.phone, 30);
+    const email = clean(body.email, 120);
+    const courseSlug = clean(body.course_slug, 80);
+    const batchSchedule = clean(body.batch_schedule, 80);
+    const totalFee = Number(body.total_fee);
+
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+    if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
+    const phone = normalizePhone(rawPhone);
+    if (phone.length < 10) return jsonResponse({ ok: false, message: "Enter valid phone number." }, 400);
+
+    const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
+    const courseTitle = course ? course.title : (student.course_title || courseSlug);
+    const finalTotalFee = Number.isFinite(totalFee) && totalFee >= 0 ? totalFee : (course ? course.fee : student.total_fee);
+    const newBalance = Math.max(0, finalTotalFee - (student.amount_paid || 0));
+
+    await env.DB.prepare(`
+      UPDATE students
+      SET name = ?, phone = ?, email = ?, course_slug = ?, course_title = ?, batch_schedule = ?, total_fee = ?, balance_due = ?
+      WHERE student_id = ?
+    `).bind(
+      name,
+      phone,
+      email || null,
+      courseSlug || student.course_slug,
+      courseTitle,
+      batchSchedule || student.batch_schedule,
+      finalTotalFee,
+      newBalance,
+      studentId
+    ).run();
+
+    return jsonResponse({ ok: true, message: `Student ${name} updated successfully.` });
+  }
+
+  // 6c. Delete Student (with related records)
+  if (action === "delete-student") {
+    const studentId = clean(body.student_id, 40);
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    const student = await env.DB.prepare("SELECT student_id, name FROM students WHERE student_id = ?").bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    await env.DB.prepare("DELETE FROM students WHERE student_id = ?").bind(studentId).run();
+    await env.DB.prepare("DELETE FROM attendance WHERE student_id = ?").bind(studentId).run();
+    await env.DB.prepare("DELETE FROM project_submissions WHERE student_id = ?").bind(studentId).run();
+    await env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId).run();
+    await env.DB.prepare("DELETE FROM certificates WHERE code = ?").bind(studentId).run();
+
+    return jsonResponse({ ok: true, message: `Student ${student.name} (${studentId}) removed completely.` });
+  }
+
   // 7. Add Course Material
   if (action === "add-material") {
     const courseSlug = clean(body.course_slug, 80);
