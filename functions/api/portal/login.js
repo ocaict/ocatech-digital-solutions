@@ -41,6 +41,31 @@ export async function onRequestPost(context) {
   const salt = env.IP_SALT || "ocatech-pin-salt-2026";
   const pinHash = await hashPin(rawPin, salt);
 
+  // Rate limiting against brute-force guessing
+  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown";
+  const ipBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${ip}`));
+  const ipHash = [...new Uint8Array(ipBytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const day = new Date().toISOString().slice(0, 10);
+
+  try {
+    const failRow = await env.DB.prepare("SELECT count FROM usage WHERE day = ? AND kind = 'portal_fail' AND ip_hash = ?")
+      .bind(day, ipHash).first();
+    if (failRow && failRow.count >= 6) {
+      return jsonResponse({
+        ok: false,
+        message: "Too many failed login attempts. For security, please wait 15 minutes or reset your PIN via WhatsApp.",
+      }, 429);
+    }
+  } catch {}
+
+  const recordFailedAttempt = async () => {
+    try {
+      await env.DB.prepare(`INSERT INTO usage (day, kind, ip_hash, count) VALUES (?, 'portal_fail', ?, 1)
+        ON CONFLICT(day, kind, ip_hash) DO UPDATE SET count = count + 1`)
+        .bind(day, ipHash).run();
+    } catch {}
+  };
+
   try {
     // Look up by normalized phone OR by student_id
     const student = await env.DB.prepare(`
@@ -50,6 +75,7 @@ export async function onRequestPost(context) {
     `).bind(normalizedPhone, rawIdentifier).first();
 
     if (!student) {
+      await recordFailedAttempt();
       return jsonResponse({
         ok: false,
         message: "No account found matching those details. Please check your phone number or contact center desk.",
@@ -65,11 +91,16 @@ export async function onRequestPost(context) {
 
     // Verify PIN
     if (student.pin_hash !== pinHash) {
+      await recordFailedAttempt();
       return jsonResponse({
         ok: false,
         message: "Incorrect PIN. Default PIN is the last 4 digits of your phone number, or click 'Forgot PIN' to reset via WhatsApp.",
       }, 401);
     }
+
+    // Reset failed count on successful login
+    await env.DB.prepare("DELETE FROM usage WHERE day = ? AND kind = 'portal_fail' AND ip_hash = ?")
+      .bind(day, ipHash).run().catch(() => {});
 
     // Generate new session token (valid 30 days)
     const token = generateToken();

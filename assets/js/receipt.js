@@ -8,6 +8,7 @@
   const planEl = document.querySelector("#rec-plan");
   const amountEl = document.querySelector("#rec-amount");
   const balanceEl = document.querySelector("#rec-balance");
+  const studentIdEl = document.querySelector("#rec-student-id");
   const waBtn = document.querySelector("#wa-confirm-btn");
   const printBtn = document.querySelector("#print-receipt-btn");
 
@@ -43,6 +44,9 @@
       if (balanceEl) {
         const bal = Number(p.balance_due);
         balanceEl.textContent = bal > 0 ? `₦${bal.toLocaleString()}` : "₦0.00 (Fully Paid)";
+      }
+      if (studentIdEl) {
+        studentIdEl.textContent = data.student_id || "Provisioned (Check WhatsApp/Portal)";
       }
 
       if (waBtn) {

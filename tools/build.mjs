@@ -1701,6 +1701,10 @@ function renderPaymentSuccess() {
           <span class="receipt-label">Balance Remaining</span>
           <strong class="receipt-val" id="rec-balance">Loading...</strong>
         </div>
+        <div class="receipt-item">
+          <span class="receipt-label">Assigned Student ID</span>
+          <strong class="receipt-val" id="rec-student-id">Provisioning...</strong>
+        </div>
       </div>
 
       <div class="receipt-instructions">

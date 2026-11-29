@@ -1,3 +1,5 @@
+import { normalizePhone } from "../portal/auth-helper.js";
+
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -22,7 +24,16 @@ export async function onRequestGet(context) {
       return jsonResponse({ ok: false, message: "Receipt not found." }, 404);
     }
 
-    return jsonResponse({ ok: true, payment: row });
+    let studentId = null;
+    if (row.phone) {
+      try {
+        const student = await env.DB.prepare("SELECT student_id FROM students WHERE phone = ?")
+          .bind(normalizePhone(row.phone)).first();
+        studentId = student?.student_id || null;
+      } catch {}
+    }
+
+    return jsonResponse({ ok: true, payment: row, student_id: studentId });
   } catch (err) {
     console.error("D1 error in pay/receipt:", err);
     return jsonResponse({ ok: false, message: "Error retrieving receipt." }, 500);
