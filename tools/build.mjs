@@ -1840,6 +1840,11 @@ function renderPortalDashboard() {
             <span class="metric-label">Balance Remaining</span>
             <strong class="metric-val" id="metric-balance-due">₦0</strong>
           </div>
+          <div class="metric-card">
+            <span class="metric-label">Lab Attendance</span>
+            <strong class="metric-val" id="metric-attendance">100%</strong>
+            <small class="text-muted" id="metric-attendance-sub">0 / 0 Classes</small>
+          </div>
         </div>
 
         <div id="balance-notice" class="portal-balance-alert hidden">
@@ -2013,6 +2018,38 @@ function renderPortalDashboard() {
             <p id="capstone-project-text" class="capstone-desc">Complete your course practical modules to unlock your final defense brief.</p>
             <p class="capstone-requirement-note">Must be defended before your lead instructor at 62 New Market Road to qualify for an official certificate.</p>
           </div>
+        </div>
+
+        <!-- Capstone Project Defense Submission Box -->
+        <div class="portal-submission-wrap" id="project-submission-wrap">
+          <div class="portal-card-header-flex">
+            <div>
+              <h4 class="subhead-title">Submit Capstone Deliverable for Instructor Defense</h4>
+              <p class="text-muted">Provide your live work link (GitHub repo, Figma prototype, Google Drive folder, or live URL).</p>
+            </div>
+            <div id="sub-status-badge" class="sub-status-pill sub-status-unsubmitted">Not Submitted</div>
+          </div>
+
+          <div id="sub-feedback-box" class="alert-box alert-success hidden"></div>
+
+          <form id="project-submit-form" class="project-submit-grid">
+            <div id="project-submit-msg" class="alert-box hidden" role="alert"></div>
+            <div class="form-group">
+              <label for="sub-project-title">Capstone Project Title *</label>
+              <input type="text" id="sub-project-title" placeholder="e.g. Modern E-Commerce Web Store" required maxlength="120">
+            </div>
+            <div class="form-group">
+              <label for="sub-project-url">Deliverable Link URL (https://) *</label>
+              <input type="url" id="sub-project-url" placeholder="https://github.com/... or https://figma.com/..." required maxlength="400">
+            </div>
+            <div class="form-group form-col-full">
+              <label for="sub-project-notes">Notes &amp; Defense Instructions for Lead Instructor</label>
+              <textarea id="sub-project-notes" rows="2" placeholder="Briefly describe what you built, key features, and any login test credentials if needed." maxlength="500"></textarea>
+            </div>
+            <div class="form-group-btn">
+              <button type="submit" id="submit-project-btn" class="button button-small">Submit Project for Review</button>
+            </div>
+          </form>
         </div>
       </div>
 
@@ -2327,6 +2364,116 @@ function renderPortalAdmin() {
             <button type="submit" id="mat-submit-btn" class="button">Publish Resource</button>
           </div>
         </form>
+      </div>
+
+      <!-- Section 4: Daily Lab Attendance Register -->
+      <div class="portal-section-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Daily Lab Attendance Register</h2>
+            <p class="text-muted">Take roll-call for students in the training lab at 62 New Market Road. 1-tap toggle marks present or absent.</p>
+          </div>
+          <div class="admin-dir-actions">
+            <span id="att-summary-pill" class="badge-count">0 Present · 0 Absent</span>
+          </div>
+        </div>
+
+        <div class="attendance-filter-bar">
+          <div class="form-group">
+            <label for="att-date-input">Class Date</label>
+            <input type="date" id="att-date-input">
+          </div>
+          <div class="form-group">
+            <label for="att-batch-filter">Filter by Batch</label>
+            <select id="att-batch-filter">
+              <option value="">All Active Batches</option>
+              <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
+              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
+              <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+            </select>
+          </div>
+          <div class="form-group-btn">
+            <button type="button" id="load-attendance-btn" class="button button-small button-quiet">Reload Register</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Student Name</th>
+                <th scope="col">Course &amp; Batch</th>
+                <th scope="col">Status</th>
+                <th scope="col">Roll-Call Action</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-table-body">
+              <tr><td colspan="5" class="text-center py-4">Click "Reload Register" or select a date to take attendance.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 5: Student Capstone Project Defenses -->
+      <div class="portal-section-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Capstone Project Defense Submissions</h2>
+            <p class="text-muted">Review deliverables and practical projects submitted by students before graduation.</p>
+          </div>
+          <button type="button" id="refresh-projects-btn" class="button button-small button-quiet">Refresh Submissions</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Student</th>
+                <th scope="col">Course</th>
+                <th scope="col">Project Deliverable</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="projects-table-body">
+              <tr><td colspan="5" class="text-center py-4">Loading project submissions…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 6: Bulk WhatsApp Announcement Formatter -->
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Class Announcement &amp; Bulk WhatsApp Broadcast</h2>
+        <p class="text-muted">Broadcast lab schedule updates, holiday notices, or class memos to enrolled students.</p>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="broadcast-batch">Target Student Cohort</label>
+            <select id="broadcast-batch">
+              <option value="all">All Enrolled Students</option>
+              <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
+              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon Batch (1PM–4PM)</option>
+              <option value="Evening (4:00 PM – 6:00 PM)">Evening Batch (4PM–6PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend Batch (Saturdays)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="broadcast-prefix">Announcement Heading</label>
+            <input type="text" id="broadcast-prefix" value="Notice from OCATECH Digital Solutions">
+          </div>
+          <div class="form-group form-col-full">
+            <label for="broadcast-body">Announcement Message *</label>
+            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to class…"></textarea>
+          </div>
+          <div class="form-group form-col-full broadcast-actions-row">
+            <button type="button" id="copy-broadcast-phones-btn" class="button button-small">Copy Phone Numbers for Broadcast</button>
+            <button type="button" id="copy-broadcast-text-btn" class="button button-small button-outline">Copy Formatted Text</button>
+            <span id="broadcast-result-badge" class="badge-count hidden">Copied!</span>
+          </div>
+        </div>
       </div>
 
       <!-- Printable Statement of Account Sheet for Admin -->

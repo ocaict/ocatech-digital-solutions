@@ -5026,3 +5026,154 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
     text-align: center;
   }
 }
+
+/* ── Capstone Project Defense Submission (Student Portal) ─────────────────────── */
+.portal-submission-wrap {
+  margin-top: 1.5rem;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.5rem;
+}
+
+.subhead-title {
+  margin: 0 0 .25rem;
+  font-size: 1.05rem;
+  color: #fff;
+}
+
+.sub-status-pill {
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .3rem .7rem;
+  border-radius: 4px;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+
+.sub-status-unsubmitted {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.sub-status-pending {
+  background: rgba(255, 102, 0, 0.15);
+  color: var(--orange);
+  border: 1px solid rgba(255, 102, 0, 0.35);
+}
+
+.sub-status-approved {
+  background: rgba(63, 178, 0, 0.15);
+  color: var(--green);
+  border: 1px solid rgba(63, 178, 0, 0.35);
+}
+
+.sub-status-revision {
+  background: rgba(255, 0, 0, 0.15);
+  color: #ff8080;
+  border: 1px solid rgba(255, 0, 0, 0.35);
+}
+
+.project-submit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.project-submit-grid .form-col-full {
+  grid-column: 1 / -1;
+}
+
+.project-submit-grid .form-group-btn {
+  grid-column: 1 / -1;
+}
+
+/* ── Daily Lab Attendance Register (Admin) ────────────────────────────────────── */
+.attendance-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.attendance-filter-bar .form-group {
+  margin-bottom: 0;
+  min-width: 180px;
+}
+
+.attendance-filter-bar .form-group-btn {
+  margin-bottom: 0;
+}
+
+.att-status-pill {
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .2rem .55rem;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.status-absent {
+  background: rgba(255, 0, 0, 0.15);
+  color: #ff8080;
+}
+
+.status-unrecorded {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+}
+
+.btn-att-pres {
+  border-color: rgba(63, 178, 0, 0.4);
+  color: var(--green);
+  background: rgba(63, 178, 0, 0.08);
+}
+.btn-att-pres:hover, .btn-att-pres.btn-att-active {
+  background: var(--green);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.btn-att-abs {
+  border-color: rgba(255, 0, 0, 0.4);
+  color: #ff8080;
+  background: rgba(255, 0, 0, 0.08);
+}
+.btn-att-abs:hover, .btn-att-abs.btn-att-active {
+  background: #ff0000;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ── Admin Project Submissions & Announcements ────────────────────────────────── */
+.sub-notes-preview {
+  font-size: .78rem;
+  line-height: 1.4;
+  margin-top: .3rem;
+  max-width: 320px;
+}
+
+.link-external {
+  color: var(--cyan);
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.link-external:hover {
+  text-decoration: underline;
+}
+
+.broadcast-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .5rem;
+}

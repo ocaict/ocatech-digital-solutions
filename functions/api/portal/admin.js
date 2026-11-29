@@ -290,6 +290,42 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: true, message: "Material added successfully." });
   }
 
+  // 8. Toggle / Mark Daily Attendance
+  if (action === "toggle-attendance") {
+    const studentId = clean(body.student_id, 40);
+    const date = clean(body.date, 20) || new Date().toISOString().slice(0, 10);
+    const status = clean(body.status, 20) || "present";
+
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    await env.DB.prepare(`
+      INSERT INTO attendance (student_id, date, status, recorded_at)
+      VALUES (?, ?, ?, datetime('now'))
+      ON CONFLICT(student_id, date) DO UPDATE SET status = excluded.status, recorded_at = datetime('now')
+    `).bind(studentId, date, status).run();
+
+    return jsonResponse({ ok: true, message: `Attendance marked ${status} for ${studentId} on ${date}.`, status });
+  }
+
+  // 9. Review Capstone Project Defense
+  if (action === "review-project") {
+    const studentId = clean(body.student_id, 40);
+    const status = clean(body.status, 30);
+    const feedback = clean(body.trainer_feedback, 500);
+
+    if (!studentId || !status) {
+      return jsonResponse({ ok: false, message: "Student ID and review status are required." }, 400);
+    }
+
+    await env.DB.prepare(`
+      UPDATE project_submissions
+      SET status = ?, trainer_feedback = ?, reviewed_at = datetime('now')
+      WHERE student_id = ?
+    `).bind(status, feedback || null, studentId).run();
+
+    return jsonResponse({ ok: true, message: `Project status updated to ${status}.` });
+  }
+
   return jsonResponse({ ok: false, message: "Unknown admin action." }, 400);
 }
 
@@ -303,6 +339,49 @@ export async function onRequestGet(context) {
   const isAdmin = await verifyAdminSession(env.DB, request, env);
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
+  }
+
+  // Attendance register lookup for date and batch
+  if (action === "attendance") {
+    const date = clean(url.searchParams.get("date"), 20) || new Date().toISOString().slice(0, 10);
+    const batch = clean(url.searchParams.get("batch"), 80);
+
+    let query = "SELECT student_id, name, phone, course_title, batch_schedule, status FROM students WHERE status = 'active'";
+    let params = [];
+    if (batch) {
+      query += " AND batch_schedule = ?";
+      params.push(batch);
+    }
+    query += " ORDER BY name ASC";
+
+    const { results: students } = await env.DB.prepare(query).bind(...params).all();
+
+    const { results: attRecords } = await env.DB.prepare(`
+      SELECT student_id, status FROM attendance WHERE date = ?
+    `).bind(date).all();
+
+    const attMap = {};
+    for (const r of (attRecords || [])) attMap[r.student_id] = r.status;
+
+    const list = (students || []).map((s) => ({
+      ...s,
+      attendance_status: attMap[s.student_id] || "unrecorded",
+    }));
+
+    return jsonResponse({ ok: true, date, batch, records: list });
+  }
+
+  // Capstone project submissions list
+  if (action === "project-submissions") {
+    const { results } = await env.DB.prepare(`
+      SELECT p.id, p.student_id, p.project_title, p.project_url, p.notes, p.status, p.trainer_feedback, p.submitted_at, p.reviewed_at,
+             s.name, s.phone, s.course_title, s.batch_schedule
+      FROM project_submissions p
+      JOIN students s ON p.student_id = s.student_id
+      ORDER BY p.submitted_at DESC
+    `).all();
+
+    return jsonResponse({ ok: true, submissions: results || [] });
   }
 
   // Single student statement of account / receipt lookup

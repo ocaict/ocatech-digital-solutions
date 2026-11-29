@@ -12,6 +12,8 @@
   const totalFeeEl = document.querySelector("#metric-total-fee");
   const amountPaidEl = document.querySelector("#metric-amount-paid");
   const balanceDueEl = document.querySelector("#metric-balance-due");
+  const metricAttendance = document.querySelector("#metric-attendance");
+  const metricAttendanceSub = document.querySelector("#metric-attendance-sub");
   const balanceNotice = document.querySelector("#balance-notice");
   const payBalanceBtn = document.querySelector("#pay-balance-btn");
   const paidFullBadge = document.querySelector("#paid-full-badge");
@@ -68,6 +70,16 @@
   const syllabusProgressPill = document.querySelector("#syllabus-progress-pill");
   const capstoneProjectText = document.querySelector("#capstone-project-text");
 
+  // Project Submission Elements
+  const subStatusBadge = document.querySelector("#sub-status-badge");
+  const subFeedbackBox = document.querySelector("#sub-feedback-box");
+  const projectSubmitForm = document.querySelector("#project-submit-form");
+  const subProjectTitle = document.querySelector("#sub-project-title");
+  const subProjectUrl = document.querySelector("#sub-project-url");
+  const subProjectNotes = document.querySelector("#sub-project-notes");
+  const submitProjectBtn = document.querySelector("#submit-project-btn");
+  const projectSubmitMsg = document.querySelector("#project-submit-msg");
+
   let currentStudent = null;
 
   async function init() {
@@ -119,6 +131,16 @@
     if (amountPaidEl) amountPaidEl.textContent = `₦${paid.toLocaleString("en-NG")}`;
     if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
 
+    if (metricAttendance) {
+      const pct = s.attendance?.percentage ?? 100;
+      metricAttendance.textContent = `${pct}%`;
+    }
+    if (metricAttendanceSub) {
+      const total = s.attendance?.total_classes || 0;
+      const attended = s.attendance?.attended_classes || 0;
+      metricAttendanceSub.textContent = total > 0 ? `${attended} / ${total} Classes` : "Roll-call begins Day 1";
+    }
+
     if (balance > 0) {
       if (balanceNotice) balanceNotice.classList.remove("hidden");
       if (payBalanceBtn) {
@@ -165,6 +187,8 @@
         `;
       }
     }
+
+    renderProjectSubmission(s.project_submission);
   }
 
   async function loadMaterials() {
@@ -312,6 +336,101 @@
     pinMsgBox.textContent = msg;
     pinMsgBox.className = `alert-box alert-${type}`;
     pinMsgBox.classList.remove("hidden");
+  }
+
+  // Handle Project Defense Submission
+  function renderProjectSubmission(sub) {
+    if (!sub) {
+      if (subStatusBadge) {
+        subStatusBadge.textContent = "Not Submitted";
+        subStatusBadge.className = "sub-status-pill sub-status-unsubmitted";
+      }
+      if (subFeedbackBox) subFeedbackBox.classList.add("hidden");
+      return;
+    }
+
+    if (subProjectTitle) subProjectTitle.value = sub.project_title || "";
+    if (subProjectUrl) subProjectUrl.value = sub.project_url || "";
+    if (subProjectNotes) subProjectNotes.value = sub.notes || "";
+
+    if (subStatusBadge) {
+      if (sub.status === "approved") {
+        subStatusBadge.textContent = "Defense Approved (Cleared)";
+        subStatusBadge.className = "sub-status-pill sub-status-approved";
+      } else if (sub.status === "revision_requested") {
+        subStatusBadge.textContent = "Changes Requested by Trainer";
+        subStatusBadge.className = "sub-status-pill sub-status-revision";
+      } else {
+        subStatusBadge.textContent = "Submitted (Under Review)";
+        subStatusBadge.className = "sub-status-pill sub-status-pending";
+      }
+    }
+
+    if (subFeedbackBox) {
+      if (sub.trainer_feedback) {
+        subFeedbackBox.innerHTML = `<strong>Trainer Feedback:</strong> ${escapeHtml(sub.trainer_feedback)}`;
+        subFeedbackBox.classList.remove("hidden");
+      } else {
+        subFeedbackBox.classList.add("hidden");
+      }
+    }
+
+    if (submitProjectBtn) {
+      submitProjectBtn.textContent = sub.status === "approved" ? "Update Deliverable Link" : "Resubmit Project for Review";
+    }
+  }
+
+  if (projectSubmitForm) {
+    projectSubmitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const project_title = subProjectTitle ? subProjectTitle.value.trim() : "";
+      const project_url = subProjectUrl ? subProjectUrl.value.trim() : "";
+      const notes = subProjectNotes ? subProjectNotes.value.trim() : "";
+
+      if (projectSubmitMsg) {
+        projectSubmitMsg.textContent = "";
+        projectSubmitMsg.className = "alert-box hidden";
+      }
+
+      if (!project_title || !project_url) {
+        setProjectMsg("Please enter project title and deliverable URL.", "error");
+        return;
+      }
+
+      if (submitProjectBtn) {
+        submitProjectBtn.disabled = true;
+        submitProjectBtn.textContent = "Submitting Deliverable…";
+      }
+
+      try {
+        const res = await fetch("/api/portal/submit-project", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ project_title, project_url, notes }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Failed to submit project.");
+
+        setProjectMsg(data.message, "success");
+        if (data.submission) renderProjectSubmission(data.submission);
+      } catch (err) {
+        setProjectMsg(err.message, "error");
+      } finally {
+        if (submitProjectBtn) {
+          submitProjectBtn.disabled = false;
+          submitProjectBtn.textContent = "Resubmit Project for Review";
+        }
+      }
+    });
+  }
+
+  function setProjectMsg(msg, type) {
+    if (!projectSubmitMsg) return;
+    projectSubmitMsg.textContent = msg;
+    projectSubmitMsg.className = `alert-box alert-${type}`;
+    projectSubmitMsg.classList.remove("hidden");
   }
 
   // Handle Statement Sheet Modal

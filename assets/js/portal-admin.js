@@ -54,6 +54,25 @@
   const stmtStatusPill = document.querySelector("#stmt-status-pill");
   const stmtPaymentsBody = document.querySelector("#stmt-payments-body");
 
+  // Attendance Elements
+  const attDateInput = document.querySelector("#att-date-input");
+  const attBatchFilter = document.querySelector("#att-batch-filter");
+  const loadAttendanceBtn = document.querySelector("#load-attendance-btn");
+  const attTableBody = document.querySelector("#attendance-table-body");
+  const attSummaryPill = document.querySelector("#att-summary-pill");
+
+  // Project Submissions Elements
+  const refreshProjectsBtn = document.querySelector("#refresh-projects-btn");
+  const projectsTableBody = document.querySelector("#projects-table-body");
+
+  // Broadcast Elements
+  const broadcastBatch = document.querySelector("#broadcast-batch");
+  const broadcastPrefix = document.querySelector("#broadcast-prefix");
+  const broadcastBody = document.querySelector("#broadcast-body");
+  const copyBroadcastPhonesBtn = document.querySelector("#copy-broadcast-phones-btn");
+  const copyBroadcastTextBtn = document.querySelector("#copy-broadcast-text-btn");
+  const broadcastResultBadge = document.querySelector("#broadcast-result-badge");
+
   let allStudents = [];
 
   async function checkAuth() {
@@ -79,6 +98,11 @@
   function showDashboard() {
     if (loginSection) loginSection.classList.add("hidden");
     if (dashboardSection) dashboardSection.classList.remove("hidden");
+    if (attDateInput && !attDateInput.value) {
+      attDateInput.value = new Date().toISOString().slice(0, 10);
+    }
+    loadAttendance();
+    loadProjectSubmissions();
   }
 
   // Admin Login
@@ -599,6 +623,274 @@
     statementModal.addEventListener("click", (e) => {
       if (e.target === statementModal) statementModal.classList.add("hidden");
     });
+  }
+
+  // ── Daily Lab Attendance Register ───────────────────────────────────────────
+  async function loadAttendance() {
+    if (!attTableBody) return;
+    const date = attDateInput?.value || new Date().toISOString().slice(0, 10);
+    const batch = attBatchFilter?.value || "";
+
+    try {
+      const url = `/api/portal/admin?action=attendance&date=${encodeURIComponent(date)}&batch=${encodeURIComponent(batch)}`;
+      const res = await fetch(url, { credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok) throw new Error(data.message || "Failed to load attendance.");
+
+      const records = data.records || [];
+      if (records.length === 0) {
+        attTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4">No active students found for this batch.</td></tr>`;
+        if (attSummaryPill) attSummaryPill.textContent = "0 Students";
+        return;
+      }
+
+      let presentCount = 0;
+      let absentCount = 0;
+
+      attTableBody.innerHTML = records.map((r) => {
+        const isPres = r.attendance_status === "present";
+        const isAbs = r.attendance_status === "absent";
+        if (isPres) presentCount++;
+        if (isAbs) absentCount++;
+
+        const statusPill = isPres
+          ? `<span class="att-status-pill status-cleared">Present</span>`
+          : isAbs
+          ? `<span class="att-status-pill status-absent">Absent</span>`
+          : `<span class="att-status-pill status-unrecorded">Unrecorded</span>`;
+
+        return `
+          <tr data-student-id="${escapeHtml(r.student_id)}">
+            <td><strong>${escapeHtml(r.student_id)}</strong></td>
+            <td>
+              <div class="student-cell-name">${escapeHtml(r.name)}</div>
+              <div class="student-cell-sub">${escapeHtml(r.phone)}</div>
+            </td>
+            <td>
+              <div>${escapeHtml(r.course_title)}</div>
+              <small class="text-muted">${escapeHtml(r.batch_schedule || "Regular")}</small>
+            </td>
+            <td>${statusPill}</td>
+            <td>
+              <div class="admin-table-actions">
+                <button class="btn-action btn-att-pres ${isPres ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-status="present">Present</button>
+                <button class="btn-action btn-att-abs ${isAbs ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-status="absent">Absent</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      if (attSummaryPill) {
+        attSummaryPill.textContent = `${presentCount} Present · ${absentCount} Absent (${records.length} Total)`;
+      }
+    } catch (err) {
+      attTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-orange">Could not load attendance: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  if (loadAttendanceBtn) {
+    loadAttendanceBtn.addEventListener("click", loadAttendance);
+  }
+  if (attDateInput) {
+    attDateInput.addEventListener("change", loadAttendance);
+  }
+  if (attBatchFilter) {
+    attBatchFilter.addEventListener("change", loadAttendance);
+  }
+
+  if (attTableBody) {
+    attTableBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action='mark-att']");
+      if (!btn) return;
+
+      const studentId = btn.getAttribute("data-id");
+      const status = btn.getAttribute("data-status");
+      const date = attDateInput?.value || new Date().toISOString().slice(0, 10);
+
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/portal/admin?action=toggle-attendance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id: studentId, date, status }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Failed to update attendance.");
+        loadAttendance();
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // ── Capstone Project Defenses ────────────────────────────────────────────────
+  async function loadProjectSubmissions() {
+    if (!projectsTableBody) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=project-submissions", { credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Failed to load projects.");
+
+      const list = data.submissions || [];
+      if (list.length === 0) {
+        projectsTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4">No student capstone projects submitted yet.</td></tr>`;
+        return;
+      }
+
+      projectsTableBody.innerHTML = list.map((p) => {
+        const isApproved = p.status === "approved";
+        const isRev = p.status === "revision_requested";
+        const statusBadge = isApproved
+          ? `<span class="sub-status-pill sub-status-approved">Approved</span>`
+          : isRev
+          ? `<span class="sub-status-pill sub-status-revision">Revision</span>`
+          : `<span class="sub-status-pill sub-status-pending">Pending Review</span>`;
+
+        return `
+          <tr data-student-id="${escapeHtml(p.student_id)}">
+            <td>
+              <div class="student-cell-name">${escapeHtml(p.name)}</div>
+              <div class="student-cell-sub">${escapeHtml(p.student_id)} · ${escapeHtml(p.phone)}</div>
+            </td>
+            <td>
+              <div>${escapeHtml(p.course_title)}</div>
+              <small class="text-muted">${escapeHtml(p.batch_schedule || "Regular")}</small>
+            </td>
+            <td>
+              <div><strong>${escapeHtml(p.project_title)}</strong></div>
+              <a href="${escapeHtml(p.project_url)}" target="_blank" rel="noopener noreferrer" class="link-external">
+                Open Deliverable ↗
+              </a>
+              ${p.notes ? `<div class="sub-notes-preview text-muted">${escapeHtml(p.notes)}</div>` : ""}
+            </td>
+            <td>${statusBadge}</td>
+            <td>
+              <div class="admin-table-actions">
+                ${!isApproved ? `<button class="btn-action btn-pay" data-action="approve-project" data-id="${escapeHtml(p.student_id)}" data-name="${escapeHtml(p.name)}">Approve Defense</button>` : `<span class="badge-paid">Cleared</span>`}
+                <button class="btn-action btn-reset" data-action="feedback-project" data-id="${escapeHtml(p.student_id)}" data-name="${escapeHtml(p.name)}">Give Feedback</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    } catch (err) {
+      projectsTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-orange">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  if (refreshProjectsBtn) {
+    refreshProjectsBtn.addEventListener("click", loadProjectSubmissions);
+  }
+
+  if (projectsTableBody) {
+    projectsTableBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+      const studentId = btn.getAttribute("data-id");
+      const studentName = btn.getAttribute("data-name");
+
+      if (action === "approve-project") {
+        if (!window.confirm(`Approve final capstone defense for ${studentName} (${studentId})?`)) return;
+        try {
+          const res = await fetch("/api/portal/admin?action=review-project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ student_id: studentId, status: "approved", trainer_feedback: "Congratulations! Your capstone project has been approved by the lead trainer." }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.message || "Approval failed.");
+          alert(data.message);
+          loadProjectSubmissions();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      if (action === "feedback-project") {
+        const feedback = window.prompt(`Enter feedback / revision notes for ${studentName}:`);
+        if (feedback === null) return;
+        try {
+          const res = await fetch("/api/portal/admin?action=review-project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ student_id: studentId, status: "revision_requested", trainer_feedback: feedback }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.message || "Review failed.");
+          alert(data.message);
+          loadProjectSubmissions();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+    });
+  }
+
+  // ── Class Announcement & Bulk WhatsApp Broadcast ────────────────────────────
+  function getBroadcastStudents() {
+    const target = broadcastBatch?.value || "all";
+    if (target === "all") return allStudents;
+    return allStudents.filter((s) => s.batch_schedule === target);
+  }
+
+  if (copyBroadcastPhonesBtn) {
+    copyBroadcastPhonesBtn.addEventListener("click", async () => {
+      const students = getBroadcastStudents();
+      if (students.length === 0) {
+        alert("No students found in the selected cohort.");
+        return;
+      }
+      const phones = students.map((s) => s.phone).filter(Boolean);
+      const csvPhones = phones.join(", ");
+      try {
+        await navigator.clipboard.writeText(csvPhones);
+        showBroadcastNotice(`Copied ${phones.length} Phone Numbers!`);
+      } catch {
+        window.prompt(`Copy student phone numbers:`, csvPhones);
+      }
+    });
+  }
+
+  if (copyBroadcastTextBtn) {
+    copyBroadcastTextBtn.addEventListener("click", async () => {
+      const heading = broadcastPrefix?.value.trim() || "Notice from OCATECH Digital Solutions";
+      const body = broadcastBody?.value.trim() || "";
+      if (!body) {
+        alert("Please type your announcement message.");
+        return;
+      }
+      const formatted = [
+        `*${heading}*`,
+        "",
+        body,
+        "",
+        "📍 62 New Market Road, Onitsha · Tel: 0816 532 1429",
+        "🌐 Student Portal: https://ict.ocatech.workers.dev/portal/login/",
+      ].join("\n");
+
+      try {
+        await navigator.clipboard.writeText(formatted);
+        showBroadcastNotice("Copied Announcement Text!");
+      } catch {
+        window.prompt(`Copy announcement text:`, formatted);
+      }
+    });
+  }
+
+  function showBroadcastNotice(text) {
+    if (!broadcastResultBadge) return;
+    broadcastResultBadge.textContent = text;
+    broadcastResultBadge.classList.remove("hidden");
+    setTimeout(() => {
+      broadcastResultBadge.classList.add("hidden");
+    }, 3000);
   }
 
   function setMsg(el, msg, type) {

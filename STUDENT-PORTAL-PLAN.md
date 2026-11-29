@@ -190,6 +190,26 @@ CREATE TABLE IF NOT EXISTS portal_admin_sessions (
 
 ---
 
+### Phase 7: Daily Attendance, Capstone Defenses & Class Broadcasts — [x] COMPLETED
+* **Tasks:**
+  1. [x] **Daily Lab Attendance Register (`#admin-attendance-card`):**
+     * D1 `attendance` table tracking student roll-call per date with unique constraints.
+     * Batch filter (*Morning*, *Afternoon*, *Evening*, *Weekend*) and class date picker.
+     * 1-tap **Present** / **Absent** toggles with instant status and count updates.
+     * Student dashboard displays live attendance percentage and attended class count.
+  2. [x] **Capstone Project Defense Submissions (`#project-submission-wrap` & `#admin-projects-card`):**
+     * D1 `project_submissions` table for capstone deliverables.
+     * Student submission box: Project Title, Deliverable URL (GitHub, Google Drive, Figma, live link), and Defense notes.
+     * Live review status pill (*Pending Review*, *Approved & Cleared*, *Revision Requested*).
+     * Instructor review dashboard in Desk Admin: 1-click **Approve Defense** or request revisions with structured feedback.
+  3. [x] **Bulk WhatsApp Announcement Formatter (`#admin-broadcast-card`):**
+     * Filter students by cohort/batch.
+     * 1-click **Copy Phone Numbers (CSV)** for direct insertion into WhatsApp Broadcast lists.
+     * 1-click **Copy Formatted Announcement Text** with center branding, address, and portal login links.
+* **Deliverable:** Complete laboratory operational suite streamlining physical attendance, student project reviews, and cohort communication.
+
+---
+
 ## 4. Security & Privacy Safeguards
 
 1. **HttpOnly Cookie Authentication:** Sessions cannot be read or stolen by malicious client-side JavaScript.

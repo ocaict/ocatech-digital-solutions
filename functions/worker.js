@@ -11,6 +11,7 @@ import { onRequestGet as portalMeGet } from "./api/portal/me.js";
 import { onRequestPost as portalChangePinPost } from "./api/portal/change-pin.js";
 import { onRequestGet as portalMaterialsGet } from "./api/portal/materials.js";
 import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
+import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
 import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
 
 const SECURITY_HEADERS = {
@@ -74,6 +75,7 @@ export default {
       return secure(await portalMaterialsGet({ request, env, ctx, params: {} }));
     }
     if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);
+    if (pathname === "/api/portal/submit-project") return postOnly(request, env, ctx, portalSubmitProjectPost);
     if (pathname === "/api/portal/admin") {
       if (request.method === "POST") return secure(await portalAdminPost({ request, env, ctx, params: {} }));
       return secure(await portalAdminGet({ request, env, ctx, params: {} }));

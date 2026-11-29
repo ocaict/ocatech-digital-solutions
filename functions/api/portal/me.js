@@ -48,6 +48,30 @@ export async function onRequestGet(context) {
     payments = results || [];
   } catch {}
 
+  // Fetch capstone project defense submission
+  let projectSubmission = null;
+  try {
+    const sub = await env.DB.prepare(`
+      SELECT project_title, project_url, notes, status, trainer_feedback, submitted_at, reviewed_at
+      FROM project_submissions WHERE student_id = ?
+    `).bind(student.student_id).first();
+    projectSubmission = sub || null;
+  } catch {}
+
+  // Fetch attendance statistics
+  let attendance = { total_classes: 0, attended_classes: 0, percentage: 100 };
+  try {
+    const attRow = await env.DB.prepare(`
+      SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS attended
+      FROM attendance WHERE student_id = ?
+    `).bind(student.student_id).first();
+    if (attRow && attRow.total > 0) {
+      attendance.total_classes = attRow.total;
+      attendance.attended_classes = attRow.attended || 0;
+      attendance.percentage = Math.round((attRow.attended / attRow.total) * 100);
+    }
+  } catch {}
+
   const courseMeta = config.courseCatalog ? config.courseCatalog[student.course_slug] : null;
 
   return jsonResponse({
@@ -72,6 +96,8 @@ export async function onRequestGet(context) {
       final_project: courseMeta?.finalProject || "",
       certificate,
       payments,
+      project_submission: projectSubmission,
+      attendance,
     },
   });
 }
