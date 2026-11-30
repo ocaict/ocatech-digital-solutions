@@ -605,7 +605,10 @@
     matFileInput.addEventListener("change", updateMatFileName);
     function updateMatFileName() {
       if (matFileInput.files.length && matFileName) {
-        matFileName.textContent = matFileInput.files[0].name;
+        const count = matFileInput.files.length;
+        matFileName.textContent = count === 1
+          ? matFileInput.files[0].name
+          : `${count} files selected`;
         matFileName.classList.remove("hidden");
       }
     }
@@ -625,39 +628,92 @@
       const isFileMode = matTabFile && matTabFile.classList.contains("active");
       let download_url = "";
 
-      // --- File upload path ---
+      // --- File upload path (supports multiple files) ---
       if (isFileMode) {
         if (!matFileInput || !matFileInput.files.length) {
-          setMsg(matMsg, "Please choose a file to upload.", "error"); return;
+          setMsg(matMsg, "Please choose at least one file to upload.", "error"); return;
         }
         if (!course_slug || !title) {
           setMsg(matMsg, "Course and title are required.", "error"); return;
         }
 
-        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = "Uploading file…"; }
-        if (matUploadProgress) matUploadProgress.classList.remove("hidden");
-        if (matProgressBar) matProgressBar.style.width = "30%";
-        if (matUploadStatus) { matUploadStatus.textContent = "Uploading to storage…"; matUploadStatus.classList.remove("hidden"); }
+        const files = Array.from(matFileInput.files);
+        const total = files.length;
 
-        try {
-          const fd = new FormData();
-          fd.append("file", matFileInput.files[0]);
-          fd.append("purpose", "materials");
-          const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
-          if (matProgressBar) matProgressBar.style.width = "80%";
-          if (upRes.status === 401) { window.location.href = "/portal/admin/"; return; }
-          const upData = await upRes.json().catch(() => ({}));
-          if (!upRes.ok || !upData.ok) throw new Error(upData.message || "File upload failed.");
-          download_url = upData.url;
-          if (matProgressBar) matProgressBar.style.width = "100%";
-          if (matUploadStatus) matUploadStatus.textContent = "File uploaded. Saving material…";
-        } catch (err) {
-          setMsg(matMsg, err.message, "error");
-          if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
-          if (matUploadProgress) matUploadProgress.classList.add("hidden");
-          if (matUploadStatus) matUploadStatus.classList.add("hidden");
-          return;
+        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = `Uploading 0 of ${total}…`; }
+        if (matUploadProgress) matUploadProgress.classList.remove("hidden");
+        if (matProgressBar) matProgressBar.style.width = "0%";
+        if (matUploadStatus) { matUploadStatus.classList.remove("hidden"); }
+
+        // Helper: clean filename into a readable title
+        function fileToTitle(filename) {
+          const base = filename.replace(/\.[^.]+$/, ""); // strip extension
+          return base
+            .replace(/[-_]+/g, " ")
+            .replace(/([a-z])([A-Z])/g, "$1 $2")
+            .replace(/\b\w/g, (c) => c.toUpperCase())
+            .trim();
         }
+
+        let successCount = 0;
+        const errors = [];
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const fileTitle = total === 1 ? title : `${title} — ${fileToTitle(file.name)}`;
+          const pct = Math.round(((i) / total) * 90);
+
+          if (matSubmitBtn) matSubmitBtn.textContent = `Uploading ${i + 1} of ${total}…`;
+          if (matProgressBar) matProgressBar.style.width = `${pct}%`;
+          if (matUploadStatus) matUploadStatus.textContent = `Uploading: ${file.name}`;
+
+          try {
+            // 1. Upload file to R2
+            const fd = new FormData();
+            fd.append("file", file);
+            fd.append("purpose", "materials");
+            const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
+            if (upRes.status === 401) { window.location.href = "/portal/admin/"; return; }
+            const upData = await upRes.json().catch(() => ({}));
+            if (!upRes.ok || !upData.ok) throw new Error(upData.message || "Upload failed.");
+
+            // 2. Save material record in D1
+            const ext = file.name.split(".").pop().toLowerCase();
+            const detectedType = ["zip", "rar", "7z"].includes(ext) ? "zip"
+              : ["jpg", "jpeg", "png"].includes(ext) ? "link"
+              : ext === "pdf" ? "pdf" : file_type;
+
+            const matRes = await fetch("/api/portal/admin?action=add-material", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              body: JSON.stringify({ course_slug, week_num, title: fileTitle, description, download_url: upData.url, file_type: detectedType }),
+            });
+            const matData = await matRes.json().catch(() => ({}));
+            if (!matRes.ok || !matData.ok) throw new Error(matData.message || "Failed to save material.");
+            successCount++;
+          } catch (err) {
+            errors.push(`${file.name}: ${err.message}`);
+          }
+        }
+
+        if (matProgressBar) matProgressBar.style.width = "100%";
+
+        if (errors.length === 0) {
+          setMsg(matMsg, `${successCount} material${successCount > 1 ? "s" : ""} published to student portal!`, "success");
+        } else if (successCount > 0) {
+          setMsg(matMsg, `${successCount} uploaded, ${errors.length} failed: ${errors.join("; ")}`, "error");
+        } else {
+          setMsg(matMsg, `All uploads failed: ${errors.join("; ")}`, "error");
+        }
+
+        matForm.reset();
+        if (matFileName) { matFileName.textContent = ""; matFileName.classList.add("hidden"); }
+        if (matUploadProgress) matUploadProgress.classList.add("hidden");
+        if (matUploadStatus) matUploadStatus.classList.add("hidden");
+        if (matProgressBar) matProgressBar.style.width = "0%";
+        if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
+        return;
       } else {
         // --- URL path ---
         download_url = document.querySelector("#mat-url")?.value.trim();

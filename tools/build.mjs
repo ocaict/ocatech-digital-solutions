@@ -2451,8 +2451,8 @@ function renderPortalAdmin() {
           <div class="form-group form-col-full hidden" id="mat-file-mode">
             <label for="mat-file">Upload File (PDF, ZIP, DOCX — max 25 MB)</label>
             <div class="upload-file-area" id="mat-file-drop">
-              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.csv" class="sr-only" aria-label="Choose file to upload">
-              <p>Click to choose file or drag and drop here</p>
+              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.csv" class="sr-only" aria-label="Choose files to upload" multiple>
+              <p>Click to choose files or drag and drop here (select multiple)</p>
               <div class="upload-file-name hidden" id="mat-file-name"></div>
               <div class="upload-progress hidden" id="mat-upload-progress"><div class="upload-progress-bar" id="mat-progress-bar"></div></div>
               <div class="upload-status-text hidden" id="mat-upload-status"></div>
