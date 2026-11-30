@@ -5614,6 +5614,94 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   color: #0f172a;
 }
 
+/* ── File Upload UI ── */
+.upload-mode-tabs {
+  display: flex;
+  gap: .5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.upload-tab-btn {
+  padding: .4rem .9rem;
+  font-size: .85rem;
+  font-weight: 600;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+
+.upload-tab-btn.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: rgba(70, 206, 255, .07);
+}
+
+.upload-tab-btn:hover:not(.active) {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.upload-file-area {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+}
+
+.upload-file-area:hover,
+.upload-file-area:focus-within {
+  border-color: var(--cyan);
+  background: rgba(70, 206, 255, .04);
+}
+
+.upload-file-area.drag-over {
+  border-color: var(--cyan);
+  background: rgba(70, 206, 255, .08);
+}
+
+.upload-file-area p {
+  margin: 0;
+  font-size: .9rem;
+  color: var(--text-muted);
+}
+
+.upload-file-name {
+  font-size: .85rem;
+  color: var(--cyan);
+  margin-top: .5rem;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.upload-progress {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-top: .75rem;
+  overflow: hidden;
+}
+
+.upload-progress-bar {
+  height: 100%;
+  background: var(--cyan);
+  border-radius: 2px;
+  width: 0%;
+  transition: width .3s ease;
+}
+
+.upload-status-text {
+  font-size: .8rem;
+  color: var(--text-muted);
+  margin-top: .4rem;
+}
+
 /* ── Print Specific Rules ── */
 @media print {
   @page {

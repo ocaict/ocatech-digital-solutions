@@ -30,6 +30,16 @@
   const matForm = document.querySelector("#mat-form");
   const matMsg = document.querySelector("#mat-msg");
   const matSubmitBtn = document.querySelector("#mat-submit-btn");
+  const matTabUrl = document.querySelector("#mat-tab-url");
+  const matTabFile = document.querySelector("#mat-tab-file");
+  const matUrlMode = document.querySelector("#mat-url-mode");
+  const matFileMode = document.querySelector("#mat-file-mode");
+  const matFileDrop = document.querySelector("#mat-file-drop");
+  const matFileInput = document.querySelector("#mat-file");
+  const matFileName = document.querySelector("#mat-file-name");
+  const matUploadProgress = document.querySelector("#mat-upload-progress");
+  const matProgressBar = document.querySelector("#mat-progress-bar");
+  const matUploadStatus = document.querySelector("#mat-upload-status");
 
   // Receipt & Statement Elements
   const receiptAlert = document.querySelector("#admin-receipt-alert");
@@ -563,6 +573,44 @@
   }
 
   // Add Material Form Submission
+  // ---- Upload tab toggles ----
+  if (matTabUrl && matTabFile) {
+    function activateMatTab(tab) {
+      if (tab === "url") {
+        matTabUrl.classList.add("active"); matTabUrl.setAttribute("aria-selected", "true");
+        matTabFile.classList.remove("active"); matTabFile.setAttribute("aria-selected", "false");
+        matUrlMode && matUrlMode.classList.remove("hidden");
+        matFileMode && matFileMode.classList.add("hidden");
+      } else {
+        matTabFile.classList.add("active"); matTabFile.setAttribute("aria-selected", "true");
+        matTabUrl.classList.remove("active"); matTabUrl.setAttribute("aria-selected", "false");
+        matFileMode && matFileMode.classList.remove("hidden");
+        matUrlMode && matUrlMode.classList.add("hidden");
+      }
+    }
+    matTabUrl.addEventListener("click", () => activateMatTab("url"));
+    matTabFile.addEventListener("click", () => activateMatTab("file"));
+  }
+
+  // ---- Drag-and-drop + click for admin file picker ----
+  if (matFileDrop && matFileInput) {
+    matFileDrop.addEventListener("click", () => matFileInput.click());
+    matFileDrop.addEventListener("dragover", (e) => { e.preventDefault(); matFileDrop.classList.add("drag-over"); });
+    matFileDrop.addEventListener("dragleave", () => matFileDrop.classList.remove("drag-over"));
+    matFileDrop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      matFileDrop.classList.remove("drag-over");
+      if (e.dataTransfer.files.length) { matFileInput.files = e.dataTransfer.files; updateMatFileName(); }
+    });
+    matFileInput.addEventListener("change", updateMatFileName);
+    function updateMatFileName() {
+      if (matFileInput.files.length && matFileName) {
+        matFileName.textContent = matFileInput.files[0].name;
+        matFileName.classList.remove("hidden");
+      }
+    }
+  }
+
   if (matForm) {
     matForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -570,22 +618,53 @@
       const week_num = Number(document.querySelector("#mat-week")?.value) || 1;
       const title = document.querySelector("#mat-title")?.value.trim();
       const description = document.querySelector("#mat-desc")?.value.trim();
-      const download_url = document.querySelector("#mat-url")?.value.trim();
       const file_type = document.querySelector("#mat-type")?.value || "pdf";
 
-      if (matMsg) {
-        matMsg.textContent = "";
-        matMsg.className = "alert-box hidden";
-      }
+      if (matMsg) { matMsg.textContent = ""; matMsg.className = "alert-box hidden"; }
 
-      if (!course_slug || !title || !download_url) {
-        setMsg(matMsg, "Course, title, and download URL are required.", "error");
-        return;
-      }
+      const isFileMode = matTabFile && matTabFile.classList.contains("active");
+      let download_url = "";
 
-      if (matSubmitBtn) {
-        matSubmitBtn.disabled = true;
-        matSubmitBtn.textContent = "Uploading Resource...";
+      // --- File upload path ---
+      if (isFileMode) {
+        if (!matFileInput || !matFileInput.files.length) {
+          setMsg(matMsg, "Please choose a file to upload.", "error"); return;
+        }
+        if (!course_slug || !title) {
+          setMsg(matMsg, "Course and title are required.", "error"); return;
+        }
+
+        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = "Uploading file…"; }
+        if (matUploadProgress) matUploadProgress.classList.remove("hidden");
+        if (matProgressBar) matProgressBar.style.width = "30%";
+        if (matUploadStatus) { matUploadStatus.textContent = "Uploading to storage…"; matUploadStatus.classList.remove("hidden"); }
+
+        try {
+          const fd = new FormData();
+          fd.append("file", matFileInput.files[0]);
+          fd.append("purpose", "materials");
+          const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
+          if (matProgressBar) matProgressBar.style.width = "80%";
+          if (upRes.status === 401) { window.location.href = "/portal/admin/"; return; }
+          const upData = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upData.ok) throw new Error(upData.message || "File upload failed.");
+          download_url = upData.url;
+          if (matProgressBar) matProgressBar.style.width = "100%";
+          if (matUploadStatus) matUploadStatus.textContent = "File uploaded. Saving material…";
+        } catch (err) {
+          setMsg(matMsg, err.message, "error");
+          if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
+          if (matUploadProgress) matUploadProgress.classList.add("hidden");
+          if (matUploadStatus) matUploadStatus.classList.add("hidden");
+          return;
+        }
+      } else {
+        // --- URL path ---
+        download_url = document.querySelector("#mat-url")?.value.trim();
+        if (!course_slug || !title || !download_url) {
+          setMsg(matMsg, "Course, title, and download URL are required.", "error"); return;
+        }
+        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = "Uploading Resource..."; }
       }
 
       try {
@@ -601,13 +680,14 @@
 
         setMsg(matMsg, "Course material published to student portal!", "success");
         matForm.reset();
+        if (matFileName) { matFileName.textContent = ""; matFileName.classList.add("hidden"); }
+        if (matUploadProgress) matUploadProgress.classList.add("hidden");
+        if (matUploadStatus) matUploadStatus.classList.add("hidden");
+        if (matProgressBar) matProgressBar.style.width = "0%";
       } catch (err) {
         setMsg(matMsg, err.message, "error");
       } finally {
-        if (matSubmitBtn) {
-          matSubmitBtn.disabled = false;
-          matSubmitBtn.textContent = "Publish Resource";
-        }
+        if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
       }
     });
   }

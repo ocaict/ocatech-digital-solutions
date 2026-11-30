@@ -39,8 +39,8 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Please enter your capstone project title." }, 400);
   }
 
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return jsonResponse({ ok: false, message: "Please provide a valid project URL (e.g. GitHub, Google Drive, Figma, or live website starting with https://)." }, 400);
+  if (!url || (!/^https?:\/\//i.test(url) && !url.startsWith("/api/portal/files/"))) {
+    return jsonResponse({ ok: false, message: "Please provide a valid project URL (e.g. GitHub, Google Drive, Figma, or upload a project file)." }, 400);
   }
 
   try {

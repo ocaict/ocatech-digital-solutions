@@ -13,6 +13,8 @@ import { onRequestGet as portalMaterialsGet } from "./api/portal/materials.js";
 import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
 import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
 import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
+import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
+import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -76,6 +78,10 @@ export default {
     }
     if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);
     if (pathname === "/api/portal/submit-project") return postOnly(request, env, ctx, portalSubmitProjectPost);
+    if (pathname === "/api/portal/upload") return postOnly(request, env, ctx, portalUploadPost);
+    if (pathname.startsWith("/api/portal/files/")) {
+      return await portalFilesGet({ request, env, ctx, params: {} });
+    }
     if (pathname === "/api/portal/admin") {
       if (request.method === "POST") return secure(await portalAdminPost({ request, env, ctx, params: {} }));
       return secure(await portalAdminGet({ request, env, ctx, params: {} }));

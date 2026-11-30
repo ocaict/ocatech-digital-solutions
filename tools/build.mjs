@@ -2065,8 +2065,26 @@ function renderPortalDashboard() {
               <input type="text" id="sub-project-title" placeholder="e.g. Modern E-Commerce Web Store" required maxlength="120">
             </div>
             <div class="form-group">
+              <div class="upload-mode-tabs" role="tablist" aria-label="Deliverable source">
+                <button type="button" class="upload-tab-btn active" id="sub-tab-url" data-tab="url" role="tab" aria-selected="true">Share Project Link</button>
+                <button type="button" class="upload-tab-btn" id="sub-tab-file" data-tab="file" role="tab" aria-selected="false">Upload Assignment File</button>
+              </div>
+            </div>
+            <!-- URL mode -->
+            <div class="form-group" id="sub-url-mode">
               <label for="sub-project-url">Deliverable Link URL (https://) *</label>
-              <input type="url" id="sub-project-url" placeholder="https://github.com/... or https://figma.com/..." required maxlength="400">
+              <input type="url" id="sub-project-url" placeholder="https://github.com/... or https://figma.com/..." maxlength="400">
+            </div>
+            <!-- File upload mode -->
+            <div class="form-group hidden" id="sub-file-mode">
+              <label for="sub-file">Upload Assignment (PDF, DOCX, XLSX — max 25 MB)</label>
+              <div class="upload-file-area" id="sub-file-drop">
+                <input type="file" id="sub-file" accept=".pdf,.docx,.xlsx,.doc,.xls,.zip,.pptx" class="sr-only" aria-label="Choose assignment file to upload">
+                <p>Click to choose file or drag and drop here</p>
+                <div class="upload-file-name hidden" id="sub-file-name"></div>
+                <div class="upload-progress hidden" id="sub-upload-progress"><div class="upload-progress-bar" id="sub-progress-bar"></div></div>
+                <div class="upload-status-text hidden" id="sub-upload-status"></div>
+              </div>
             </div>
             <div class="form-group form-col-full">
               <label for="sub-project-notes">Notes &amp; Defense Instructions for Lead Instructor</label>
@@ -2417,9 +2435,28 @@ function renderPortalAdmin() {
               <option value="link">Reference Guide / Link</option>
             </select>
           </div>
+          <!-- Upload mode toggle -->
           <div class="form-group form-col-full">
+            <div class="upload-mode-tabs" role="tablist" aria-label="Resource source">
+              <button type="button" class="upload-tab-btn active" id="mat-tab-url" data-tab="url" role="tab" aria-selected="true">Paste External Link</button>
+              <button type="button" class="upload-tab-btn" id="mat-tab-file" data-tab="file" role="tab" aria-selected="false">Upload PDF / File</button>
+            </div>
+          </div>
+          <!-- URL mode (default) -->
+          <div class="form-group form-col-full" id="mat-url-mode">
             <label for="mat-url">Resource Download URL *</label>
-            <input type="url" id="mat-url" placeholder="https://..." required>
+            <input type="url" id="mat-url" placeholder="https://drive.google.com/... or https://github.com/...">
+          </div>
+          <!-- File upload mode -->
+          <div class="form-group form-col-full hidden" id="mat-file-mode">
+            <label for="mat-file">Upload File (PDF, ZIP, DOCX — max 25 MB)</label>
+            <div class="upload-file-area" id="mat-file-drop">
+              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.csv" class="sr-only" aria-label="Choose file to upload">
+              <p>Click to choose file or drag and drop here</p>
+              <div class="upload-file-name hidden" id="mat-file-name"></div>
+              <div class="upload-progress hidden" id="mat-upload-progress"><div class="upload-progress-bar" id="mat-progress-bar"></div></div>
+              <div class="upload-status-text hidden" id="mat-upload-status"></div>
+            </div>
           </div>
           <div class="form-group form-col-full">
             <label for="mat-desc">Description / Instructions</label>

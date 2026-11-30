@@ -89,6 +89,16 @@
   const subProjectNotes = document.querySelector("#sub-project-notes");
   const submitProjectBtn = document.querySelector("#submit-project-btn");
   const projectSubmitMsg = document.querySelector("#project-submit-msg");
+  const subTabUrl = document.querySelector("#sub-tab-url");
+  const subTabFile = document.querySelector("#sub-tab-file");
+  const subUrlMode = document.querySelector("#sub-url-mode");
+  const subFileMode = document.querySelector("#sub-file-mode");
+  const subFileDrop = document.querySelector("#sub-file-drop");
+  const subFileInput = document.querySelector("#sub-file");
+  const subFileName = document.querySelector("#sub-file-name");
+  const subUploadProgress = document.querySelector("#sub-upload-progress");
+  const subProgressBar = document.querySelector("#sub-progress-bar");
+  const subUploadStatus = document.querySelector("#sub-upload-status");
 
   let currentStudent = null;
 
@@ -661,11 +671,48 @@
     }
   }
 
+  // ---- Upload tab toggles for capstone submission ----
+  if (subTabUrl && subTabFile) {
+    function activateSubTab(tab) {
+      if (tab === "url") {
+        subTabUrl.classList.add("active"); subTabUrl.setAttribute("aria-selected", "true");
+        subTabFile.classList.remove("active"); subTabFile.setAttribute("aria-selected", "false");
+        subUrlMode && subUrlMode.classList.remove("hidden");
+        subFileMode && subFileMode.classList.add("hidden");
+      } else {
+        subTabFile.classList.add("active"); subTabFile.setAttribute("aria-selected", "true");
+        subTabUrl.classList.remove("active"); subTabUrl.setAttribute("aria-selected", "false");
+        subFileMode && subFileMode.classList.remove("hidden");
+        subUrlMode && subUrlMode.classList.add("hidden");
+      }
+    }
+    subTabUrl.addEventListener("click", () => activateSubTab("url"));
+    subTabFile.addEventListener("click", () => activateSubTab("file"));
+  }
+
+  // ---- Drag-and-drop + click for student file picker ----
+  if (subFileDrop && subFileInput) {
+    subFileDrop.addEventListener("click", () => subFileInput.click());
+    subFileDrop.addEventListener("dragover", (e) => { e.preventDefault(); subFileDrop.classList.add("drag-over"); });
+    subFileDrop.addEventListener("dragleave", () => subFileDrop.classList.remove("drag-over"));
+    subFileDrop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      subFileDrop.classList.remove("drag-over");
+      if (e.dataTransfer.files.length) { subFileInput.files = e.dataTransfer.files; updateSubFileName(); }
+    });
+    subFileInput.addEventListener("change", updateSubFileName);
+    function updateSubFileName() {
+      if (subFileInput.files.length && subFileName) {
+        subFileName.textContent = subFileInput.files[0].name;
+        subFileName.classList.remove("hidden");
+      }
+    }
+  }
+
   if (projectSubmitForm) {
     projectSubmitForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const project_title = subProjectTitle ? subProjectTitle.value.trim() : "";
-      const project_url = subProjectUrl ? subProjectUrl.value.trim() : "";
       const notes = subProjectNotes ? subProjectNotes.value.trim() : "";
 
       if (projectSubmitMsg) {
@@ -673,14 +720,50 @@
         projectSubmitMsg.className = "alert-box hidden";
       }
 
-      if (!project_title || !project_url) {
-        setProjectMsg("Please enter project title and deliverable URL.", "error");
-        return;
+      if (!project_title) {
+        setProjectMsg("Please enter your project title.", "error"); return;
       }
 
-      if (submitProjectBtn) {
-        submitProjectBtn.disabled = true;
-        submitProjectBtn.textContent = "Submitting Deliverable…";
+      const isFileMode = subTabFile && subTabFile.classList.contains("active");
+      let project_url = "";
+
+      // --- File upload path ---
+      if (isFileMode) {
+        if (!subFileInput || !subFileInput.files.length) {
+          setProjectMsg("Please choose a file to upload.", "error"); return;
+        }
+
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Uploading file…"; }
+        if (subUploadProgress) subUploadProgress.classList.remove("hidden");
+        if (subProgressBar) subProgressBar.style.width = "30%";
+        if (subUploadStatus) { subUploadStatus.textContent = "Uploading to storage…"; subUploadStatus.classList.remove("hidden"); }
+
+        try {
+          const fd = new FormData();
+          fd.append("file", subFileInput.files[0]);
+          fd.append("purpose", "submissions");
+          const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
+          if (upRes.status === 401) { window.location.href = "/portal/login/"; return; }
+          if (subProgressBar) subProgressBar.style.width = "80%";
+          const upData = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upData.ok) throw new Error(upData.message || "File upload failed.");
+          project_url = upData.url;
+          if (subProgressBar) subProgressBar.style.width = "100%";
+          if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting project…";
+        } catch (err) {
+          setProjectMsg(err.message, "error");
+          if (submitProjectBtn) { submitProjectBtn.disabled = false; submitProjectBtn.textContent = "Submit Project for Review"; }
+          if (subUploadProgress) subUploadProgress.classList.add("hidden");
+          if (subUploadStatus) subUploadStatus.classList.add("hidden");
+          return;
+        }
+      } else {
+        // --- URL path ---
+        project_url = subProjectUrl ? subProjectUrl.value.trim() : "";
+        if (!project_url) {
+          setProjectMsg("Please enter your deliverable URL.", "error"); return;
+        }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submitting Deliverable…"; }
       }
 
       try {
@@ -701,6 +784,10 @@
 
         setProjectMsg(data.message, "success");
         if (data.submission) renderProjectSubmission(data.submission);
+        if (subFileName) { subFileName.textContent = ""; subFileName.classList.add("hidden"); }
+        if (subUploadProgress) subUploadProgress.classList.add("hidden");
+        if (subUploadStatus) subUploadStatus.classList.add("hidden");
+        if (subProgressBar) subProgressBar.style.width = "0%";
       } catch (err) {
         setProjectMsg(err.message, "error");
       } finally {
