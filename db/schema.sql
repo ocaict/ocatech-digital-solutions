@@ -45,17 +45,20 @@ CREATE TABLE IF NOT EXISTS certificates (
   name TEXT NOT NULL,
   course TEXT NOT NULL,
   issued_on TEXT NOT NULL,
-  revoked INTEGER NOT NULL DEFAULT 0
+  revoked INTEGER NOT NULL DEFAULT 0,
+  student_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS payments (
   reference TEXT PRIMARY KEY,
   lead_id INTEGER,
+  enrolment_id TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   name TEXT NOT NULL,
   phone TEXT NOT NULL,
   email TEXT,
   course TEXT NOT NULL,
+  course_slug TEXT,
   total_fee INTEGER NOT NULL,
   amount_paid INTEGER NOT NULL,
   balance_due INTEGER NOT NULL DEFAULT 0,
@@ -63,8 +66,60 @@ CREATE TABLE IF NOT EXISTS payments (
   payment_method TEXT DEFAULT 'paystack',
   status TEXT NOT NULL DEFAULT 'pending',
   channel TEXT,
-  paid_at TEXT
+  paid_at TEXT,
+  student_id TEXT,
+  applied_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  identifier TEXT NOT NULL,
+  ip_hash TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(kind, identifier, created_at);
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_ip ON auth_attempts(kind, ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_payments_student ON payments(student_id, status);
+CREATE INDEX IF NOT EXISTS idx_certificates_student ON certificates(student_id);
+
+-- Append-only money movements. Student balance is derived from this table.
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id TEXT NOT NULL,
+  enrolment_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('charge', 'payment', 'waiver', 'refund')),
+  reference TEXT UNIQUE,
+  amount_kobo INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'NGN',
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_student ON ledger_entries(student_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ledger_enrolment ON ledger_entries(enrolment_id, created_at);
+
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL DEFAULT (datetime('now')),
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit(target, at);
+
+-- Atomic sequences (student IDs). COUNT(*)+1 is not safe under concurrency.
+CREATE TABLE IF NOT EXISTS counters (
+  name TEXT PRIMARY KEY,
+  value INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT OR IGNORE INTO counters (name, value) VALUES ('student_id', 0);
 
 -- Portal Tables
 CREATE TABLE IF NOT EXISTS students (
@@ -74,7 +129,9 @@ CREATE TABLE IF NOT EXISTS students (
   email TEXT,
   course_slug TEXT NOT NULL,
   course_title TEXT NOT NULL,
-  pin_hash TEXT NOT NULL,
+  password_hash TEXT NOT NULL DEFAULT '',
+  email_verified_at TEXT,
+  email_verified_by TEXT,
   total_fee INTEGER NOT NULL,
   amount_paid INTEGER NOT NULL DEFAULT 0,
   balance_due INTEGER NOT NULL DEFAULT 0,
@@ -83,6 +140,43 @@ CREATE TABLE IF NOT EXISTS students (
   enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
   notes TEXT
 );
+
+-- Email is the sign-in identifier: one account per address.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_email
+  ON students(lower(trim(email)))
+  WHERE email IS NOT NULL AND trim(email) != '';
+
+-- A student is a person; an enrolment is a course they bought. Money, batch,
+-- materials, attendance and the certificate all belong to the enrolment.
+CREATE TABLE IF NOT EXISTS enrolments (
+  enrolment_id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  course_slug TEXT NOT NULL,
+  course_title TEXT NOT NULL,
+  batch_schedule TEXT,
+  total_fee_kobo INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active', 'completed', 'withdrawn', 'transferred')),
+  enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT,
+  UNIQUE (student_id, course_slug)
+);
+
+CREATE INDEX IF NOT EXISTS idx_enrolments_student ON enrolments(student_id, status);
+CREATE INDEX IF NOT EXISTS idx_enrolments_course ON enrolments(course_slug, status);
+
+-- One-time activation and password-reset codes. Stored hashed, single use.
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_tokens_student ON auth_tokens(student_id, kind);
 
 CREATE TABLE IF NOT EXISTS materials (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

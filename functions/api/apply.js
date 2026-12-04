@@ -1,5 +1,4 @@
 import { config } from "../generated/chat-facts.mjs";
-import { normalizePhone, hashPin, ensurePortalTables } from "./portal/auth-helper.js";
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -214,41 +213,8 @@ export async function onRequestPost(context) {
         .run();
       saved = true;
 
-      // Phase 4: Pre-provision student portal account for course applications
-      if (lead.type === "learn" && lead.course && lead.course !== "not-sure-yet") {
-        try {
-          await ensurePortalTables(env.DB);
-          const cleanPhone = normalizePhone(lead.phone);
-          const existing = await env.DB.prepare("SELECT student_id FROM students WHERE phone = ?").bind(cleanPhone).first();
-          if (!existing) {
-            const countRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM students").first();
-            const nextNum = (countRow?.total || 0) + 1;
-            const studentId = `OCA-2026-${String(nextNum).padStart(3, "0")}`;
-            const defaultPin = cleanPhone.slice(-4) || "1234";
-            const pinHash = await hashPin(defaultPin, env.IP_SALT || "ocatech-pin-salt-2026");
-            const courseInfo = config.courseCatalog ? config.courseCatalog[lead.course] : null;
-            const courseTitle = courseInfo ? courseInfo.title : lead.course;
-            const totalFee = courseInfo ? courseInfo.fee : 30000;
-
-            await env.DB.prepare(`
-              INSERT INTO students (student_id, name, phone, email, course_slug, course_title, pin_hash, total_fee, amount_paid, balance_due, status)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'active')
-            `).bind(
-              studentId,
-              lead.name,
-              cleanPhone,
-              lead.email || null,
-              lead.course,
-              courseTitle,
-              pinHash,
-              totalFee,
-              totalFee
-            ).run();
-          }
-        } catch (studentErr) {
-          console.error("Auto student pre-enrolment error:", studentErr);
-        }
-      }
+      // An enquiry is a lead, not a student. Portal accounts are created at the desk
+      // (or by a confirmed payment), never by an anonymous web form.
     }
   } catch (error) {
     console.log(JSON.stringify({ route: "apply", status: "insert-error", ms: Date.now() - started }));

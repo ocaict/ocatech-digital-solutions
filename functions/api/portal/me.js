@@ -4,7 +4,6 @@ import {
   jsonResponse,
   getCookie,
   getStudentFromSession,
-  ensurePortalTables,
 } from "./auth-helper.js";
 
 export async function onRequestGet(context) {
@@ -13,8 +12,6 @@ export async function onRequestGet(context) {
   if (!env.DB) {
     return jsonResponse({ ok: false, message: "Storage unavailable." }, 503);
   }
-
-  await ensurePortalTables(env.DB);
 
   const token = getCookie(request, COOKIE_NAME);
   if (!token) {
@@ -26,25 +23,26 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Session expired or invalid" }, 401);
   }
 
-  // Check if a certificate has been issued for this student
+  // Certificate lookup is scoped to this student. The name fallback only applies to
+  // legacy rows written before certificates carried a student_id.
   let certificate = null;
   try {
     const certRow = await env.DB.prepare(`
       SELECT code, course, issued_on FROM certificates
-      WHERE name = ? AND revoked = 0
-    `).bind(student.name).first();
+      WHERE revoked = 0 AND (student_id = ? OR (student_id IS NULL AND name = ?))
+    `).bind(student.student_id, student.name).first();
     certificate = certRow || null;
   } catch {}
 
-  // Fetch payment installment history for this student
+  // Payment history for this student only. Never match on name.
   let payments = [];
   try {
     const { results } = await env.DB.prepare(`
       SELECT reference, amount_paid, balance_due, plan, channel, paid_at, status
       FROM payments
-      WHERE (phone = ? OR name = ?) AND status = 'success'
+      WHERE status = 'success' AND (student_id = ? OR (student_id IS NULL AND phone = ?))
       ORDER BY paid_at DESC
-    `).bind(student.phone, student.name).all();
+    `).bind(student.student_id, student.phone).all();
     payments = results || [];
   } catch {}
 
@@ -76,7 +74,58 @@ export async function onRequestGet(context) {
     attendance.logs = results || [];
   } catch {}
 
-  const courseMeta = config.courseCatalog ? config.courseCatalog[student.course_slug] : null;
+  // Every course this student holds, with the money for that course derived from
+  // the ledger. A second course is a second enrolment, not a second student.
+  let enrolments = [];
+  try {
+    const { results } = await env.DB.prepare(`
+      SELECT e.enrolment_id, e.course_slug, e.course_title, e.batch_schedule,
+             e.status, e.enrolled_at, e.total_fee_kobo,
+             COALESCE(SUM(
+               CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
+                    WHEN l.kind = 'refund' THEN -l.amount_kobo
+                    ELSE 0 END
+             ), 0) AS settled_kobo
+      FROM enrolments e
+      LEFT JOIN ledger_entries l ON l.enrolment_id = e.enrolment_id
+      WHERE e.student_id = ?
+      GROUP BY e.enrolment_id
+      ORDER BY e.enrolled_at ASC, e.enrolment_id ASC
+    `).bind(student.student_id).all();
+
+    enrolments = (results || []).map((row) => {
+      const meta = config.courseCatalog ? config.courseCatalog[row.course_slug] : null;
+      const totalFee = Math.round(Number(row.total_fee_kobo || 0) / 100);
+      const amountPaid = Math.round(Number(row.settled_kobo || 0) / 100);
+      return {
+        enrolment_id: row.enrolment_id,
+        course_slug: row.course_slug,
+        course_title: row.course_title,
+        batch_schedule: row.batch_schedule || "Schedule assigned on Day 1",
+        status: row.status,
+        enrolled_at: row.enrolled_at,
+        total_fee: totalFee,
+        amount_paid: amountPaid,
+        balance_due: Math.max(0, totalFee - amountPaid),
+        duration: meta?.duration || "6 weeks",
+        level: meta?.level || "Beginner",
+        outcomes: meta?.outcomes || [],
+        tools: meta?.tools || [],
+        final_project: meta?.finalProject || "",
+      };
+    });
+  } catch (error) {
+    console.error("Portal enrolment lookup error:", error);
+  }
+
+  // Keep the old single-course fields for cached dashboard bundles. They point at
+  // the active course when there is one, otherwise the first course on record.
+  const primary = enrolments.find((item) => item.status === "active") || enrolments[0] || null;
+  const primaryMeta = primary
+    ? primary
+    : config.courseCatalog
+      ? config.courseCatalog[student.course_slug]
+      : null;
 
   return jsonResponse({
     ok: true,
@@ -85,19 +134,20 @@ export async function onRequestGet(context) {
       name: student.name,
       phone: student.phone,
       email: student.email,
-      course_slug: student.course_slug,
-      course_title: student.course_title,
-      total_fee: student.total_fee,
-      amount_paid: student.amount_paid,
-      balance_due: student.balance_due,
-      batch_schedule: student.batch_schedule || "Schedule assigned on Day 1",
-      status: student.status,
-      enrolled_at: student.enrolled_at,
-      duration: courseMeta?.duration || "6 weeks",
-      level: courseMeta?.level || "Beginner",
-      outcomes: courseMeta?.outcomes || [],
-      tools: courseMeta?.tools || [],
-      final_project: courseMeta?.finalProject || "",
+      course_slug: primary?.course_slug || student.course_slug,
+      course_title: primary?.course_title || student.course_title,
+      total_fee: primary?.total_fee ?? student.total_fee,
+      amount_paid: primary?.amount_paid ?? student.amount_paid,
+      balance_due: primary?.balance_due ?? student.balance_due,
+      batch_schedule: primary?.batch_schedule || student.batch_schedule || "Schedule assigned on Day 1",
+      status: primary?.status || student.status,
+      enrolled_at: primary?.enrolled_at || student.enrolled_at,
+      duration: primaryMeta?.duration || "6 weeks",
+      level: primaryMeta?.level || "Beginner",
+      outcomes: primaryMeta?.outcomes || [],
+      tools: primaryMeta?.tools || [],
+      final_project: primaryMeta?.final_project || primaryMeta?.finalProject || "",
+      enrolments,
       certificate,
       payments,
       project_submission: projectSubmission,

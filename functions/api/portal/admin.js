@@ -1,31 +1,49 @@
 import { config } from "../../generated/chat-facts.mjs";
 import {
+  nextStudentId,
+  recomputeStudentBalance,
+  recomputeEnrolmentBalance,
+  enrolmentIdFor,
+} from "../../lib/payments.js";
+import {
   ADMIN_COOKIE_NAME,
   jsonResponse,
   clean,
   normalizePhone,
-  hashPin,
-  generateToken,
+  normalizeEmail,
+  isValidEmail,
+  issueAuthToken,
   getCookie,
-  createAdminCookie,
   clearAdminCookie,
-  ensurePortalTables,
+  createAdminCookie,
+  createAdminSession,
+  verifyAdminSession,
+  hashIp,
+  countFailures,
+  logAttempt,
+  tokenHash,
+  sha256Hex,
+  timingSafeEqual,
+  LOCKOUT_FAILURES,
+  LOCKOUT_WINDOW_MS,
 } from "./auth-helper.js";
 
-async function verifyAdminSession(db, request, env) {
-  const token = getCookie(request, ADMIN_COOKIE_NAME);
-  if (!token || !db) return false;
+const encoder = new TextEncoder();
+
+/** Record one staff action. Failures here must never break the action itself. */
+async function audit(env, actor, action, target, detail) {
   try {
-    const session = await db.prepare("SELECT token, expires_at FROM portal_admin_sessions WHERE token = ?")
-      .bind(token).first();
-    if (!session) return false;
-    if (new Date(session.expires_at) < new Date()) {
-      await db.prepare("DELETE FROM portal_admin_sessions WHERE token = ?").bind(token).run();
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
+    await env.DB
+      .prepare("INSERT INTO admin_audit (actor, action, target, detail) VALUES (?, ?, ?, ?)")
+      .bind(
+        actor,
+        action,
+        target || null,
+        detail ? JSON.stringify(detail).slice(0, 1000) : null,
+      )
+      .run();
+  } catch (error) {
+    console.error("admin audit write failed:", error);
   }
 }
 
@@ -38,8 +56,6 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Storage unavailable." }, 503);
   }
 
-  await ensurePortalTables(env.DB);
-
   // 1. Admin Login
   if (action === "login") {
     let body = {};
@@ -47,19 +63,41 @@ export async function onRequestPost(context) {
       body = await request.json().catch(() => ({}));
     } catch {}
 
-    const password = clean(body.password, 100);
-    const expectedPassword = (env.ADMIN_PASSWORD || "ocatech2026").trim();
+    const password = clean(body.password, 200);
+    const ipHash = await hashIp(request, env.IP_SALT || "local");
 
-    if (!password || password !== expectedPassword) {
+    // Per-account lockout. Fail closed when the secret is not configured.
+    try {
+      const failures = await countFailures(env.DB, "admin", "admin", LOCKOUT_WINDOW_MS);
+      if (failures >= LOCKOUT_FAILURES) {
+        return jsonResponse({ ok: false, message: "Too many attempts. Please wait 15 minutes." }, 429, {
+          "Retry-After": "900",
+        });
+      }
+    } catch (error) {
+      console.error("admin throttle check failed:", error);
+    }
+
+    const expectedPassword = String(env.ADMIN_PASSWORD || "").trim();
+    if (!expectedPassword) {
+      console.error("ADMIN_PASSWORD is not configured; admin login is disabled.");
+      return jsonResponse({
+        ok: false,
+        message: "Admin login is not configured on this deployment.",
+      }, 503);
+    }
+
+    // Compare digests so the comparison is constant-time and length-independent.
+    const submitted = await sha256Hex(`admin:${password}`);
+    const expected = await sha256Hex(`admin:${expectedPassword}`);
+
+    if (!password || !timingSafeEqual(encoder.encode(submitted), encoder.encode(expected))) {
+      await logAttempt(env.DB, "admin", "admin", ipHash, "fail");
       return jsonResponse({ ok: false, message: "Incorrect admin password." }, 401);
     }
 
-    const token = generateToken();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    await env.DB.prepare(`
-      INSERT INTO portal_admin_sessions (token, role, expires_at) VALUES (?, 'admin', ?)
-    `).bind(token, expiresAt).run();
+    await logAttempt(env.DB, "admin", "admin", ipHash, "success");
+    const token = await createAdminSession(env.DB, "admin");
 
     return jsonResponse({ ok: true, message: "Admin access granted." }, 200, {
       "Set-Cookie": createAdminCookie(token),
@@ -70,29 +108,31 @@ export async function onRequestPost(context) {
   if (action === "logout") {
     const token = getCookie(request, ADMIN_COOKIE_NAME);
     if (token) {
-      await env.DB.prepare("DELETE FROM portal_admin_sessions WHERE token = ?").bind(token).run().catch(() => {});
+      await env.DB.prepare("DELETE FROM portal_admin_sessions WHERE token = ?")
+        .bind(await tokenHash(token)).run().catch(() => {});
     }
     return jsonResponse({ ok: true }, 200, { "Set-Cookie": clearAdminCookie() });
   }
 
-  // All subsequent actions require active admin session
-  const isAdmin = await verifyAdminSession(env.DB, request, env);
+  // All subsequent actions require an active admin session
+  const isAdmin = await verifyAdminSession(env.DB, request);
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized admin access." }, 401);
   }
+
+  // When Cloudflare Access is enabled this becomes the staff email address.
+  const adminActor = isAdmin.actor || "admin (shared password)";
 
   let body = {};
   try {
     body = await request.json().catch(() => ({}));
   } catch {}
 
-  const salt = env.IP_SALT || "ocatech-pin-salt-2026";
-
   // 3. Quick Walk-In Enrolment (Cash/POS at desk)
   if (action === "new-student") {
     const name = clean(body.name, 80);
     const rawPhone = clean(body.phone, 30);
-    const email = clean(body.email, 120);
+    const email = normalizeEmail(body.email);
     const courseSlug = clean(body.course_slug, 80);
     const amountPaid = Number(body.amount_paid) || 0;
     const batchSchedule = clean(body.batch_schedule, 80) || "Morning (10AM–12PM)";
@@ -101,61 +141,105 @@ export async function onRequestPost(context) {
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
     const phone = normalizePhone(rawPhone);
     if (phone.length < 10) return jsonResponse({ ok: false, message: "Enter valid phone number." }, 400);
+    if (!isValidEmail(email)) {
+      return jsonResponse({ ok: false, message: "Enter a valid email address. Students sign in with it." }, 400);
+    }
 
     const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
     const courseTitle = course ? course.title : courseSlug;
     const totalFee = course ? course.fee : (Number(body.total_fee) || 30000);
     const balanceDue = Math.max(0, totalFee - amountPaid);
 
-    // Auto-generate Student ID: OCA-2026-XXX
-    const countRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM students").first();
-    const nextNum = (countRow?.total || 0) + 1;
-    const studentId = `OCA-2026-${String(nextNum).padStart(3, "0")}`;
-
-    // Default PIN: last 4 digits of phone
-    const defaultPin = phone.slice(-4) || "1234";
-    const pinHash = await hashPin(defaultPin, salt);
+    // Atomic ID from the counter table: two simultaneous enrolments cannot collide.
+    let studentId;
+    try {
+      studentId = await nextStudentId(env.DB);
+    } catch (error) {
+      console.error("student id counter unavailable:", error);
+      return jsonResponse({
+        ok: false,
+        message: "Enrolment is temporarily unavailable. The database migration may not have been run.",
+      }, 503);
+    }
 
     try {
-      await env.DB.prepare(`
-        INSERT INTO students (student_id, name, phone, email, course_slug, course_title, pin_hash, total_fee, amount_paid, balance_due, batch_schedule, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
-      `).bind(
-        studentId,
-        name,
-        phone,
-        email || null,
-        courseSlug,
-        courseTitle,
-        pinHash,
-        totalFee,
-        amountPaid,
-        balanceDue,
-        batchSchedule
-      ).run();
-
       const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
-      if (amountPaid > 0) {
-        await env.DB.prepare(`
-          INSERT INTO payments (reference, name, phone, email, course, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'desk_payment', 'center_cash_pos', 'success', ?, datetime('now'))
+      const enrolmentId = enrolmentIdFor(studentId, courseSlug);
+
+      // One atomic batch: student row, enrolment, fee charge, optional payment and receipt.
+      const statements = [
+        env.DB.prepare(`
+          INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'active')
         `).bind(
-          ref,
+          studentId,
           name,
           phone,
           email || null,
+          courseSlug,
           courseTitle,
           totalFee,
-          amountPaid,
-          balanceDue,
-          channel
-        ).run();
+          totalFee,
+          batchSchedule
+        ),
+        env.DB.prepare(`
+          INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).bind(enrolmentId, studentId, courseSlug, courseTitle, batchSchedule, totalFee * 100),
+        env.DB.prepare(`
+          INSERT OR IGNORE INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+          VALUES (?, ?, 'charge', ?, ?, 'Course fee')
+        `).bind(studentId, enrolmentId, `enrol:${enrolmentId}`, totalFee * 100),
+      ];
+
+      if (amountPaid > 0) {
+        statements.push(
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+            VALUES (?, ?, 'payment', ?, ?, 'Desk payment')
+          `).bind(studentId, enrolmentId, ref, amountPaid * 100),
+          env.DB.prepare(`
+            INSERT INTO payments (reference, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at, student_id, enrolment_id, applied_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'desk_payment', 'center_cash_pos', 'success', ?, datetime('now'), ?, ?, datetime('now'))
+          `).bind(
+            ref,
+            name,
+            phone,
+            email || null,
+            courseTitle,
+            courseSlug,
+            totalFee,
+            amountPaid,
+            Math.max(0, totalFee - amountPaid),
+            channel,
+            studentId,
+            enrolmentId
+          ),
+        );
       }
+
+      await env.DB.batch(statements);
+
+      // A one-time activation code, handed over at the desk. No email service needed.
+      const activation = await issueAuthToken(env.DB, studentId, "activate", 30 * 24 * 60 * 60 * 1000);
+
+      const balance = await recomputeStudentBalance(env.DB, studentId);
+      await audit(env, adminActor, "new-student", studentId, {
+        course: courseSlug,
+        amount_paid: amountPaid,
+        balance_due: Math.round(balance.balanceKobo / 100),
+      });
 
       return jsonResponse({
         ok: true,
-        message: `Student registered successfully! Student ID: ${studentId}, Default PIN: ${defaultPin}`,
-        student: { student_id: studentId, name, phone, default_pin: defaultPin },
+        message: `Registered. Give the student this activation code: ${activation.code}. They sign in at /portal/activate/ with their email and this code.`,
+        student: {
+          student_id: studentId,
+          name,
+          email,
+          activation_code: activation.code,
+          activation_expires: activation.expiresAt,
+        },
         receipt: amountPaid > 0 ? {
           reference: ref,
           student_id: studentId,
@@ -171,7 +255,7 @@ export async function onRequestPost(context) {
       });
     } catch (err) {
       console.error("New student insert error:", err);
-      return jsonResponse({ ok: false, message: "A student with this phone number already exists." }, 400);
+      return jsonResponse({ ok: false, message: "Could not enrol this student. The email or phone number may already be in use." }, 400);
     }
   }
 
@@ -180,6 +264,7 @@ export async function onRequestPost(context) {
     const studentId = clean(body.student_id, 40);
     const amount = Number(body.amount) || 0;
     const channel = clean(body.channel, 40) || "cash_at_center";
+    const requestedEnrolmentId = clean(body.enrolment_id, 60);
 
     if (!studentId || amount <= 0) {
       return jsonResponse({ ok: false, message: "Select student and enter valid amount." }, 400);
@@ -188,60 +273,285 @@ export async function onRequestPost(context) {
     const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    const newAmountPaid = (student.amount_paid || 0) + amount;
-    const newBalance = Math.max(0, (student.total_fee || 0) - newAmountPaid);
+    // A desk payment belongs to one course. If the desk does not choose one, use
+    // the first active enrolment so older screens keep working.
+    let enrolment = null;
+    if (requestedEnrolmentId) {
+      enrolment = await env.DB.prepare(`
+        SELECT enrolment_id, course_slug, course_title, total_fee_kobo
+        FROM enrolments WHERE enrolment_id = ? AND student_id = ?
+      `).bind(requestedEnrolmentId, studentId).first();
+      if (!enrolment) {
+        return jsonResponse({ ok: false, message: "That course is not on this student's account." }, 404);
+      }
+    } else {
+      enrolment = await env.DB.prepare(`
+        SELECT enrolment_id, course_slug, course_title, total_fee_kobo
+        FROM enrolments WHERE student_id = ?
+        ORDER BY enrolled_at ASC, enrolment_id ASC LIMIT 1
+      `).bind(studentId).first();
+    }
 
-    await env.DB.prepare(`
-      UPDATE students SET amount_paid = ?, balance_due = ? WHERE student_id = ?
-    `).bind(newAmountPaid, newBalance, studentId).run();
-
+    const enrolmentId = enrolment?.enrolment_id || null;
+    const courseSlug = enrolment?.course_slug || student.course_slug;
+    const courseTitle = enrolment?.course_title || student.course_title;
+    const totalFee = enrolment
+      ? Math.round(Number(enrolment.total_fee_kobo || 0) / 100)
+      : Number(student.total_fee) || 0;
     const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
-    await env.DB.prepare(`
-      INSERT INTO payments (reference, name, phone, email, course, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'desk_installment', 'center_cash_pos', 'success', ?, datetime('now'))
-    `).bind(
-      ref,
-      student.name,
-      student.phone,
-      student.email,
-      student.course_title,
-      student.total_fee,
+
+    // Ledger entry and receipt row land together, or not at all.
+    await env.DB.batch([
+      env.DB.prepare(`
+        INSERT OR IGNORE INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+        VALUES (?, ?, 'payment', ?, ?, 'Desk installment')
+      `).bind(studentId, enrolmentId, ref, amount * 100),
+      env.DB.prepare(`
+        INSERT INTO payments (reference, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at, student_id, enrolment_id, applied_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'desk_installment', 'center_cash_pos', 'success', ?, datetime('now'), ?, ?, datetime('now'))
+      `).bind(
+        ref,
+        student.name,
+        student.phone,
+        student.email,
+        courseTitle,
+        courseSlug,
+        totalFee,
+        amount,
+        channel,
+        studentId,
+        enrolmentId
+      ),
+    ]);
+
+    const balance = await recomputeStudentBalance(env.DB, studentId);
+    const enrolmentBalance = enrolment
+      ? await recomputeEnrolmentBalance(env.DB, enrolment.enrolment_id)
+      : balance;
+    const newBalance = Math.round(enrolmentBalance.balanceKobo / 100);
+
+    // The receipt shows the balance after this payment for the course paid.
+    await env.DB.prepare("UPDATE payments SET balance_due = ? WHERE reference = ?")
+      .bind(newBalance, ref)
+      .run();
+
+    await audit(env, adminActor, "record-payment", studentId, {
       amount,
-      newBalance,
-      channel
-    ).run();
+      channel,
+      reference: ref,
+      enrolment_id: enrolmentId,
+    });
 
     return jsonResponse({
       ok: true,
-      message: `Payment of ₦${amount.toLocaleString()} recorded. Remaining balance: ₦${newBalance.toLocaleString()}`,
+      message: `Payment of ₦${amount.toLocaleString()} recorded for ${courseTitle}. Remaining balance: ₦${newBalance.toLocaleString()}`,
       receipt: {
         reference: ref,
         student_id: student.student_id,
+        enrolment_id: enrolmentId,
         name: student.name,
         phone: student.phone,
-        course: student.course_title,
+        course: courseTitle,
         amount_paid: amount,
         balance_due: newBalance,
-        total_fee: student.total_fee,
+        total_fee: totalFee,
         channel,
         paid_at: new Date().toISOString(),
       },
     });
   }
 
-  // 5. 1-Click PIN Reset (resets to last 4 digits of phone)
-  if (action === "reset-pin") {
+  // 4b. Add a second course to an existing student.
+  if (action === "add-enrolment") {
     const studentId = clean(body.student_id, 40);
-    const student = await env.DB.prepare("SELECT student_id, phone, name FROM students WHERE student_id = ?").bind(studentId).first();
+    const courseSlug = clean(body.course_slug, 80);
+    const batchSchedule = clean(body.batch_schedule, 80) || null;
+    const requestedFee = Number(body.total_fee);
+
+    const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?")
+      .bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    const defaultPin = student.phone.slice(-4) || "1234";
-    const newHash = await hashPin(defaultPin, salt);
+    const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
+    if (!course) return jsonResponse({ ok: false, message: "Select a valid course." }, 400);
 
-    await env.DB.prepare("UPDATE students SET pin_hash = ? WHERE student_id = ?").bind(newHash, studentId).run();
+    const totalFee = Number.isFinite(requestedFee) && requestedFee > 0 ? requestedFee : course.fee;
+    if (!Number.isFinite(totalFee) || totalFee <= 0) {
+      return jsonResponse({ ok: false, message: "Enter a valid course fee." }, 400);
+    }
+
+    const existing = await env.DB.prepare(`
+      SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?
+    `).bind(studentId, courseSlug).first();
+
+    if (existing) {
+      return jsonResponse({
+        ok: true,
+        alreadyEnrolled: true,
+        message: `${student.name} is already enrolled on ${course.title}.`,
+        enrolment_id: existing.enrolment_id,
+      });
+    }
+
+    const enrolmentId = enrolmentIdFor(studentId, courseSlug);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO enrolments
+            (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).bind(enrolmentId, studentId, courseSlug, course.title, batchSchedule, totalFee * 100),
+        env.DB.prepare(`
+          INSERT OR IGNORE INTO ledger_entries
+            (student_id, enrolment_id, kind, reference, amount_kobo, note)
+          VALUES (?, ?, 'charge', ?, ?, 'Course fee')
+        `).bind(studentId, enrolmentId, `enrol:${enrolmentId}`, totalFee * 100),
+      ]);
+    } catch (error) {
+      console.error("add-enrolment failed:", error);
+      return jsonResponse({ ok: false, message: "Could not add this course. It may already exist." }, 409);
+    }
+
+    const balance = await recomputeEnrolmentBalance(env.DB, enrolmentId);
+    await audit(env, adminActor, "add-enrolment", studentId, {
+      enrolment_id: enrolmentId,
+      course: courseSlug,
+      total_fee: totalFee,
+    });
+
     return jsonResponse({
       ok: true,
-      message: `PIN for ${student.name} reset to default: ${defaultPin}`,
+      message: `${student.name} added to ${course.title}.`,
+      enrolment: {
+        enrolment_id: enrolmentId,
+        student_id: studentId,
+        course_slug: courseSlug,
+        course_title: course.title,
+        batch_schedule: batchSchedule,
+        total_fee: totalFee,
+        balance_due: Math.round(balance.balanceKobo / 100),
+        status: "active",
+      },
+    });
+  }
+
+  // 4c. Edit the batch, fee or status of one enrolment.
+  if (action === "update-enrolment") {
+    const enrolmentId = clean(body.enrolment_id, 60);
+    const batchSchedule = clean(body.batch_schedule, 80);
+    const requestedFee = Number(body.total_fee);
+    const status = clean(body.status, 20);
+
+    const allowedStatuses = new Set(["active", "completed", "withdrawn", "transferred"]);
+    if (!enrolmentId) return jsonResponse({ ok: false, message: "Missing enrolment ID." }, 400);
+    if (status && !allowedStatuses.has(status)) {
+      return jsonResponse({ ok: false, message: "Choose a valid enrolment status." }, 400);
+    }
+
+    const enrolment = await env.DB.prepare(`
+      SELECT e.*, s.name AS student_name
+      FROM enrolments e JOIN students s ON s.student_id = e.student_id
+      WHERE e.enrolment_id = ?
+    `).bind(enrolmentId).first();
+    if (!enrolment) return jsonResponse({ ok: false, message: "Enrolment not found." }, 404);
+
+    const currentFee = Math.round(Number(enrolment.total_fee_kobo || 0) / 100);
+    const totalFee = Number.isFinite(requestedFee) && requestedFee > 0 ? requestedFee : currentFee;
+    const finalStatus = status || enrolment.status;
+
+    await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE enrolments
+        SET batch_schedule = ?, total_fee_kobo = ?, status = ?,
+            completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, datetime('now')) ELSE completed_at END
+        WHERE enrolment_id = ?
+      `).bind(
+        batchSchedule || enrolment.batch_schedule,
+        totalFee * 100,
+        finalStatus,
+        finalStatus,
+        enrolmentId,
+      ),
+      env.DB.prepare(`
+        UPDATE ledger_entries SET amount_kobo = ?
+        WHERE enrolment_id = ? AND kind = 'charge'
+      `).bind(totalFee * 100, enrolmentId),
+    ]);
+
+    const balance = await recomputeEnrolmentBalance(env.DB, enrolmentId);
+    await audit(env, adminActor, "update-enrolment", enrolment.student_id, {
+      enrolment_id: enrolmentId,
+      total_fee: totalFee,
+      status: finalStatus,
+    });
+
+    return jsonResponse({
+      ok: true,
+      message: `Updated ${enrolment.course_title} for ${enrolment.student_name}.`,
+      enrolment: {
+        ...enrolment,
+        batch_schedule: batchSchedule || enrolment.batch_schedule,
+        total_fee: totalFee,
+        status: finalStatus,
+        balance_due: Math.round(balance.balanceKobo / 100),
+      },
+    });
+  }
+
+  // 4d. Withdraw one course without deleting the student or their money records.
+  if (action === "withdraw-enrolment") {
+    const enrolmentId = clean(body.enrolment_id, 60);
+    if (!enrolmentId) return jsonResponse({ ok: false, message: "Missing enrolment ID." }, 400);
+
+    const enrolment = await env.DB.prepare(`
+      SELECT e.*, s.name AS student_name
+      FROM enrolments e JOIN students s ON s.student_id = e.student_id
+      WHERE e.enrolment_id = ?
+    `).bind(enrolmentId).first();
+    if (!enrolment) return jsonResponse({ ok: false, message: "Enrolment not found." }, 404);
+
+    await env.DB.prepare("UPDATE enrolments SET status = 'withdrawn' WHERE enrolment_id = ?")
+      .bind(enrolmentId).run();
+    await audit(env, adminActor, "withdraw-enrolment", enrolment.student_id, {
+      enrolment_id: enrolmentId,
+      course: enrolment.course_slug,
+    });
+
+    return jsonResponse({
+      ok: true,
+      message: `${enrolment.student_name} withdrawn from ${enrolment.course_title}. Payment records are kept.`,
+    });
+  }
+
+  // 5. Reset credentials: issues a one-time code the student uses to set a new password.
+  if (action === "reset-pin" || action === "reset-password") {
+    const studentId = clean(body.student_id, 40);
+    const student = await env.DB
+      .prepare("SELECT student_id, name, email, email_verified_at FROM students WHERE student_id = ?")
+      .bind(studentId)
+      .first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+    if (!student.email) {
+      return jsonResponse({ ok: false, message: "Add an email address for this student before resetting." }, 400);
+    }
+
+    await env.DB.batch([
+      // The old password stops working immediately.
+      env.DB.prepare("UPDATE students SET password_hash = '' WHERE student_id = ?")
+        .bind(studentId),
+      env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId),
+    ]);
+
+    const reset = await issueAuthToken(env.DB, studentId, "reset", 7 * 24 * 60 * 60 * 1000);
+    await audit(env, adminActor, "reset-password", studentId);
+
+    const label = student.email_verified_at ? "Reset code" : "Activation code";
+
+    return jsonResponse({
+      ok: true,
+      message: `${label} for ${student.name} (${student.email}): ${reset.code}. Give it to them directly; it expires in 7 days. They enter it at /portal/activate/ and choose a password.`,
+      code: reset.code,
+      expires_at: reset.expiresAt,
     });
   }
 
@@ -253,18 +563,21 @@ export async function onRequestPost(context) {
 
     await env.DB.prepare("UPDATE students SET status = 'completed' WHERE student_id = ?").bind(studentId).run();
 
-    // Check if certificate already exists
-    const existing = await env.DB.prepare("SELECT code FROM certificates WHERE name = ? AND course = ?")
-      .bind(student.name, student.course_title).first();
+    // Check if a certificate already exists for this student.
+    const existing = await env.DB.prepare(
+      "SELECT code FROM certificates WHERE student_id = ? AND revoked = 0",
+    ).bind(studentId).first();
 
     if (!existing) {
       const certCode = student.student_id;
       const today = new Date().toISOString().slice(0, 10);
       await env.DB.prepare(`
-        INSERT INTO certificates (code, name, course, issued_on, revoked)
-        VALUES (?, ?, ?, ?, 0)
-      `).bind(certCode, student.name, student.course_title, today).run();
+        INSERT INTO certificates (code, name, course, issued_on, revoked, student_id)
+        VALUES (?, ?, ?, ?, 0, ?)
+      `).bind(certCode, student.name, student.course_title, today, studentId).run();
     }
+
+    await audit(env, adminActor, "graduate", studentId, { course: student.course_title });
 
     return jsonResponse({ ok: true, message: `Student marked graduated. Certificate code: ${student.student_id}` });
   }
@@ -274,7 +587,7 @@ export async function onRequestPost(context) {
     const studentId = clean(body.student_id, 40);
     const name = clean(body.name, 80);
     const rawPhone = clean(body.phone, 30);
-    const email = clean(body.email, 120);
+    const email = normalizeEmail(body.email);
     const courseSlug = clean(body.course_slug, 80);
     const batchSchedule = clean(body.batch_schedule, 80);
     const totalFee = Number(body.total_fee);
@@ -283,6 +596,9 @@ export async function onRequestPost(context) {
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
     const phone = normalizePhone(rawPhone);
     if (phone.length < 10) return jsonResponse({ ok: false, message: "Enter valid phone number." }, 400);
+    if (!isValidEmail(email)) {
+      return jsonResponse({ ok: false, message: "Enter a valid email address. Students sign in with it." }, 400);
+    }
 
     const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
@@ -290,28 +606,80 @@ export async function onRequestPost(context) {
     const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
     const courseTitle = course ? course.title : (student.course_title || courseSlug);
     const finalTotalFee = Number.isFinite(totalFee) && totalFee >= 0 ? totalFee : (course ? course.fee : student.total_fee);
-    const newBalance = Math.max(0, finalTotalFee - (student.amount_paid || 0));
+
+    // A changed email is a new, unverified login identifier. The old password must
+    // stop working and every open session must end, otherwise whoever held the old
+    // address could keep a working login.
+    const emailChanged = normalizeEmail(student.email) !== email;
 
     await env.DB.prepare(`
       UPDATE students
-      SET name = ?, phone = ?, email = ?, course_slug = ?, course_title = ?, batch_schedule = ?, total_fee = ?, balance_due = ?
+      SET name = ?, phone = ?, email = ?, course_slug = ?, course_title = ?, batch_schedule = ?, total_fee = ?
       WHERE student_id = ?
     `).bind(
       name,
       phone,
-      email || null,
+      email,
       courseSlug || student.course_slug,
       courseTitle,
       batchSchedule || student.batch_schedule,
       finalTotalFee,
-      newBalance,
       studentId
     ).run();
 
-    return jsonResponse({ ok: true, message: `Student ${name} updated successfully.` });
+    let activation = null;
+    if (emailChanged) {
+      await env.DB.batch([
+        env.DB.prepare(`
+          UPDATE students
+          SET password_hash = '', email_verified_at = NULL, email_verified_by = NULL
+          WHERE student_id = ?
+        `).bind(studentId),
+        env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId),
+      ]);
+      activation = await issueAuthToken(env.DB, studentId, "activate", 30 * 24 * 60 * 60 * 1000);
+      await audit(env, adminActor, "change-email", studentId, { from: student.email, to: email });
+    }
+
+    // The fee lives in the ledger. Change the charge for the course being edited,
+    // then let the balance follow. Scoped by enrolment: a student can hold several
+    // courses, and an unscoped update would rewrite every one of their fees.
+    if (finalTotalFee !== student.total_fee) {
+      const target = await env.DB.prepare(`
+        SELECT enrolment_id FROM enrolments
+        WHERE student_id = ? AND course_slug = ?
+        ORDER BY enrolled_at ASC LIMIT 1
+      `).bind(studentId, courseSlug || student.course_slug).first();
+
+      if (target) {
+        await env.DB.batch([
+          env.DB.prepare("UPDATE enrolments SET total_fee_kobo = ? WHERE enrolment_id = ?")
+            .bind(finalTotalFee * 100, target.enrolment_id),
+          env.DB.prepare("UPDATE ledger_entries SET amount_kobo = ? WHERE enrolment_id = ? AND kind = 'charge'")
+            .bind(finalTotalFee * 100, target.enrolment_id),
+        ]);
+      } else {
+        await env.DB.prepare(
+          "UPDATE ledger_entries SET amount_kobo = ? WHERE student_id = ? AND kind = 'charge'",
+        ).bind(finalTotalFee * 100, studentId).run();
+      }
+    }
+    const balance = await recomputeStudentBalance(env.DB, studentId);
+    await audit(env, adminActor, "update-student", studentId, { total_fee: finalTotalFee });
+
+    return jsonResponse({
+      ok: true,
+      message: emailChanged
+        ? `${name} updated. The email changed, so give them this new activation code: ${activation.code}`
+        : `Student ${name} updated.`,
+      balance_due: Math.round(balance.balanceKobo / 100),
+      activation: activation ? { code: activation.code, expires_at: activation.expiresAt } : null,
+    });
   }
 
-  // 6c. Delete Student (with related records)
+  // 6c. Remove a student from active lists.
+  // Financial records (payments, ledger, certificates) are kept: deleting them would
+  // destroy the audit trail. The account is archived and its sessions are revoked.
   if (action === "delete-student") {
     const studentId = clean(body.student_id, 40);
     if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
@@ -319,13 +687,16 @@ export async function onRequestPost(context) {
     const student = await env.DB.prepare("SELECT student_id, name FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    await env.DB.prepare("DELETE FROM students WHERE student_id = ?").bind(studentId).run();
-    await env.DB.prepare("DELETE FROM attendance WHERE student_id = ?").bind(studentId).run();
-    await env.DB.prepare("DELETE FROM project_submissions WHERE student_id = ?").bind(studentId).run();
+    await env.DB.prepare("UPDATE students SET status = 'archived', password_hash = '' WHERE student_id = ?")
+      .bind(studentId).run();
     await env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId).run();
-    await env.DB.prepare("DELETE FROM certificates WHERE code = ?").bind(studentId).run();
 
-    return jsonResponse({ ok: true, message: `Student ${student.name} (${studentId}) removed completely.` });
+    await audit(env, adminActor, "archive-student", studentId);
+
+    return jsonResponse({
+      ok: true,
+      message: `${student.name} (${studentId}) archived. Payment history is kept for records.`,
+    });
   }
 
   // 7. Add Course Material
@@ -346,6 +717,8 @@ export async function onRequestPost(context) {
       VALUES (?, ?, ?, ?, ?, ?)
     `).bind(courseSlug, weekNum, title, description, downloadUrl, fileType).run();
 
+    await audit(env, adminActor, "add-material", courseSlug, { title, week: weekNum });
+
     return jsonResponse({ ok: true, message: "Material added successfully." });
   }
 
@@ -362,6 +735,8 @@ export async function onRequestPost(context) {
       VALUES (?, ?, ?, datetime('now'))
       ON CONFLICT(student_id, date) DO UPDATE SET status = excluded.status, recorded_at = datetime('now')
     `).bind(studentId, date, status).run();
+
+    await audit(env, adminActor, "toggle-attendance", studentId, { date, status });
 
     return jsonResponse({ ok: true, message: `Attendance marked ${status} for ${studentId} on ${date}.`, status });
   }
@@ -382,6 +757,8 @@ export async function onRequestPost(context) {
       WHERE student_id = ?
     `).bind(status, feedback || null, studentId).run();
 
+    await audit(env, adminActor, "review-project", studentId, { status });
+
     return jsonResponse({ ok: true, message: `Project status updated to ${status}.` });
   }
 
@@ -395,7 +772,7 @@ export async function onRequestGet(context) {
 
   if (!env.DB) return jsonResponse({ ok: false, message: "Storage unavailable." }, 503);
 
-  const isAdmin = await verifyAdminSession(env.DB, request, env);
+  const isAdmin = await verifyAdminSession(env.DB, request);
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
   }
@@ -405,7 +782,7 @@ export async function onRequestGet(context) {
     const date = clean(url.searchParams.get("date"), 20) || new Date().toISOString().slice(0, 10);
     const batch = clean(url.searchParams.get("batch"), 80);
 
-    let query = "SELECT student_id, name, phone, course_title, batch_schedule, status FROM students WHERE status = 'active'";
+    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, batch_schedule, status FROM students WHERE status = 'active'";
     let params = [];
     if (batch) {
       query += " AND batch_schedule = ?";
@@ -443,6 +820,44 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: true, submissions: results || [] });
   }
 
+  // All courses held by one student, with the ledger balance for each.
+  if (action === "student-enrolments") {
+    const studentId = clean(url.searchParams.get("student_id"), 40);
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    const student = await env.DB.prepare("SELECT student_id, name FROM students WHERE student_id = ?")
+      .bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    const { results } = await env.DB.prepare(`
+      SELECT e.enrolment_id, e.course_slug, e.course_title, e.batch_schedule,
+             e.status, e.enrolled_at, e.completed_at, e.total_fee_kobo,
+             COALESCE(SUM(
+               CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
+                    WHEN l.kind = 'refund' THEN -l.amount_kobo
+                    ELSE 0 END
+             ), 0) AS settled_kobo
+      FROM enrolments e
+      LEFT JOIN ledger_entries l ON l.enrolment_id = e.enrolment_id
+      WHERE e.student_id = ?
+      GROUP BY e.enrolment_id
+      ORDER BY e.enrolled_at ASC, e.enrolment_id ASC
+    `).bind(studentId).all();
+
+    const enrolments = (results || []).map((row) => {
+      const totalFee = Math.round(Number(row.total_fee_kobo || 0) / 100);
+      const amountPaid = Math.round(Number(row.settled_kobo || 0) / 100);
+      return {
+        ...row,
+        total_fee: totalFee,
+        amount_paid: amountPaid,
+        balance_due: Math.max(0, totalFee - amountPaid),
+      };
+    });
+
+    return jsonResponse({ ok: true, student, enrolments });
+  }
+
   // Single student statement of account / receipt lookup
   if (action === "student-receipt") {
     const studentId = clean(url.searchParams.get("student_id"), 40);
@@ -454,9 +869,9 @@ export async function onRequestGet(context) {
     const { results } = await env.DB.prepare(`
       SELECT reference, amount_paid, balance_due, plan, channel, paid_at, status
       FROM payments
-      WHERE (phone = ? OR name = ?) AND status = 'success'
+      WHERE status = 'success' AND (student_id = ? OR (student_id IS NULL AND phone = ?))
       ORDER BY paid_at DESC
-    `).bind(student.phone, student.name).all();
+    `).bind(studentId, student.phone).all();
 
     return jsonResponse({
       ok: true,
@@ -465,16 +880,46 @@ export async function onRequestGet(context) {
     });
   }
 
+  // Staff action log
+  if (action === "audit-log") {
+    const { results } = await env.DB.prepare(`
+      SELECT at, actor, action, target, detail FROM admin_audit
+      ORDER BY id DESC LIMIT 100
+    `).all();
+    return jsonResponse({ ok: true, entries: results || [] });
+  }
+
   // Search or list students
+  // Account readiness: who still cannot sign in yet.
+  if (action === "auth-status") {
+    const row = await env.DB.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(CASE WHEN email_verified_at IS NULL THEN 1 ELSE 0 END), 0) AS unverified,
+        COALESCE(SUM(CASE WHEN email IS NULL OR trim(email) = '' THEN 1 ELSE 0 END), 0) AS no_email
+      FROM students
+      WHERE status = 'active'
+    `).first();
+
+    return jsonResponse({
+      ok: true,
+      total: Number(row?.total || 0),
+      unverified: Number(row?.unverified || 0),
+      no_email: Number(row?.no_email || 0),
+    });
+  }
+
   if (action === "students" || !action) {
     const q = clean(url.searchParams.get("q"), 80);
-    let query = "SELECT student_id, name, phone, email, course_title, course_slug, total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at FROM students";
+    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, course_slug, total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at FROM students";
     let params = [];
 
     if (q) {
-      query += " WHERE (name LIKE ? OR phone LIKE ? OR student_id LIKE ?)";
+      query += " WHERE status != 'archived' AND (name LIKE ? OR phone LIKE ? OR student_id LIKE ?)";
       const pattern = `%${q}%`;
       params = [pattern, pattern, pattern];
+    } else {
+      query += " WHERE status != 'archived'";
     }
     query += " ORDER BY enrolled_at DESC LIMIT 100";
 

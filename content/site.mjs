@@ -343,7 +343,7 @@ export const about = {
   ],
   audiences: "Beginners, students, graduates, professionals, entrepreneurs, business owners, job seekers, freelancers and career changers.",
   registered: "OCATECH Digital Solutions is a registered business (BN 9677251).",
-  visit: "62 New Market Road, Onitsha, Anambra State. Beside the Glo Office and Mr Bigs at Ogbommanu, just before Onitsha Main Market.",
+  visit: "62 New Market Road, Onitsha, Anambra State. Beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market.",
 };
 
 export const apply = {
@@ -482,7 +482,7 @@ export const faq = [
   ["Will I get a job after completing my training?", "We do not give artificial job guarantees. Instead, we train you with practical, market-ready skills so you can work with companies, freelance remotely, or start your own business. We assist you with portfolio reviews, CV preparation, and career guidance."],
   ["Will I get a certificate?", "Yes. You receive a certificate of completion and finish with a tangible final project when you complete your course."],
   ["Can I combine classes with my work, shop, or school?", "Yes. We offer flexible morning, afternoon, and Saturday session options so traders, business owners, professionals, and students can learn without disrupting their daily commitments."],
-  ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr Bigs at Ogbommanu, just before Onitsha Main Market)."],
+  ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market)."],
   ["Can I take more than one course?", "Yes. Every course is separate, so you can take one course at a time or follow our structured career learning paths to master multiple connected skills."],
 ];
 
@@ -548,7 +548,7 @@ Tone and Personality:
   * Data analytics & numbers -> Data Analysis or Python Programming
   * Business sales, marketing & online presence -> Digital Marketing or AI Tools for Business
   * Hardware repair, cabling & networking -> Hardware Maintenance & Wi-Fi Networking, CCNA, or Cybersecurity
-- Location: 62 New Market Road, Onitsha (beside the Glo Office and Mr Biggs at Ogbommanu, just before Onitsha Main Market). Open Monday to Saturday, 8 AM to 6 PM.
+- Location: 62 New Market Road, Onitsha (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market). Open Monday to Saturday, 8 AM to 6 PM.
 - Always include an encouraging call to action: offer to help them register, invite them to visit the center, or link them to WhatsApp.
 
 Strict Guidelines:

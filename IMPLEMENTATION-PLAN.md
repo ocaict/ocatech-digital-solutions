@@ -1,0 +1,551 @@
+# OCATECH implementation plan
+
+**Status:** active plan. Supersedes the portal and payments sections of
+`STUDENT-PORTAL-PLAN.md` and `PORTAL-REBUILD-PLAN.md`. `REVISION-01.md` (website
+copy/trust) and `FEATURE-IMPLEMENTATION-PLAN.md` (marketing features) still stand
+on their own; neither changes the data model.
+
+**Scope:** the student portal and the money path — enrolment, payment, receipt,
+account, admin. The public website is already in good shape and is not the
+subject of most of this.
+
+**Ground rules for every phase**
+
+1. A phase ships whole or not at all. The site must work after each phase, and
+   no existing student may be locked out.
+2. Every schema change is a new file in `db/migrations/`, and `db/schema.sql`
+   is updated in the same commit so a fresh database matches a migrated one.
+3. Every phase adds tests before it is called done. `node --test tests/` must
+   pass, plus `node tools/build.mjs` and `node tools/check.mjs`.
+4. Owner-facing notes stay plain English. No jargon in `SETUP.md`.
+5. Do not open enrolment to real students until **Phase 0 and Phase 1** are
+   both deployed.
+
+**Effort figures are estimates for one developer, not commitments.**
+
+---
+
+## Phase map
+
+| Phase | Name | Why it exists | Blocks going live? | Est. |
+| :---: | :--- | :--- | :---: | :---: |
+| 0 | Stop the bleeding | Two reproduced bugs take money without delivering the course | **Yes** | 1 day |
+| 1 | One student, many enrolments | The schema cannot represent a second course | **Yes** | 3–4 days |
+| 2 | Atomic, correct money | Fulfilment is 6 unbatched writes; overpayment is possible | **Yes** | 3 days |
+| 3 | Identity at checkout | Students pay with no email and never get a receipt | **Yes** | 2 days |
+| 4 | Refunds and published policy | No refund path exists anywhere in the code | No | 2 days |
+| 5 | Account recovery and staff access | No self-service reset; one shared admin password | No | 2–3 days |
+| 6 | Privacy and NDPA | `/privacy` covers enquiries only | No | 2 days |
+| 7 | Website consolidation | Four competing plan docs, duplicated policy copy | No | 1–2 days |
+| 8 | Operating readiness | Nobody has run a backup or a refund drill | Before ~20 students | 2 days |
+
+---
+
+## Phase 0 — Stop the bleeding
+
+**Goal:** a payment can no longer take money and fail to enrol, and a second
+course can no longer be sold until the schema supports it.
+
+**What is broken right now (both reproduced against the real `db/schema.sql`):**
+
+- `functions/lib/payments.js` → `ensureStudent()` still inserts a `pin_hash`
+  column that `db/schema.sql` does not have. On a fresh database every purchase
+  throws `table students has no column named pin_hash`. `db/migrations/006-retire-pins.sql`
+  dropped the column; `db/portal-schema.sql` and `db/payments-schema.sql` still
+  declare it, which is how the drift survived.
+- Buying a second course re-uses `enrol:${studentId}` as the ledger reference.
+  The `INSERT OR IGNORE` silently discards the new charge, so the student is
+  charged ₦250,000 and pays ₦450,000, keeps the first course, and gets no
+  materials for the second.
+
+### Tasks
+
+- [x] **0.1 — One schema, one truth.** Delete `db/portal-schema.sql` and
+      `db/payments-schema.sql`. If they are wanted for reference, move them to
+      `docs/archive/` with a one-line "do not run" note at the top. `db/schema.sql`
+      plus `db/migrations/` is the only runnable schema.
+- [x] **0.2 — Fix `ensureStudent`.** Drop `pin_hash` from the column list and
+      remove the corresponding `''` value. The student row is created with
+      `password_hash` defaulting to `''`, which is already the correct "not yet
+      activated" state.
+- [ ] **0.3 — Retire the stale migration note.** `006-retire-pins.sql` cannot run
+      on a fresh database (no `DROP COLUMN IF EXISTS`). Add `007-schema-drift.sql`
+      that documents the reconciliation and is safe to run twice — see the
+      template at the end of this phase.
+- [x] **0.4 — Block second-course sales temporarily.** In `functions/api/pay/init.js`,
+      after normalising the phone, look up an existing student. If that student
+      has an active enrolment for a **different** course, return HTTP 409 with:
+      "You are already enrolled on {course}. To add {other course}, talk to the
+      front desk on WhatsApp and we will set it up." This is a stopgap; Phase 1
+      removes it and supports the real thing.
+- [x] **0.5 — Tests that fail today, pass after 0.2.** `tests/enrolment.test.mjs` New `tests/enrolment.test.mjs`
+      using the in-memory D1 shim:
+      - purchase on a database built from `db/schema.sql` creates exactly one
+        student and one charge;
+      - a replayed webhook credits once;
+      - a second course for the same phone either enrols correctly (Phase 1) or
+        is refused with 409 (Phase 0) — assert the current expectation, flip it
+        in Phase 1.
+
+### Verification
+
+```bash
+node tools/build.mjs
+node tools/check.mjs
+node --test tests/
+```
+
+Manual, once, against a scratch D1: run the pay-init → webhook sequence for one
+course and confirm `students`, `ledger_entries` and `payments` all agree.
+
+### Owner action
+
+None. This is internal.
+
+### Rollback
+
+Revert the commit. No data is destroyed by Phase 0.
+
+---
+
+## Phase 1 — One student, many enrolments
+
+**Goal:** a student is a person. A course they bought is an enrolment. Everything
+that is per-course (fee, batch, materials, attendance, project, certificate)
+hangs off the enrolment, not the student.
+
+This is the single most important change in the plan. Until it lands, every
+downstream feature is a special case.
+
+### Migration `db/migrations/008-enrolments.sql`
+
+```sql
+-- A student is a person; an enrolment is a course they bought.
+CREATE TABLE IF NOT EXISTS enrolments (
+  enrolment_id   TEXT PRIMARY KEY,          -- OCA-2026-001-WEB
+  student_id     TEXT NOT NULL,
+  course_slug    TEXT NOT NULL,
+  course_title   TEXT NOT NULL,
+  batch_schedule TEXT,
+  total_fee_kobo INTEGER NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'active'
+                 CHECK (status IN ('active','completed','withdrawn','transferred')),
+  enrolled_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at   TEXT,
+  UNIQUE (student_id, course_slug)
+);
+
+CREATE INDEX IF NOT EXISTS idx_enrolments_student ON enrolments(student_id, status);
+CREATE INDEX IF NOT EXISTS idx_enrolments_course  ON enrolments(course_slug, status);
+
+-- Backfill: every existing student becomes one enrolment.
+INSERT OR IGNORE INTO enrolments
+  (enrolment_id, student_id, course_slug, course_title, batch_schedule,
+   total_fee_kobo, status, enrolled_at)
+SELECT student_id || '-' || upper(substr(replace(course_slug, '-', ''), 1, 3)),
+       student_id, course_slug, course_title, batch_schedule,
+       total_fee * 100,
+       CASE status WHEN 'completed' THEN 'completed' ELSE 'active' END,
+       enrolled_at
+FROM students;
+
+-- Scope money to the enrolment it belongs to.
+ALTER TABLE ledger_entries ADD COLUMN enrolment_id TEXT;
+ALTER TABLE payments        ADD COLUMN enrolment_id TEXT;
+ALTER TABLE attendance      ADD COLUMN enrolment_id TEXT;
+
+UPDATE ledger_entries
+   SET enrolment_id = (SELECT enrolment_id FROM enrolments e
+                        WHERE e.student_id = ledger_entries.student_id
+                        ORDER BY e.enrolled_at LIMIT 1)
+ WHERE kind = 'charge' AND enrolment_id IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_ledger_enrolment ON ledger_entries(enrolment_id, created_at);
+```
+
+`project_submissions.student_id UNIQUE` and `attendance UNIQUE(student_id, date)`
+both have to become per-enrolment. SQLite cannot drop a constraint, so the
+migration rebuilds those two tables:
+
+```sql
+CREATE TABLE project_submissions_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  enrolment_id TEXT NOT NULL UNIQUE,
+  student_id TEXT NOT NULL,
+  project_title TEXT NOT NULL,
+  project_url TEXT NOT NULL,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  trainer_feedback TEXT,
+  submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+  reviewed_at TEXT
+);
+
+INSERT INTO project_submissions_new
+  (enrolment_id, student_id, project_title, project_url, notes, status,
+   trainer_feedback, submitted_at, reviewed_at)
+SELECT (SELECT enrolment_id FROM enrolments e WHERE e.student_id = s.student_id
+         ORDER BY e.enrolled_at LIMIT 1),
+       s.student_id, s.project_title, s.project_url, s.notes, s.status,
+       s.trainer_feedback, s.submitted_at, s.reviewed_at
+FROM project_submissions s;
+
+DROP TABLE project_submissions;
+ALTER TABLE project_submissions_new RENAME TO project_submissions;
+
+-- attendance: same pattern, UNIQUE(enrolment_id, date)
+```
+
+Do the backfill **before** deploying the code that writes the new columns, so
+there is never a window where new rows land with a `NULL` enrolment.
+
+### Code changes
+
+- [ ] **1.1 — `students` becomes identity only.** Stop writing `course_slug`,
+      `course_title`, `total_fee`, `balance_due`, `batch_schedule` from new code.
+      Leave the columns for one release, then drop them in `009`.
+- [x] **1.2 — `ensureEnrolment(db, payment, courseSlug)`** in `functions/lib/payments.js`:
+      find-or-create the student by phone, then `INSERT OR IGNORE` the enrolment,
+      then return `{ studentId, enrolmentId, created }`. Enrolment ID is
+      `{studentId}-{3-letter course code}`, and a collision means "already
+      enrolled on this course", which is the correct idempotent answer.
+- [x] **1.3 — Ledger charge is per enrolment:** `reference: 'enrol:' + enrolmentId`,
+      `enrolment_id: enrolmentId`, amount `total_fee_kobo`.
+      This is what removes the second-course bug at the root.
+- [x] **1.4 — `recomputeStudentBalance` takes an enrolment scope.** Two functions:
+      `recomputeEnrolmentBalance(db, enrolmentId)` (what the portal shows) and
+      `recomputeStudentBalance(db, studentId)` (a sum of the student's enrolments,
+      for the desk view).
+- [x] **1.5 — `functions/api/pay/init.js` accepts an existing student.** If the
+      phone belongs to a student, the intent is for a *new enrolment* on that
+      student; otherwise create both. Remove the Phase 0 409 guard.
+- [ ] **1.6 — `functions/api/portal/materials.js`** selects by
+      `course_slug IN (SELECT course_slug FROM enrolments WHERE student_id = ? AND status = 'active')`
+      plus `'all'`. Tag each returned material with its `course_slug` so the
+      dashboard can group it.
+- [ ] **1.7 — `functions/api/portal/me.js`** returns
+      `{ student: {...}, enrolments: [{ enrolment_id, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status, progress }] }`.
+      Keep the old top-level `course_title`/`balance_due` for one release so a
+      cached dashboard bundle does not break.
+- [ ] **1.8 — `assets/js/portal-dashboard.js`** renders one card per enrolment.
+      Move syllabus progress from `ocatech_progress_${student_id}` to
+      `ocatech_progress_${enrolment_id}` and migrate the old key on first load.
+      The existing 1,363-line file is the riskiest edit in the plan — extract the
+      course card into its own render function before touching it.
+- [ ] **1.9 — `functions/api/portal/admin.js`** gains `add-enrolment`,
+      `update-enrolment` (batch, fee, status) and `withdraw-enrolment`. `graduate`
+      closes one enrolment, not the student. `delete-student` must warn when the
+      student has more than one enrolment.
+- [ ] **1.10 — Certificates** carry `enrolment_id`; `/verify` resolves through it.
+- [x] **1.11 — `db/schema.sql`** matches the migrated shape, and the two rebuilt
+      tables appear in their new form.
+
+### Progress
+
+Done: `008-enrolments.sql`, the matching `db/schema.sql` shape, `ensureEnrolment`,
+per-enrolment charges, `recomputeEnrolmentBalance`, the Phase 0 409 removed, the
+desk paths (`new-student`, `record-payment`, the fee change in `update-student`)
+scoped to an enrolment, and `enrolments` returned by `/api/portal/me`.
+
+Still open: `1.1` (stop writing the course columns on `students` — kept for one
+release so cached bundles do not break), `1.6` materials by enrolment, `1.7`
+wiring the dashboard to the `enrolments` list, `1.8` the per-course card, `1.9`
+`add-enrolment`/`update-enrolment` admin actions, `1.10` certificates.
+
+Until `1.8` lands the portal still renders one course card: a two-course student
+is charged and enrolled correctly, and `/api/portal/me` lists both, but the
+dashboard shows the primary course only. Do not sell a second course to a student
+until that card exists.
+
+### Acceptance
+
+- Two courses, one student: `SELECT * FROM enrolments WHERE student_id = ?`
+  returns 2 rows; the ledger has two `charge` rows with distinct references; the
+  portal shows two cards with the right materials each.
+- Buying the same course twice is idempotent — no second charge, no error.
+- Existing students from the backfill can still sign in, see their course, and
+  post a project submission.
+- `node --test tests/` covers: new student + 1 course; existing student + 2nd
+  course; same course twice; backfill correctness on a fixture database.
+
+### Rollback
+
+`enrolments` and the added columns are additive, so the old code keeps working
+if `1.5`–`1.8` are reverted. The only irreversible step is the
+`project_submissions` rebuild — take a D1 export first.
+
+```bash
+npx wrangler d1 export oatech_db --remote --output=backup-before-phase1.sql
+```
+
+---
+
+## Phase 2 — Atomic, correct money
+
+**Goal:** a payment either fully applies or does not apply at all, and a student
+can never pay more than they owe by accident.
+
+Today `fulfilPayment` performs six separate `await`s: charge, credit, payment
+update, lead update, balance recompute, email. A failure between the charge and
+the credit leaves a student owing money they have already paid, and there is no
+recovery path.
+
+### Tasks
+
+- [ ] **2.1 — Wrap the money writes in `env.DB.batch()`.** D1 batches are
+      transactional. Put these in one batch, in this order:
+      1. `INSERT OR IGNORE` the enrolment charge
+      2. `INSERT OR IGNORE` the payment credit
+      3. `UPDATE payments SET status='success', applied_at=datetime('now') …`
+      4. `UPDATE leads SET status='paid'` (when `lead_id` is present)
+      Then recompute the balance and send the email **after** the batch commits.
+      Email failure must never undo a payment — log it and continue (that is
+      already the behaviour; keep it).
+- [ ] **2.2 — Clamp the credit to the outstanding balance.** If
+      `amountKobo > outstanding`, still record the payment (the money is real) but
+      add an `overpaid` note and return `{ ok: true, overpaidKobo }` so the desk
+      can refund the difference. Never silently absorb it.
+- [ ] **2.3 — Reject stale intents.** `pay-balance.js` builds the intent from
+      `student.balance_due`, which is a cached column. Compute it from the ledger
+      at init time, and if the callback amount no longer matches an outstanding
+      balance (because a desk payment landed in between), fail closed with
+      `amount-mismatch` and alert the owner — do not credit.
+- [ ] **2.4 — Kill the fake email.** `pay-balance.js` and `pay/init.js` fall back
+      to `${phone}@student.ocatech.workers.dev`. Paystack accepts any email, so
+      this "works", but it means every receipt goes nowhere. Phase 3 makes email
+      required; until then, keep the fallback but log a `payments: no-email` line
+      so the owner can see how many real students have no address on file.
+- [ ] **2.5 — A receipt endpoint that reads the ledger.** `/api/pay/receipt.js`
+      currently returns `amount_paid` off the `payments` row. Amounts must be
+      derived from `ledger_entries` so a corrected ledger corrects the receipt.
+- [ ] **2.6 — Write the missing ledger kinds.** Nothing in the codebase ever
+      writes `kind='refund'` or `'waiver'`; `recomputeStudentBalance` only reads
+      them. Add `recordRefund(db, { enrolmentId, reference, amountKobo, note })`
+      and `recordWaiver(...)`, exposed through admin actions in Phase 4.
+
+### Tests (`tests/payments.test.mjs`, expanded from 6 to ~20)
+
+Currently the file only covers `verifyWebhookSignature` and `generateNumericCode`.
+There is zero coverage of fulfilment, which is where the money is.
+
+- [ ] duplicate webhook (same reference, twice) credits once
+- [ ] webhook for an unknown reference returns `unknown-reference` and writes nothing
+- [ ] amount mismatch (under and over) writes nothing
+- [ ] currency mismatch writes nothing
+- [ ] second course charges and credits the right enrolment (Phase 1)
+- [ ] a failure injected mid-batch leaves **no** partial ledger rows
+- [ ] `balance_due` equals `charge − payments − waivers + refunds` after each case
+- [ ] overpayment returns `overpaidKobo` and does not inflate the balance
+- [ ] a replayed *activation* email does not re-send
+
+### Acceptance
+
+`node --test tests/` green, and one manual Paystack **test-mode** transaction
+using `pk_test`/`sk_test` for ₦100 confirmed end to end: intent → pay → webhook →
+ledger → portal balance.
+
+---
+
+## Phase 3 — Identity at checkout
+
+**Goal:** every paying student has a real email address, and gets their own
+receipt without asking.
+
+Right now `tools/build.mjs` renders the email field without `required`, and
+`sendPaymentEmail` only ever mails `NOTIFY_EMAIL`. The student buys a course and
+hears nothing.
+
+### Tasks
+
+- [ ] **3.1 — Require email in the checkout form** (`required`, `type="email"`,
+      `autocomplete="email"`, field-tied error). Keep the phone field as the
+      primary identifier — Nigerian students will give a phone before an email —
+      but make the email the receipt and account-recovery channel.
+- [ ] **3.2 — Validate server-side in `pay/init.js`.** Reject a missing or
+      malformed email with a 400 before creating a Paystack intent. Do not rely
+      on the form.
+- [ ] **3.3 — Send the student their own email** on successful fulfilment:
+      amount, course, plan, remaining balance, student ID, reference, and a
+      "set your password" link. `sendPaymentEmail` becomes two sends: one to
+      `NOTIFY_EMAIL` (internal), one to `payment.email` (student). A student
+      email failure must not fail the payment.
+- [ ] **3.4 — Activation by email.** `functions/api/auth/activate.js` and the
+      `auth_tokens` table already support single-use, hashed, expiring tokens.
+      Wire the payment email to `kind='activate'` so a student can set a password
+      from their receipt instead of waiting for the desk.
+- [ ] **3.5 — Never leak the reference.** `/api/pay/receipt.js` is unauthenticated
+      and returns name, course and amount paid. Keep it as a thin "this reference
+      exists and is paid" check; move the detail behind the student session.
+
+### Acceptance
+
+Manual, test-mode: a fresh phone + fresh email buys a course, receives the email,
+sets a password from the link, signs in, and sees the course. The same flow with
+a blank email is refused at `/api/pay/init` with a readable message.
+
+---
+
+## Phase 4 — Refunds and published policy
+
+**Goal:** the centre can give money back and record it, and a student can read
+the rules before paying.
+
+There is no refund code path and no `/terms` or refund page in `dist/`.
+
+### Tasks
+
+- [ ] **4.1 — Admin `refund` action.** Takes enrolment, amount, reason, and a
+      Paystack refund reference. Writes a `ledger_entries` row with
+      `kind='refund'`, `reference='refund:' + paystackRef`. Recompute the
+      enrolment balance. Refuse if `amount > net paid`.
+- [ ] **4.2 — Admin `waiver` action** for scholarships and staff discounts:
+      `kind='waiver'`, `reference='waiver:' + id`.
+- [ ] **4.3 — Publish the policy.** One page at `/refund-policy/` (or a clear
+      section on `/fees/`), linked from the footer, the checkout form and the
+      receipt email. Plain English: what is refundable, the window, what happens
+      to a deposit, how long it takes, who to contact. Content comes from the
+      owner — do not invent terms.
+- [ ] **4.4 — `/terms/`** covering enrolment, attendance, conduct, materials
+      licence, and certificate conditions. Also owner-supplied.
+- [ ] **4.5 — Link both from `tools/build.mjs`** footer and add them to
+      `tools/check.mjs` link verification (they will fail the build until the
+      pages exist — that is the point).
+
+### Owner action
+
+Two decisions in writing: the refund window and what happens to the ₦10,000
+deposit. Nothing ships until both are answered.
+
+---
+
+## Phase 5 — Account recovery and staff access
+
+**Goal:** a student who forgets their password is not stuck, and staff actions
+are attributable.
+
+### Tasks
+
+- [ ] **5.1 — Self-service reset.** New `functions/api/auth/forgot.js` and
+      `functions/api/auth/reset.js`. `issueAuthToken(kind='reset')` already
+      exists and is unused for this. Always respond "if that address is
+      registered, we have sent a link" — never confirm whether an account exists.
+      Rate limit per IP and per email.
+- [ ] **5.2 — Add the link to the sign-in page** and to the receipt email.
+- [ ] **5.3 — Raise PBKDF2 iterations.** `functions/lib/auth.js` uses
+      `DEFAULT_ITERATIONS = 10000`; OWASP asks for 600,000 for PBKDF2-SHA256.
+      10,000 is a 2011 number. Either move to Workers Paid and set
+      `PIN_ITERATIONS=600000`, or set it as high as the CPU budget allows and
+      write the measured number and the reason in a comment. Rehash on next
+      successful login — the code already does this.
+- [ ] **5.4 — Named admin accounts.** Replace the single `ADMIN_PASSWORD` with a
+      row per staff member so `admin_audit.actor` stops being `undefined`. Two
+      roles are enough: `desk` (record payments, register students) and `owner`
+      (everything, including refunds and deletions).
+- [ ] **5.5 — `update-student` must stop overwriting the course.** It currently
+      rewrites `course_slug`, `course_title` and `total_fee`. After Phase 1 those
+      belong to the enrolment; the endpoint should edit identity only, and a
+      course change becomes `update-enrolment` with an audit note.
+
+---
+
+## Phase 6 — Privacy and NDPA
+
+**Goal:** the privacy page describes what the portal actually stores.
+
+### Tasks
+
+- [ ] **6.1 — Rewrite `/privacy`.** It currently covers enquiries only. Add:
+      account data (name, phone, email, password hash, sessions), payment data
+      and the Paystack relationship, attendance, submissions and uploaded files,
+      certificates. For each: what, why (lawful basis), how long, who can see it.
+- [ ] **6.2 — Retention periods** the owner can actually keep: leads 12 months,
+      student records 7 years after the last payment (Nigerian financial record
+      practice), uploads for the duration of the course plus 6 months.
+- [ ] **6.3 — Rights and contact.** Access, correction, deletion, and the NDPC
+      complaint route. A working contact address, not a placeholder.
+- [ ] **6.4 — Breach note.** State that a personal-data breach is reported to the
+      NDPC within 72 hours of becoming aware, and name who decides that internally.
+- [ ] **6.5 — Consent at checkout.** A checkbox that records a timestamp and the
+      policy version on the `payments` intent.
+- [ ] **6.6 — Data export and delete per student**, as admin actions: a JSON
+      dump of everything held for one student, and a hard delete that keeps only
+      the ledger rows the law requires.
+- [ ] **6.7 — Mark the page for legal review** in `OPEN-QUESTIONS.md`. It is a
+      good-faith draft, not advice.
+
+---
+
+## Phase 7 — Website consolidation
+
+**Goal:** one plan, one set of policy pages, no duplicate sources of truth.
+
+### Tasks
+
+- [ ] **7.1 — Archive the superseded docs.** Move `STUDENT-PORTAL-PLAN.md` and
+      `PORTAL-REBUILD-PLAN.md` to `docs/archive/` with a header pointing here.
+      Four overlapping plans in the repo root is how the `pin_hash` drift
+      happened in the first place.
+- [ ] **7.2 — Delete the duplicate schema files** if 0.1 left them archived.
+- [ ] **7.3 — Check for duplicated policy copy** between `/privacy`, `/fees` and
+      the new `/refund-policy`, and keep one source per claim.
+- [ ] **7.4 — Bring the CSS back under budget.** `styles.css` is 151 KB raw,
+      24 KB gzipped, 57 `!important`, and 16 hardcoded `#012d96` where the token
+      should be used. Target: no new `!important`, and the logo blue expressed
+      once as a custom property.
+
+This phase is housekeeping. Do it last, or whenever the repo gets confusing.
+
+---
+
+## Phase 8 — Operating readiness
+
+**Goal:** the centre can survive a mistake without the developer.
+
+### Tasks
+
+- [ ] **8.1 — A backup you have restored once.** Weekly
+      `wrangler d1 export` to a file the owner keeps, and a documented restore
+      that has actually been tested on a scratch database.
+- [ ] **8.2 — An alert that reaches a human.** Failed webhooks, amount
+      mismatches and failed fulfilments currently only `console.error` into the
+      Cloudflare log. Send one daily digest to `NOTIFY_EMAIL`.
+- [ ] **8.3 — A refund drill.** One real ₦100 test-mode refund, start to finish,
+      recorded in `SETUP.md`.
+- [ ] **8.4 — A one-page desk script**: register a walk-in, take a cash payment,
+      reset a password, refund, and what to do when Paystack disagrees with the
+      portal. Written for the receptionist, not for a developer.
+- [ ] **8.5 — Decide the review point.** Re-read this plan at 20 students and
+      again at 100. The things that stop working at 100 (single admin password,
+      manual emails, no SMS) are already listed above.
+
+---
+
+## Deliberately out of scope
+
+Written down so nobody adds them by accident:
+
+- Multi-tenant or multi-branch support.
+- Passkeys, SSO, SAML, SCIM, device trust.
+- A CMS or admin UI for the public marketing pages.
+- Automated Paystack reconciliation beyond the daily digest.
+- Native mobile apps. The portal is a phone-first web app and stays one.
+
+---
+
+## Phase gate checklist
+
+Copy this into the commit message or the phase PR description.
+
+```
+Phase N — <name>
+
+[ ] Migration added and run on a scratch D1
+[ ] db/schema.sql matches a freshly migrated database
+[ ] node tools/build.mjs        exit 0
+[ ] node tools/check.mjs        exit 0
+[ ] node --test tests/          all pass, new tests included
+[ ] Existing student can still sign in and see their course
+[ ] Owner-facing notes updated (SETUP.md / OPEN-QUESTIONS.md)
+[ ] Rollback path written down
+[ ] Backup taken before any destructive migration
+```

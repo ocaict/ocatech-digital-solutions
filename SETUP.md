@@ -56,6 +56,11 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ```sql
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
+   An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `008-enrolments.sql`.
+   `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
+   `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
+   `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
 4. With `OCATECH_DB` open, click **Settings** and copy the **Database ID** (a long code). Send it to whoever maintains the files. The database ID is not a password.
 5. Add this block to `wrangler.jsonc`, replacing the example ID with the copied one:
 
@@ -106,22 +111,41 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 
 ## 7. Student Portal & Center Desk Back-Office
 
-The website includes a complete Student Learning Portal and a Center Desk Admin Back-Office:
-
 ### Center Desk Admin Back-Office (`/portal/admin/`)
-- **URL:** https://ict.ocatech.workers.dev/portal/admin/
-- **Default password:** `ocatech2026` (To change it, add a secret variable `ADMIN_PASSWORD` in Cloudflare Settings → Runtime variables and secrets).
-- **What desk attendants can do:**
-  1. **Register Walk-In Students:** Enter student name, phone, course, and amount paid at the desk (Cash, POS, or Bank Transfer). An official Student ID (`OCA-2026-XXX`) is automatically generated with a default 4-digit PIN (the last 4 digits of their phone).
-  2. **Record Offline Payments:** When a student pays a second installment in cash or via POS at the center, find them in the directory and click **Record Cash/POS**. The balance is instantly updated.
-  3. **One-Click PIN Reset:** If a student forgets their PIN, click **Reset PIN** to restore it to the last 4 digits of their phone.
-  4. **Graduate & Issue Certificates:** Click **Graduate** to mark coursework complete and issue their verifiable certificate into `/verify/`.
-  5. **Upload Course Resources:** Publish PDF lecture notes, software links, and zip files for any of the 17 courses.
 
-### Student Learning Portal (`/portal/login/`)
-- **URL:** https://ict.ocatech.workers.dev/portal/login/
-- **Sign In:** Students enter their registered Phone Number or Student ID + 4-digit PIN.
-- **Features:** Students can view their timetable/schedule, see their tuition breakdown, pay any remaining balance online via Paystack, download weekly course materials, and access their verifiable graduation certificate.
+- **Address:** https://ict.ocatech.workers.dev/portal/admin/
+- **Password:** set by the secret `ADMIN_PASSWORD` in Cloudflare → **Settings → Variables and secrets**. There is no built-in password. If `ADMIN_PASSWORD` is missing, desk sign-in is refused; it does not fall back to anything.
+- **What desk staff can do:**
+  1. **Register a walk-in student.** Enter name, phone, email, course and the amount paid (cash, POS or transfer). A Student ID such as `OCA-2026-001` is generated automatically.
+     **The email address is required.** It is the student’s sign-in name, so read it back to them before saving.
+  2. **Hand over the activation code.** When the student is saved, the screen shows a one-time code like `ABCDE-FGHJK`. Give it to the student. It expires in 30 days.
+  3. **Record a second payment.** Find the student and click **Record Cash/POS**. The balance updates immediately and the payment is written to the ledger.
+  4. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
+  5. **Graduate and certify.** Click **Graduate** to complete the record and publish a verifiable certificate at `/verify/`.
+  6. **Upload course material.** Publish PDFs, links and archives for any course.
+  7. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
+
+### Student Learning Portal
+
+- **Sign-in page:** https://ict.ocatech.workers.dev/portal/login/
+- **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a password of at least 12 characters. They are signed in straight away.
+- **Later visits:** email address + password.
+- **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
+- **What students can do:** view the timetable, see fees paid and outstanding, pay the balance online through Paystack, download weekly materials, submit a capstone project, and download a graduation certificate.
+- **Old accounts:** a student created before this change can sign in with phone number + PIN as before, and the portal offers to set a password from the security card. Nothing locks them out.
+
+### Retiring PIN sign-in
+
+The admin directory shows a banner counting how many active students still sign in with a PIN. When it says **0**, or when every remaining student has been given an activation code:
+
+1. In Cloudflare go to **Settings → Variables and secrets** and add a variable named `PORTAL_PIN_LOGIN` with the value `false`.
+2. Click **Deploy**. PIN sign-in now answers “PIN sign-in has been retired” and points to email sign-in. Nothing is deleted, so you can set it back to `true` if you missed someone.
+3. Once you are sure, change `"portalPinLogin": true` to `false` in `data/site.json` so the public login page stops mentioning PINs.
+4. Ask the person maintaining the files to remove the PIN column after that.
+
+Do not skip step 1 while a student has never signed in and has no password. They would have no way in until you issue an activation code.
+
+
 
 ## 8. Test the website
 
@@ -175,7 +199,7 @@ Configure these in the WhatsApp Business app (Settings → Business tools):
 2. **Quick replies** (type `/` to send instantly in chat):
    - `/courses`: “Here is our full list of 17 practical ICT courses: https://ict.ocatech.workers.dev/courses/”
    - `/fees`: “You can view the full tuition schedule and installment plans here: https://ict.ocatech.workers.dev/fees/”
-   - `/location`: “We are located at 62 New Market Road, Onitsha (beside Glo Office and Mr Bigs at Ogbommanu). Open Monday–Saturday 8AM–6PM. Map: https://maps.app.goo.gl/jCjjhCm6M5VzofTt7”
+   - `/location`: “We are located at 62 New Market Road, Onitsha (beside Glo Office and Mr. Bigg’s at Ogbommanu). Open Monday–Saturday 8AM–6PM. Map: https://maps.app.goo.gl/jCjjhCm6M5VzofTt7”
    - `/payment`: “We accept payment by bank transfer, POS or cash directly at our center desk. We will never ask you to pay into any personal account sent via text.”
 3. **Away message**:
    - “Hello! Thank you for contacting OCATECH Digital Solutions. We have received your message and will reply during our center hours (Monday–Saturday, 8AM–6PM). You can explore our courses at https://ict.ocatech.workers.dev/courses/”

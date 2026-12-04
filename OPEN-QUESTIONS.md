@@ -18,6 +18,8 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Online delivery | Does online delivery apply to every course? | Courses are in person by default; online availability is not claimed |
 | Privacy retention | How long enquiries are kept, and which analytics are used | Draft uses “as long as needed, then deleted”; no analytics |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown; no verification claim |
+| Student email address | Every enrolled student now needs an email address, because it is their portal sign-in name | The desk form requires an email. Existing students without one keep the phone + PIN login |
+| Retiring PINs | When every active student has signed in with a password | Phone + PIN still works. The admin directory counts who is left; set `PORTAL_PIN_LOGIN=false` when it reaches zero |
 | Photo consent | Confirmation that people in supplied photos agreed to appear | Supplied photos are used with factual alt text only |
 | Cloudflare chat settings | `GROQ_API_KEY`, `GROQ_MODEL` and `IP_SALT` in Runtime variables and secrets | Chat answers factual questions and hands risky ones to WhatsApp |
 | Cloudflare form settings | D1 binding `DB` is connected and a test enquiry saved | Form now saves enquiries and returns success |

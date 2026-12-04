@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "check": "node tools/check.mjs",
+    "test": "node --test tests/",
+    "verify": "npm run build && npm run check && npm test",
     "dev": "node tools/build.mjs && npx wrangler dev",
     "deploy": "npx wrangler deploy"
   }

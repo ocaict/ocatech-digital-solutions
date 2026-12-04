@@ -56,6 +56,7 @@ const assets = {
   chat: copyHashed("assets/js/chat.js"),
   receipt: copyHashed("assets/js/receipt.js"),
   portalLogin: copyHashed("assets/js/portal-login.js"),
+  portalActivate: copyHashed("assets/js/portal-activate.js"),
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   font: "/assets/fonts/figtree-latin.woff2",
@@ -1069,7 +1070,7 @@ function renderAbout() {
         <img src="/assets/img/training-960.webp" srcset="/assets/img/training-480.webp 480w, /assets/img/training-960.webp 960w, /assets/img/training-1600.webp 1600w" sizes="(min-width: 820px) 520px, 100vw" width="960" height="540" alt="Students learning practical digital skills at OCATECH Digital Solutions in Onitsha">
         <figcaption class="hero-media-badge">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span><strong>62 New Market Road, Onitsha</strong> · Beside Glo Office &amp; Mr Bigs</span>
+          <span><strong>62 New Market Road, Onitsha</strong> · Beside Glo Office &amp; Mr. Bigg’s</span>
         </figcaption>
       </figure>
     </div>
@@ -1714,7 +1715,7 @@ function renderPaymentSuccess() {
       <div class="receipt-instructions">
         <h3>Next Steps for Your First Class</h3>
         <ul>
-          <li><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr Bigs at Ogbommanu).</li>
+          <li><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr. Bigg’s at Ogbommanu).</li>
           <li><strong>What to bring:</strong> Pen and notebook. Desktop computers with uninterrupted power are provided for all classes.</li>
           <li><strong>Class hours:</strong> Monday to Saturday, 8:00 AM – 6:00 PM. Morning and afternoon batches available.</li>
         </ul>
@@ -1759,27 +1760,28 @@ function renderPortalLogin() {
   <div class="wrap portal-wrap">
     <div class="portal-card" id="login-card">
       <div id="login-error-msg" class="alert-box alert-error hidden" role="alert"></div>
-      
+
       <form id="portal-login-form" class="portal-form">
         <div class="form-group">
-          <label for="login-identifier">Phone Number or Student ID</label>
-          <input type="text" id="login-identifier" name="identifier" placeholder="e.g. 08165321429 or OCA-2026-001" autocomplete="username" required>
-          <small class="form-help">Enter the phone number used during registration or your assigned Student ID.</small>
+          <label for="login-identifier">Email address</label>
+          <input type="text" id="login-identifier" name="identifier" placeholder="you@example.com" autocomplete="username" inputmode="email" required>
+          <small class="form-help">Use the email address you gave at the centre.</small>
         </div>
 
         <div class="form-group">
-          <label for="login-pin">4-Digit Security PIN</label>
-          <input type="password" id="login-pin" name="pin" pattern="[0-9]{4}" maxlength="4" inputmode="numeric" placeholder="••••" autocomplete="current-password" required>
-          <small class="form-help">Default PIN is the last 4 digits of your phone number.</small>
+          <label for="login-secret">Password</label>
+          <input type="password" id="login-secret" name="secret" autocomplete="current-password" required>
+          <small class="form-help">Use the password you chose when you activated your account.</small>
         </div>
 
         <button type="submit" id="login-submit-btn" class="button button-full">
-          Sign In to Portal
+          Sign in
         </button>
       </form>
 
       <div class="portal-card-footer">
-        <p>Forgot your PIN or need help? <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH,%20I%20need%20help%20resetting%20my%20Student%20Portal%20PIN." target="_blank" rel="noopener noreferrer">Reset via WhatsApp</a></p>
+        <p>First time here? <a href="/portal/activate/" class="text-link">Activate your account</a> with the code from the desk.</p>
+        <p>Forgot your password? <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></p>
         <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Center Desk &amp; Staff Login</a></p>
       </div>
     </div>
@@ -1788,12 +1790,72 @@ function renderPortalLogin() {
 
   return {
     title: "Student Portal Login | OCATECH Digital Solutions",
-    description: "Access your OCATECH student account: download course materials, check your timetable, and track or pay your tuition balance.",
+    description: "Sign in to your OCATECH student account: download course materials, check your timetable, and track or pay your tuition balance.",
     canonical: urls.for("/portal/login/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")]])],
     extraScripts: [assets.portalLogin],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
+  };
+}
+
+function renderPortalActivate() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Activate", "/portal/activate/"]])}
+<section class="page-head wrap text-center portal-hero">
+  <span class="eyebrow">Student Hub</span>
+  <h1>Activate your account</h1>
+  <p class="section-lead">Use the activation code the centre gave you to set your password and open your portal.</p>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-card">
+      <div id="activate-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+
+      <form id="portal-activate-form" class="portal-form">
+        <div class="form-group">
+          <label for="activate-email">Email address</label>
+          <input type="email" id="activate-email" name="email" placeholder="you@example.com" autocomplete="email" required>
+          <small class="form-help">The same email the centre recorded for you.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="activate-code">Activation code</label>
+          <input type="text" id="activate-code" name="code" placeholder="ABCDE-FGHJK" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
+          <small class="form-help">Looks like ABCDE-FGHJK. Ask the desk or message us on WhatsApp if you do not have one.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="activate-password">New password</label>
+          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="12" required>
+          <small class="form-help">At least 12 characters. Three or four words is easy to remember and hard to guess.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="activate-confirm">Confirm password</label>
+          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="12" required>
+        </div>
+
+        <button type="submit" id="activate-submit-btn" class="button button-full">
+          Activate and sign in
+        </button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p>Already activated? <a href="/portal/login/" class="text-link">Sign in</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Activate your student account | OCATECH Digital Solutions",
+    description: "Activate your OCATECH student portal account with the code from the centre and set your password.",
+    canonical: urls.for("/portal/activate/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Activate", urls.for("/portal/activate/")]])],
+    extraScripts: [assets.portalActivate],
+    extraHead: `<meta name="robots" content="noindex">`,
   };
 }
 
@@ -1827,6 +1889,18 @@ function renderPortalDashboard() {
           <strong>Class Schedule &amp; Timetable:</strong>
           <span id="student-batch">Loading schedule…</span>
           <span class="portal-banner-sub">· Center lab open Mon–Sat 8:00 AM – 6:00 PM</span>
+        </div>
+      </div>
+
+      <div class="portal-section-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">My Courses</h2>
+            <p class="text-muted">Every course on your student account, with its own fee balance.</p>
+          </div>
+        </div>
+        <div id="enrolments-list" class="enrolment-grid">
+          <p class="text-muted">Loading your courses…</p>
         </div>
       </div>
 
@@ -2212,24 +2286,24 @@ function renderPortalDashboard() {
       </div>
 
       <div class="portal-section-card">
-        <h2 class="portal-card-heading">Security &amp; PIN Settings</h2>
+        <h2 class="portal-card-heading">Security &amp; password</h2>
         <div class="change-pin-wrap">
           <form id="change-pin-form" class="pin-form-grid">
             <div id="pin-msg-box" class="alert-box hidden" role="alert"></div>
             <div class="form-group">
-              <label for="pin-current">Current PIN</label>
-              <input type="password" id="pin-current" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+              <label for="pin-current">Current password</label>
+              <input type="password" id="pin-current" autocomplete="current-password" placeholder="Your current password or old PIN" required>
             </div>
             <div class="form-group">
-              <label for="pin-new">New 4-Digit PIN</label>
-              <input type="password" id="pin-new" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+              <label for="pin-new">New password</label>
+              <input type="password" id="pin-new" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
             </div>
             <div class="form-group">
-              <label for="pin-confirm">Confirm New PIN</label>
-              <input type="password" id="pin-confirm" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" required>
+              <label for="pin-confirm">Confirm new password</label>
+              <input type="password" id="pin-confirm" autocomplete="new-password" minlength="12" placeholder="Type it again" required>
             </div>
             <div class="form-group-btn">
-              <button type="submit" id="pin-submit-btn" class="button button-quiet">Update Security PIN</button>
+              <button type="submit" id="pin-submit-btn" class="button button-quiet">Update password</button>
             </div>
           </form>
         </div>
@@ -2306,7 +2380,7 @@ function renderPortalAdmin() {
       <!-- Section 1: Walk-in Quick Enrolment -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Register Walk-In Student (Cash / POS)</h2>
-        <p class="text-muted">Register a new student who paid at the front desk. An official Student ID and login PIN will be automatically generated.</p>
+        <p class="text-muted">Register a new student who paid at the front desk. An official Student ID and a one-time activation code are created for you.</p>
         <div id="walkin-msg" class="alert-box hidden" role="alert"></div>
 
         <form id="walkin-form" class="admin-form-grid">
@@ -2319,8 +2393,9 @@ function renderPortalAdmin() {
             <input type="tel" id="walkin-phone" placeholder="e.g. 08165321429" required>
           </div>
           <div class="form-group">
-            <label for="walkin-email">Email Address (Optional)</label>
-            <input type="email" id="walkin-email" placeholder="student@example.com">
+            <label for="walkin-email">Email address</label>
+            <input type="email" id="walkin-email" placeholder="student@example.com" autocomplete="email" required>
+            <small class="form-help">This is the student’s sign-in name. Check it carefully.</small>
           </div>
           <div class="form-group">
             <label for="walkin-course">Enrolled Course *</label>
@@ -2357,10 +2432,11 @@ function renderPortalAdmin() {
 
       <!-- Section 2: Student Directory & Search -->
       <div class="portal-section-card">
+        <div id="auth-status-banner" class="alert-box hidden" role="status"></div>
         <div class="portal-card-header-flex">
           <div>
             <h2 class="portal-card-heading">Student Directory &amp; Records</h2>
-            <p class="text-muted">Search enrolled students to record installment payments, reset forgotten PINs, or issue graduation certificates.</p>
+            <p class="text-muted">Search enrolled students to record installment payments, issue a sign-in code, or issue graduation certificates.</p>
           </div>
           <div class="admin-dir-actions">
             <span id="student-count-badge" class="badge-count">0 Students</span>
@@ -2695,8 +2771,9 @@ function renderPortalAdmin() {
               <input type="tel" id="edit-student-phone" required>
             </div>
             <div class="form-group">
-              <label for="edit-student-email">Email Address</label>
-              <input type="email" id="edit-student-email">
+              <label for="edit-student-email">Email address</label>
+              <input type="email" id="edit-student-email" autocomplete="email" required>
+              <small class="form-help">Changing this signs the student out and needs a new activation code.</small>
             </div>
             <div class="form-group">
               <label for="edit-student-course">Course Program *</label>
@@ -3183,7 +3260,7 @@ const guides = [
     <p>An Onitsha-based center understands the local market. If you are training to freelance or work locally, it helps to train somewhere that knows Anambra employers, the kinds of projects common in the region and the realistic earning potential for local work.</p>
 
     <h2>Start with a visit to OCATECH</h2>
-    <p>We are at <a href="/contact/">62 New Market Road, Onitsha</a>, beside the Glo Office and Mr Bigs at Ogbommanu. You are welcome to visit any weekday or Saturday between 8AM and 6PM, see the center, and talk to us about which course fits your goal. There is no obligation.</p>
+    <p>We are at <a href="/contact/">62 New Market Road, Onitsha</a>, beside the Glo Office and Mr. Bigg’s at Ogbommanu. You are welcome to visit any weekday or Saturday between 8AM and 6PM, see the center, and talk to us about which course fits your goal. There is no obligation.</p>
     <p>You can also <a href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">message us on WhatsApp</a> to ask a question first.</p>
   </div>
 </section>
@@ -3840,6 +3917,7 @@ const pages = [
   ["training-for-teams/index.html", renderTeams()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
+  ["portal/activate/index.html", renderPortalActivate()],
   ["portal/index.html", renderPortalDashboard()],
   ["portal/admin/index.html", renderPortalAdmin()],
   ["guides/index.html", renderGuidesIndex()],
@@ -3967,7 +4045,10 @@ export const config = ${json({
   limit: chat.limit,
   error: chat.error,
   feeNote: site.offer.feeNote,
-  flags: { enableTurnstile: site.flags.enableTurnstile, enableChatbot: site.flags.enableChatbot },
+  flags: {
+    enableTurnstile: site.flags.enableTurnstile,
+    enableChatbot: site.flags.enableChatbot,
+  },
 })};
 `;
 const generatedDir = path.join(root, "functions", "generated");

@@ -24,6 +24,7 @@
   const balanceNotice = document.querySelector("#balance-notice");
   const payBalanceBtn = document.querySelector("#pay-balance-btn");
   const paidFullBadge = document.querySelector("#paid-full-badge");
+  const enrolmentsList = document.querySelector("#enrolments-list");
 
   const materialsList = document.querySelector("#materials-list");
   const materialsEmpty = document.querySelector("#materials-empty");
@@ -117,6 +118,7 @@
 
       currentStudent = data.student;
       renderStudentData(data.student, data.certificate);
+      renderEnrolments(data.student.enrolments || []);
       renderSyllabus(data.student);
       renderSoftwareToolkit(data.student.course_slug);
       loadMaterials();
@@ -210,6 +212,56 @@
     }
 
     renderProjectSubmission(s.project_submission);
+  }
+
+  // ── One card per course on the student account ───────────────────────────────
+  function renderEnrolments(list) {
+    if (!enrolmentsList) return;
+
+    if (!Array.isArray(list) || list.length === 0) {
+      enrolmentsList.innerHTML = `<p class="text-muted">No course is attached to this account yet. Please speak with the front desk.</p>`;
+      return;
+    }
+
+    enrolmentsList.innerHTML = list.map((e) => {
+      const total = Number(e.total_fee || 0);
+      const paid = Number(e.amount_paid || 0);
+      const balance = Math.max(0, Number(e.balance_due || 0));
+      const status = String(e.status || "active");
+      const statusLabel = status === "completed"
+        ? "Completed"
+        : status === "withdrawn"
+          ? "Withdrawn"
+          : status === "transferred"
+            ? "Transferred"
+            : "Active";
+      const statusClass = status === "completed"
+        ? "badge-graduated"
+        : status === "active"
+          ? "badge-active"
+          : "badge-pending";
+      const payButton = balance > 0 && status === "active"
+        ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay ₦${balance.toLocaleString("en-NG")}</button>`
+        : `<span class="badge-paid">${balance > 0 ? "Balance outstanding" : "Fully paid"}</span>`;
+
+      return `
+        <article class="enrolment-card">
+          <div class="enrolment-card-head">
+            <div>
+              <h3>${escapeHtml(e.course_title)}</h3>
+              <p class="text-muted">${escapeHtml(e.batch_schedule || "Schedule assigned on Day 1")}</p>
+            </div>
+            <span class="student-badge ${statusClass}">${statusLabel}</span>
+          </div>
+          <div class="enrolment-meta">
+            <span><strong>Total fee:</strong> ₦${total.toLocaleString("en-NG")}</span>
+            <span><strong>Paid:</strong> ₦${paid.toLocaleString("en-NG")}</span>
+            <span><strong>Balance:</strong> ₦${balance.toLocaleString("en-NG")}</span>
+          </div>
+          <div class="enrolment-actions">${payButton}</div>
+        </article>
+      `;
+    }).join("");
   }
 
   // ── Official Course Software & Developer Toolkit ──────────────────────────────
@@ -507,39 +559,53 @@
     }
   }
 
-  // Handle Pay Balance via Paystack
-  if (payBalanceBtn) {
-    payBalanceBtn.addEventListener("click", async () => {
-      const origText = payBalanceBtn.textContent;
-      payBalanceBtn.disabled = true;
-      payBalanceBtn.textContent = "Connecting to Paystack Secure Checkout...";
+  // Handle Pay Balance via Paystack. One course per request, so a student with
+  // several courses pays the balance on the course they chose.
+  async function startBalancePayment(button, enrolmentId) {
+    if (!button) return;
 
-      try {
-        const res = await fetch("/api/portal/pay-balance", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-        });
+    const origText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Connecting to Paystack…";
 
-        if (res.status === 401) {
-          window.location.href = "/portal/login/";
-          return;
-        }
+    try {
+      const res = await fetch("/api/portal/pay-balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(enrolmentId ? { enrolment_id: enrolmentId } : {}),
+      });
 
-        const data = await res.json().catch(() => ({}));
-        const authUrl = data.authorization_url || data.authorizationUrl;
-
-        if (!res.ok || !data.ok || !authUrl) {
-          throw new Error(data.message || "Failed to initialize balance checkout.");
-        }
-
-        // Redirect to Paystack
-        window.location.href = authUrl;
-      } catch (err) {
-        alert(err.message || "Could not start payment. Please check your internet connection.");
-        payBalanceBtn.disabled = false;
-        payBalanceBtn.textContent = origText;
+      if (res.status === 401) {
+        window.location.href = "/portal/login/";
+        return;
       }
+
+      const data = await res.json().catch(() => ({}));
+      const authUrl = data.authorization_url || data.authorizationUrl;
+
+      if (!res.ok || !data.ok || !authUrl) {
+        throw new Error(data.message || "Failed to initialize balance checkout.");
+      }
+
+      // Redirect to Paystack
+      window.location.href = authUrl;
+    } catch (err) {
+      alert(err.message || "Could not start payment. Please check your internet connection.");
+      button.disabled = false;
+      button.textContent = origText;
+    }
+  }
+
+  if (payBalanceBtn) {
+    payBalanceBtn.addEventListener("click", () => startBalancePayment(payBalanceBtn));
+  }
+
+  if (enrolmentsList) {
+    enrolmentsList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pay-enrolment]");
+      if (!button) return;
+      startBalancePayment(button, button.getAttribute("data-pay-enrolment"));
     });
   }
 
@@ -558,45 +624,48 @@
     });
   }
 
-  // Handle Change PIN
+  // Handle password change
   if (changePinForm) {
     changePinForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const currentPin = pinCurrentInput ? pinCurrentInput.value.trim() : "";
-      const newPin = pinNewInput ? pinNewInput.value.trim() : "";
-      const confirmPin = pinConfirmInput ? pinConfirmInput.value.trim() : "";
+      const currentPassword = pinCurrentInput ? pinCurrentInput.value : "";
+      const newPassword = pinNewInput ? pinNewInput.value : "";
+      const confirmPassword = pinConfirmInput ? pinConfirmInput.value : "";
 
       if (pinMsgBox) {
         pinMsgBox.textContent = "";
         pinMsgBox.className = "alert-box hidden";
       }
 
-      if (!currentPin || currentPin.length < 4) {
-        setPinMsg("Enter your current 4-digit PIN.", "error");
+      if (!currentPassword) {
+        setPinMsg("Enter your current password.", "error");
+        if (pinCurrentInput) pinCurrentInput.focus();
         return;
       }
 
-      if (!newPin || newPin.length !== 4 || !/^\d{4}$/.test(newPin)) {
-        setPinMsg("New PIN must be exactly 4 numeric digits.", "error");
+      if (newPassword.length < 12) {
+        setPinMsg("Use at least 12 characters. Three or four words is fine.", "error");
+        if (pinNewInput) pinNewInput.focus();
         return;
       }
 
-      if (newPin !== confirmPin) {
-        setPinMsg("New PIN and confirmation do not match.", "error");
+      if (newPassword !== confirmPassword) {
+        setPinMsg("The two passwords do not match.", "error");
+        if (pinConfirmInput) pinConfirmInput.focus();
         return;
       }
 
       if (pinSubmitBtn) {
         pinSubmitBtn.disabled = true;
-        pinSubmitBtn.textContent = "Updating PIN...";
+        pinSubmitBtn.textContent = "Updating password…";
       }
 
       try {
-        const res = await fetch("/api/portal/change-pin", {
+        const res = await fetch("/api/portal/change-password", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ currentPin, newPin }),
+          body: JSON.stringify({ currentPassword, newPassword }),
         });
 
         if (res.status === 401) {
@@ -606,17 +675,17 @@
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
-          throw new Error(data.message || "Could not change PIN.");
+          throw new Error(data.message || "Could not update the password.");
         }
 
-        setPinMsg("Security PIN updated successfully!", "success");
+        setPinMsg("Password updated. Other devices have been signed out.", "success");
         changePinForm.reset();
       } catch (err) {
         setPinMsg(err.message, "error");
       } finally {
         if (pinSubmitBtn) {
           pinSubmitBtn.disabled = false;
-          pinSubmitBtn.textContent = "Update Security PIN";
+          pinSubmitBtn.textContent = "Update password";
         }
       }
     });

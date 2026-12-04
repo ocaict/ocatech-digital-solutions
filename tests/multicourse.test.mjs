@@ -1,0 +1,474 @@
+// Multi-course accounts and money correctness.
+//
+// A student can hold several courses. Money, materials and receipts must follow
+// the course they belong to, and a payment must be all-or-nothing:
+//
+//   1. Overpayment is recorded and reported instead of silently absorbed.
+//   2. The dashboard gets a fee, paid and balance figure for every course.
+//   3. Materials cover every active course, not just the primary one.
+//   4. A receipt reads the ledger, so it cannot show a stale intent amount.
+//   5. A balance checkout names one course and cannot pay another student's.
+//   6. Desk actions add, edit and withdraw one course without touching the rest.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { createD1 } from "./helpers/d1.mjs";
+import { fulfilPayment, recomputeEnrolmentBalance } from "../functions/lib/payments.js";
+import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
+import { onRequestGet as portalMaterials } from "../functions/api/portal/materials.js";
+import { onRequestGet as receiptHandler } from "../functions/api/pay/receipt.js";
+import { onRequestPost as payBalance } from "../functions/api/portal/pay-balance.js";
+import {
+  onRequestPost as adminPost,
+  onRequestGet as adminGet,
+} from "../functions/api/portal/admin.js";
+import {
+  createSession,
+  createSessionCookie,
+  createAdminSession,
+  ADMIN_COOKIE_NAME,
+} from "../functions/lib/auth.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
+
+const COURSE_A = {
+  slug: "certificate-in-computer-application",
+  title: "Certificate in Computer Application",
+  fee: 30000,
+};
+const COURSE_B = {
+  slug: "digital-marketing",
+  title: "Digital Marketing",
+  fee: 100000,
+};
+const COURSE_C = {
+  slug: "graphic-design",
+  title: "Graphic Design",
+  fee: 60000,
+};
+
+const PHONE = "08165321429";
+
+function freshEnv() {
+  const DB = createD1();
+  DB.exec(schemaSql);
+  return { DB, IP_SALT: "test-salt" };
+}
+
+/** A pending intent row. It is the amount authority the webhook fulfils. */
+function createIntent(env, { reference, course = COURSE_A, amount, plan = "half" } = {}) {
+  const amountPaid = Number.isFinite(amount)
+    ? amount
+    : Math.round(course.fee / 2);
+
+  env.DB.prepare(`
+    INSERT INTO payments
+      (reference, name, phone, email, course, course_slug, total_fee,
+       amount_paid, balance_due, plan, status)
+    VALUES (?, 'Ada Lovelace', ?, 'ada@example.com', ?, ?, ?, ?, ?, ?, 'pending')
+  `).bind(
+    reference,
+    PHONE,
+    course.title,
+    course.slug,
+    course.fee,
+    amountPaid,
+    Math.max(0, course.fee - amountPaid),
+    plan,
+  ).run();
+
+  return { reference, amountPaid };
+}
+
+async function payIntent(env, options) {
+  const intent = createIntent(env, options);
+  const result = await fulfilPayment(env, {
+    reference: intent.reference,
+    amountKobo: intent.amountPaid * 100,
+    currency: "NGN",
+  });
+  assert.equal(result.ok, true, result.reason || "fulfilment should succeed");
+  return result;
+}
+
+function studentRequest(url, token) {
+  return new Request(`https://ict.ocatech.workers.dev${url}`, {
+    headers: { Cookie: createSessionCookie(token) },
+  });
+}
+
+async function adminPostAction(env, token, action, body) {
+  const request = new Request(
+    `https://ict.ocatech.workers.dev/api/portal/admin?action=${action}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `${ADMIN_COOKIE_NAME}=${token}`,
+      },
+      body: JSON.stringify(body),
+    },
+  );
+  const response = await adminPost({ request, env });
+  return { status: response.status, body: await response.json() };
+}
+
+async function adminGetAction(env, token, action, query = "") {
+  const request = new Request(
+    `https://ict.ocatech.workers.dev/api/portal/admin?action=${action}${query}`,
+    { headers: { Cookie: `${ADMIN_COOKIE_NAME}=${token}` } },
+  );
+  const response = await adminGet({ request, env });
+  return { status: response.status, body: await response.json() };
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Overpayment is reported, not swallowed                           */
+/* ------------------------------------------------------------------ */
+
+test("paying more than the outstanding balance reports the overpayment", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-OVER-1" });
+
+  // The course is half paid, so half the fee is still owed. Pay that plus ₦5,000.
+  const owed = COURSE_A.fee - Math.round(COURSE_A.fee / 2);
+  const second = await payIntent(env, {
+    reference: "OCA-OVER-2",
+    amount: owed + 5000,
+  });
+
+  assert.equal(second.enrolmentId, first.enrolmentId);
+  assert.equal(second.overpaidKobo, 5000 * 100, "the extra ₦5,000 is flagged for a refund");
+  assert.equal(second.balanceDue, 0, "the course is settled, never negative");
+
+  const balance = await recomputeEnrolmentBalance(env.DB, first.enrolmentId);
+  assert.equal(balance.balanceKobo, 0);
+
+  const credit = await env.DB.prepare(
+    "SELECT amount_kobo, note FROM ledger_entries WHERE reference = ?",
+  ).bind("OCA-OVER-2").first();
+  assert.equal(credit.amount_kobo, (owed + 5000) * 100, "the full amount received is kept on record");
+  assert.match(credit.note, /refund due/i);
+
+  const student = await env.DB.prepare(
+    "SELECT amount_paid, balance_due FROM students WHERE phone = ?",
+  ).bind(PHONE).first();
+  assert.equal(student.balance_due, 0);
+  assert.equal(student.amount_paid, COURSE_A.fee + 5000, "overpayment stays visible in the total paid");
+});
+
+/* ------------------------------------------------------------------ */
+/* 2. The dashboard sees each course separately                        */
+/* ------------------------------------------------------------------ */
+
+test("the portal returns a fee, paid and balance for every course", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-ME-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-ME-2", course: COURSE_B });
+
+  const token = await createSession(env.DB, first.studentId);
+  const response = await portalMe({
+    request: studentRequest("/api/portal/me", token),
+    env,
+  });
+  assert.equal(response.status, 200);
+
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.student.enrolments.length, 2, "both courses reach the dashboard");
+
+  const a = data.student.enrolments.find((row) => row.enrolment_id === first.enrolmentId);
+  const b = data.student.enrolments.find((row) => row.enrolment_id === second.enrolmentId);
+
+  assert.equal(a.total_fee, COURSE_A.fee);
+  assert.equal(a.amount_paid, Math.round(COURSE_A.fee / 2));
+  assert.equal(a.balance_due, COURSE_A.fee - Math.round(COURSE_A.fee / 2));
+
+  assert.equal(b.total_fee, COURSE_B.fee);
+  assert.equal(b.amount_paid, Math.round(COURSE_B.fee / 2));
+  assert.equal(b.balance_due, COURSE_B.fee - Math.round(COURSE_B.fee / 2));
+
+  // The legacy single-course fields still resolve for cached dashboard bundles.
+  assert.equal(data.student.total_fee, COURSE_A.fee);
+  assert.equal(data.student.course_slug, COURSE_A.slug);
+});
+
+test("materials cover every active course and the shared shelf", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-MAT-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-MAT-2", course: COURSE_B });
+
+  const insert = (slug, title) => env.DB.prepare(`
+    INSERT INTO materials (course_slug, week_num, title, download_url)
+    VALUES (?, 1, ?, 'https://files.example.com/file.pdf')
+  `).bind(slug, title).run();
+
+  await insert(COURSE_A.slug, "Computer basics");
+  await insert(COURSE_B.slug, "Campaign planning");
+  await insert(COURSE_C.slug, "Colour theory");
+  await insert("all", "Student handbook");
+
+  const token = await createSession(env.DB, first.studentId);
+  const response = await portalMaterials({
+    request: studentRequest("/api/portal/materials", token),
+    env,
+  });
+  assert.equal(response.status, 200);
+
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  const slugs = new Set(data.materials.map((row) => row.course_slug));
+  assert.equal(slugs.has(COURSE_A.slug), true, "first course materials");
+  assert.equal(slugs.has(COURSE_B.slug), true, "second course materials");
+  assert.equal(slugs.has("all"), true, "shared materials");
+  assert.equal(slugs.has(COURSE_C.slug), false, "a course they do not hold stays hidden");
+  assert.equal(data.materials.length, 3);
+});
+
+/* ------------------------------------------------------------------ */
+/* 3. Receipts read the ledger                                         */
+/* ------------------------------------------------------------------ */
+
+test("a receipt shows the ledger total, not the stale intent amount", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-RCPT-1" });
+  await payIntent(env, { reference: "OCA-RCPT-2" });
+
+  // The first receipt is requested after the second payment. It must reflect the
+  // course as it stands now, not the half payment it was created with.
+  const response = await receiptHandler({
+    request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-1"),
+    env,
+  });
+  assert.equal(response.status, 200);
+
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.redacted, true, "an anonymous visitor sees the public view");
+  assert.equal(data.payment.amount_paid, COURSE_A.fee);
+  assert.equal(data.payment.balance_due, 0);
+  assert.equal("phone" in data.payment, false, "the phone number is not exposed");
+
+  const token = await createSession(env.DB, first.studentId);
+  const ownerResponse = await receiptHandler({
+    request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-1", {
+      headers: { Cookie: createSessionCookie(token) },
+    }),
+    env,
+  });
+  const ownerData = await ownerResponse.json();
+  assert.equal(ownerData.redacted, undefined);
+  assert.equal(ownerData.student_id, first.studentId);
+  assert.equal(ownerData.payment.amount_paid, COURSE_A.fee);
+});
+
+/* ------------------------------------------------------------------ */
+/* 4. Balance checkout names one course                                */
+/* ------------------------------------------------------------------ */
+
+test("a balance checkout charges the chosen course only", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-BAL-1", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-BAL-2", course: COURSE_B });
+  env.PAYSTACK_SECRET_KEY = "sk_test_example";
+
+  let sentBody = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    sentBody = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({ status: true, data: { authorization_url: "https://checkout.paystack.com/balance" } }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  try {
+    const token = await createSession(env.DB, first.studentId);
+    const response = await payBalance({
+      request: new Request("https://ict.ocatech.workers.dev/api/portal/pay-balance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: createSessionCookie(token),
+        },
+        body: JSON.stringify({ enrolment_id: first.enrolmentId }),
+      }),
+      env,
+    });
+    assert.equal(response.status, 200);
+
+    const data = await response.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.enrolment_id, first.enrolmentId);
+    assert.equal(sentBody.amount, (COURSE_A.fee - Math.round(COURSE_A.fee / 2)) * 100);
+    assert.equal(sentBody.metadata.enrolment_id, first.enrolmentId);
+
+    const intent = await env.DB.prepare(
+      "SELECT course_slug, amount_paid, enrolment_id, plan FROM payments WHERE reference = ?",
+    ).bind(data.reference).first();
+    assert.equal(intent.course_slug, COURSE_A.slug);
+    assert.equal(intent.enrolment_id, first.enrolmentId);
+    assert.equal(intent.plan, "balance_clearance");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a student cannot start a balance payment on another student's course", async () => {
+  const env = freshEnv();
+  const mine = await payIntent(env, { reference: "OCA-BAL-MINE" });
+
+  const second = await payIntent(env, {
+    reference: "OCA-BAL-THEIRS",
+    course: COURSE_B,
+  });
+
+  // Both payments used the same phone, so they are the same student. Move the
+  // second course to a different student to model a course they do not hold.
+  await env.DB.prepare(`
+    INSERT INTO students (student_id, name, phone, course_slug, course_title, total_fee, amount_paid, balance_due)
+    VALUES ('OCA-2026-999', 'Grace Hopper', '08030000000', ?, ?, ?, 0, ?)
+  `).bind(COURSE_B.slug, COURSE_B.title, COURSE_B.fee, COURSE_B.fee).run();
+  await env.DB.prepare("UPDATE enrolments SET student_id = 'OCA-2026-999' WHERE enrolment_id = ?")
+    .bind(second.enrolmentId).run();
+
+  env.PAYSTACK_SECRET_KEY = "sk_test_example";
+  const token = await createSession(env.DB, mine.studentId);
+
+  const response = await payBalance({
+    request: new Request("https://ict.ocatech.workers.dev/api/portal/pay-balance", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: createSessionCookie(token),
+      },
+      body: JSON.stringify({ enrolment_id: second.enrolmentId }),
+    }),
+    env,
+  });
+
+  assert.equal(response.status, 404);
+  const data = await response.json();
+  assert.equal(data.ok, false);
+
+  const intents = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM payments WHERE plan = 'balance_clearance'",
+  ).first();
+  assert.equal(intents.total, 0, "no checkout is opened for a course they do not hold");
+});
+
+/* ------------------------------------------------------------------ */
+/* 5. Desk actions move one course at a time                           */
+/* ------------------------------------------------------------------ */
+
+async function seedWalkIn(env) {
+  const token = await createAdminSession(env.DB);
+  const created = await adminPostAction(env, token, "new-student", {
+    name: "Ada Lovelace",
+    phone: PHONE,
+    email: "ada@example.com",
+    course_slug: COURSE_A.slug,
+    amount_paid: 15000,
+    channel: "cash_at_center",
+  });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  return token;
+}
+
+test("the desk can add, edit and withdraw one course without touching the other", async () => {
+  const env = freshEnv();
+  const token = await seedWalkIn(env);
+
+  const added = await adminPostAction(env, token, "add-enrolment", {
+    student_id: "OCA-2026-001",
+    course_slug: COURSE_B.slug,
+    batch_schedule: "Evening (4PM–6PM)",
+  });
+  assert.equal(added.status, 200, JSON.stringify(added.body));
+  assert.equal(added.body.enrolment.course_slug, COURSE_B.slug);
+  assert.equal(added.body.enrolment.total_fee, COURSE_B.fee);
+  assert.equal(added.body.enrolment.balance_due, COURSE_B.fee);
+
+  const enrolmentId = added.body.enrolment.enrolment_id;
+
+  const charge = await env.DB.prepare(
+    "SELECT amount_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'charge'",
+  ).bind(enrolmentId).first();
+  assert.equal(charge.amount_kobo, COURSE_B.fee * 100, "the new course carries its own charge");
+
+  const paid = await adminPostAction(env, token, "record-payment", {
+    student_id: "OCA-2026-001",
+    enrolment_id: enrolmentId,
+    amount: 40000,
+    channel: "pos_at_center",
+  });
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  assert.equal(paid.body.receipt.enrolment_id, enrolmentId);
+  assert.equal(paid.body.receipt.balance_due, COURSE_B.fee - 40000);
+  assert.equal(paid.body.receipt.course, COURSE_B.title);
+
+  const afterDesk = await adminGetAction(env, token, "student-enrolments", "&student_id=OCA-2026-001");
+  assert.equal(afterDesk.status, 200);
+  assert.equal(afterDesk.body.enrolments.length, 2);
+
+  const courseA = afterDesk.body.enrolments.find((row) => row.course_slug === COURSE_A.slug);
+  const courseB = afterDesk.body.enrolments.find((row) => row.course_slug === COURSE_B.slug);
+  assert.equal(courseA.balance_due, COURSE_A.fee - 15000, "the other course is untouched");
+  assert.equal(courseB.balance_due, COURSE_B.fee - 40000);
+
+  const edited = await adminPostAction(env, token, "update-enrolment", {
+    enrolment_id: enrolmentId,
+    total_fee: 120000,
+    batch_schedule: "Weekend (10AM–1PM)",
+  });
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  assert.equal(edited.body.enrolment.total_fee, 120000);
+  assert.equal(edited.body.enrolment.balance_due, 120000 - 40000);
+
+  const updatedCharge = await env.DB.prepare(
+    "SELECT amount_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'charge'",
+  ).bind(enrolmentId).first();
+  assert.equal(updatedCharge.amount_kobo, 120000 * 100, "the charge follows the edited fee");
+
+  const withdrawn = await adminPostAction(env, token, "withdraw-enrolment", {
+    enrolment_id: enrolmentId,
+  });
+  assert.equal(withdrawn.status, 200, JSON.stringify(withdrawn.body));
+
+  const status = await env.DB.prepare(
+    "SELECT status FROM enrolments WHERE enrolment_id = ?",
+  ).bind(enrolmentId).first();
+  assert.equal(status.status, "withdrawn");
+
+  const kept = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE enrolment_id = ?",
+  ).bind(enrolmentId).first();
+  assert.equal(kept.total, 2, "withdrawal never deletes the money trail");
+
+  const stillThere = await env.DB.prepare(
+    "SELECT status FROM enrolments WHERE student_id = ? AND course_slug = ?",
+  ).bind("OCA-2026-001", COURSE_A.slug).first();
+  assert.equal(stillThere.status, "active", "the other course stays active");
+});
+
+test("the desk cannot add the same course twice", async () => {
+  const env = freshEnv();
+  const token = await seedWalkIn(env);
+
+  const again = await adminPostAction(env, token, "add-enrolment", {
+    student_id: "OCA-2026-001",
+    course_slug: COURSE_A.slug,
+  });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.alreadyEnrolled, true);
+
+  const charges = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE kind = 'charge'",
+  ).first();
+  assert.equal(charges.total, 1, "no second charge for the same course");
+});

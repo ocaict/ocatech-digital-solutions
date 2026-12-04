@@ -4,7 +4,6 @@ import {
   clean,
   getCookie,
   getStudentFromSession,
-  ensurePortalTables,
 } from "./auth-helper.js";
 
 export async function onRequestPost(context) {
@@ -13,8 +12,6 @@ export async function onRequestPost(context) {
   if (!env.DB) {
     return jsonResponse({ ok: false, message: "Storage unavailable." }, 503);
   }
-
-  await ensurePortalTables(env.DB);
 
   const token = getCookie(request, COOKIE_NAME);
   if (!token) {

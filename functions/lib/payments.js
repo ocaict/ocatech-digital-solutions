@@ -1,0 +1,388 @@
+// Payments: one fulfilment path shared by the Paystack webhook and the browser return page.
+//
+// Design rules (OWASP Third-Party Payment Gateway Integration Cheat Sheet):
+//   - The server-to-server webhook is the source of truth; the browser redirect is only a hint.
+//   - Every callback is signature-verified, idempotent, and amount-checked against the stored intent.
+//   - Money movements are append-only ledger entries; the student balance is derived from them.
+//   - A payment is credited at most once, enforced by UNIQUE(ledger_entries.reference).
+
+import { config } from "../generated/chat-facts.mjs";
+import { normalizePhone, hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
+
+const KOBO = 100;
+
+export async function verifyWebhookSignature(rawBody, signature, secret) {
+  if (!signature || !secret) return false;
+  const expected = await hmacSha512Hex(secret, rawBody);
+  return timingSafeEqualHex(expected, signature);
+}
+
+/** Resolve the course slug from the stored payment row, tolerating legacy rows. */
+function resolveCourseSlug(payment) {
+  if (payment.course_slug) return payment.course_slug;
+  const match = Object.entries(config.courseCatalog || {})
+    .find(([, course]) => course.title === payment.course);
+  return match ? match[0] : "";
+}
+
+/**
+ * Student IDs come from a counter row, not COUNT(*)+1.
+ * Two simultaneous enrolments can never produce the same ID.
+ */
+export async function nextStudentId(db) {
+  const row = await db
+    .prepare(
+      `INSERT INTO counters (name, value) VALUES ('student_id', 1)
+       ON CONFLICT(name) DO UPDATE SET value = value + 1
+       RETURNING value`,
+    )
+    .first();
+  const value = Number(row?.value);
+  if (!Number.isFinite(value) || value < 1) {
+    throw new Error("student id counter unavailable");
+  }
+  return `OCA-2026-${String(value).padStart(3, "0")}`;
+}
+
+export async function recordLedgerEntry(db, { studentId, enrolmentId = null, kind, reference, amountKobo, note = null }) {
+  const result = await db
+    .prepare(
+      `INSERT OR IGNORE INTO ledger_entries
+         (student_id, enrolment_id, kind, reference, amount_kobo, note)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(studentId, enrolmentId, kind, reference, Math.round(amountKobo), note)
+    .run();
+  return result?.meta?.changes === 1;
+}
+
+/** Recalculate a student's balance from the ledger and cache it on the student row. */
+export async function recomputeStudentBalance(db, studentId) {
+  const row = await db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo
+                           WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS charged,
+         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo ELSE 0 END), 0) AS settled
+       FROM ledger_entries WHERE student_id = ?`,
+    )
+    .bind(studentId)
+    .first();
+
+  const charged = Number(row?.charged || 0);
+  const settled = Number(row?.settled || 0);
+  const balance = Math.max(0, charged - settled);
+
+  await db
+    .prepare("UPDATE students SET amount_paid = ?, balance_due = ? WHERE student_id = ?")
+    .bind(Math.round(settled / KOBO), Math.round(balance / KOBO), studentId)
+    .run();
+
+  return { chargedKobo: charged, settledKobo: settled, balanceKobo: balance };
+}
+
+/** Recalculate one enrolment's balance from the ledger. */
+export async function recomputeEnrolmentBalance(db, enrolmentId) {
+  const row = await db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo
+                           WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS charged,
+         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo ELSE 0 END), 0) AS settled
+       FROM ledger_entries WHERE enrolment_id = ?`,
+    )
+    .bind(enrolmentId)
+    .first();
+
+  const charged = Number(row?.charged || 0);
+  const settled = Number(row?.settled || 0);
+  return {
+    chargedKobo: charged,
+    settledKobo: settled,
+    balanceKobo: Math.max(0, charged - settled),
+  };
+}
+
+/**
+ * Enrolment IDs are derived, not random: OCA-2026-001-WEB.
+ * The suffix matches the SQL backfill in db/migrations/008-enrolments.sql
+ * (first three letters of the slug with the dashes removed).
+ */
+export function enrolmentIdFor(studentId, courseSlug) {
+  const code = String(courseSlug || "").replace(/-/g, "").slice(0, 3).toUpperCase();
+  return `${studentId}-${code || "GEN"}`;
+}
+
+/**
+ * Find or create the student record for a paid intent.
+ * New accounts have no credential at all: the portal is activated later, by the desk.
+ */
+async function ensureStudent(db, payment, courseSlug) {
+  const phone = normalizePhone(payment.phone);
+  if (!phone) throw new Error("payment has no usable phone number");
+
+  const existing = await db
+    .prepare("SELECT student_id FROM students WHERE phone = ?")
+    .bind(phone)
+    .first();
+  if (existing) return existing.student_id;
+
+  const studentId = await nextStudentId(db);
+  try {
+    await db
+      .prepare(
+        `INSERT INTO students
+           (student_id, name, phone, email, course_slug, course_title,
+            total_fee, amount_paid, balance_due, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active')`,
+      )
+      .bind(
+        studentId,
+        payment.name,
+        phone,
+        payment.email || null,
+        courseSlug || payment.course,
+        payment.course,
+        payment.total_fee,
+        payment.total_fee,
+      )
+      .run();
+  } catch (error) {
+    // Lost a race with another callback: reuse the row that won.
+    const raced = await db
+      .prepare("SELECT student_id FROM students WHERE phone = ?")
+      .bind(phone)
+      .first();
+    if (raced) return raced.student_id;
+    throw error;
+  }
+
+  return studentId;
+}
+
+/**
+ * Find or create the enrolment for this paid course.
+ * A student may hold many enrolments; UNIQUE(student_id, course_slug) makes
+ * buying the same course twice idempotent instead of a second charge.
+ */
+async function ensureEnrolment(db, payment, courseSlug) {
+  const slug = courseSlug || payment.course_slug || "";
+  if (!slug) throw new Error("payment has no resolvable course slug");
+
+  const studentId = payment.student_id || await ensureStudent(db, payment, courseSlug);
+
+  const existing = await db
+    .prepare("SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?")
+    .bind(studentId, slug)
+    .first();
+  if (existing) return { studentId, enrolmentId: existing.enrolment_id, created: false };
+
+  const enrolmentId = enrolmentIdFor(studentId, slug);
+  try {
+    await db
+      .prepare(
+        `INSERT INTO enrolments
+           (enrolment_id, student_id, course_slug, course_title, total_fee_kobo)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        enrolmentId,
+        studentId,
+        slug,
+        payment.course || slug,
+        Math.round(Number(payment.total_fee) * KOBO),
+      )
+      .run();
+  } catch (error) {
+    // Lost a race with another callback for the same course: reuse the row that won.
+    const raced = await db
+      .prepare("SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?")
+      .bind(studentId, slug)
+      .first();
+    if (raced) return { studentId, enrolmentId: raced.enrolment_id, created: false };
+    throw error;
+  }
+
+  return { studentId, enrolmentId, created: true };
+}
+
+async function sendPaymentEmail(env, payment, channel) {
+  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) return false;
+
+  const planLabel = payment.plan === "half"
+    ? "50% 1st Installment"
+    : payment.plan === "deposit"
+      ? "Seat Reservation Deposit"
+      : "Full Tuition Fee";
+
+  const lines = [
+    "Payment confirmed via Paystack:",
+    `Reference: ${payment.reference}`,
+    `Student: ${payment.name}`,
+    `Phone: ${payment.phone}`,
+    `Email: ${payment.email || "not supplied"}`,
+    `Course: ${payment.course}`,
+    `Payment plan: ${planLabel}`,
+    `Amount paid today: NGN ${Number(payment.amount_paid).toLocaleString()}`,
+    `Remaining balance: NGN ${Number(payment.balance_due).toLocaleString()}`,
+    `Payment channel: ${channel || "online"}`,
+    `Time: ${new Date().toISOString()}`,
+  ];
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
+        to: [env.NOTIFY_EMAIL],
+        reply_to: payment.email || undefined,
+        subject: `Payment confirmed: NGN ${Number(payment.amount_paid).toLocaleString()} from ${payment.name} (${payment.course})`,
+        text: lines.join("\n"),
+      }),
+    });
+    return response.ok;
+  } catch (error) {
+    console.error("Resend payment email error:", error);
+    return false;
+  }
+}
+
+/**
+ * Apply a confirmed Paystack transaction exactly once.
+ *
+ * @returns {{ ok: boolean, reason?: string, alreadyApplied?: boolean, payment?: object, studentId?: string|null }}
+ */
+export async function fulfilPayment(env, { reference, channel, paidAt, amountKobo, currency }) {
+  const db = env?.DB;
+  if (!db) return { ok: false, reason: "no-db" };
+  if (!reference) return { ok: false, reason: "no-reference" };
+
+  const payment = await db
+    .prepare("SELECT * FROM payments WHERE reference = ?")
+    .bind(reference)
+    .first();
+  if (!payment) return { ok: false, reason: "unknown-reference" };
+
+  if (payment.status === "success" && payment.applied_at) {
+    return {
+      ok: true,
+      alreadyApplied: true,
+      payment,
+      studentId: payment.student_id || null,
+      enrolmentId: payment.enrolment_id || null,
+    };
+  }
+
+  const expectedKobo = Math.round(Number(payment.amount_paid) * KOBO);
+  if (!Number.isFinite(expectedKobo) || expectedKobo <= 0) {
+    return { ok: false, reason: "bad-intent", payment };
+  }
+  if (Number(amountKobo) !== expectedKobo) {
+    console.error("payments: amount mismatch", {
+      reference,
+      expectedKobo,
+      receivedKobo: Number(amountKobo),
+    });
+    return { ok: false, reason: "amount-mismatch", payment };
+  }
+  if (currency && String(currency).toUpperCase() !== "NGN") {
+    console.error("payments: currency mismatch", { reference, currency });
+    return { ok: false, reason: "currency-mismatch", payment };
+  }
+
+  const courseSlug = resolveCourseSlug(payment);
+  const { studentId, enrolmentId } = await ensureEnrolment(db, payment, courseSlug);
+
+  // The amount the student still owes on this course before this payment. A desk
+  // payment or a second course must not make this payment disappear. The charge
+  // row is written in the batch below, so a brand-new enrolment has no charge yet:
+  // fall back to the fee this intent carries, or the whole payment looks overpaid.
+  const before = await recomputeEnrolmentBalance(db, enrolmentId);
+  const chargedKobo = before.chargedKobo > 0
+    ? before.chargedKobo
+    : Math.round(Number(payment.total_fee) * KOBO);
+  const outstandingKobo = Math.max(0, chargedKobo - before.settledKobo);
+  const overpaidKobo = Math.max(0, expectedKobo - outstandingKobo);
+
+  // All money writes commit together. A failure between the charge and the credit
+  // would otherwise leave a student owing money they have already paid.
+  const statements = [
+    // The course fee is charged once per enrolment. The reference carries the
+    // enrolment id, so a second course is a second charge instead of a dropped insert.
+    db.prepare(
+      `INSERT OR IGNORE INTO ledger_entries
+         (student_id, enrolment_id, kind, reference, amount_kobo, note)
+       VALUES (?, ?, 'charge', ?, ?, 'Course fee')`,
+    ).bind(studentId, enrolmentId, `enrol:${enrolmentId}`, Number(payment.total_fee) * KOBO),
+
+    // UNIQUE(reference) means a replayed callback cannot credit twice.
+    db.prepare(
+      `INSERT OR IGNORE INTO ledger_entries
+         (student_id, enrolment_id, kind, reference, amount_kobo, note)
+       VALUES (?, ?, 'payment', ?, ?, ?)`,
+    ).bind(
+      studentId,
+      enrolmentId,
+      payment.reference,
+      expectedKobo,
+      overpaidKobo > 0 ? `${payment.plan} payment (overpaid; refund due)` : `${payment.plan} payment`,
+    ),
+
+    db.prepare(
+      `UPDATE payments
+         SET status = 'success', channel = ?, paid_at = ?, applied_at = datetime('now'),
+             student_id = ?, course_slug = ?, enrolment_id = ?
+       WHERE reference = ? AND (status != 'success' OR applied_at IS NULL)`,
+    ).bind(
+      channel || null,
+      paidAt || new Date().toISOString(),
+      studentId,
+      courseSlug || null,
+      enrolmentId,
+      reference,
+    ),
+  ];
+
+  if (payment.lead_id) {
+    statements.push(
+      db.prepare("UPDATE leads SET status = 'paid' WHERE id = ?").bind(payment.lead_id),
+    );
+  }
+
+  const results = await db.batch(statements);
+  const credited = results?.[1]?.meta?.changes === 1;
+
+  const balance = await recomputeStudentBalance(db, studentId);
+
+  const updated = {
+    ...payment,
+    status: "success",
+    student_id: studentId,
+    course_slug: courseSlug,
+    enrolment_id: enrolmentId,
+  };
+  if (credited) {
+    await sendPaymentEmail(env, updated, channel).catch(() => {});
+  }
+
+  if (overpaidKobo > 0) {
+    console.warn("payments: overpayment recorded for manual refund", {
+      reference,
+      overpaidKobo,
+    });
+  }
+
+  return {
+    ok: true,
+    alreadyApplied: !credited,
+    payment: updated,
+    studentId,
+    enrolmentId,
+    balanceDue: Math.round(balance.balanceKobo / KOBO),
+    overpaidKobo,
+  };
+}

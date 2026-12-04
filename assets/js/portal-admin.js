@@ -159,6 +159,7 @@
 
         showDashboard();
         loadStudents();
+        loadAuthStatus();
       } catch (err) {
         if (loginError) {
           loginError.textContent = err.message;
@@ -186,6 +187,39 @@
         showLogin();
       }
     });
+  }
+
+  // Tell the owner who still cannot sign in yet.
+  async function loadAuthStatus() {
+    const banner = document.querySelector("#auth-status-banner");
+    if (!banner) return;
+
+    try {
+      const res = await fetch("/api/portal/admin?action=auth-status", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok) return;
+
+      if (data.total === 0) {
+        banner.className = "alert-box hidden";
+        banner.textContent = "";
+        return;
+      }
+
+      if (data.unverified === 0 && data.no_email === 0) {
+        banner.className = "alert-box alert-success";
+        banner.textContent = `All ${data.total} active ${data.total === 1 ? "student can" : "students can"} sign in with a password.`;
+        return;
+      }
+
+      const parts = [];
+      if (data.no_email > 0) parts.push(`${data.no_email} ${data.no_email === 1 ? "has" : "have"} no email address`);
+      if (data.unverified > 0) parts.push(`${data.unverified} ${data.unverified === 1 ? "has" : "have"} not activated yet`);
+      banner.className = "alert-box alert-info";
+      banner.textContent = `${parts.join(" and ")}. Use the Activation code button to give ${data.unverified === 1 ? "them" : "each one"} a sign-in code.`;
+    } catch {
+      // A banner is optional; never interrupt the directory.
+    }
   }
 
   // Load Students
@@ -225,17 +259,24 @@
       const paid = Number(s.amount_paid || 0);
       const total = Number(s.total_fee || 0);
       const isGrad = s.status === "completed";
+      const activated = Boolean(s.email_verified_at);
 
       const balanceHtml = bal > 0
         ? `<strong class="text-orange">₦${bal.toLocaleString("en-NG")}</strong>`
         : `<span class="badge-paid">Paid</span>`;
+
+      const statusBadge = isGrad
+        ? `<span class="student-badge badge-graduated">Graduated</span>`
+        : activated
+          ? `<span class="student-badge badge-active">Active</span>`
+          : `<span class="student-badge badge-pending">Not activated</span>`;
 
       return `
         <tr data-student-id="${escapeHtml(s.student_id)}">
           <td><strong>${escapeHtml(s.student_id)}</strong></td>
           <td>
             <div class="student-cell-name">${escapeHtml(s.name)}</div>
-            <div class="student-cell-sub">${escapeHtml(s.phone)}</div>
+            <div class="student-cell-sub">${escapeHtml(s.email || s.phone)}</div>
           </td>
           <td>
             <div>${escapeHtml(s.course_title)}</div>
@@ -243,17 +284,13 @@
           </td>
           <td>₦${paid.toLocaleString("en-NG")} / ₦${total.toLocaleString("en-NG")}</td>
           <td>${balanceHtml}</td>
-          <td>
-            <span class="student-badge ${isGrad ? "badge-graduated" : "badge-active"}">
-              ${isGrad ? "Graduated" : "Active"}
-            </span>
-          </td>
+          <td>${statusBadge}</td>
           <td>
             <div class="admin-table-actions">
               ${bal > 0 ? `<button class="btn-action btn-pay" data-action="pay" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}" data-bal="${bal}">Record Cash/POS</button>` : ""}
               <button class="btn-action btn-statement" data-action="statement" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Statement</button>
               <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
-              <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Reset PIN</button>
+              <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
               <button class="btn-action btn-danger" data-action="delete" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Delete</button>
             </div>
@@ -386,19 +423,19 @@
         openStudentStatement(studentId);
       }
 
-      // Reset PIN
+      // Reset password: issues a one-time code the student redeems themselves.
       if (action === "reset-pin") {
-        if (!window.confirm(`Reset PIN for ${studentName} (${studentId}) to the default (last 4 digits of phone)?`)) return;
+        if (!window.confirm(`Issue a new sign-in code for ${studentName} (${studentId})? Their current password and every open session will stop working.`)) return;
 
         try {
-          const res = await fetch("/api/portal/admin?action=reset-pin", {
+          const res = await fetch("/api/portal/admin?action=reset-password", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
             body: JSON.stringify({ student_id: studentId }),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) throw new Error(data.message || "Failed to reset PIN.");
+          if (!res.ok || !data.ok) throw new Error(data.message || "Failed to reset the password.");
 
           alert(data.message);
         } catch (err) {
@@ -558,7 +595,11 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.message || "Failed to register student.");
 
-        setMsg(walkinMsg, `Registered! Student ID: ${data.student?.student_id} | Default PIN: ${data.student?.default_pin}`, "success");
+        setMsg(
+          walkinMsg,
+          `Registered! Student ID: ${data.student?.student_id}. Activation code: ${data.student?.activation_code}. Give this code to the student so they can set their password.`,
+          "success",
+        );
         walkinForm.reset();
         loadStudents();
       } catch (err) {
@@ -771,7 +812,7 @@
         `Date: ${paidAt}`,
         "",
         "Portal Login: https://ict.ocatech.workers.dev/portal/login/",
-        "Default PIN: last 4 digits of phone.",
+        "Activation: open /portal/activate/, enter this email and the activation code from the desk.",
       ].join("\n");
       quickWaBtn.href = `https://wa.me/2348165321429?text=${encodeURIComponent(msg)}`;
     }

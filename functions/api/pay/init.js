@@ -1,4 +1,5 @@
 import { config } from "../../generated/chat-facts.mjs";
+import { normalizePhone } from "../portal/auth-helper.js";
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -7,33 +8,12 @@ const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), 
 
 const clean = (val, max = 200) => String(val || "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
 
-async function ensureTable(db) {
-  if (!db) return;
-  try {
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS payments (
-        reference TEXT PRIMARY KEY,
-        lead_id INTEGER,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        name TEXT NOT NULL,
-        phone TEXT NOT NULL,
-        email TEXT,
-        course TEXT NOT NULL,
-        total_fee INTEGER NOT NULL,
-        amount_paid INTEGER NOT NULL,
-        balance_due INTEGER NOT NULL DEFAULT 0,
-        plan TEXT NOT NULL,
-        payment_method TEXT DEFAULT 'paystack',
-        status TEXT NOT NULL DEFAULT 'pending',
-        channel TEXT,
-        paid_at TEXT
-      );
-    `).run();
-  } catch {}
-}
-
 export async function onRequestPost(context) {
   const { request, env } = context;
+
+  if (!env.DB) {
+    return jsonResponse({ ok: false, message: "Payments are temporarily unavailable." }, 503);
+  }
 
   let body = {};
   try {
@@ -71,6 +51,7 @@ export async function onRequestPost(context) {
   if (!/^(?:\+?234|0)[789]\d{9}$/.test(phoneDigits)) {
     return jsonResponse({ ok: false, message: "Please enter a valid Nigerian phone number." }, 400);
   }
+  const phone = normalizePhone(phoneDigits);
 
   const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
   if (!course) {
@@ -96,7 +77,6 @@ export async function onRequestPost(context) {
   const reference = `OCA-${datePart}-${randPart}`;
 
   if (env.DB) {
-    await ensureTable(env.DB);
     try {
       // Record lead in leads table
       const leadRes = await env.DB.prepare(`
@@ -104,7 +84,7 @@ export async function onRequestPost(context) {
         VALUES ('learn', ?, ?, ?, ?, ?, 'payment_pending', ?, ?, ?, ?, ?)
       `).bind(
         name,
-        rawPhone,
+        phone,
         email || null,
         courseSlug,
         mode,
@@ -117,24 +97,27 @@ export async function onRequestPost(context) {
 
       const leadId = leadRes?.meta?.last_row_id || null;
 
-      // Record pending payment
+      // Record the pending intent. The webhook fulfils it; this row is the amount authority.
       await env.DB.prepare(`
-        INSERT INTO payments (reference, lead_id, name, phone, email, course, total_fee, amount_paid, balance_due, plan, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
       `).bind(
         reference,
         leadId,
         name,
-        rawPhone,
+        phone,
         email || null,
         course.title,
+        courseSlug,
         totalFee,
         amountToPay,
         balanceDue,
         plan
       ).run();
     } catch (err) {
+      // Without the intent row the webhook cannot verify the amount, so do not take money.
       console.error("D1 error in pay/init:", err);
+      return jsonResponse({ ok: false, message: "Could not start the payment. Please try again." }, 503);
     }
   }
 

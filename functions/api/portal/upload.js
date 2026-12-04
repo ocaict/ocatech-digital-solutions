@@ -3,6 +3,7 @@ import {
   jsonResponse,
   getCookie,
   getStudentFromSession,
+  verifyAdminSession,
   clean,
 } from "./auth-helper.js";
 
@@ -11,6 +12,25 @@ const ALLOWED_EXTENSIONS = new Set([
 ]);
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+
+// The stored content type comes from the extension, never from the browser.
+const CONTENT_TYPES = {
+  pdf: "application/pdf",
+  zip: "application/zip",
+  rar: "application/vnd.rar",
+  "7z": "application/x-7z-compressed",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  txt: "text/plain; charset=utf-8",
+  csv: "text/csv; charset=utf-8",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -35,15 +55,10 @@ export async function onRequestPost(context) {
     }
   }
 
-  const adminToken = getCookie(request, "ocatech_admin");
-  if (adminToken && env.DB) {
-    try {
-      const session = await env.DB.prepare("SELECT token FROM portal_admin_sessions WHERE token = ? AND expires_at > datetime('now')").bind(adminToken).first();
-      if (session) {
-        uploaderType = "admin";
-        uploaderId = "admin";
-      }
-    } catch {}
+  const adminSession = await verifyAdminSession(env.DB, request);
+  if (adminSession) {
+    uploaderType = "admin";
+    uploaderId = "admin";
   }
 
   if (uploaderType === "anonymous") {
@@ -75,16 +90,28 @@ export async function onRequestPost(context) {
     }, 400);
   }
 
-  const purpose = clean(formData.get("purpose") || "materials", 30);
+  const requestedPurpose = clean(formData.get("purpose") || "materials", 30);
+  const purpose = ["materials", "submissions", "receipts"].includes(requestedPurpose)
+    ? requestedPurpose
+    : "materials";
+
+  // Students may only submit their own work. Course materials and receipts are staff actions.
+  if (uploaderType === "student" && purpose !== "submissions") {
+    return jsonResponse({ ok: false, message: "Students can only upload project submissions." }, 403);
+  }
+
+  // Private objects are namespaced by owner so reads can be authorised by prefix.
+  const privateScope = purpose === "submissions" || purpose === "receipts";
+  const scope = privateScope && uploaderType === "student" ? `${purpose}/${uploaderId}` : purpose;
   const safeBaseName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 50);
   const timestamp = Date.now().toString(36);
   const randomSuffix = Math.random().toString(36).slice(2, 6);
-  const objectKey = `${purpose}/${timestamp}-${randomSuffix}-${safeBaseName}`;
+  const objectKey = `${scope}/${timestamp}-${randomSuffix}-${safeBaseName}`;
 
   try {
     await env.BUCKET.put(objectKey, file.stream(), {
       httpMetadata: {
-        contentType: file.type || "application/octet-stream",
+        contentType: CONTENT_TYPES[ext] || "application/octet-stream",
       },
       customMetadata: {
         uploaderType,
