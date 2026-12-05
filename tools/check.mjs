@@ -112,7 +112,7 @@ if (!headers.includes("Cache-Control: public, max-age=31536000, immutable")) fai
 if (headers.includes("challenges.cloudflare.com") && !site.flags.enableTurnstile) fail("Turnstile is allowed in CSP but disabled in site.json.");
 if (!robots.includes("Sitemap:")) fail("robots.txt has no sitemap line.");
 
-for (const route of ["/", "/courses/", "/services/", "/about/", "/apply/", "/contact/", "/privacy/", "/success/", "/404.html", ...[...courseSlugs].map((slug) => `/courses/${slug}/`)]) {
+for (const route of ["/", "/courses/", "/services/", "/about/", "/apply/", "/contact/", "/privacy/", "/refund-policy/", "/success/", "/404.html", ...[...courseSlugs].map((slug) => `/courses/${slug}/`)]) {
   if (!routes.has(route)) fail(`Missing page: ${route}`);
 }
 

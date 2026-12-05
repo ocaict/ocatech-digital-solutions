@@ -7,7 +7,7 @@ import { esc, json, page, wa } from "../templates/layout.mjs";
 import { generateSvgQr } from "./qr.mjs";
 import {
   shared, home, coursesPage, pathsPage, showcasePage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, contact, faq, homeFaqCount, privacy, notFound, chat,
+  apply as applyCopy, quote as quoteCopy, contact, faq, homeFaqCount, privacy, refundPolicy, notFound, chat,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1650,6 +1650,19 @@ function renderPrivacy() {
   return { title: privacy.seoTitle, description: privacy.seoDescription, canonical: urls.for("/privacy/"), inner, jsonLd: [] };
 }
 
+function renderRefundPolicy() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Refund policy", "/refund-policy/"]])}
+<section class="page-head wrap"><h1>${esc(refundPolicy.h1)}</h1></section>
+<section class="section"><div class="wrap prose">${refundPolicy.sections.map(([heading, text]) => `<section><h2>${esc(heading)}</h2><p>${esc(text)}</p></section>`).join("")}</div></section>`;
+  return {
+    title: refundPolicy.seoTitle,
+    description: refundPolicy.seoDescription,
+    canonical: urls.for("/refund-policy/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Refund policy", urls.for("/refund-policy/")]])],
+  };
+}
+
 function render404() {
   const inner = `<section class="page-head wrap"><h1>${esc(notFound.h1)}</h1><p>${esc(notFound.text)}</p>
 <ul class="plain-list"><li><a href="/courses/">Courses</a></li><li><a href="/services/">Services</a></li><li><a href="/contact/">Contact</a></li><li><a href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a></li></ul></section>`;
@@ -2972,7 +2985,7 @@ function renderFees() {
       <h2>Installment plans</h2>
       <p>You can split your tuition across two or three payments. Options are available at the center. We will give you payment details directly.</p>
       <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
-      <p>Payment is accepted by ${esc(site.offer.paymentMethods.join(", "))} at the center.</p>
+      <p>Payment is accepted by ${esc(site.offer.paymentMethods.join(", "))} at the center. Read our <a class="text-link" href="/refund-policy/">refund policy</a>.</p>
       <div class="fees-actions-row">
         <a class="button" href="/apply/">Apply for a course ${svgIcons.arrowRight}</a>
         <a class="button button-outline" href="/prospectus/">Download / Print Prospectus (A4 PDF)</a>
@@ -3965,7 +3978,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4006,6 +4019,7 @@ const pages = [
   ["quote/index.html", renderQuote()],
   ["contact/index.html", renderContact()],
   ["privacy/index.html", renderPrivacy()],
+  ["refund-policy/index.html", renderRefundPolicy()],
   ["success/index.html", renderSuccess()],
   ["payment-success/index.html", renderPaymentSuccess()],
   ["review/index.html", renderReview()],

@@ -95,6 +95,7 @@ export function footer(site, shared) {
     ["Student portal", "/portal/login/"],
     ["Apply", "/apply/"],
     ["Privacy", "/privacy/"],
+    ["Refund policy", "/refund-policy/"],
   ];
   const links = navLinks
     .map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("");

@@ -18,7 +18,8 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Online delivery | Does online delivery apply to every course? | Courses are in person by default; online availability is not claimed |
 | Privacy retention | How long enquiries are kept, and which analytics are used | Draft uses “as long as needed, then deleted”; no analytics |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown; each completed course gets its own certificate and a `/verify/` lookup, with no other verification claim |
-| Refund and deposit policy | The refund window, what is refundable, how long a refund takes, and what happens to the deposit | The desk can record refunds and waivers against a course. No public refund or terms page is shown yet |
+| Refund and deposit policy | Confirmed: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule; published only on `/refund-policy/` (not on `/apply/`) | Published at `/refund-policy/`, linked from footer, `/fees/`, and student receipt emails |
+| Terms page (`/terms/`) | Attendance, conduct, materials licence, and certificate conditions to publish | Not published yet |
 | Student email address | Every enrolled student needs an email address, because it is their portal sign-in name | The desk form requires an email. A student without one cannot activate until the desk adds it |
 | Activation codes | Give every existing student an email and a one-time code | Phone + PIN sign-in is retired. Students activate at `/portal/activate/` with their email and a code |
 | Photo consent | Confirmation that people in supplied photos agreed to appear | Supplied photos are used with factual alt text only |

@@ -404,21 +404,20 @@ refunds and waivers can be recorded from the admin **Courses** panel.
       Paystack dashboard; it does not call the Paystack refund API.**
 - [x] **4.2 — Admin `waiver` action** for scholarships and staff discounts:
       `kind='waiver'`, same guards, capped at the outstanding balance.
-- [ ] **4.3 — Publish the policy.** One page at `/refund-policy/` (or a clear
-      section on `/fees/`), linked from the footer, the checkout form and the
-      receipt email. Plain English: what is refundable, the window, what happens
-      to a deposit, how long it takes, who to contact. Content comes from the
-      owner — do not invent terms.
+- [x] **4.3 — Publish the policy.** Published at `/refund-policy/` and linked from
+      the footer, `/fees/`, and receipt email (omitted from the checkout form per
+      owner instruction). Covers the confirmed rules: non-refundable tuition and
+      ₦10,000 deposit after payment; refund within 3–5 business days if OCATECH
+      cancels without rescheduling; requests via 62 New Market Road or WhatsApp.
 - [ ] **4.4 — `/terms/`** covering enrolment, attendance, conduct, materials
       licence, and certificate conditions. Also owner-supplied.
-- [ ] **4.5 — Link both from `tools/build.mjs`** footer and add them to
-      `tools/check.mjs` link verification (they will fail the build until the
-      pages exist — that is the point).
+- [x] **4.5 — Link `/refund-policy/` from `tools/build.mjs`** footer and add it
+      to `tools/check.mjs` link verification (`/terms/` remains pending 4.4).
 
 ### Owner action
 
-Two decisions in writing: the refund window and what happens to the ₦10,000
-deposit. Nothing ships until both are answered.
+Refund rules are confirmed (`4.3`). Remaining: general enrolment `/terms/` wording
+(`4.4`), if desired.
 
 ---
 

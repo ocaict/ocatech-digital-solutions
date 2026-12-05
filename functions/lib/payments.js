@@ -355,6 +355,7 @@ async function sendStudentReceiptEmail(env, db, payment) {
   }
 
   lines.push(
+    `Refund policy: ${siteUrl}/refund-policy/`,
     "Need help or forgot your password? Message our front desk on WhatsApp: https://wa.me/2348165321429",
     "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
   );

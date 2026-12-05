@@ -517,6 +517,19 @@ export const privacy = {
   ],
 };
 
+export const refundPolicy = {
+  seoTitle: "Refund Policy | OCATECH Digital Solutions",
+  seoDescription: "Read the tuition and seat deposit refund policy for OCATECH Digital Solutions in Onitsha before making a payment.",
+  h1: "Refund policy",
+  sections: [
+    ["Tuition payments", "Once tuition or an installment payment has been made, it is non-refundable. Please confirm your course choice, schedule and fee on the course page or at the center before paying."],
+    ["Seat reservation deposit (₦10,000)", "The ₦10,000 seat reservation deposit is non-refundable."],
+    ["If OCATECH cancels a class", "If OCATECH Digital Solutions cancels a course or session and does not reschedule it to a new date, you are eligible for a refund of the amount you paid for that cancelled course."],
+    ["How long refunds take", "Approved refunds are processed within 3–5 business days."],
+    ["How to request a refund", "For an eligible refund after a class cancellation by OCATECH, contact us either in person at 62 New Market Road, Onitsha, or on WhatsApp (0816 532 1429) with your payment reference and receipt."],
+  ],
+};
+
 export const notFound = {
   h1: "We could not find that page",
   text: "The link may be old or mistyped. Try one of these.",
