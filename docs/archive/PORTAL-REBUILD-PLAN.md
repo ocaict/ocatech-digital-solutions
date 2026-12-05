@@ -1,3 +1,5 @@
+> **Archived (2026-12-05):** Superseded by [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md), where remaining items (Cloudflare Access for admin and splitting `tools/build.mjs`) are tracked.
+
 # Portal rebuild — task list and status
 
 Standards targeted: **OWASP ASVS Level 1**, **OWASP Authentication Cheat Sheet**,

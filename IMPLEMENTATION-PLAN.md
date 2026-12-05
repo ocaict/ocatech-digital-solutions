@@ -1,9 +1,9 @@
 # OCATECH implementation plan
 
-**Status:** active plan. Supersedes the portal and payments sections of
-`STUDENT-PORTAL-PLAN.md` and `PORTAL-REBUILD-PLAN.md`. `REVISION-01.md` (website
-copy/trust) and `FEATURE-IMPLEMENTATION-PLAN.md` (marketing features) still stand
-on their own; neither changes the data model.
+**Status:** active plan. Supersedes the archived plans in `docs/archive/`
+(`STUDENT-PORTAL-PLAN.md`, `PORTAL-REBUILD-PLAN.md`, `REVISION-01.md`, and
+`FEATURE-IMPLEMENTATION-PLAN.md`). Remaining owner confirmations and missing
+media live in `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`.
 
 **Scope:** the student portal and the money path — enrolment, payment, receipt,
 account, admin. The public website is already in good shape and is not the
@@ -293,7 +293,7 @@ recovery path.
 
 ### Tasks
 
-- [ ] **2.1 — Wrap the money writes in `env.DB.batch()`.** D1 batches are
+- [x] **2.1 — Wrap the money writes in `env.DB.batch()`.** D1 batches are
       transactional. Put these in one batch, in this order:
       1. `INSERT OR IGNORE` the enrolment charge
       2. `INSERT OR IGNORE` the payment credit
@@ -302,10 +302,10 @@ recovery path.
       Then recompute the balance and send the email **after** the batch commits.
       Email failure must never undo a payment — log it and continue (that is
       already the behaviour; keep it).
-- [ ] **2.2 — Clamp the credit to the outstanding balance.** If
-      `amountKobo > outstanding`, still record the payment (the money is real) but
-      add an `overpaid` note and return `{ ok: true, overpaidKobo }` so the desk
-      can refund the difference. Never silently absorb it.
+- [x] **2.2 — Flag and surface overpayments.** If `amountKobo > outstanding`,
+      still record the payment (the money is real), mark the ledger note
+      `(overpaid; refund due)`, warn in logs, and return `{ ok: true, overpaidKobo }`
+      so the desk can refund the difference. Never silently absorb it.
 - [ ] **2.3 — Reject stale intents.** `pay-balance.js` builds the intent from
       `student.balance_due`, which is a cached column. Compute it from the ledger
       at init time, and if the callback amount no longer matches an outstanding
@@ -487,17 +487,22 @@ are attributable.
 
 ### Tasks
 
-- [ ] **7.1 — Archive the superseded docs.** Move `STUDENT-PORTAL-PLAN.md` and
-      `PORTAL-REBUILD-PLAN.md` to `docs/archive/` with a header pointing here.
+- [x] **7.1 — Archive the superseded docs.** `STUDENT-PORTAL-PLAN.md`,
+      `PORTAL-REBUILD-PLAN.md`, `FEATURE-IMPLEMENTATION-PLAN.md` and
+      `REVISION-01.md` moved to `docs/archive/` with headers pointing here.
       Four overlapping plans in the repo root is how the `pin_hash` drift
       happened in the first place.
 - [ ] **7.2 — Delete the duplicate schema files** if 0.1 left them archived.
 - [ ] **7.3 — Check for duplicated policy copy** between `/privacy`, `/fees` and
       the new `/refund-policy`, and keep one source per claim.
-- [ ] **7.4 — Bring the CSS back under budget.** `styles.css` is 151 KB raw,
-      24 KB gzipped, 57 `!important`, and 16 hardcoded `#012d96` where the token
+- [ ] **7.4 — Bring the CSS back under budget.** `styles.css` is 153 KB raw,
+      ~24 KB gzipped, 53 `!important`, and 17 hardcoded `#012d96` where the token
       should be used. Target: no new `!important`, and the logo blue expressed
       once as a custom property.
+- [ ] **7.5 — Split `tools/build.mjs`** into `tools/pages/*.mjs` modules
+      (carried over from the archived rebuild plan).
+- [ ] **7.6 — Cloudflare Access for `/portal/admin*`** (carried over from the
+      archived rebuild plan; blocked on pointing a custom domain at Cloudflare).
 
 This phase is housekeeping. Do it last, or whenever the repo gets confusing.
 

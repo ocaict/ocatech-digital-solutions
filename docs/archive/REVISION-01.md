@@ -1,3 +1,5 @@
+> **Archived (2026-12-05):** Website copy and trust revision implemented; remaining owner confirmations and missing media are tracked in [OPEN-QUESTIONS.md](../../OPEN-QUESTIONS.md) and [ASSETS-TODO.md](../../ASSETS-TODO.md). Active engineering tasks live in [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md).
+
 # Revision 01: OCATECH website
 
 Paste the prompt below into your build agent. Keep this file in the project folder next to `AGENTS.md`, because the prompt points to the detailed tasks in the sections after it.

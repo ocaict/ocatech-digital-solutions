@@ -1,3 +1,5 @@
+> **Archived (2026-12-05):** Superseded by [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md). Phone + PIN sign-in was retired in `db/migrations/006-retire-pins.sql`.
+
 # OCATECH Student Portal — Architecture & Implementation Plan
 
 > **Objective:** Build a lightweight, phone-fast, zero-dependency Student Portal & Desk Admin Back-Office for **OCATECH Digital Solutions** (62 New Market Road, Onitsha).  
