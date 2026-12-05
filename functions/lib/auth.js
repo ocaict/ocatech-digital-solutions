@@ -375,15 +375,45 @@ export async function verifyAdminSession(db, request) {
   const token = getCookie(request, ADMIN_COOKIE_NAME);
   if (!token || !db) return null;
   try {
-    const session = await db
-      .prepare("SELECT role, expires_at FROM portal_admin_sessions WHERE token = ?")
-      .bind(await tokenHash(token))
-      .first();
+    const digest = await tokenHash(token);
+    let session;
+    try {
+      session = await db
+        .prepare("SELECT role, staff_id, actor, expires_at FROM portal_admin_sessions WHERE token = ?")
+        .bind(digest)
+        .first();
+    } catch (err) {
+      if (!/no such column/i.test(err?.message || "")) throw err;
+      session = await db
+        .prepare("SELECT role, expires_at FROM portal_admin_sessions WHERE token = ?")
+        .bind(digest)
+        .first();
+    }
     if (!session) return null;
     if (new Date(session.expires_at) < new Date()) {
-      await db.prepare("DELETE FROM portal_admin_sessions WHERE token = ?").bind(await tokenHash(token)).run();
+      await db.prepare("DELETE FROM portal_admin_sessions WHERE token = ?").bind(digest).run();
       return null;
     }
+
+    if (session.staff_id) {
+      const member = await db
+        .prepare("SELECT staff_id, name, email, role, active FROM staff WHERE staff_id = ?")
+        .bind(session.staff_id)
+        .first();
+      if (!member || Number(member.active) !== 1) {
+        await db.prepare("DELETE FROM portal_admin_sessions WHERE token = ?").bind(digest).run().catch(() => {});
+        return null;
+      }
+      return {
+        ...session,
+        role: member.role,
+        staff_id: member.staff_id,
+        name: member.name,
+        email: member.email,
+        actor: `${member.name} (${member.role})`,
+      };
+    }
+
     return session;
   } catch {
     return null;
@@ -400,13 +430,30 @@ export async function createSession(db, studentId, days = SESSION_DAYS) {
   return token;
 }
 
-export async function createAdminSession(db, role = "admin", days = ADMIN_SESSION_DAYS) {
+export async function createAdminSession(db, roleOrOptions = "admin", days = ADMIN_SESSION_DAYS) {
+  const opts = typeof roleOrOptions === "object" && roleOrOptions !== null
+    ? roleOrOptions
+    : { role: roleOrOptions, days };
+  const role = opts.role || "admin";
+  const staffId = opts.staffId || null;
+  const actor = opts.actor || null;
+  const sessionDays = opts.days ?? days;
+
   const token = generateToken();
-  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-  await db
-    .prepare("INSERT INTO portal_admin_sessions (token, role, expires_at) VALUES (?, ?, ?)")
-    .bind(await tokenHash(token), role, expiresAt)
-    .run();
+  const digest = await tokenHash(token);
+  const expiresAt = new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    await db
+      .prepare("INSERT INTO portal_admin_sessions (token, role, staff_id, actor, expires_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(digest, role, staffId, actor, expiresAt)
+      .run();
+  } catch (err) {
+    if (!/no such column/i.test(err?.message || "")) throw err;
+    await db
+      .prepare("INSERT INTO portal_admin_sessions (token, role, expires_at) VALUES (?, ?, ?)")
+      .bind(digest, role, expiresAt)
+      .run();
+  }
   return token;
 }
 

@@ -126,6 +126,21 @@ CREATE TABLE IF NOT EXISTS counters (
 );
 
 INSERT OR IGNORE INTO counters (name, value) VALUES ('student_id', 0);
+INSERT OR IGNORE INTO counters (name, value) VALUES ('staff_id', 0);
+
+-- Named staff accounts (owner vs desk) so every admin action has an attributable actor.
+CREATE TABLE IF NOT EXISTS staff (
+  staff_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL DEFAULT 'desk' CHECK (role IN ('owner', 'desk')),
+  password_hash TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login_at TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_email ON staff(lower(trim(email)));
 
 -- Portal Tables
 CREATE TABLE IF NOT EXISTS students (
@@ -206,6 +221,8 @@ CREATE TABLE IF NOT EXISTS portal_sessions (
 CREATE TABLE IF NOT EXISTS portal_admin_sessions (
   token TEXT PRIMARY KEY,
   role TEXT NOT NULL DEFAULT 'admin',
+  staff_id TEXT,
+  actor TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   expires_at TEXT NOT NULL
 );

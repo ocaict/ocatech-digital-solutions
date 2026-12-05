@@ -116,7 +116,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 ### Center Desk Admin Back-Office (`/portal/admin/`)
 
 - **Address:** https://ict.ocatech.workers.dev/portal/admin/
-- **Password:** set by the secret `ADMIN_PASSWORD` in Cloudflare → **Settings → Variables and secrets**. There is no built-in password. If `ADMIN_PASSWORD` is missing, desk sign-in is refused; it does not fall back to anything.
+- **Staff sign-in:** Each staff member can have their own email + password under **Staff Accounts & Activity Log** (`owner` or `desk` role), so every action in the audit log names who performed it. Only the **Owner** role can issue refunds/waivers, export/erase student data, or manage staff accounts. Until you create a named owner account, you can leave the **Staff Email** box blank and sign in using the shared `ADMIN_PASSWORD` secret in Cloudflare → **Settings → Variables and secrets** (there is no built-in default password).
 - **What desk staff can do:**
   1. **Register a walk-in student.** Enter name, phone, email, course and the amount paid (cash, POS or transfer). A Student ID such as `OCA-2026-001` is generated automatically.
      **The email address is required.** It is the student’s sign-in name, so read it back to them before saving.

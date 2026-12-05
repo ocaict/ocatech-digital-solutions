@@ -3,10 +3,19 @@
   const dashboardSection = document.querySelector("#admin-dashboard-section");
 
   const loginForm = document.querySelector("#admin-login-form");
+  const adminEmailInput = document.querySelector("#admin-email");
   const passInput = document.querySelector("#admin-password");
   const loginError = document.querySelector("#admin-login-error");
   const loginBtn = document.querySelector("#admin-login-submit");
   const logoutBtn = document.querySelector("#admin-logout-btn");
+  const actorBadge = document.querySelector("#admin-actor-badge");
+  const adminNdpaBox = document.querySelector("#admin-ndpa-box");
+  const staffCard = document.querySelector("#admin-staff-card");
+  const staffMsg = document.querySelector("#staff-msg");
+  const staffCreateForm = document.querySelector("#staff-create-form");
+  const staffTableBody = document.querySelector("#staff-table-body");
+  const auditTableBody = document.querySelector("#audit-table-body");
+  const refreshAuditBtn = document.querySelector("#refresh-audit-btn");
 
   // Search & List
   const searchInput = document.querySelector("#admin-search-input");
@@ -133,14 +142,38 @@
 
   let allStudents = [];
   const studentsMap = new Map();
+  let currentStaff = { role: "owner", actor: "Owner" };
+
+  function isOwner() {
+    return currentStaff?.role === "owner" || currentStaff?.role === "admin";
+  }
+
+  function applyStaffPermissions(staff) {
+    currentStaff = staff || { role: "owner", actor: "Owner" };
+    if (actorBadge) {
+      actorBadge.textContent = currentStaff.actor || `${currentStaff.name || "Staff"} (${currentStaff.role})`;
+      actorBadge.classList.remove("hidden");
+    }
+    const owner = isOwner();
+    if (staffCard) staffCard.classList.toggle("hidden", !owner);
+    if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
+    if (owner) {
+      loadStaffList();
+      loadAuditLog();
+    }
+  }
 
   async function checkAuth() {
     try {
-      const res = await fetch("/api/portal/admin?action=students", { credentials: "same-origin" });
-      if (res.ok) {
-        const data = await res.json();
+      const [meRes, stuRes] = await Promise.all([
+        fetch("/api/portal/admin?action=me", { credentials: "same-origin" }),
+        fetch("/api/portal/admin?action=students", { credentials: "same-origin" }),
+      ]);
+      if (meRes.ok && stuRes.ok) {
+        const [meData, stuData] = await Promise.all([meRes.json(), stuRes.json()]);
         showDashboard();
-        renderStudents(data.students || []);
+        applyStaffPermissions(meData.staff);
+        renderStudents(stuData.students || []);
       } else {
         showLogin();
       }
@@ -150,6 +183,8 @@
   }
 
   function showLogin() {
+    if (actorBadge) actorBadge.classList.add("hidden");
+    if (staffCard) staffCard.classList.add("hidden");
     if (loginSection) loginSection.classList.remove("hidden");
     if (dashboardSection) dashboardSection.classList.add("hidden");
   }
@@ -164,10 +199,11 @@
     loadProjectSubmissions();
   }
 
-  // Admin Login
+  // Admin / Staff Login
   if (loginForm) {
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const email = adminEmailInput ? adminEmailInput.value.trim() : "";
       const password = passInput ? passInput.value.trim() : "";
       if (!password) return;
 
@@ -182,16 +218,17 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ password }),
+          body: JSON.stringify({ email, password }),
         });
 
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok || !data.ok) {
-          throw new Error(data.message || "Invalid admin password.");
+          throw new Error(data.message || "Invalid sign-in details.");
         }
 
         showDashboard();
+        applyStaffPermissions(data.staff);
         loadStudents();
         loadAuthStatus();
       } catch (err) {
@@ -202,7 +239,7 @@
       } finally {
         if (loginBtn) {
           loginBtn.disabled = false;
-          loginBtn.textContent = "Sign In as Admin";
+          loginBtn.textContent = "Sign In";
         }
       }
     });
@@ -327,7 +364,7 @@
               <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
               <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.certificate_code || s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
-              <button class="btn-action btn-danger" data-action="delete" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Delete</button>
+              ${isOwner() ? `<button class="btn-action btn-danger" data-action="delete" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Delete</button>` : ""}
             </div>
           </td>
         </tr>
@@ -504,8 +541,8 @@
                   <td>
                     <div class="admin-table-actions">
                       <button class="btn-action btn-edit" data-enrol-action="edit" data-enrolment-id="${escapeHtml(e.enrolment_id)}">Edit</button>
-                      ${Number(e.refundable) > 0 ? `<button class="btn-action btn-pay" data-enrol-action="refund" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.refundable)}">Refund</button>` : ""}
-                      ${Number(e.balance_due) > 0 ? `<button class="btn-action btn-view-cert" data-enrol-action="waiver" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.balance_due)}">Waive</button>` : ""}
+                      ${isOwner() && Number(e.refundable) > 0 ? `<button class="btn-action btn-pay" data-enrol-action="refund" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.refundable)}">Refund</button>` : ""}
+                      ${isOwner() && Number(e.balance_due) > 0 ? `<button class="btn-action btn-view-cert" data-enrol-action="waiver" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.balance_due)}">Waive</button>` : ""}
                       ${e.status === "active" ? `<button class="btn-action btn-grad" data-enrol-action="graduate" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Graduate</button>` : ""}
                       ${e.status === "completed" ? `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(e.certificate_code || e.enrolment_id)}" target="_blank" rel="noopener noreferrer">Certificate</a>` : ""}
                       ${e.status === "active" ? `<button class="btn-action btn-danger" data-enrol-action="withdraw" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Withdraw</button>` : ""}
@@ -1765,6 +1802,126 @@
     el.textContent = msg;
     el.className = `alert-box alert-${type}`;
     el.classList.remove("hidden");
+  }
+
+  // ── Staff Accounts & Audit Log (Owner Only) ─────────────────────────────────
+  async function loadStaffList() {
+    if (!staffTableBody || !isOwner()) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=staff-list", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.staff || [];
+      if (!list.length) {
+        staffTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">No named staff accounts yet. Create one above to replace the shared password.</td></tr>`;
+        return;
+      }
+      staffTableBody.innerHTML = list.map((m) => {
+        const active = Number(m.active) === 1;
+        const isSelf = currentStaff?.staff_id && currentStaff.staff_id === m.staff_id;
+        return `
+          <tr>
+            <td>
+              <div class="student-cell-name">${escapeHtml(m.name)}</div>
+              <div class="student-cell-sub">${escapeHtml(m.staff_id)} · ${escapeHtml(m.email)}</div>
+            </td>
+            <td><span class="badge-count">${escapeHtml(m.role)}</span></td>
+            <td>${active ? '<span class="badge-paid">Active</span>' : '<span class="badge-due">Disabled</span>'}</td>
+            <td>${escapeHtml(m.last_login_at ? m.last_login_at.slice(0, 16).replace("T", " ") : "Never")}</td>
+            <td>
+              <div class="admin-table-actions">
+                ${!isSelf ? `<button class="btn-action btn-edit" data-staff-action="toggle-role" data-id="${escapeHtml(m.staff_id)}" data-role="${escapeHtml(m.role)}">Make ${m.role === "owner" ? "Desk" : "Owner"}</button>` : ""}
+                ${!isSelf ? `<button class="btn-action ${active ? "btn-danger" : "btn-pay"}" data-staff-action="toggle-active" data-id="${escapeHtml(m.staff_id)}" data-active="${active ? "1" : "0"}">${active ? "Disable" : "Enable"}</button>` : '<span class="text-muted">Current user</span>'}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    } catch {}
+  }
+
+  async function loadAuditLog() {
+    if (!auditTableBody || !isOwner()) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=audit-log", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entries = (data.entries || []).slice(0, 25);
+      if (!entries.length) {
+        auditTableBody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-muted">No recent audit entries.</td></tr>`;
+        return;
+      }
+      auditTableBody.innerHTML = entries.map((e) => `
+        <tr>
+          <td>${escapeHtml((e.at || "").slice(0, 16).replace("T", " "))}</td>
+          <td>${escapeHtml(e.actor || "system")}</td>
+          <td><code>${escapeHtml(e.action || "")}</code></td>
+          <td>${escapeHtml(e.target || "—")}</td>
+        </tr>
+      `).join("");
+    } catch {}
+  }
+
+  if (staffCreateForm) {
+    staffCreateForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.querySelector("#staff-name")?.value.trim();
+      const email = document.querySelector("#staff-email")?.value.trim();
+      const role = document.querySelector("#staff-role")?.value || "desk";
+      const password = document.querySelector("#staff-password")?.value || "";
+      if (staffMsg) { staffMsg.textContent = ""; staffMsg.className = "alert-box hidden"; }
+
+      try {
+        const res = await fetch("/api/portal/admin?action=create-staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ name, email, role, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not create staff account.");
+        setMsg(staffMsg, data.message, "success");
+        staffCreateForm.reset();
+        loadStaffList();
+        loadAuditLog();
+      } catch (err) {
+        setMsg(staffMsg, err.message, "error");
+      }
+    });
+  }
+
+  if (staffTableBody) {
+    staffTableBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-staff-action]");
+      if (!btn) return;
+      const staffId = btn.getAttribute("data-id");
+      const staffAction = btn.getAttribute("data-staff-action");
+      const body = { staff_id: staffId };
+      if (staffAction === "toggle-active") {
+        body.active = btn.getAttribute("data-active") !== "1";
+      } else if (staffAction === "toggle-role") {
+        body.role = btn.getAttribute("data-role") === "owner" ? "desk" : "owner";
+      }
+      try {
+        const res = await fetch("/api/portal/admin?action=update-staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not update staff account.");
+        setMsg(staffMsg, data.message, "success");
+        loadStaffList();
+        loadAuditLog();
+      } catch (err) {
+        setMsg(staffMsg, err.message, "error");
+      }
+    });
+  }
+
+  if (refreshAuditBtn) {
+    refreshAuditBtn.addEventListener("click", loadAuditLog);
   }
 
   function escapeHtml(str) {

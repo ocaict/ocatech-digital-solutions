@@ -440,10 +440,11 @@ are attributable.
       `PIN_ITERATIONS=600000`, or set it as high as the CPU budget allows and
       write the measured number and the reason in a comment. Rehash on next
       successful login — the code already does this.
-- [ ] **5.4 — Named admin accounts.** Replace the single `ADMIN_PASSWORD` with a
-      row per staff member so `admin_audit.actor` stops being `undefined`. Two
-      roles are enough: `desk` (record payments, register students) and `owner`
-      (everything, including refunds and deletions).
+- [x] **5.4 — Named admin accounts.** Each staff member signs in with email +
+      password under `staff` (`db/migrations/012-staff-accounts.sql`), with two
+      roles (`desk` vs `owner`) enforced server-side and in `/portal/admin/`.
+      Every action attributes `admin_audit.actor` to `"Name (role)"`. The shared
+      `ADMIN_PASSWORD` stays active as an owner fallback until retired.
 - [ ] **5.5 — `update-student` must stop overwriting the course.** It currently
       rewrites `course_slug`, `course_title` and `total_fee`. After Phase 1 those
       belong to the enrolment; the endpoint should edit identity only, and a

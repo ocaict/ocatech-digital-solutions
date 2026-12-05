@@ -12,6 +12,10 @@ import {
   normalizePhone,
   normalizeEmail,
   isValidEmail,
+  validatePassword,
+  hashSecret,
+  verifySecret,
+  pinIterations,
   issueAuthToken,
   getCookie,
   clearAdminCookie,
@@ -20,15 +24,46 @@ import {
   verifyAdminSession,
   hashIp,
   countFailures,
+  countIpFailures,
   logAttempt,
   tokenHash,
   sha256Hex,
   timingSafeEqual,
   LOCKOUT_FAILURES,
   LOCKOUT_WINDOW_MS,
+  IP_FAILURE_CEILING,
+  IP_WINDOW_MS,
 } from "./auth-helper.js";
 
 const encoder = new TextEncoder();
+const OWNER_ONLY_POST = new Set([
+  "refund", "waiver", "delete-student", "erase-student", "create-staff", "update-staff",
+]);
+const OWNER_ONLY_GET = new Set([
+  "export-student", "staff-list", "audit-log",
+]);
+const isOwnerRole = (session) => session?.role === "owner" || session?.role === "admin";
+
+let dummyAdminHash = null;
+async function getDummyHash(iterations) {
+  if (!dummyAdminHash) {
+    dummyAdminHash = await hashSecret("timing-equaliser-not-a-staff-password", iterations);
+  }
+  return dummyAdminHash;
+}
+
+async function nextStaffId(db) {
+  const row = await db
+    .prepare(
+      `INSERT INTO counters (name, value) VALUES ('staff_id', 1)
+       ON CONFLICT(name) DO UPDATE SET value = value + 1
+       RETURNING value`,
+    )
+    .first();
+  const value = Number(row?.value);
+  if (!Number.isFinite(value) || value < 1) throw new Error("staff id counter unavailable");
+  return `STF-${String(value).padStart(3, "0")}`;
+}
 
 /** Match both 0816... and 234816... formats stored across students and leads. */
 function phoneVariants(phone) {
@@ -93,17 +128,93 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Storage unavailable." }, 503);
   }
 
-  // 1. Admin Login
+  // 1. Admin / Staff Login
   if (action === "login") {
     let body = {};
     try {
       body = await request.json().catch(() => ({}));
     } catch {}
 
+    const email = normalizeEmail(body.email);
     const password = clean(body.password, 200);
     const ipHash = await hashIp(request, env.IP_SALT || "local");
 
-    // Per-account lockout. Fail closed when the secret is not configured.
+    // 1a. Named staff sign-in (email + personal password).
+    if (email) {
+      if (!isValidEmail(email) || !password) {
+        return jsonResponse({ ok: false, message: "Email or password is incorrect." }, 401);
+      }
+
+      try {
+        const [acctFailures, ipFailures] = await Promise.all([
+          countFailures(env.DB, "staff", email, LOCKOUT_WINDOW_MS),
+          countIpFailures(env.DB, "staff", ipHash, IP_WINDOW_MS),
+        ]);
+        if (acctFailures >= LOCKOUT_FAILURES || ipFailures >= IP_FAILURE_CEILING) {
+          return jsonResponse({ ok: false, message: "Too many attempts. Please wait 15 minutes." }, 429, {
+            "Retry-After": "900",
+          });
+        }
+      } catch (error) {
+        console.error("staff throttle check failed:", error);
+      }
+
+      const iterations = pinIterations(env);
+      let member = null;
+      try {
+        member = await env.DB.prepare(
+          "SELECT staff_id, name, email, role, password_hash, active FROM staff WHERE lower(trim(email)) = ?",
+        ).bind(email).first();
+      } catch (err) {
+        console.error("staff lookup failed:", err);
+      }
+
+      const storedHash = member?.password_hash || await getDummyHash(iterations);
+      const check = await verifySecret(password, storedHash, { iterations });
+
+      if (!member || !check.ok) {
+        await logAttempt(env.DB, "staff", email, ipHash, "fail");
+        return jsonResponse({ ok: false, message: "Email or password is incorrect." }, 401);
+      }
+
+      if (Number(member.active) !== 1) {
+        return jsonResponse({ ok: false, message: "This staff account has been disabled." }, 403);
+      }
+
+      if (check.needsRehash) {
+        try {
+          const upgraded = await hashSecret(password, iterations);
+          await env.DB.prepare("UPDATE staff SET password_hash = ? WHERE staff_id = ?")
+            .bind(upgraded, member.staff_id).run();
+        } catch {}
+      }
+
+      await env.DB.prepare("UPDATE staff SET last_login_at = datetime('now') WHERE staff_id = ?")
+        .bind(member.staff_id).run().catch(() => {});
+      await logAttempt(env.DB, "staff", email, ipHash, "success");
+
+      const actorLabel = `${member.name} (${member.role})`;
+      const token = await createAdminSession(env.DB, {
+        role: member.role,
+        staffId: member.staff_id,
+        actor: actorLabel,
+      });
+      await audit(env, actorLabel, "staff-login", member.staff_id);
+
+      return jsonResponse({
+        ok: true,
+        message: `Signed in as ${member.name}.`,
+        staff: {
+          staff_id: member.staff_id,
+          name: member.name,
+          email: member.email,
+          role: member.role,
+          actor: actorLabel,
+        },
+      }, 200, { "Set-Cookie": createAdminCookie(token) });
+    }
+
+    // 1b. Shared owner password fallback (used until a named owner account is created).
     try {
       const failures = await countFailures(env.DB, "admin", "admin", LOCKOUT_WINDOW_MS);
       if (failures >= LOCKOUT_FAILURES) {
@@ -117,10 +228,10 @@ export async function onRequestPost(context) {
 
     const expectedPassword = String(env.ADMIN_PASSWORD || "").trim();
     if (!expectedPassword) {
-      console.error("ADMIN_PASSWORD is not configured; admin login is disabled.");
+      console.error("ADMIN_PASSWORD is not configured; shared admin login is disabled.");
       return jsonResponse({
         ok: false,
-        message: "Admin login is not configured on this deployment.",
+        message: "Shared password login is not configured. Sign in with your staff email.",
       }, 503);
     }
 
@@ -134,9 +245,13 @@ export async function onRequestPost(context) {
     }
 
     await logAttempt(env.DB, "admin", "admin", ipHash, "success");
-    const token = await createAdminSession(env.DB, "admin");
+    const token = await createAdminSession(env.DB, { role: "owner", actor: "owner (shared password)" });
 
-    return jsonResponse({ ok: true, message: "Admin access granted." }, 200, {
+    return jsonResponse({
+      ok: true,
+      message: "Admin access granted.",
+      staff: { staff_id: null, name: "Owner", email: null, role: "owner", actor: "owner (shared password)" },
+    }, 200, {
       "Set-Cookie": createAdminCookie(token),
     });
   }
@@ -156,9 +271,12 @@ export async function onRequestPost(context) {
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized admin access." }, 401);
   }
+  if (OWNER_ONLY_POST.has(action) && !isOwnerRole(isAdmin)) {
+    return jsonResponse({ ok: false, message: "Only the centre owner can perform this action." }, 403);
+  }
 
-  // When Cloudflare Access is enabled this becomes the staff email address.
-  const adminActor = isAdmin.actor || "admin (shared password)";
+  // Named staff session carries "Name (role)"; shared password carries "owner (shared password)".
+  const adminActor = isAdmin.actor || (isOwnerRole(isAdmin) ? "owner (shared password)" : "staff");
 
   let body = {};
   try {
@@ -1122,6 +1240,87 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: true, message: `Project status updated to ${status}.` });
   }
 
+  // 10. Create named staff account (owner only)
+  if (action === "create-staff") {
+    const name = clean(body.name, 80);
+    const email = normalizeEmail(body.email);
+    const role = body.role === "owner" ? "owner" : "desk";
+    const password = String(body.password || "").slice(0, 200);
+
+    if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter the staff member's full name." }, 400);
+    if (!isValidEmail(email)) return jsonResponse({ ok: false, message: "Enter a valid staff email address." }, 400);
+
+    const passwordErr = validatePassword(password, { email });
+    if (passwordErr) return jsonResponse({ ok: false, message: passwordErr }, 400);
+
+    const existing = await env.DB.prepare("SELECT staff_id FROM staff WHERE lower(trim(email)) = ?")
+      .bind(email).first();
+    if (existing) return jsonResponse({ ok: false, message: "A staff account with that email already exists." }, 409);
+
+    const staffId = await nextStaffId(env.DB);
+    const passwordHash = await hashSecret(password, pinIterations(env));
+
+    await env.DB.prepare(`
+      INSERT INTO staff (staff_id, name, email, role, password_hash, active)
+      VALUES (?, ?, ?, ?, ?, 1)
+    `).bind(staffId, name, email, role, passwordHash).run();
+
+    await audit(env, adminActor, "create-staff", staffId, { name, role });
+
+    return jsonResponse({
+      ok: true,
+      message: `Created ${role} account for ${name} (${staffId}).`,
+      staff: { staff_id: staffId, name, email, role, active: 1 },
+    });
+  }
+
+  // 11. Update staff account: enable/disable, switch role, or rotate password (owner only)
+  if (action === "update-staff") {
+    const staffId = clean(body.staff_id, 40);
+    if (!staffId) return jsonResponse({ ok: false, message: "Missing staff ID." }, 400);
+
+    const member = await env.DB.prepare(
+      "SELECT staff_id, name, email, role, active FROM staff WHERE staff_id = ?",
+    ).bind(staffId).first();
+    if (!member) return jsonResponse({ ok: false, message: "Staff member not found." }, 404);
+
+    const nextRole = body.role !== undefined ? (body.role === "owner" ? "owner" : "desk") : member.role;
+    const nextActive = body.active !== undefined ? (body.active ? 1 : 0) : Number(member.active);
+    const newPassword = body.password ? String(body.password).slice(0, 200) : "";
+
+    if (isAdmin.staff_id && isAdmin.staff_id === staffId && (nextActive !== 1 || nextRole !== "owner")) {
+      return jsonResponse({ ok: false, message: "You cannot disable or demote your own owner account." }, 400);
+    }
+
+    if (newPassword) {
+      const passwordErr = validatePassword(newPassword, { email: member.email });
+      if (passwordErr) return jsonResponse({ ok: false, message: passwordErr }, 400);
+      const passwordHash = await hashSecret(newPassword, pinIterations(env));
+      await env.DB.prepare("UPDATE staff SET role = ?, active = ?, password_hash = ? WHERE staff_id = ?")
+        .bind(nextRole, nextActive, passwordHash, staffId).run();
+    } else {
+      await env.DB.prepare("UPDATE staff SET role = ?, active = ? WHERE staff_id = ?")
+        .bind(nextRole, nextActive, staffId).run();
+    }
+
+    if (nextActive !== 1 || newPassword) {
+      await env.DB.prepare("DELETE FROM portal_admin_sessions WHERE staff_id = ?")
+        .bind(staffId).run().catch(() => {});
+    }
+
+    await audit(env, adminActor, "update-staff", staffId, {
+      role: nextRole,
+      active: nextActive === 1,
+      passwordRotated: Boolean(newPassword),
+    });
+
+    return jsonResponse({
+      ok: true,
+      message: `${member.name} (${staffId}) updated.`,
+      staff: { staff_id: staffId, name: member.name, email: member.email, role: nextRole, active: nextActive },
+    });
+  }
+
   return jsonResponse({ ok: false, message: "Unknown admin action." }, 400);
 }
 
@@ -1136,7 +1335,37 @@ export async function onRequestGet(context) {
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
   }
-  const adminActor = isAdmin.actor || "admin (shared password)";
+  if (OWNER_ONLY_GET.has(action) && !isOwnerRole(isAdmin)) {
+    return jsonResponse({ ok: false, message: "Only the centre owner can view this." }, 403);
+  }
+  const adminActor = isAdmin.actor || (isOwnerRole(isAdmin) ? "owner (shared password)" : "staff");
+
+  // Current authenticated staff profile & role
+  if (action === "me") {
+    return jsonResponse({
+      ok: true,
+      staff: {
+        staff_id: isAdmin.staff_id || null,
+        name: isAdmin.name || "Owner",
+        email: isAdmin.email || null,
+        role: isOwnerRole(isAdmin) ? "owner" : "desk",
+        actor: adminActor,
+      },
+    });
+  }
+
+  // Named staff directory (owner only)
+  if (action === "staff-list") {
+    try {
+      const { results } = await env.DB.prepare(`
+        SELECT staff_id, name, email, role, active, created_at, last_login_at
+        FROM staff ORDER BY created_at ASC
+      `).all();
+      return jsonResponse({ ok: true, staff: results || [] });
+    } catch {
+      return jsonResponse({ ok: true, staff: [], needsMigration: true });
+    }
+  }
 
   // NDPA data subject export: everything held for one student, without password_hash.
   if (action === "export-student") {

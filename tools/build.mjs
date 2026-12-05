@@ -2369,6 +2369,7 @@ function renderPortalAdmin() {
       <p class="section-lead">Manage walk-in registrations, record offline cash payments, and upload course resources.</p>
     </div>
     <div class="portal-head-actions">
+      <span id="admin-actor-badge" class="badge-count hidden"></span>
       <button type="button" id="admin-logout-btn" class="button button-small button-quiet">Admin Sign Out</button>
     </div>
   </div>
@@ -2383,10 +2384,14 @@ function renderPortalAdmin() {
 
       <form id="admin-login-form" class="portal-form">
         <div class="form-group">
-          <label for="admin-password">Desk Admin Password</label>
-          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter admin password" required>
+          <label for="admin-email">Staff Email</label>
+          <input type="email" id="admin-email" autocomplete="username" placeholder="you@ocatech.com (leave blank for shared owner password)">
         </div>
-        <button type="submit" id="admin-login-submit" class="button button-full">Sign In as Admin</button>
+        <div class="form-group">
+          <label for="admin-password">Password</label>
+          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" id="admin-login-submit" class="button button-full">Sign In</button>
       </form>
     </div>
 
@@ -2688,6 +2693,75 @@ function renderPortalAdmin() {
         </div>
       </div>
 
+      <!-- Section 7: Staff Accounts & Audit Log (Owner Only) -->
+      <div id="admin-staff-card" class="portal-section-card hidden">
+        <h2 class="portal-card-heading">Staff Accounts &amp; Activity Log</h2>
+        <p class="text-muted">Create named accounts for receptionists and trainers (<strong>Desk</strong> role) or co-owners (<strong>Owner</strong> role). Every action is recorded under their name.</p>
+        <div id="staff-msg" class="alert-box hidden" role="alert"></div>
+
+        <form id="staff-create-form" class="admin-form-grid">
+          <div class="form-group">
+            <label for="staff-name">Staff Full Name *</label>
+            <input type="text" id="staff-name" placeholder="e.g. Adaobi Nwosu" required>
+          </div>
+          <div class="form-group">
+            <label for="staff-email">Staff Email *</label>
+            <input type="email" id="staff-email" placeholder="ada@ocatech.com.ng" autocomplete="email" required>
+          </div>
+          <div class="form-group">
+            <label for="staff-role">Role</label>
+            <select id="staff-role">
+              <option value="desk">Desk (Registrations, Payments, Attendance, Materials)</option>
+              <option value="owner">Owner (Full Access: Refunds, Waivers, Erasure, Staff)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="staff-password">Initial Password (12+ chars) *</label>
+            <input type="password" id="staff-password" minlength="12" autocomplete="new-password" placeholder="Three or four memorable words" required>
+          </div>
+          <div class="form-group-btn">
+            <button type="submit" id="staff-create-btn" class="button">Create Staff Account</button>
+          </div>
+        </form>
+
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Staff Member</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col">Last Sign-In</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staff-table-body">
+              <tr><td colspan="5" class="text-center py-4">Loading staff accounts…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="portal-card-header-flex">
+          <h3 class="modal-head-title">Recent Staff Audit Log</h3>
+          <button type="button" id="refresh-audit-btn" class="button button-small button-quiet">Refresh Log</button>
+        </div>
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Action</th>
+                <th scope="col">Target</th>
+              </tr>
+            </thead>
+            <tbody id="audit-table-body">
+              <tr><td colspan="4" class="text-center py-4">Loading recent activity…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Printable Statement of Account Sheet for Admin -->
       <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
         <div class="statement-sheet">
@@ -2834,7 +2908,7 @@ function renderPortalAdmin() {
               <button type="button" id="cancel-edit-btn" class="button button-quiet button-small">Cancel</button>
             </div>
           </form>
-          <div class="admin-ndpa-box">
+          <div id="admin-ndpa-box" class="admin-ndpa-box">
             <p class="form-help"><strong>Data Rights (NDPA):</strong> Export all stored records for this student, or permanently erase personal details while keeping legally required fee ledger entries.</p>
             <div class="modal-action-row">
               <button type="button" id="export-student-json-btn" class="button button-outline button-small">Export Student JSON</button>
