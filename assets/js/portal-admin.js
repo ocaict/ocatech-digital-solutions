@@ -97,6 +97,23 @@
   const closeEditModalBtn = document.querySelector("#close-edit-modal-btn");
   const cancelEditBtn = document.querySelector("#cancel-edit-btn");
 
+  // Manage Courses Modal Elements
+  const coursesModal = document.querySelector("#courses-modal");
+  const coursesModalTitle = document.querySelector("#courses-modal-title");
+  const coursesModalSub = document.querySelector("#courses-modal-sub");
+  const coursesModalMsg = document.querySelector("#courses-modal-msg");
+  const coursesModalList = document.querySelector("#courses-modal-list");
+  const closeCoursesModalBtn = document.querySelector("#close-courses-modal-btn");
+  const courseForm = document.querySelector("#course-form");
+  const courseFormId = document.querySelector("#course-form-enrolment-id");
+  const courseFormSlug = document.querySelector("#course-form-slug");
+  const courseFormFee = document.querySelector("#course-form-fee");
+  const courseFormBatch = document.querySelector("#course-form-batch");
+  const courseFormStatusGroup = document.querySelector("#course-form-status-group");
+  const courseFormStatus = document.querySelector("#course-form-status");
+  const courseFormSubmit = document.querySelector("#course-form-submit");
+  const courseFormCancel = document.querySelector("#course-form-cancel");
+
   let allStudents = [];
   const studentsMap = new Map();
 
@@ -289,6 +306,7 @@
             <div class="admin-table-actions">
               ${bal > 0 ? `<button class="btn-action btn-pay" data-action="pay" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}" data-bal="${bal}">Record Cash/POS</button>` : ""}
               <button class="btn-action btn-statement" data-action="statement" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Statement</button>
+              <button class="btn-action btn-courses" data-action="courses" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Courses</button>
               <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
               <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
@@ -373,6 +391,280 @@
     });
   }
 
+  // ---- Manage Courses Modal ----
+  let coursesStudentId = null;
+  let coursesStudentName = "";
+
+  function naira(value) {
+    return `₦${Number(value || 0).toLocaleString("en-NG")}`;
+  }
+
+  function setCoursesMessage(text, kind = "success") {
+    if (!coursesModalMsg) return;
+    if (!text) {
+      coursesModalMsg.className = "alert-box hidden";
+      coursesModalMsg.textContent = "";
+      return;
+    }
+    coursesModalMsg.className = `alert-box alert-${kind}`;
+    coursesModalMsg.textContent = text;
+  }
+
+  function setCourseFeeFromSelect() {
+    if (!courseFormSlug || !courseFormFee) return;
+    const option = courseFormSlug.options[courseFormSlug.selectedIndex];
+    const fee = Number(option?.getAttribute("data-fee") || 0);
+    if (fee > 0) courseFormFee.value = fee;
+  }
+
+  function resetCourseForm() {
+    if (!courseForm) return;
+    courseForm.reset();
+    if (courseFormId) courseFormId.value = "";
+    if (courseFormSlug) courseFormSlug.disabled = false;
+    if (courseFormStatusGroup) courseFormStatusGroup.classList.add("hidden");
+    if (courseFormSubmit) courseFormSubmit.textContent = "Add course";
+    if (courseFormCancel) courseFormCancel.classList.add("hidden");
+    setCourseFeeFromSelect();
+  }
+
+  function courseStatusBadge(status) {
+    if (status === "completed") return `<span class="student-badge badge-graduated">Completed</span>`;
+    if (status === "active") return `<span class="student-badge badge-active">Active</span>`;
+    return `<span class="student-badge badge-pending">${escapeHtml(status || "withdrawn")}</span>`;
+  }
+
+  async function loadCourses() {
+    if (!coursesModalList || !coursesStudentId) return;
+    coursesModalList.innerHTML = `<p class="text-muted">Loading courses…</p>`;
+
+    try {
+      const res = await fetch(
+        `/api/portal/admin?action=student-enrolments&student_id=${encodeURIComponent(coursesStudentId)}`,
+        { credentials: "same-origin" },
+      );
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not load courses.");
+
+      const list = data.enrolments || [];
+      if (list.length === 0) {
+        coursesModalList.innerHTML = `<p class="text-muted">No course yet. Add the first course below.</p>`;
+        return;
+      }
+
+      coursesModalList.innerHTML = `
+        <div class="table-responsive">
+          <table class="admin-table courses-table">
+            <thead>
+              <tr>
+                <th scope="col">Course</th>
+                <th scope="col">Fee</th>
+                <th scope="col">Paid</th>
+                <th scope="col">Balance</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((e) => `
+                <tr>
+                  <td>
+                    <div class="student-cell-name">${escapeHtml(e.course_title)}</div>
+                    <div class="student-cell-sub">${escapeHtml(e.batch_schedule || "Batch not set")}</div>
+                  </td>
+                  <td>${naira(e.total_fee)}</td>
+                  <td>${naira(e.amount_paid)}</td>
+                  <td>${Number(e.balance_due) > 0 ? `<strong class="text-orange">${naira(e.balance_due)}</strong>` : `<span class="badge-paid">Paid</span>`}</td>
+                  <td>${courseStatusBadge(e.status)}</td>
+                  <td>
+                    <div class="admin-table-actions">
+                      <button class="btn-action btn-edit" data-enrol-action="edit" data-enrolment-id="${escapeHtml(e.enrolment_id)}">Edit</button>
+                      ${e.status === "active" ? `<button class="btn-action btn-danger" data-enrol-action="withdraw" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Withdraw</button>` : ""}
+                    </div>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      coursesModalList.dataset.enrolments = JSON.stringify(list);
+    } catch (err) {
+      coursesModalList.innerHTML = `<p class="text-muted">${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  function currentEnrolments() {
+    try {
+      return JSON.parse(coursesModalList?.dataset.enrolments || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  async function openCoursesModal(studentId, name) {
+    coursesStudentId = studentId;
+    coursesStudentName = name || "";
+    if (coursesModalTitle) coursesModalTitle.textContent = `Courses for ${coursesStudentName}`;
+    if (coursesModalSub) coursesModalSub.textContent = `${studentId} · each course has its own fee, batch and balance.`;
+    setCoursesMessage("");
+    resetCourseForm();
+    if (coursesModal) coursesModal.classList.remove("hidden");
+    await loadCourses();
+  }
+
+  function closeCoursesModal() {
+    if (coursesModal) coursesModal.classList.add("hidden");
+    coursesStudentId = null;
+    setCoursesMessage("");
+  }
+
+  function editCourse(enrolmentId) {
+    const enrolment = currentEnrolments().find((row) => row.enrolment_id === enrolmentId);
+    if (!enrolment || !courseForm) return;
+
+    if (courseFormId) courseFormId.value = enrolment.enrolment_id;
+    if (courseFormSlug) {
+      courseFormSlug.value = enrolment.course_slug;
+      courseFormSlug.disabled = true;
+    }
+    if (courseFormFee) courseFormFee.value = Number(enrolment.total_fee || 0);
+    if (courseFormBatch) {
+      const batch = enrolment.batch_schedule || "";
+      if (batch && ![...courseFormBatch.options].some((option) => option.value === batch)) {
+        const option = document.createElement("option");
+        option.value = batch;
+        option.textContent = batch;
+        courseFormBatch.appendChild(option);
+      }
+      courseFormBatch.value = batch;
+    }
+    if (courseFormStatus) courseFormStatus.value = enrolment.status || "active";
+    if (courseFormStatusGroup) courseFormStatusGroup.classList.remove("hidden");
+    if (courseFormSubmit) courseFormSubmit.textContent = "Save changes";
+    if (courseFormCancel) courseFormCancel.classList.remove("hidden");
+    setCoursesMessage("");
+    courseFormFee?.focus();
+  }
+
+  async function withdrawCourse(enrolmentId, courseTitle) {
+    if (!window.confirm(`Withdraw from ${courseTitle}?\n\nThe course stays on record and payments are kept. You can restore it with Edit.`)) return;
+
+    try {
+      const res = await fetch("/api/portal/admin?action=withdraw-enrolment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ enrolment_id: enrolmentId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not withdraw the course.");
+
+      setCoursesMessage(data.message, "success");
+      resetCourseForm();
+      await loadCourses();
+      loadStudents(searchInput ? searchInput.value.trim() : "");
+    } catch (err) {
+      setCoursesMessage(err.message, "error");
+    }
+  }
+
+  if (coursesModalList) {
+    coursesModalList.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-enrol-action]");
+      if (!button) return;
+      const enrolmentId = button.getAttribute("data-enrolment-id");
+      if (button.getAttribute("data-enrol-action") === "edit") {
+        editCourse(enrolmentId);
+      } else {
+        withdrawCourse(enrolmentId, button.getAttribute("data-course"));
+      }
+    });
+  }
+
+  if (courseFormSlug) {
+    courseFormSlug.addEventListener("change", setCourseFeeFromSelect);
+  }
+
+  if (courseForm) {
+    courseForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const enrolmentId = courseFormId ? courseFormId.value : "";
+      const editing = Boolean(enrolmentId);
+      const totalFee = Number(courseFormFee ? courseFormFee.value : 0);
+
+      if (!Number.isFinite(totalFee) || totalFee <= 0) {
+        setCoursesMessage("Enter a valid course fee.", "error");
+        return;
+      }
+
+      if (courseFormSubmit) {
+        courseFormSubmit.disabled = true;
+        courseFormSubmit.textContent = editing ? "Saving…" : "Adding…";
+      }
+      setCoursesMessage("");
+
+      try {
+        const body = editing
+          ? {
+              enrolment_id: enrolmentId,
+              total_fee: totalFee,
+              batch_schedule: courseFormBatch ? courseFormBatch.value : "",
+              status: courseFormStatus ? courseFormStatus.value : "active",
+            }
+          : {
+              student_id: coursesStudentId,
+              course_slug: courseFormSlug ? courseFormSlug.value : "",
+              total_fee: totalFee,
+              batch_schedule: courseFormBatch ? courseFormBatch.value : "",
+            };
+
+        const res = await fetch(`/api/portal/admin?action=${editing ? "update-enrolment" : "add-enrolment"}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not save the course.");
+
+        setCoursesMessage(
+          data.alreadyEnrolled ? data.message : editing ? "Course updated." : "Course added.",
+          "success",
+        );
+        resetCourseForm();
+        await loadCourses();
+        loadStudents(searchInput ? searchInput.value.trim() : "");
+      } catch (err) {
+        setCoursesMessage(err.message, "error");
+      } finally {
+        if (courseFormSubmit) {
+          courseFormSubmit.disabled = false;
+          courseFormSubmit.textContent = courseFormId && courseFormId.value ? "Save changes" : "Add course";
+        }
+      }
+    });
+  }
+
+  if (courseFormCancel) {
+    courseFormCancel.addEventListener("click", () => resetCourseForm());
+  }
+
+  if (closeCoursesModalBtn) {
+    closeCoursesModalBtn.addEventListener("click", closeCoursesModal);
+  }
+
+  if (coursesModal) {
+    coursesModal.addEventListener("click", (event) => {
+      if (event.target === coursesModal) closeCoursesModal();
+    });
+  }
+
   // Handle Action Buttons in Table
   if (studentsTbody) {
     studentsTbody.addEventListener("click", async (e) => {
@@ -421,6 +713,11 @@
       // View Statement
       if (action === "statement") {
         openStudentStatement(studentId);
+      }
+
+      // Manage the courses this student holds
+      if (action === "courses") {
+        openCoursesModal(studentId, studentName);
       }
 
       // Reset password: issues a one-time code the student redeems themselves.

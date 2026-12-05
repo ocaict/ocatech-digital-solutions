@@ -2325,7 +2325,7 @@ function renderPortalDashboard() {
 }
 
 function renderPortalAdmin() {
-  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
+  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
 
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
@@ -2780,6 +2780,7 @@ function renderPortalAdmin() {
               <select id="edit-student-course" required>
                 ${courseOptions}
               </select>
+              <small class="form-help">To add another course, use the Courses button on the student row.</small>
             </div>
             <div class="form-group">
               <label for="edit-student-batch">Class Batch *</label>
@@ -2797,6 +2798,61 @@ function renderPortalAdmin() {
             <div class="form-group form-col-full modal-action-row">
               <button type="submit" id="save-edit-btn" class="button button-small">Save Changes</button>
               <button type="button" id="cancel-edit-btn" class="button button-quiet button-small">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Manage Courses Modal -->
+      <div id="courses-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="courses-modal-title">
+        <div class="admin-edit-modal-sheet courses-modal-sheet">
+          <div class="modal-head-row">
+            <div>
+              <h3 id="courses-modal-title" class="modal-head-title">Manage Courses</h3>
+              <p id="courses-modal-sub" class="text-muted">Each course has its own fee, batch and balance.</p>
+            </div>
+            <button type="button" id="close-courses-modal-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div id="courses-modal-msg" class="alert-box hidden" role="alert"></div>
+          <div id="courses-modal-list" class="courses-modal-list">
+            <p class="text-muted">Loading courses…</p>
+          </div>
+
+          <form id="course-form" class="admin-form-grid">
+            <input type="hidden" id="course-form-enrolment-id">
+            <div class="form-group">
+              <label for="course-form-slug">Course *</label>
+              <select id="course-form-slug" required>
+                ${courseOptions}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="course-form-fee">Agreed Total Tuition (₦) *</label>
+              <input type="number" id="course-form-fee" min="0" step="500" required>
+            </div>
+            <div class="form-group">
+              <label for="course-form-batch">Class Batch</label>
+              <select id="course-form-batch">
+                <option value="">Assign later</option>
+                <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
+                <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
+                <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
+                <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+              </select>
+            </div>
+            <div class="form-group hidden" id="course-form-status-group">
+              <label for="course-form-status">Status</label>
+              <select id="course-form-status">
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="withdrawn">Withdrawn</option>
+                <option value="transferred">Transferred</option>
+              </select>
+            </div>
+            <div class="form-group-btn">
+              <button type="submit" id="course-form-submit" class="button">Add course</button>
+              <button type="button" id="course-form-cancel" class="button button-quiet hidden">Cancel edit</button>
             </div>
           </form>
         </div>

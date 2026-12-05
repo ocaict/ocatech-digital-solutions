@@ -5272,6 +5272,25 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   overflow-y: auto;
 }
 
+.courses-modal-sheet {
+  max-width: 780px;
+}
+.courses-modal-list {
+  display: grid;
+  gap: .75rem;
+}
+.courses-table {
+  font-size: .88rem;
+}
+.courses-table th,
+.courses-table td {
+  padding: .6rem .5rem;
+}
+.courses-table .admin-table-actions {
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
 .modal-head-row {
   display: flex;
   justify-content: space-between;

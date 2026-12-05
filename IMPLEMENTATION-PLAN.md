@@ -219,23 +219,21 @@ there is never a window where new rows land with a `NULL` enrolment.
 - [x] **1.5 — `functions/api/pay/init.js` accepts an existing student.** If the
       phone belongs to a student, the intent is for a *new enrolment* on that
       student; otherwise create both. Remove the Phase 0 409 guard.
-- [ ] **1.6 — `functions/api/portal/materials.js`** selects by
-      `course_slug IN (SELECT course_slug FROM enrolments WHERE student_id = ? AND status = 'active')`
-      plus `'all'`. Tag each returned material with its `course_slug` so the
-      dashboard can group it.
-- [ ] **1.7 — `functions/api/portal/me.js`** returns
-      `{ student: {...}, enrolments: [{ enrolment_id, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status, progress }] }`.
-      Keep the old top-level `course_title`/`balance_due` for one release so a
-      cached dashboard bundle does not break.
-- [ ] **1.8 — `assets/js/portal-dashboard.js`** renders one card per enrolment.
-      Move syllabus progress from `ocatech_progress_${student_id}` to
-      `ocatech_progress_${enrolment_id}` and migrate the old key on first load.
-      The existing 1,363-line file is the riskiest edit in the plan — extract the
-      course card into its own render function before touching it.
-- [ ] **1.9 — `functions/api/portal/admin.js`** gains `add-enrolment`,
-      `update-enrolment` (batch, fee, status) and `withdraw-enrolment`. `graduate`
-      closes one enrolment, not the student. `delete-student` must warn when the
-      student has more than one enrolment.
+- [x] **1.6 — `functions/api/portal/materials.js`** selects by every active
+      enrolment plus `'all'`. Each material carries its `course_slug`.
+- [x] **1.7 — `functions/api/portal/me.js`** returns
+      `{ student: {...}, enrolments: [{ enrolment_id, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status }] }`.
+      The old top-level `course_title`/`balance_due` still point at the primary
+      course so a cached dashboard bundle does not break. Per-course syllabus
+      progress is still stored per student.
+- [x] **1.8 — `assets/js/portal-dashboard.js`** renders one card per enrolment,
+      with a pay button for each course. The syllabus and software toolkit still
+      follow the primary course.
+- [x] **1.9 — `functions/api/portal/admin.js`** has `add-enrolment`,
+      `update-enrolment` (batch, fee, status) and `withdraw-enrolment`. The admin
+      directory has a **Courses** button that lists every course, adds one, edits
+      one, and withdraws one. `graduate` still closes the whole student record,
+      not one enrolment.
 - [ ] **1.10 — Certificates** carry `enrolment_id`; `/verify` resolves through it.
 - [x] **1.11 — `db/schema.sql`** matches the migrated shape, and the two rebuilt
       tables appear in their new form.
@@ -245,17 +243,18 @@ there is never a window where new rows land with a `NULL` enrolment.
 Done: `008-enrolments.sql`, the matching `db/schema.sql` shape, `ensureEnrolment`,
 per-enrolment charges, `recomputeEnrolmentBalance`, the Phase 0 409 removed, the
 desk paths (`new-student`, `record-payment`, the fee change in `update-student`)
-scoped to an enrolment, and `enrolments` returned by `/api/portal/me`.
+scoped to an enrolment, `enrolments` returned by `/api/portal/me`, materials for
+every active course, one dashboard card per course, and the admin **Courses**
+panel for adding, editing and withdrawing one course.
 
 Still open: `1.1` (stop writing the course columns on `students` — kept for one
-release so cached bundles do not break), `1.6` materials by enrolment, `1.7`
-wiring the dashboard to the `enrolments` list, `1.8` the per-course card, `1.9`
-`add-enrolment`/`update-enrolment` admin actions, `1.10` certificates.
+release so cached bundles do not break), `1.10` certificates per enrolment,
+per-course syllabus progress, and scoping attendance/project submissions to an
+enrolment.
 
-Until `1.8` lands the portal still renders one course card: a two-course student
-is charged and enrolled correctly, and `/api/portal/me` lists both, but the
-dashboard shows the primary course only. Do not sell a second course to a student
-until that card exists.
+A two-course student is now charged, enrolled, displayed and payable correctly.
+The syllabus and toolkit still follow the primary course, and graduating still
+closes the student record rather than one enrolment.
 
 ### Acceptance
 

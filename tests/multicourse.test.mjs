@@ -456,6 +456,56 @@ test("the desk can add, edit and withdraw one course without touching the other"
   assert.equal(stillThere.status, "active", "the other course stays active");
 });
 
+test("editing a student cannot add a course behind the Courses panel", async () => {
+  const env = freshEnv();
+  const token = await seedWalkIn(env);
+
+  const added = await adminPostAction(env, token, "add-enrolment", {
+    student_id: "OCA-2026-001",
+    course_slug: COURSE_B.slug,
+  });
+  assert.equal(added.status, 200, JSON.stringify(added.body));
+
+  // A course they do not hold cannot be forced in through the student form.
+  const blocked = await adminPostAction(env, token, "update-student", {
+    student_id: "OCA-2026-001",
+    name: "Ada Lovelace",
+    phone: PHONE,
+    email: "ada@example.com",
+    course_slug: COURSE_C.slug,
+    total_fee: COURSE_C.fee,
+  });
+  assert.equal(blocked.status, 400, JSON.stringify(blocked.body));
+  assert.match(blocked.body.message, /Courses button/i);
+
+  const unchanged = await env.DB.prepare(
+    "SELECT course_slug, total_fee FROM students WHERE student_id = ?",
+  ).bind("OCA-2026-001").first();
+  assert.equal(unchanged.course_slug, COURSE_A.slug, "the primary course is untouched");
+  assert.equal(unchanged.total_fee, COURSE_A.fee);
+
+  const noThirdCourse = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM enrolments WHERE student_id = ?",
+  ).bind("OCA-2026-001").first();
+  assert.equal(noThirdCourse.total, 2, "no hidden third enrolment");
+
+  // Switching the primary course to one they already hold is allowed.
+  const switched = await adminPostAction(env, token, "update-student", {
+    student_id: "OCA-2026-001",
+    name: "Ada Lovelace",
+    phone: PHONE,
+    email: "ada@example.com",
+    course_slug: COURSE_B.slug,
+    total_fee: COURSE_B.fee,
+  });
+  assert.equal(switched.status, 200, JSON.stringify(switched.body));
+
+  const primary = await env.DB.prepare(
+    "SELECT course_slug FROM students WHERE student_id = ?",
+  ).bind("OCA-2026-001").first();
+  assert.equal(primary.course_slug, COURSE_B.slug);
+});
+
 test("the desk cannot add the same course twice", async () => {
   const env = freshEnv();
   const token = await seedWalkIn(env);

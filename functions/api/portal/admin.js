@@ -607,6 +607,27 @@ export async function onRequestPost(context) {
     const courseTitle = course ? course.title : (student.course_title || courseSlug);
     const finalTotalFee = Number.isFinite(totalFee) && totalFee >= 0 ? totalFee : (course ? course.fee : student.total_fee);
 
+    // This form edits the person, not their course list. Changing the course here
+    // would leave the enrolments out of step, so send staff to the Courses panel.
+    if (courseSlug && courseSlug !== student.course_slug) {
+      const enrolmentCount = await env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM enrolments WHERE student_id = ?",
+      ).bind(studentId).first();
+
+      if (Number(enrolmentCount?.total || 0) > 0) {
+        const target = await env.DB.prepare(
+          "SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?",
+        ).bind(studentId, courseSlug).first();
+
+        if (!target) {
+          return jsonResponse({
+            ok: false,
+            message: "Use the Courses button to add or change a course. This form only edits the student's details.",
+          }, 400);
+        }
+      }
+    }
+
     // A changed email is a new, unverified login identifier. The old password must
     // stop working and every open session must end, otherwise whoever held the old
     // address could keep a working login.
