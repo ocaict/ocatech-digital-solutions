@@ -1241,8 +1241,9 @@ function renderApply() {
             </div>
 
             <p class="form-field">
-              <label for="email">${esc(applyCopy.fields.email)}</label>
-              <input id="email" name="email" type="email" autocomplete="email" placeholder="e.g. yourname@example.com">
+              <label for="email"><span id="email-label">Email address</span> <span class="req" id="email-req-star">*</span></label>
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="e.g. yourname@example.com" required>
+              <span class="field-hint" id="email-hint">Used for your payment receipt and student portal sign-in.</span>
             </p>
 
             <p class="form-field">

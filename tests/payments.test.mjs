@@ -312,7 +312,35 @@ test("balance_due equals charge minus payments minus waivers plus refunds", asyn
   assert.equal(after.balanceKobo, (100000 - 50000 - 15000 + 10000) * 100);
 });
 
-test("pay/init and pay-balance log payments: no-email when email is missing", async () => {
+test("pay/init rejects missing or invalid email with 400 and writes nothing", async () => {
+  const env = freshEnv();
+  env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
+
+  for (const badEmail of [undefined, "", "not-an-email"]) {
+    const res = await payInitPost({
+      request: new Request("https://ict.ocatech.workers.dev/api/pay/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: "https://ict.ocatech.workers.dev" },
+        body: JSON.stringify({
+          name: "Chinedu Okafor",
+          phone: "08165321429",
+          email: badEmail,
+          course: "digital-marketing",
+          plan: "half",
+        }),
+      }),
+      env,
+    });
+    assert.equal(res.status, 400);
+  }
+
+  const leadsCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM leads").first();
+  const payCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM payments").first();
+  assert.equal(leadsCount.total, 0);
+  assert.equal(payCount.total, 0);
+});
+
+test("pay-balance logs payments: no-email for a legacy student with no email", async () => {
   const env = freshEnv();
   const warnings = [];
   const origWarn = console.warn;
@@ -326,21 +354,6 @@ test("pay/init and pay-balance log payments: no-email when email is missing", as
 
   try {
     env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
-    const initRes = await payInitPost({
-      request: new Request("https://ict.ocatech.workers.dev/api/pay/init", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: "https://ict.ocatech.workers.dev" },
-        body: JSON.stringify({
-          name: "Chinedu Okafor",
-          phone: "08165321429",
-          course: "digital-marketing",
-          plan: "half",
-        }),
-      }),
-      env,
-    });
-    assert.equal(initRes.status, 200);
-
     await env.DB.prepare(`
       INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid, balance_due, status)
       VALUES ('OCA-2026-099', 'No Email Student', '08031112222', NULL, 'digital-marketing', 'Digital Marketing', 100000, 50000, 50000, 'active')
@@ -371,9 +384,61 @@ test("pay/init and pay-balance log payments: no-email when email is missing", as
     assert.equal(balRes.status, 200);
 
     const noEmailWarnings = warnings.filter((w) => w.includes("payments: no-email"));
-    assert.equal(noEmailWarnings.length, 2, "both pay/init and pay-balance should log payments: no-email");
+    assert.equal(noEmailWarnings.length, 1);
   } finally {
     console.warn = origWarn;
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("fulfilPayment emails owner and student with activation code once, and does not re-send on replay", async () => {
+  const env = freshEnv();
+  env.RESEND_API_KEY = "re_test_key";
+  env.NOTIFY_EMAIL = "owner@ocatech.com.ng";
+  env.RESEND_FROM = "OCATECH <payments@ocatech.com.ng>";
+
+  insertIntent(env, { reference: "OCA-EMAIL-1", email: "student@example.com", amountPaid: 50000 });
+
+  const sent = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("api.resend.com/emails")) {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "email-id" }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+
+  try {
+    const first = await fulfilPayment(env, {
+      reference: "OCA-EMAIL-1",
+      channel: "card",
+      paidAt: new Date().toISOString(),
+      amountKobo: 50000 * 100,
+      currency: "NGN",
+    });
+    assert.equal(first.ok, true);
+    assert.equal(sent.length, 2, "owner notice and student receipt both send");
+
+    const ownerMail = sent.find((m) => m.to.includes("owner@ocatech.com.ng"));
+    const studentMail = sent.find((m) => m.to.includes("student@example.com"));
+    assert.ok(ownerMail, "owner email sent");
+    assert.ok(studentMail, "student receipt email sent");
+    assert.match(studentMail.text, /\/portal\/activate\//);
+    assert.match(studentMail.text, /activation code:\s+[A-Z0-9]{5}-[A-Z0-9]{5}/);
+    assert.match(studentMail.text, /OCA-2026-001/);
+
+    // Replaying the callback must not re-send either email or mint another code.
+    const replay = await fulfilPayment(env, {
+      reference: "OCA-EMAIL-1",
+      channel: "card",
+      paidAt: new Date().toISOString(),
+      amountKobo: 50000 * 100,
+      currency: "NGN",
+    });
+    assert.equal(replay.alreadyApplied, true);
+    assert.equal(sent.length, 2, "replayed webhook must not re-send emails");
+  } finally {
     globalThis.fetch = origFetch;
   }
 });

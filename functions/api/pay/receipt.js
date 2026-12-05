@@ -12,7 +12,7 @@ const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), 
 });
 
 const PUBLIC_FIELDS = [
-  "reference", "name", "course", "total_fee", "amount_paid",
+  "reference", "course", "total_fee", "amount_paid",
   "balance_due", "plan", "status", "channel", "paid_at",
 ];
 

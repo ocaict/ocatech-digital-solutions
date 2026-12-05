@@ -1479,6 +1479,13 @@ button, input, select, textarea { font: inherit; }
   resize: vertical;
 }
 
+.field-hint {
+  display: block;
+  margin-top: .35rem;
+  font-size: .82rem;
+  color: var(--muted);
+}
+
 /* Mode Chip Radios */
 .form-fieldset {
   border: 1px solid var(--border);

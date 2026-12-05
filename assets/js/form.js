@@ -17,7 +17,7 @@
   const type = () => form.elements.type?.value || "learn";
 
   const clearErrors = () => {
-    [name, phone, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
+    [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
       field.setCustomValidity("");
       field.classList.remove("field-error");
     });
@@ -67,6 +67,11 @@
     if (name && name.value.trim().length < 2) addError(name, messages.name);
     const digits = phone ? phone.value.replace(/[\s-]/g, "") : "";
     if (!/^(?:\+?234|0)[789]\d{9}$/.test(digits)) addError(phone, messages.phone);
+    const needsEmail = Boolean(type() === "learn" && form.elements.payment_method?.value === "paystack");
+    const emailVal = email ? email.value.trim() : "";
+    if (email && ((needsEmail && !emailVal) || (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)))) {
+      addError(email, messages.email || "Enter a valid email address for your receipt and portal sign-in.");
+    }
     if (type() === "learn" && course && !course.value) addError(course, messages.course);
     if (type() === "service" && service && !service.value) addError(service, messages.service || messages.course);
     if (type() === "service" && locationInput && !locationInput.value.trim()) addError(locationInput, messages.location || "Enter your location or town.");
@@ -104,7 +109,7 @@
       counter.textContent = `${message.value.length}/600`;
     });
   }
-  [name, phone, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
+  [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
     field.addEventListener("input", () => field.setCustomValidity(""));
   });
 
@@ -115,10 +120,21 @@
   const balanceDisplay = document.querySelector("#pay-balance-display");
   const instOptions = document.querySelector("#installment-options");
   const payPreview = document.querySelector("#pay-amount-preview");
+  const emailLabel = document.querySelector("#email-label");
+  const emailReqStar = document.querySelector("#email-req-star");
+  const emailHint = document.querySelector("#email-hint");
   const submitBtn = form.querySelector("button[type='submit']");
   const arrowSvg = '<svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
   const updatePaymentPreview = () => {
+    if (email && form.elements.payment_method) {
+      const payOnline = form.elements.payment_method.value === "paystack";
+      email.required = payOnline;
+      if (!payOnline) email.setCustomValidity("");
+      if (emailLabel) emailLabel.textContent = payOnline ? "Email address" : "Email (optional)";
+      if (emailReqStar) emailReqStar.hidden = !payOnline;
+      if (emailHint) emailHint.hidden = !payOnline;
+    }
     if (!amountDisplay || !course) return;
     const selectedOpt = course.options[course.selectedIndex];
     const fee = Number(selectedOpt?.dataset?.fee || 0);

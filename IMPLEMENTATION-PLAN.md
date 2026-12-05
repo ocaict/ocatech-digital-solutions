@@ -337,7 +337,7 @@ There is zero coverage of fulfilment, which is where the money is.
 - [x] `balance_due` equals `charge − payments − waivers + refunds` after each case
 - [x] overpayment returns `overpaidKobo` and does not inflate the balance
 - [x] stale `balance_clearance` intent fails closed after a desk payment
-- [ ] a replayed *activation* email does not re-send *(Phase 3)*
+- [x] a replayed *activation* email does not re-send
 
 ### Acceptance
 
@@ -358,25 +358,25 @@ hears nothing.
 
 ### Tasks
 
-- [ ] **3.1 — Require email in the checkout form** (`required`, `type="email"`,
-      `autocomplete="email"`, field-tied error). Keep the phone field as the
-      primary identifier — Nigerian students will give a phone before an email —
-      but make the email the receipt and account-recovery channel.
-- [ ] **3.2 — Validate server-side in `pay/init.js`.** Reject a missing or
-      malformed email with a 400 before creating a Paystack intent. Do not rely
-      on the form.
-- [ ] **3.3 — Send the student their own email** on successful fulfilment:
+- [x] **3.1 — Require email in the checkout form** (`required`, `type="email"`,
+      `autocomplete="email"`, field-tied error) when paying via Paystack, while
+      keeping phone as the primary identifier and allowing optional email for
+      non-payment enquiries.
+- [x] **3.2 — Validate server-side in `pay/init.js`.** Reject a missing or
+      malformed email with a 400 before creating a Paystack intent or lead row,
+      and stop sending fake `@student.ocatech.workers.dev` addresses.
+- [x] **3.3 — Send the student their own email** on successful fulfilment:
       amount, course, plan, remaining balance, student ID, reference, and a
-      "set your password" link. `sendPaymentEmail` becomes two sends: one to
-      `NOTIFY_EMAIL` (internal), one to `payment.email` (student). A student
-      email failure must not fail the payment.
-- [ ] **3.4 — Activation by email.** `functions/api/auth/activate.js` and the
-      `auth_tokens` table already support single-use, hashed, expiring tokens.
-      Wire the payment email to `kind='activate'` so a student can set a password
-      from their receipt instead of waiting for the desk.
-- [ ] **3.5 — Never leak the reference.** `/api/pay/receipt.js` is unauthenticated
-      and returns name, course and amount paid. Keep it as a thin "this reference
-      exists and is paid" check; move the detail behind the student session.
+      "set your password" link. `sendPaymentEmail` sends to `NOTIFY_EMAIL`
+      (internal) and `sendStudentReceiptEmail` sends to `payment.email` when a
+      verified `RESEND_FROM` sender is configured (not `resend.dev`).
+- [x] **3.4 — Activation by email.** `sendStudentReceiptEmail` calls
+      `issueAuthToken(kind='activate')` for unactivated students so they can set
+      a password from their receipt email at `/portal/activate/` (once `RESEND_FROM`
+      is set to a verified domain).
+- [x] **3.5 — Never leak personal data on unauthenticated receipts.**
+      `/api/pay/receipt.js` strips `name`, `phone`, `email` and `student_id` from
+      its redacted public response; full details require the student or desk session.
 
 ### Acceptance
 

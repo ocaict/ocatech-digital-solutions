@@ -7,7 +7,14 @@
 //   - A payment is credited at most once, enforced by UNIQUE(ledger_entries.reference).
 
 import { config } from "../generated/chat-facts.mjs";
-import { normalizePhone, hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
+import {
+  normalizePhone,
+  normalizeEmail,
+  isValidEmail,
+  issueAuthToken,
+  hmacSha512Hex,
+  timingSafeEqualHex,
+} from "./auth.js";
 
 const KOBO = 100;
 
@@ -143,11 +150,22 @@ async function ensureStudent(db, payment, courseSlug) {
   const phone = normalizePhone(payment.phone);
   if (!phone) throw new Error("payment has no usable phone number");
 
+  const cleanEmail = isValidEmail(normalizeEmail(payment.email)) ? normalizeEmail(payment.email) : null;
+
   const existing = await db
-    .prepare("SELECT student_id FROM students WHERE phone = ?")
+    .prepare("SELECT student_id, email FROM students WHERE phone = ?")
     .bind(phone)
     .first();
-  if (existing) return existing.student_id;
+  if (existing) {
+    if (cleanEmail && (!existing.email || !String(existing.email).trim())) {
+      await db
+        .prepare("UPDATE students SET email = ? WHERE student_id = ? AND (email IS NULL OR trim(email) = '')")
+        .bind(cleanEmail, existing.student_id)
+        .run()
+        .catch(() => {});
+    }
+    return existing.student_id;
+  }
 
   const studentId = await nextStudentId(db);
   try {
@@ -162,7 +180,7 @@ async function ensureStudent(db, payment, courseSlug) {
         studentId,
         payment.name,
         phone,
-        payment.email || null,
+        cleanEmail,
         courseSlug || payment.course,
         payment.course,
         payment.total_fee,
@@ -228,25 +246,34 @@ async function ensureEnrolment(db, payment, courseSlug) {
   return { studentId, enrolmentId, created: true };
 }
 
+function formatPlanLabel(plan) {
+  if (plan === "half") return "50% 1st Installment";
+  if (plan === "deposit") return "Seat Reservation Deposit";
+  if (plan === "balance_clearance") return "Tuition Balance Clearance";
+  return "Full Tuition Fee";
+}
+
+function hasVerifiedResendSender(env) {
+  const from = String(env?.RESEND_FROM || "").trim();
+  return Boolean(from && !from.toLowerCase().includes("resend.dev"));
+}
+
 async function sendPaymentEmail(env, payment, channel) {
   if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) return false;
 
-  const planLabel = payment.plan === "half"
-    ? "50% 1st Installment"
-    : payment.plan === "deposit"
-      ? "Seat Reservation Deposit"
-      : "Full Tuition Fee";
+  const planLabel = formatPlanLabel(payment.plan);
+  const remaining = Number(payment.course_balance_due ?? payment.balance_due ?? 0);
 
   const lines = [
     "Payment confirmed via Paystack:",
     `Reference: ${payment.reference}`,
-    `Student: ${payment.name}`,
+    `Student: ${payment.name}${payment.student_id ? ` (${payment.student_id})` : ""}`,
     `Phone: ${payment.phone}`,
     `Email: ${payment.email || "not supplied"}`,
     `Course: ${payment.course}`,
     `Payment plan: ${planLabel}`,
     `Amount paid today: NGN ${Number(payment.amount_paid).toLocaleString()}`,
-    `Remaining balance: NGN ${Number(payment.balance_due).toLocaleString()}`,
+    `Remaining course balance: NGN ${remaining.toLocaleString()}`,
     `Payment channel: ${channel || "online"}`,
     `Time: ${new Date().toISOString()}`,
   ];
@@ -269,6 +296,86 @@ async function sendPaymentEmail(env, payment, channel) {
     return response.ok;
   } catch (error) {
     console.error("Resend payment email error:", error);
+    return false;
+  }
+}
+
+async function sendStudentReceiptEmail(env, db, payment) {
+  if (!env?.RESEND_API_KEY || !hasVerifiedResendSender(env)) return false;
+
+  const recipient = normalizeEmail(payment.email);
+  if (!isValidEmail(recipient)) return false;
+
+  const siteUrl = config.siteUrl || "https://ict.ocatech.workers.dev";
+  const planLabel = formatPlanLabel(payment.plan);
+  const remaining = Number(payment.course_balance_due ?? payment.balance_due ?? 0);
+
+  let activationCode = null;
+  try {
+    const student = await db
+      .prepare("SELECT password_hash FROM students WHERE student_id = ?")
+      .bind(payment.student_id)
+      .first();
+    if (student && !student.password_hash) {
+      const issued = await issueAuthToken(db, payment.student_id, "activate", 30 * 24 * 60 * 60 * 1000);
+      activationCode = issued.code;
+    }
+  } catch (error) {
+    console.error("payments: failed to issue student activation token", { reference: payment.reference, message: error?.message });
+  }
+
+  const lines = [
+    `Hello ${payment.name},`,
+    "",
+    "Thank you for your payment to OCATECH Digital Solutions.",
+    "",
+    `Reference: ${payment.reference}`,
+    `Student ID: ${payment.student_id}`,
+    `Course: ${payment.course}`,
+    `Payment plan: ${planLabel}`,
+    `Amount paid: NGN ${Number(payment.amount_paid).toLocaleString()}`,
+    `Remaining course balance: NGN ${remaining.toLocaleString()}`,
+    `Receipt: ${siteUrl}/payment-success/?ref=${encodeURIComponent(payment.reference)}`,
+    "",
+  ];
+
+  if (activationCode) {
+    lines.push(
+      "Activate your student portal account to view materials, attendance and receipts:",
+      `1. Open: ${siteUrl}/portal/activate/`,
+      `2. Enter your email (${recipient}) and activation code: ${activationCode}`,
+      "3. Choose your password (at least 12 characters). This code expires in 30 days.",
+      "",
+    );
+  } else {
+    lines.push(
+      `Sign in to your student portal at: ${siteUrl}/portal/login/`,
+      "",
+    );
+  }
+
+  lines.push(
+    "Need help or forgot your password? Message our front desk on WhatsApp: https://wa.me/2348165321429",
+    "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+  );
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM.trim(),
+        to: [recipient],
+        subject: `OCATECH Payment Receipt (${payment.reference}) — ${payment.course}`,
+        text: lines.join("\n"),
+      }),
+    });
+    return response.ok;
+  } catch (error) {
+    console.error("Resend student receipt email error:", error);
     return false;
   }
 }
@@ -466,6 +573,7 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
   const credited = results?.[1]?.meta?.changes === 1;
 
   const balance = await recomputeStudentBalance(db, studentId);
+  const courseBalance = await recomputeEnrolmentBalance(db, enrolmentId);
 
   const updated = {
     ...payment,
@@ -473,9 +581,11 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
     student_id: studentId,
     course_slug: courseSlug,
     enrolment_id: enrolmentId,
+    course_balance_due: Math.round(courseBalance.balanceKobo / KOBO),
   };
   if (credited) {
     await sendPaymentEmail(env, updated, channel).catch(() => {});
+    await sendStudentReceiptEmail(env, db, updated).catch(() => {});
   }
 
   if (overpaidKobo > 0) {

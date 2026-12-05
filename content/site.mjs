@@ -405,6 +405,7 @@ export const apply = {
     successText: "We have your details and will contact you soon. To get an answer faster, continue on WhatsApp.",
     name: "Enter your full name.",
     phone: "Enter a phone number we can reach, for example 0816 532 1429.",
+    email: "Enter a valid email address for your receipt and portal sign-in.",
     course: "Choose a course from the list.",
     consent: "Tick the box to agree before sending.",
     error: "Your application was not sent. Check your connection and try again, or message us on WhatsApp.",

@@ -254,6 +254,7 @@ test("a receipt shows that payment and the balance after it, not a later total",
   assert.equal(data.redacted, true, "an anonymous visitor sees the public view");
   assert.equal(data.payment.amount_paid, COURSE_A.fee / 2);
   assert.equal(data.payment.balance_due, COURSE_A.fee / 2);
+  assert.equal("name" in data.payment, false, "the student name is not exposed");
   assert.equal("phone" in data.payment, false, "the phone number is not exposed");
 
   const token = await createSession(env.DB, first.studentId);

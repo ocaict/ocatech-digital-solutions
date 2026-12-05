@@ -1,5 +1,5 @@
 import { config } from "../../generated/chat-facts.mjs";
-import { normalizePhone } from "../portal/auth-helper.js";
+import { normalizePhone, normalizeEmail, isValidEmail } from "../portal/auth-helper.js";
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -35,7 +35,7 @@ export async function onRequestPost(context) {
 
   const name = clean(body.name, 80);
   const rawPhone = clean(body.phone, 30);
-  const email = clean(body.email, 120);
+  const email = normalizeEmail(body.email);
   const courseSlug = clean(body.course, 80);
   const plan = ["half", "deposit", "full"].includes(body.plan || body.payment_plan)
     ? (body.plan || body.payment_plan)
@@ -52,6 +52,13 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Please enter a valid Nigerian phone number." }, 400);
   }
   const phone = normalizePhone(phoneDigits);
+
+  if (!isValidEmail(email)) {
+    return jsonResponse({
+      ok: false,
+      message: "Please enter a valid email address for your receipt and portal sign-in.",
+    }, 400);
+  }
 
   const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
   if (!course) {
@@ -129,12 +136,7 @@ export async function onRequestPost(context) {
     }, 503);
   }
 
-  // Use student's email or fallback to a phone-based email identifier
-  const cleanDigits = phoneDigits.replace(/^\+?234/, "0");
-  if (!email) {
-    console.warn("payments: no-email", { reference, route: "pay/init" });
-  }
-  const customerEmail = email || `${cleanDigits}@student.ocatech.workers.dev`;
+  const customerEmail = email;
   const callbackUrl = `${config.siteUrl}/api/pay/verify`;
 
   const planLabel = plan === "half"

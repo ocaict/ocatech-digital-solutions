@@ -32,7 +32,7 @@
       if (!data.ok || !data.payment) throw new Error("Invalid receipt");
 
       const p = data.payment;
-      if (nameEl) nameEl.textContent = p.name;
+      if (nameEl) nameEl.textContent = p.name || "Enrolled Student";
       if (courseEl) courseEl.textContent = p.course;
       if (statusEl) {
         if (p.status && p.status !== "success") {
