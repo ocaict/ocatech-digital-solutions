@@ -23,6 +23,7 @@ import { onRequestGet as portalMaterials } from "../functions/api/portal/materia
 import { onRequestGet as receiptHandler } from "../functions/api/pay/receipt.js";
 import { onRequestPost as payBalance } from "../functions/api/portal/pay-balance.js";
 import { onRequestPost as verifyCertificate } from "../functions/api/verify.js";
+import { onRequestPost as submitProject } from "../functions/api/portal/submit-project.js";
 import {
   onRequestPost as adminPost,
   onRequestGet as adminGet,
@@ -662,5 +663,237 @@ test("another student's course cannot be graduated through the wrong record", as
 
   const certs = await env.DB.prepare("SELECT COUNT(*) AS total FROM certificates").first();
   assert.equal(certs.total, 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* 7. Attendance and capstone follow the course                        */
+/* ------------------------------------------------------------------ */
+
+test("the register marks each course separately on the same day", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-ATT-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-ATT-2", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+  const date = "2026-12-01";
+
+  const present = await adminPostAction(env, token, "toggle-attendance", {
+    student_id: first.studentId,
+    enrolment_id: first.enrolmentId,
+    date,
+    status: "present",
+  });
+  assert.equal(present.status, 200, JSON.stringify(present.body));
+
+  const absent = await adminPostAction(env, token, "toggle-attendance", {
+    student_id: first.studentId,
+    enrolment_id: second.enrolmentId,
+    date,
+    status: "absent",
+  });
+  assert.equal(absent.status, 200, JSON.stringify(absent.body));
+
+  const register = await adminGetAction(env, token, "attendance", `&date=${date}`);
+  assert.equal(register.status, 200, JSON.stringify(register.body));
+  assert.equal(register.body.records.length, 2, "one row per active course");
+
+  const firstRow = register.body.records.find((row) => row.enrolment_id === first.enrolmentId);
+  const secondRow = register.body.records.find((row) => row.enrolment_id === second.enrolmentId);
+  assert.equal(firstRow.attendance_status, "present");
+  assert.equal(secondRow.attendance_status, "absent");
+  assert.equal(firstRow.course_title, COURSE_A.title);
+  assert.equal(secondRow.course_title, COURSE_B.title);
+
+  // The student's dashboard counts each course on its own.
+  const sessionToken = await createSession(env.DB, first.studentId);
+  const response = await portalMe({
+    request: studentRequest("/api/portal/me", sessionToken),
+    env,
+  });
+  const data = await response.json();
+  const a = data.student.enrolments.find((row) => row.enrolment_id === first.enrolmentId);
+  const b = data.student.enrolments.find((row) => row.enrolment_id === second.enrolmentId);
+  assert.equal(a.attendance.total_classes, 1);
+  assert.equal(a.attendance.attended_classes, 1);
+  assert.equal(a.attendance.percentage, 100);
+  assert.equal(b.attendance.total_classes, 1);
+  assert.equal(b.attendance.attended_classes, 0);
+  assert.equal(b.attendance.percentage, 0);
+});
+
+test("attendance without a course is refused when the student holds more than one", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-ATT-AMB-1", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-ATT-AMB-2", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+
+  const ambiguous = await adminPostAction(env, token, "toggle-attendance", {
+    student_id: first.studentId,
+    date: "2026-12-02",
+    status: "present",
+  });
+  assert.equal(ambiguous.status, 400);
+  assert.match(ambiguous.body.message, /more than one active course/i);
+
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM attendance").first();
+  assert.equal(count.total, 0, "nothing is written without a course");
+});
+
+test("each course has its own capstone submission and review", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-PRJ-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-PRJ-2", course: COURSE_B });
+  const sessionToken = await createSession(env.DB, first.studentId);
+
+  const submit = (enrolmentId, title) => {
+    const request = new Request("https://ict.ocatech.workers.dev/api/portal/submit-project", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: createSessionCookie(sessionToken),
+      },
+      body: JSON.stringify({
+        enrolment_id: enrolmentId,
+        project_title: title,
+        project_url: `https://github.com/ada/${title.toLowerCase().replace(/\s+/g, "-")}`,
+        notes: `${title} notes`,
+      }),
+    });
+    return submitProject({ request, env });
+  };
+
+  const firstSubmit = await submit(first.enrolmentId, "Computer Application Portfolio");
+  assert.equal(firstSubmit.status, 200, JSON.stringify(await firstSubmit.clone().json()));
+  const secondSubmit = await submit(second.enrolmentId, "Marketing Campaign");
+  assert.equal(secondSubmit.status, 200, JSON.stringify(await secondSubmit.clone().json()));
+
+  const rows = await env.DB.prepare(
+    "SELECT enrolment_id, project_title, status FROM project_submissions ORDER BY enrolment_id",
+  ).all();
+  assert.equal(rows.results.length, 2, "one project per course");
+  assert.deepEqual(
+    rows.results.map((row) => row.enrolment_id).sort(),
+    [first.enrolmentId, second.enrolmentId].sort(),
+  );
+
+  const response = await portalMe({
+    request: studentRequest("/api/portal/me", sessionToken),
+    env,
+  });
+  const data = await response.json();
+  const a = data.student.enrolments.find((row) => row.enrolment_id === first.enrolmentId);
+  const b = data.student.enrolments.find((row) => row.enrolment_id === second.enrolmentId);
+  assert.equal(a.project_submission.project_title, "Computer Application Portfolio");
+  assert.equal(b.project_submission.project_title, "Marketing Campaign");
+
+  // The desk sees both submissions with the right course.
+  const adminToken = await createAdminSession(env.DB);
+  const list = await adminGetAction(env, adminToken, "project-submissions");
+  assert.equal(list.status, 200, JSON.stringify(list.body));
+  assert.equal(list.body.submissions.length, 2);
+  const listA = list.body.submissions.find((row) => row.enrolment_id === first.enrolmentId);
+  assert.equal(listA.course_title, COURSE_A.title);
+
+  // Approving one course leaves the other waiting.
+  const approved = await adminPostAction(env, adminToken, "review-project", {
+    student_id: first.studentId,
+    enrolment_id: first.enrolmentId,
+    status: "approved",
+    trainer_feedback: "Cleared.",
+  });
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+
+  const afterA = await env.DB.prepare(
+    "SELECT status, trainer_feedback FROM project_submissions WHERE enrolment_id = ?",
+  ).bind(first.enrolmentId).first();
+  const afterB = await env.DB.prepare(
+    "SELECT status FROM project_submissions WHERE enrolment_id = ?",
+  ).bind(second.enrolmentId).first();
+  assert.equal(afterA.status, "approved");
+  assert.equal(afterA.trainer_feedback, "Cleared.");
+  assert.equal(afterB.status, "pending");
+});
+
+test("a project cannot be submitted against another student's course", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-PRJ-OWN-1", course: COURSE_A });
+  const sessionToken = await createSession(env.DB, first.studentId);
+
+  const request = new Request("https://ict.ocatech.workers.dev/api/portal/submit-project", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: createSessionCookie(sessionToken),
+    },
+    body: JSON.stringify({
+      enrolment_id: "OCA-2026-999-WEB",
+      project_title: "Wrong Student Project",
+      project_url: "https://github.com/ada/wrong",
+    }),
+  });
+  const response = await submitProject({ request, env });
+  assert.equal(response.status, 404);
+
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM project_submissions").first();
+  assert.equal(count.total, 0);
+});
+
+test("010 moves old attendance and projects onto the student's first course", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-MIG-010", course: COURSE_A });
+
+  // Rewind both tables to the pre-010 shape.
+  env.DB.exec("DROP TABLE attendance");
+  env.DB.exec("DROP TABLE project_submissions");
+  env.DB.exec(`
+    CREATE TABLE attendance (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'present',
+      recorded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(student_id, date)
+    );
+    CREATE TABLE project_submissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id TEXT NOT NULL UNIQUE,
+      project_title TEXT NOT NULL,
+      project_url TEXT NOT NULL,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      trainer_feedback TEXT,
+      submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+      reviewed_at TEXT
+    );
+  `);
+
+  env.DB.prepare(
+    "INSERT INTO attendance (student_id, date, status) VALUES (?, '2026-12-01', 'present')",
+  ).bind(first.studentId).run();
+  env.DB.prepare(`
+    INSERT INTO project_submissions (student_id, project_title, project_url)
+    VALUES (?, 'Old Portfolio', 'https://github.com/ada/old-portfolio')
+  `).bind(first.studentId).run();
+
+  env.DB.exec(fs.readFileSync(path.join(root, "db", "migrations", "010-course-records.sql"), "utf8"));
+
+  const attendance = await env.DB.prepare(
+    "SELECT enrolment_id, status FROM attendance",
+  ).first();
+  assert.equal(attendance.enrolment_id, first.enrolmentId);
+  assert.equal(attendance.status, "present");
+
+  const project = await env.DB.prepare(
+    "SELECT enrolment_id, project_title FROM project_submissions",
+  ).first();
+  assert.equal(project.enrolment_id, first.enrolmentId);
+  assert.equal(project.project_title, "Old Portfolio");
+
+  // The rebuilt tables allow one row per course on the same date.
+  env.DB.prepare(
+    "INSERT INTO attendance (student_id, enrolment_id, date, status) VALUES (?, ?, '2026-12-01', 'absent')",
+  ).bind(first.studentId, `${first.studentId}-DIG`).run();
+
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM attendance").first();
+  assert.equal(count.total, 2);
 });
 

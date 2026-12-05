@@ -57,11 +57,12 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `008-enrolments.sql`, then `009-certificates.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`.
    `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
    `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
    `009` ties each certificate to the course it was issued for. **Export the database first.** Run it once. It also moves any old certificate onto the matching course.
+   `010` ties attendance and capstone projects to the course. **Export the database first.** Run it once. It moves old records onto the student's first course.
 4. With `OCATECH_DB` open, click **Settings** and copy the **Database ID** (a long code). Send it to whoever maintains the files. The database ID is not a password.
 5. Add this block to `wrangler.jsonc`, replacing the example ID with the copied one:
 
@@ -128,8 +129,10 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
      A student can hold several courses at once, and each balance is separate.
   5. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
   6. **Graduate and certify one course.** Open **Courses** on the student row, then click **Graduate** on the course that is finished. That course is marked completed and gets its own certificate. The **Certificate** button opens its public verification page. The student only shows as Graduated when every course is completed; a second course stays active and keeps its own balance.
-  7. **Upload course material.** Publish PDFs, links and archives for any course.
-  8. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
+  7. **Take daily attendance.** In the **Daily Lab Attendance Register**, choose the date and optional batch. Each active course appears as its own row, so a student taking two courses is marked once for each. Present and absent are one tap.
+  8. **Review capstone projects.** The **Capstone Project Defense Submissions** list shows one row per course. Approve the defense or send revision notes for that course only.
+  9. **Upload course material.** Publish PDFs, links and archives for any course.
+  10. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
 
 ### Student Learning Portal
 
@@ -137,7 +140,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 - **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a password of at least 12 characters. They are signed in straight away.
 - **Later visits:** email address + password.
 - **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
-- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, submit a capstone project, and download a graduation certificate.
+- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, and download a graduation certificate.
 - **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then click **Activation code** and give them the code. They activate at `/portal/activate/` and set a password. No account can sign in with a PIN any more.
 
 ## 8. Test the website

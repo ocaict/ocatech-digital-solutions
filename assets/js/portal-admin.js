@@ -526,7 +526,7 @@
     setCoursesMessage("");
   }
 
-  function editCourse(enrolmentId) {
+  function editEnrolmentCourse(enrolmentId) {
     const enrolment = currentEnrolments().find((row) => row.enrolment_id === enrolmentId);
     if (!enrolment || !courseForm) return;
 
@@ -604,7 +604,7 @@
       const enrolmentId = button.getAttribute("data-enrolment-id");
       const action = button.getAttribute("data-enrol-action");
       if (action === "edit") {
-        editCourse(enrolmentId);
+        editEnrolmentCourse(enrolmentId);
       } else if (action === "graduate") {
         graduateCourse(enrolmentId, button.getAttribute("data-course"));
       } else {
@@ -1258,8 +1258,8 @@
 
       const records = data.records || [];
       if (records.length === 0) {
-        attTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4">No active students found for this batch.</td></tr>`;
-        if (attSummaryPill) attSummaryPill.textContent = "0 Students";
+        attTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4">No active courses found for this batch.</td></tr>`;
+        if (attSummaryPill) attSummaryPill.textContent = "0 Courses";
         return;
       }
 
@@ -1279,7 +1279,7 @@
           : `<span class="att-status-pill status-unrecorded">Unrecorded</span>`;
 
         return `
-          <tr data-student-id="${escapeHtml(r.student_id)}">
+          <tr data-student-id="${escapeHtml(r.student_id)}" data-enrolment-id="${escapeHtml(r.enrolment_id)}">
             <td><strong>${escapeHtml(r.student_id)}</strong></td>
             <td>
               <div class="student-cell-name">${escapeHtml(r.name)}</div>
@@ -1292,8 +1292,8 @@
             <td>${statusPill}</td>
             <td>
               <div class="admin-table-actions">
-                <button class="btn-action btn-att-pres ${isPres ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-status="present">Present</button>
-                <button class="btn-action btn-att-abs ${isAbs ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-status="absent">Absent</button>
+                <button class="btn-action btn-att-pres ${isPres ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-enrolment-id="${escapeHtml(r.enrolment_id)}" data-status="present">Present</button>
+                <button class="btn-action btn-att-abs ${isAbs ? "btn-att-active" : ""}" data-action="mark-att" data-id="${escapeHtml(r.student_id)}" data-enrolment-id="${escapeHtml(r.enrolment_id)}" data-status="absent">Absent</button>
               </div>
             </td>
           </tr>
@@ -1324,6 +1324,7 @@
       if (!btn) return;
 
       const studentId = btn.getAttribute("data-id");
+      const enrolmentId = btn.getAttribute("data-enrolment-id");
       const status = btn.getAttribute("data-status");
       const date = attDateInput?.value || new Date().toISOString().slice(0, 10);
 
@@ -1333,7 +1334,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ student_id: studentId, date, status }),
+          body: JSON.stringify({ student_id: studentId, enrolment_id: enrolmentId, date, status }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.message || "Failed to update attendance.");
@@ -1373,7 +1374,7 @@
           : `<span class="sub-status-pill sub-status-pending">Pending Review</span>`;
 
         return `
-          <tr data-student-id="${escapeHtml(p.student_id)}">
+          <tr data-student-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}">
             <td>
               <div class="student-cell-name">${escapeHtml(p.name)}</div>
               <div class="student-cell-sub">${escapeHtml(p.student_id)} · ${escapeHtml(p.phone)}</div>
@@ -1392,8 +1393,8 @@
             <td>${statusBadge}</td>
             <td>
               <div class="admin-table-actions">
-                ${!isApproved ? `<button class="btn-action btn-pay" data-action="approve-project" data-id="${escapeHtml(p.student_id)}" data-name="${escapeHtml(p.name)}">Approve Defense</button>` : `<span class="badge-paid">Cleared</span>`}
-                <button class="btn-action btn-reset" data-action="feedback-project" data-id="${escapeHtml(p.student_id)}" data-name="${escapeHtml(p.name)}">Give Feedback</button>
+                ${!isApproved ? `<button class="btn-action btn-pay" data-action="approve-project" data-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}" data-name="${escapeHtml(p.name)}" data-course="${escapeHtml(p.course_title)}">Approve Defense</button>` : `<span class="badge-paid">Cleared</span>`}
+                <button class="btn-action btn-reset" data-action="feedback-project" data-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}" data-name="${escapeHtml(p.name)}" data-course="${escapeHtml(p.course_title)}">Give Feedback</button>
               </div>
             </td>
           </tr>
@@ -1414,16 +1415,18 @@
       if (!btn) return;
       const action = btn.getAttribute("data-action");
       const studentId = btn.getAttribute("data-id");
+      const enrolmentId = btn.getAttribute("data-enrolment-id");
       const studentName = btn.getAttribute("data-name");
+      const courseTitle = btn.getAttribute("data-course") || "this course";
 
       if (action === "approve-project") {
-        if (!window.confirm(`Approve final capstone defense for ${studentName} (${studentId})?`)) return;
+        if (!window.confirm(`Approve the ${courseTitle} capstone defense for ${studentName} (${studentId})?`)) return;
         try {
           const res = await fetch("/api/portal/admin?action=review-project", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
-            body: JSON.stringify({ student_id: studentId, status: "approved", trainer_feedback: "Congratulations! Your capstone project has been approved by the lead trainer." }),
+            body: JSON.stringify({ student_id: studentId, enrolment_id: enrolmentId, status: "approved", trainer_feedback: "Congratulations! Your capstone project has been approved by the lead trainer." }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) throw new Error(data.message || "Approval failed.");
@@ -1435,14 +1438,14 @@
       }
 
       if (action === "feedback-project") {
-        const feedback = window.prompt(`Enter feedback / revision notes for ${studentName}:`);
+        const feedback = window.prompt(`Enter feedback / revision notes for ${studentName} (${courseTitle}):`);
         if (feedback === null) return;
         try {
           const res = await fetch("/api/portal/admin?action=review-project", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
-            body: JSON.stringify({ student_id: studentId, status: "revision_requested", trainer_feedback: feedback }),
+            body: JSON.stringify({ student_id: studentId, enrolment_id: enrolmentId, status: "revision_requested", trainer_feedback: feedback }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) throw new Error(data.message || "Review failed.");

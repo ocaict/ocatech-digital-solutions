@@ -812,42 +812,105 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: true, message: "Material added successfully." });
   }
 
-  // 8. Toggle / Mark Daily Attendance
+  // 8. Toggle / Mark Daily Attendance for one course
   if (action === "toggle-attendance") {
     const studentId = clean(body.student_id, 40);
+    const requestedEnrolmentId = clean(body.enrolment_id, 60);
     const date = clean(body.date, 20) || new Date().toISOString().slice(0, 10);
     const status = clean(body.status, 20) || "present";
 
     if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+    if (!["present", "absent"].includes(status)) {
+      return jsonResponse({ ok: false, message: "Attendance must be present or absent." }, 400);
+    }
+
+    // Roll-call belongs to one course. Without a course, only a single active
+    // enrolment is unambiguous.
+    let enrolment = null;
+    if (requestedEnrolmentId) {
+      enrolment = await env.DB.prepare(`
+        SELECT enrolment_id, course_title FROM enrolments
+        WHERE enrolment_id = ? AND student_id = ?
+      `).bind(requestedEnrolmentId, studentId).first();
+      if (!enrolment) {
+        return jsonResponse({ ok: false, message: "That course is not on this student's account." }, 404);
+      }
+    } else {
+      const { results } = await env.DB.prepare(`
+        SELECT enrolment_id, course_title FROM enrolments
+        WHERE student_id = ? AND status = 'active'
+        ORDER BY enrolled_at ASC, enrolment_id ASC
+      `).bind(studentId).all();
+      const active = results || [];
+      if (active.length === 0) {
+        return jsonResponse({ ok: false, message: "No active course to mark attendance for." }, 400);
+      }
+      if (active.length > 1) {
+        return jsonResponse({ ok: false, message: "This student holds more than one active course. Choose the course in the register." }, 400);
+      }
+      enrolment = active[0];
+    }
 
     await env.DB.prepare(`
-      INSERT INTO attendance (student_id, date, status, recorded_at)
-      VALUES (?, ?, ?, datetime('now'))
-      ON CONFLICT(student_id, date) DO UPDATE SET status = excluded.status, recorded_at = datetime('now')
-    `).bind(studentId, date, status).run();
+      INSERT INTO attendance (student_id, enrolment_id, date, status, recorded_at)
+      VALUES (?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(enrolment_id, date) DO UPDATE SET status = excluded.status, recorded_at = datetime('now')
+    `).bind(studentId, enrolment.enrolment_id, date, status).run();
 
-    await audit(env, adminActor, "toggle-attendance", studentId, { date, status });
+    await audit(env, adminActor, "toggle-attendance", studentId, {
+      enrolment_id: enrolment.enrolment_id,
+      date,
+      status,
+    });
 
-    return jsonResponse({ ok: true, message: `Attendance marked ${status} for ${studentId} on ${date}.`, status });
+    return jsonResponse({
+      ok: true,
+      message: `${enrolment.course_title}: ${status} on ${date}.`,
+      status,
+      enrolment_id: enrolment.enrolment_id,
+    });
   }
 
-  // 9. Review Capstone Project Defense
+  // 9. Review Capstone Project Defense for one course
   if (action === "review-project") {
     const studentId = clean(body.student_id, 40);
+    const requestedEnrolmentId = clean(body.enrolment_id, 60);
     const status = clean(body.status, 30);
     const feedback = clean(body.trainer_feedback, 500);
 
     if (!studentId || !status) {
       return jsonResponse({ ok: false, message: "Student ID and review status are required." }, 400);
     }
+    if (!["approved", "revision_requested", "pending"].includes(status)) {
+      return jsonResponse({ ok: false, message: "Unknown review status." }, 400);
+    }
 
-    await env.DB.prepare(`
+    let enrolmentId = requestedEnrolmentId;
+    if (!enrolmentId) {
+      const { results } = await env.DB.prepare(
+        "SELECT enrolment_id FROM project_submissions WHERE student_id = ? ORDER BY submitted_at DESC",
+      ).bind(studentId).all();
+      const rows = results || [];
+      if (rows.length === 0) {
+        return jsonResponse({ ok: false, message: "No project submission found for this student." }, 404);
+      }
+      if (rows.length > 1) {
+        return jsonResponse({ ok: false, message: "This student has projects for more than one course. Choose the course in the submissions list." }, 400);
+      }
+      enrolmentId = rows[0].enrolment_id;
+    }
+
+    const updated = await env.DB.prepare(`
       UPDATE project_submissions
       SET status = ?, trainer_feedback = ?, reviewed_at = datetime('now')
-      WHERE student_id = ?
-    `).bind(status, feedback || null, studentId).run();
+      WHERE student_id = ? AND enrolment_id = ?
+    `).bind(status, feedback || null, studentId, enrolmentId).run();
 
-    await audit(env, adminActor, "review-project", studentId, { status });
+    if (Number(updated?.meta?.changes || 0) === 0) {
+      return jsonResponse({ ok: false, message: "No project submission found for that course." }, 404);
+    }
+
+    await audit(env, adminActor, "review-project", studentId, { status, enrolment_id: enrolmentId });
 
     return jsonResponse({ ok: true, message: `Project status updated to ${status}.` });
   }
@@ -867,43 +930,56 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
   }
 
-  // Attendance register lookup for date and batch
+  // Attendance register lookup for one date, one row per active course.
   if (action === "attendance") {
     const date = clean(url.searchParams.get("date"), 20) || new Date().toISOString().slice(0, 10);
     const batch = clean(url.searchParams.get("batch"), 80);
 
-    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, batch_schedule, status FROM students WHERE status = 'active'";
+    let query = `
+      SELECT e.enrolment_id, e.course_slug, e.course_title,
+             COALESCE(e.batch_schedule, s.batch_schedule) AS batch_schedule,
+             s.student_id, s.name, s.phone, s.email, s.email_verified_at
+      FROM enrolments e
+      JOIN students s ON s.student_id = e.student_id
+      WHERE e.status = 'active' AND s.status != 'archived'
+    `;
     let params = [];
     if (batch) {
-      query += " AND batch_schedule = ?";
+      query += " AND COALESCE(e.batch_schedule, s.batch_schedule) = ?";
       params.push(batch);
     }
-    query += " ORDER BY name ASC";
+    query += " ORDER BY s.name ASC, e.course_title ASC";
 
-    const { results: students } = await env.DB.prepare(query).bind(...params).all();
+    const { results: records } = await env.DB.prepare(query).bind(...params).all();
 
     const { results: attRecords } = await env.DB.prepare(`
-      SELECT student_id, status FROM attendance WHERE date = ?
+      SELECT enrolment_id, status FROM attendance WHERE date = ?
     `).bind(date).all();
 
     const attMap = {};
-    for (const r of (attRecords || [])) attMap[r.student_id] = r.status;
+    for (const r of (attRecords || [])) {
+      if (r.enrolment_id) attMap[r.enrolment_id] = r.status;
+    }
 
-    const list = (students || []).map((s) => ({
-      ...s,
-      attendance_status: attMap[s.student_id] || "unrecorded",
+    const list = (records || []).map((row) => ({
+      ...row,
+      attendance_status: attMap[row.enrolment_id] || "unrecorded",
     }));
 
     return jsonResponse({ ok: true, date, batch, records: list });
   }
 
-  // Capstone project submissions list
+  // Capstone project submissions list, one row per course.
   if (action === "project-submissions") {
     const { results } = await env.DB.prepare(`
-      SELECT p.id, p.student_id, p.project_title, p.project_url, p.notes, p.status, p.trainer_feedback, p.submitted_at, p.reviewed_at,
-             s.name, s.phone, s.course_title, s.batch_schedule
+      SELECT p.id, p.student_id, p.enrolment_id, p.project_title, p.project_url,
+             p.notes, p.status, p.trainer_feedback, p.submitted_at, p.reviewed_at,
+             s.name, s.phone,
+             COALESCE(e.course_title, s.course_title) AS course_title,
+             COALESCE(e.batch_schedule, s.batch_schedule) AS batch_schedule
       FROM project_submissions p
       JOIN students s ON p.student_id = s.student_id
+      LEFT JOIN enrolments e ON e.enrolment_id = p.enrolment_id
       ORDER BY p.submitted_at DESC
     `).all();
 

@@ -55,33 +55,43 @@ export async function onRequestGet(context) {
     payments = results || [];
   } catch {}
 
-  // Fetch capstone project defense submission
-  let projectSubmission = null;
+  // Capstone submissions are per course. Legacy rows map to the student's first
+  // enrolment through migration 010.
+  const projectByEnrolment = new Map();
   try {
-    const sub = await env.DB.prepare(`
-      SELECT project_title, project_url, notes, status, trainer_feedback, submitted_at, reviewed_at
+    const { results } = await env.DB.prepare(`
+      SELECT enrolment_id, project_title, project_url, notes, status,
+             trainer_feedback, submitted_at, reviewed_at
       FROM project_submissions WHERE student_id = ?
-    `).bind(student.student_id).first();
-    projectSubmission = sub || null;
+    `).bind(student.student_id).all();
+    for (const row of results || []) {
+      if (row.enrolment_id) projectByEnrolment.set(row.enrolment_id, row);
+    }
   } catch {}
 
-  // Fetch attendance statistics & recent log
-  let attendance = { total_classes: 0, attended_classes: 0, percentage: 100, logs: [] };
+  // Attendance is per course too. Count and keep the latest 30 dates for each.
+  const attendanceByEnrolment = new Map();
   try {
-    const attRow = await env.DB.prepare(`
-      SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS attended
-      FROM attendance WHERE student_id = ?
-    `).bind(student.student_id).first();
-    if (attRow && attRow.total > 0) {
-      attendance.total_classes = attRow.total;
-      attendance.attended_classes = attRow.attended || 0;
-      attendance.percentage = Math.round((attRow.attended / attRow.total) * 100);
-    }
     const { results } = await env.DB.prepare(`
-      SELECT date, status FROM attendance WHERE student_id = ? ORDER BY date DESC LIMIT 30
+      SELECT enrolment_id, date, status FROM attendance
+      WHERE student_id = ? ORDER BY date DESC
     `).bind(student.student_id).all();
-    attendance.logs = results || [];
+    for (const row of results || []) {
+      if (!row.enrolment_id) continue;
+      const entry = attendanceByEnrolment.get(row.enrolment_id) || { total: 0, attended: 0, logs: [] };
+      entry.total += 1;
+      if (row.status === "present") entry.attended += 1;
+      if (entry.logs.length < 30) entry.logs.push({ date: row.date, status: row.status });
+      attendanceByEnrolment.set(row.enrolment_id, entry);
+    }
   } catch {}
+
+  const emptyAttendance = () => ({
+    total_classes: 0,
+    attended_classes: 0,
+    percentage: 100,
+    logs: [],
+  });
 
   // Every course this student holds, with the money for that course derived from
   // the ledger. A second course is a second enrolment, not a second student.
@@ -125,6 +135,17 @@ export async function onRequestGet(context) {
           certByEnrolment.get(row.enrolment_id) ||
           certByCourse.get(row.course_title) ||
           null,
+        attendance: (() => {
+          const entry = attendanceByEnrolment.get(row.enrolment_id);
+          if (!entry) return emptyAttendance();
+          return {
+            total_classes: entry.total,
+            attended_classes: entry.attended,
+            percentage: entry.total ? Math.round((entry.attended / entry.total) * 100) : 100,
+            logs: entry.logs,
+          };
+        })(),
+        project_submission: projectByEnrolment.get(row.enrolment_id) || null,
       };
     });
   } catch (error) {
@@ -139,6 +160,9 @@ export async function onRequestGet(context) {
     : config.courseCatalog
       ? config.courseCatalog[student.course_slug]
       : null;
+
+  const attendance = primary?.attendance || emptyAttendance();
+  const projectSubmission = primary?.project_submission || null;
 
   // Keep one top-level certificate for older dashboard bundles, but only when it
   // belongs to the course the bundle is showing. Every enrolment also carries its

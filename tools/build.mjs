@@ -2134,6 +2134,10 @@ function renderPortalDashboard() {
 
           <form id="project-submit-form" class="project-submit-grid">
             <div id="project-submit-msg" class="alert-box hidden" role="alert"></div>
+            <div class="form-group" id="sub-course-group">
+              <label for="sub-course-select">Course *</label>
+              <select id="sub-course-select" required></select>
+            </div>
             <div class="form-group">
               <label for="sub-project-title">Capstone Project Title *</label>
               <input type="text" id="sub-project-title" placeholder="e.g. Modern E-Commerce Web Store" required maxlength="120">
@@ -2243,6 +2247,10 @@ function renderPortalDashboard() {
           <div class="modal-head-row">
             <h3 id="att-modal-title" class="modal-head-title">Lab Attendance Record</h3>
             <button type="button" id="close-att-modal-btn" class="button button-quiet button-small">Close</button>
+          </div>
+          <div class="form-group">
+            <label for="att-course-select">Course</label>
+            <select id="att-course-select"></select>
           </div>
           <div class="statement-summary-box">
             <div class="stmt-summary-item">

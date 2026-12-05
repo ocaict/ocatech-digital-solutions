@@ -248,15 +248,15 @@ Phase 0 409 removed, the desk paths (`new-student`, `record-payment`, the fee
 change in `update-student`) scoped to an enrolment, `enrolments` returned by
 `/api/portal/me`, materials for every active course, one dashboard card per
 course, the admin **Courses** panel for adding, editing and withdrawing one
-course, and per-course graduation with one verifiable certificate per course.
+course, per-course graduation with one verifiable certificate per course, and
+per-course attendance and capstone submissions (`010-course-records.sql`).
 
 Still open: `1.1` (stop writing the course columns on `students` — kept for one
-release so cached bundles do not break), per-course syllabus progress, and
-scoping attendance/project submissions to an enrolment.
+release so cached bundles do not break) and per-course syllabus progress.
 
-A two-course student is now charged, enrolled, displayed, payable and graduated
-correctly. The syllabus, toolkit, attendance register and capstone submission
-still follow the primary course.
+A two-course student is now charged, enrolled, displayed, payable, graduated,
+marked present and given a capstone review correctly for each course. The
+syllabus roadmap and software toolkit still follow the primary course.
 
 ### Acceptance
 

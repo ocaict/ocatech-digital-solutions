@@ -209,20 +209,28 @@ CREATE TABLE IF NOT EXISTS portal_admin_sessions (
 CREATE TABLE IF NOT EXISTS attendance (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   student_id TEXT NOT NULL,
+  enrolment_id TEXT,
   date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'present',
   recorded_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(student_id, date)
+  UNIQUE(enrolment_id, date)
 );
 
 CREATE TABLE IF NOT EXISTS project_submissions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  student_id TEXT NOT NULL UNIQUE,
+  student_id TEXT NOT NULL,
+  enrolment_id TEXT,
   project_title TEXT NOT NULL,
   project_url TEXT NOT NULL,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   trainer_feedback TEXT,
   submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
-  reviewed_at TEXT
+  reviewed_at TEXT,
+  UNIQUE(enrolment_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_attendance_enrolment ON attendance(enrolment_id, date);
+CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_id, date);
+CREATE INDEX IF NOT EXISTS idx_project_enrolment ON project_submissions(enrolment_id);
+CREATE INDEX IF NOT EXISTS idx_project_student ON project_submissions(student_id);

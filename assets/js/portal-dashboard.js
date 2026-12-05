@@ -17,6 +17,7 @@
   const metricAttendanceCard = document.querySelector("#metric-attendance-card");
   const attendanceModal = document.querySelector("#attendance-modal");
   const closeAttModalBtn = document.querySelector("#close-att-modal-btn");
+  const attCourseSelect = document.querySelector("#att-course-select");
   const attTotalClasses = document.querySelector("#att-total-classes");
   const attAttendedClasses = document.querySelector("#att-attended-classes");
   const attRatePct = document.querySelector("#att-rate-pct");
@@ -90,6 +91,8 @@
   const subProjectNotes = document.querySelector("#sub-project-notes");
   const submitProjectBtn = document.querySelector("#submit-project-btn");
   const projectSubmitMsg = document.querySelector("#project-submit-msg");
+  const subCourseGroup = document.querySelector("#sub-course-group");
+  const subCourseSelect = document.querySelector("#sub-course-select");
   const subTabUrl = document.querySelector("#sub-tab-url");
   const subTabFile = document.querySelector("#sub-tab-file");
   const subUrlMode = document.querySelector("#sub-url-mode");
@@ -102,6 +105,7 @@
   const subUploadStatus = document.querySelector("#sub-upload-status");
 
   let currentStudent = null;
+  let currentEnrolments = [];
 
   async function init() {
     try {
@@ -117,8 +121,10 @@
       }
 
       currentStudent = data.student;
+      currentEnrolments = data.student.enrolments || [];
       renderStudentData(data.student, data.certificate);
-      renderEnrolments(data.student.enrolments || []);
+      renderEnrolments(currentEnrolments);
+      populateCoursePickers();
       renderSyllabus(data.student);
       renderSoftwareToolkit(data.student.course_slug);
       loadMaterials();
@@ -268,6 +274,57 @@
         </article>
       `;
     }).join("");
+  }
+
+  // ── Course pickers for attendance and capstone ────────────────────────────────
+  function populateCoursePickers() {
+    if (attCourseSelect) {
+      attCourseSelect.innerHTML = currentEnrolments.map((e) => `
+        <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
+      `).join("");
+      const primary = currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
+      if (primary) attCourseSelect.value = primary.enrolment_id;
+    }
+
+    if (subCourseSelect) {
+      const active = currentEnrolments.filter((e) => e.status === "active");
+      const choices = active.length > 0 ? active : currentEnrolments;
+      subCourseSelect.innerHTML = choices.map((e) => `
+        <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
+      `).join("");
+      if (subCourseGroup) subCourseGroup.classList.toggle("hidden", choices.length <= 1);
+      const primary = choices.find((e) => e.status === "active") || choices[0];
+      if (primary) subCourseSelect.value = primary.enrolment_id;
+    }
+
+    const selected = selectedProjectEnrolment();
+    updateCapstoneText(selected);
+    renderProjectSubmission(selected?.project_submission || null);
+    if (submitProjectBtn) submitProjectBtn.disabled = !selected;
+  }
+
+  function selectedProjectEnrolment() {
+    if (!subCourseSelect) return null;
+    return currentEnrolments.find((e) => e.enrolment_id === subCourseSelect.value) || null;
+  }
+
+  function updateCapstoneText(enrolment) {
+    if (!capstoneProjectText) return;
+    capstoneProjectText.textContent =
+      enrolment?.final_project ||
+      "Complete and defend your assigned course practical project before your lead instructor.";
+  }
+
+  if (subCourseSelect) {
+    subCourseSelect.addEventListener("change", () => {
+      const selected = selectedProjectEnrolment();
+      updateCapstoneText(selected);
+      renderProjectSubmission(selected?.project_submission || null);
+      if (projectSubmitMsg) {
+        projectSubmitMsg.textContent = "";
+        projectSubmitMsg.className = "alert-box hidden";
+      }
+    });
   }
 
   // ── Official Course Software & Developer Toolkit ──────────────────────────────
@@ -711,7 +768,14 @@
         subStatusBadge.textContent = "Not Submitted";
         subStatusBadge.className = "sub-status-pill sub-status-unsubmitted";
       }
-      if (subFeedbackBox) subFeedbackBox.classList.add("hidden");
+      if (subFeedbackBox) {
+        subFeedbackBox.textContent = "";
+        subFeedbackBox.classList.add("hidden");
+      }
+      if (subProjectTitle) subProjectTitle.value = "";
+      if (subProjectUrl) subProjectUrl.value = "";
+      if (subProjectNotes) subProjectNotes.value = "";
+      if (submitProjectBtn) submitProjectBtn.textContent = "Submit Project for Review";
       return;
     }
 
@@ -787,6 +851,12 @@
   if (projectSubmitForm) {
     projectSubmitForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const selectedEnrolment = selectedProjectEnrolment();
+      if (!selectedEnrolment) {
+        setProjectMsg("No active course is available for a capstone submission.", "error");
+        return;
+      }
+
       const project_title = subProjectTitle ? subProjectTitle.value.trim() : "";
       const notes = subProjectNotes ? subProjectNotes.value.trim() : "";
 
@@ -846,7 +916,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ project_title, project_url, notes }),
+          body: JSON.stringify({ enrolment_id: selectedEnrolment.enrolment_id, project_title, project_url, notes }),
         });
 
         if (res.status === 401) {
@@ -858,7 +928,10 @@
         if (!res.ok || !data.ok) throw new Error(data.message || "Failed to submit project.");
 
         setProjectMsg(data.message, "success");
-        if (data.submission) renderProjectSubmission(data.submission);
+        if (data.submission) {
+          selectedEnrolment.project_submission = data.submission;
+          renderProjectSubmission(data.submission);
+        }
         if (subFileName) { subFileName.textContent = ""; subFileName.classList.add("hidden"); }
         if (subUploadProgress) subUploadProgress.classList.add("hidden");
         if (subUploadStatus) subUploadStatus.classList.add("hidden");
@@ -906,9 +979,7 @@
   // Attendance History Modal
   if (metricAttendanceCard && attendanceModal) {
     metricAttendanceCard.addEventListener("click", () => {
-      if (currentStudent && currentStudent.attendance) {
-        populateAttendanceModal(currentStudent.attendance);
-      }
+      openAttendanceModal();
       attendanceModal.classList.remove("hidden");
     });
     metricAttendanceCard.addEventListener("keydown", (e) => {
@@ -929,8 +1000,30 @@
     });
   }
 
-  function populateAttendanceModal(att) {
-    if (!att) return;
+  if (attCourseSelect) {
+    attCourseSelect.addEventListener("change", () => {
+      populateAttendanceFor(attCourseSelect.value);
+    });
+  }
+
+  function openAttendanceModal() {
+    if (attCourseSelect) {
+      attCourseSelect.innerHTML = currentEnrolments.map((e) => `
+        <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
+      `).join("");
+      const primary = currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
+      if (primary) attCourseSelect.value = primary.enrolment_id;
+    }
+    populateAttendanceFor(attCourseSelect ? attCourseSelect.value : "");
+  }
+
+  function populateAttendanceFor(enrolmentId) {
+    const enrolment = currentEnrolments.find((e) => e.enrolment_id === enrolmentId);
+    populateAttendanceStats(enrolment?.attendance || null);
+  }
+
+  function populateAttendanceStats(att) {
+    if (!att) att = { total_classes: 0, attended_classes: 0, percentage: 100, logs: [] };
     if (attTotalClasses) attTotalClasses.textContent = att.total_classes || 0;
     if (attAttendedClasses) attAttendedClasses.textContent = att.attended_classes || 0;
     if (attRatePct) attRatePct.textContent = `${att.percentage || 100}%`;
