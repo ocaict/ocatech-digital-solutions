@@ -55,6 +55,18 @@ export async function onRequestGet(context) {
     payments = results || [];
   } catch {}
 
+  // Refunds and waivers are ledger adjustments, not payment rows.
+  let adjustments = [];
+  try {
+    const { results } = await env.DB.prepare(`
+      SELECT reference, kind, amount_kobo, note, created_at, enrolment_id
+      FROM ledger_entries
+      WHERE student_id = ? AND kind IN ('refund', 'waiver')
+      ORDER BY created_at DESC, id DESC
+    `).bind(student.student_id).all();
+    adjustments = results || [];
+  } catch {}
+
   // Capstone submissions are per course. Legacy rows map to the student's first
   // enrolment through migration 010.
   const projectByEnrolment = new Map();
@@ -192,6 +204,7 @@ export async function onRequestGet(context) {
       enrolments,
       certificate,
       payments,
+      adjustments,
       project_submission: projectSubmission,
       attendance,
     },

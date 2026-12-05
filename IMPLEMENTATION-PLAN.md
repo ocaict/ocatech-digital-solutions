@@ -319,10 +319,10 @@ recovery path.
 - [ ] **2.5 — A receipt endpoint that reads the ledger.** `/api/pay/receipt.js`
       currently returns `amount_paid` off the `payments` row. Amounts must be
       derived from `ledger_entries` so a corrected ledger corrects the receipt.
-- [ ] **2.6 — Write the missing ledger kinds.** Nothing in the codebase ever
-      writes `kind='refund'` or `'waiver'`; `recomputeStudentBalance` only reads
-      them. Add `recordRefund(db, { enrolmentId, reference, amountKobo, note })`
-      and `recordWaiver(...)`, exposed through admin actions in Phase 4.
+- [x] **2.6 — Write the missing ledger kinds.** Admin `refund` and `waiver`
+      actions (Phase 4) write `kind='refund'` and `'waiver'` as append-only
+      entries. `recomputeStudentBalance` and `recomputeEnrolmentBalance` derive
+      `paid`, `waived`, `refunded`, `settled` and `balance` from them.
 
 ### Tests (`tests/payments.test.mjs`, expanded from 6 to ~20)
 
@@ -391,16 +391,19 @@ a blank email is refused at `/api/pay/init` with a readable message.
 **Goal:** the centre can give money back and record it, and a student can read
 the rules before paying.
 
-There is no refund code path and no `/terms` or refund page in `dist/`.
+There is no `/terms/` or refund page in `dist/` yet. The ledger path exists:
+refunds and waivers can be recorded from the admin **Courses** panel.
 
 ### Tasks
 
-- [ ] **4.1 — Admin `refund` action.** Takes enrolment, amount, reason, and a
-      Paystack refund reference. Writes a `ledger_entries` row with
-      `kind='refund'`, `reference='refund:' + paystackRef`. Recompute the
-      enrolment balance. Refuse if `amount > net paid`.
-- [ ] **4.2 — Admin `waiver` action** for scholarships and staff discounts:
-      `kind='waiver'`, `reference='waiver:' + id`.
+- [x] **4.1 — Admin `refund` action.** Takes the student, enrolment, amount and
+      reason. Writes an append-only `ledger_entries` row with `kind='refund'` and
+      a generated reference. Recomputes the enrolment balance. Refuses when the
+      amount exceeds cash paid less earlier refunds; a second SQL guard makes two
+      rapid clicks safe. **This records a refund done at the desk or in the
+      Paystack dashboard; it does not call the Paystack refund API.**
+- [x] **4.2 — Admin `waiver` action** for scholarships and staff discounts:
+      `kind='waiver'`, same guards, capped at the outstanding balance.
 - [ ] **4.3 — Publish the policy.** One page at `/refund-policy/` (or a clear
       section on `/fees/`), linked from the footer, the checkout form and the
       receipt email. Plain English: what is refundable, the window, what happens

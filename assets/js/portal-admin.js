@@ -114,6 +114,21 @@
   const courseFormSubmit = document.querySelector("#course-form-submit");
   const courseFormCancel = document.querySelector("#course-form-cancel");
 
+  // Refund / Waiver Modal Elements
+  const adjustmentModal = document.querySelector("#adjustment-modal");
+  const adjustmentTitle = document.querySelector("#adjustment-title");
+  const adjustmentCourse = document.querySelector("#adjustment-course");
+  const adjustmentMsg = document.querySelector("#adjustment-msg");
+  const adjustmentForm = document.querySelector("#adjustment-form");
+  const adjustmentKind = document.querySelector("#adjustment-kind");
+  const adjustmentEnrolmentId = document.querySelector("#adjustment-enrolment-id");
+  const adjustmentAmount = document.querySelector("#adjustment-amount");
+  const adjustmentHint = document.querySelector("#adjustment-hint");
+  const adjustmentReason = document.querySelector("#adjustment-reason");
+  const adjustmentSubmit = document.querySelector("#adjustment-submit");
+  const adjustmentCancel = document.querySelector("#adjustment-cancel");
+  const closeAdjustmentBtn = document.querySelector("#close-adjustment-btn");
+
   let allStudents = [];
   const studentsMap = new Map();
 
@@ -477,12 +492,18 @@
                     <div class="student-cell-sub">${escapeHtml(e.batch_schedule || "Batch not set")}</div>
                   </td>
                   <td>${naira(e.total_fee)}</td>
-                  <td>${naira(e.amount_paid)}</td>
+                  <td>
+                    ${naira(e.amount_paid)}
+                    ${Number(e.refunded) > 0 ? `<div class="student-cell-sub">${naira(e.refunded)} refunded</div>` : ""}
+                    ${Number(e.waived) > 0 ? `<div class="student-cell-sub">${naira(e.waived)} waived</div>` : ""}
+                  </td>
                   <td>${Number(e.balance_due) > 0 ? `<strong class="text-orange">${naira(e.balance_due)}</strong>` : `<span class="badge-paid">Paid</span>`}</td>
                   <td>${courseStatusBadge(e.status)}</td>
                   <td>
                     <div class="admin-table-actions">
                       <button class="btn-action btn-edit" data-enrol-action="edit" data-enrolment-id="${escapeHtml(e.enrolment_id)}">Edit</button>
+                      ${Number(e.refundable) > 0 ? `<button class="btn-action btn-pay" data-enrol-action="refund" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.refundable)}">Refund</button>` : ""}
+                      ${Number(e.balance_due) > 0 ? `<button class="btn-action btn-view-cert" data-enrol-action="waiver" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}" data-max="${Number(e.balance_due)}">Waive</button>` : ""}
                       ${e.status === "active" ? `<button class="btn-action btn-grad" data-enrol-action="graduate" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Graduate</button>` : ""}
                       ${e.status === "completed" ? `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(e.certificate_code || e.enrolment_id)}" target="_blank" rel="noopener noreferrer">Certificate</a>` : ""}
                       ${e.status === "active" ? `<button class="btn-action btn-danger" data-enrol-action="withdraw" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Withdraw</button>` : ""}
@@ -597,6 +618,127 @@
     }
   }
 
+  function openAdjustment(kind, enrolmentId, courseTitle, maxAmount) {
+    if (!adjustmentModal) return;
+    const isRefund = kind === "refund";
+    const label = isRefund ? "refund" : "waiver";
+    const amount = Number(maxAmount || 0);
+
+    if (adjustmentTitle) adjustmentTitle.textContent = isRefund ? "Record refund" : "Record waiver";
+    if (adjustmentCourse) adjustmentCourse.textContent = `${courseTitle} · ${coursesStudentName} (${coursesStudentId})`;
+    if (adjustmentKind) adjustmentKind.value = kind;
+    if (adjustmentEnrolmentId) adjustmentEnrolmentId.value = enrolmentId;
+    if (adjustmentAmount) {
+      adjustmentAmount.value = amount > 0 ? amount : "";
+      adjustmentAmount.max = String(amount > 0 ? amount : "");
+      adjustmentAmount.placeholder = amount > 0 ? String(amount) : "";
+    }
+    if (adjustmentHint) {
+      adjustmentHint.textContent = isRefund
+        ? `Most you can refund: ${naira(amount)}.`
+        : `Outstanding balance: ${naira(amount)}.`;
+    }
+    if (adjustmentReason) adjustmentReason.value = "";
+    if (adjustmentSubmit) {
+      adjustmentSubmit.textContent = isRefund ? "Record refund" : "Record waiver";
+      adjustmentSubmit.disabled = false;
+    }
+    setAdjustmentMessage("");
+    adjustmentModal.classList.remove("hidden");
+    adjustmentAmount?.focus();
+  }
+
+  function closeAdjustment() {
+    if (adjustmentModal) adjustmentModal.classList.add("hidden");
+    setAdjustmentMessage("");
+  }
+
+  function setAdjustmentMessage(text, kind = "error") {
+    if (!adjustmentMsg) return;
+    if (!text) {
+      adjustmentMsg.className = "alert-box hidden";
+      adjustmentMsg.textContent = "";
+      return;
+    }
+    adjustmentMsg.className = `alert-box alert-${kind}`;
+    adjustmentMsg.textContent = text;
+  }
+
+  if (adjustmentForm) {
+    adjustmentForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const kind = adjustmentKind ? adjustmentKind.value : "";
+      const enrolmentId = adjustmentEnrolmentId ? adjustmentEnrolmentId.value : "";
+      const amount = Number(adjustmentAmount ? adjustmentAmount.value : 0);
+      const reason = adjustmentReason ? adjustmentReason.value.trim() : "";
+      const label = kind === "refund" ? "refund" : "waiver";
+
+      if (!enrolmentId) {
+        setAdjustmentMessage("Choose a course first.");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setAdjustmentMessage("Enter an amount greater than zero.");
+        return;
+      }
+      if (!reason || reason.length < 3) {
+        setAdjustmentMessage(`Enter a reason for the ${label}.`);
+        return;
+      }
+
+      if (adjustmentSubmit) {
+        adjustmentSubmit.disabled = true;
+        adjustmentSubmit.textContent = "Saving…";
+      }
+      setAdjustmentMessage("");
+
+      try {
+        const res = await fetch(`/api/portal/admin?action=${encodeURIComponent(kind)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            student_id: coursesStudentId,
+            enrolment_id: enrolmentId,
+            amount,
+            reason,
+          }),
+        });
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || `Could not record the ${label}.`);
+
+        closeAdjustment();
+        setCoursesMessage(data.message, "success");
+        await loadCourses();
+        loadStudents(searchInput ? searchInput.value.trim() : "");
+      } catch (err) {
+        setAdjustmentMessage(err.message);
+        if (adjustmentSubmit) {
+          adjustmentSubmit.disabled = false;
+          adjustmentSubmit.textContent = label === "refund" ? "Record refund" : "Record waiver";
+        }
+      }
+    });
+  }
+
+  if (adjustmentCancel) {
+    adjustmentCancel.addEventListener("click", closeAdjustment);
+  }
+
+  if (closeAdjustmentBtn) {
+    closeAdjustmentBtn.addEventListener("click", closeAdjustment);
+  }
+
+  if (adjustmentModal) {
+    adjustmentModal.addEventListener("click", (event) => {
+      if (event.target === adjustmentModal) closeAdjustment();
+    });
+  }
+
   if (coursesModalList) {
     coursesModalList.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-enrol-action]");
@@ -607,6 +749,13 @@
         editEnrolmentCourse(enrolmentId);
       } else if (action === "graduate") {
         graduateCourse(enrolmentId, button.getAttribute("data-course"));
+      } else if (action === "refund" || action === "waiver") {
+        openAdjustment(
+          action,
+          enrolmentId,
+          button.getAttribute("data-course"),
+          button.getAttribute("data-max"),
+        );
       } else {
         withdrawCourse(enrolmentId, button.getAttribute("data-course"));
       }
@@ -1157,14 +1306,14 @@
       );
       const data = await res.json().catch(() => ({}));
       if (!data.ok) throw new Error(data.message || "Could not load statement.");
-      populateAdminStatement(data.student, data.payments || []);
+      populateAdminStatement(data.student, data.payments || [], data.adjustments || []);
       if (statementModal) statementModal.classList.remove("hidden");
     } catch (err) {
       alert("Could not load statement: " + err.message);
     }
   }
 
-  function populateAdminStatement(s, payments) {
+  function populateAdminStatement(s, payments, adjustments = []) {
     if (!s) return;
     const total = Number(s.total_fee || 0);
     const paid = Number(s.amount_paid || 0);
@@ -1196,28 +1345,48 @@
     }
 
     if (stmtPaymentsBody) {
-      const list = Array.isArray(payments) ? payments : [];
-      if (list.length === 0) {
-        stmtPaymentsBody.innerHTML = `<tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>`;
-      } else {
-        stmtPaymentsBody.innerHTML = list.map((p) => {
-          const dt = p.paid_at
-            ? new Date(p.paid_at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
-            : "Confirmed";
-          const channelName = p.channel === "card" || p.channel === "paystack"
+      const paymentsList = Array.isArray(payments) ? payments : [];
+      const adjustmentList = Array.isArray(adjustments) ? adjustments : [];
+      const rows = [
+        ...paymentsList.map((p) => ({
+          at: p.paid_at,
+          reference: p.reference || "OCA-REF",
+          label: p.channel === "card" || p.channel === "paystack"
             ? "Online Paystack"
             : p.channel === "pos_at_center"
             ? "POS Terminal at Center"
             : p.channel === "bank_transfer"
             ? "Bank Transfer"
-            : "Cash at Center Desk";
+            : "Cash at Center Desk",
+          amount: Number(p.amount_paid || 0),
+          balance: Number(p.balance_due || 0),
+        })),
+        ...adjustmentList.map((a) => ({
+          at: a.created_at,
+          reference: a.reference || "OCA-ADJ",
+          label: a.kind === "refund" ? "Refund paid out" : "Fee waiver",
+          amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
+          balance: null,
+        })),
+      ].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+
+      if (rows.length === 0) {
+        stmtPaymentsBody.innerHTML = `<tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>`;
+      } else {
+        stmtPaymentsBody.innerHTML = rows.map((p) => {
+          const dt = p.at
+            ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
+            : "Confirmed";
+          const amountText = p.amount < 0
+            ? `−₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
-              <td><code>${escapeHtml(p.reference || "OCA-REF")}</code></td>
-              <td>${escapeHtml(channelName)}</td>
-              <td><strong>₦${Number(p.amount_paid || 0).toLocaleString("en-NG")}</strong></td>
-              <td>₦${Number(p.balance_due || 0).toLocaleString("en-NG")}</td>
+              <td><code>${escapeHtml(p.reference)}</code></td>
+              <td>${escapeHtml(p.label)}</td>
+              <td><strong>${amountText}</strong></td>
+              <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");

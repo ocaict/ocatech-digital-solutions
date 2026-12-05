@@ -897,3 +897,203 @@ test("010 moves old attendance and projects onto the student's first course", as
   assert.equal(count.total, 2);
 });
 
+
+/* ------------------------------------------------------------------ */
+/* 8. Refunds and waivers are ledger entries, never edits              */
+/* ------------------------------------------------------------------ */
+
+test("a refund reduces the course balance and is capped at cash paid", async () => {
+  const env = freshEnv();
+  const paid = await payIntent(env, { reference: "OCA-REFUND-1", course: COURSE_A });
+  const token = await createAdminSession(env.DB);
+
+  const ledgerBefore = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE enrolment_id = ?",
+  ).bind(paid.enrolmentId).first();
+
+  const first = await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 5000,
+    reason: "Student withdrew before the second week",
+  });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.balance_due, 20000, "₦30,000 fee − ₦15,000 paid + ₦5,000 refunded");
+
+  const student = await env.DB.prepare(
+    "SELECT amount_paid, balance_due FROM students WHERE student_id = ?",
+  ).bind(paid.studentId).first();
+  assert.equal(student.amount_paid, 10000, "cached paid follows the ledger");
+  assert.equal(student.balance_due, 20000, "cached balance follows the ledger");
+
+  // The ledger grew; nothing old was rewritten.
+  const ledgerAfter = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE enrolment_id = ?",
+  ).bind(paid.enrolmentId).first();
+  assert.equal(ledgerAfter.total, ledgerBefore.total + 1);
+
+  const paymentRows = await env.DB.prepare(
+    "SELECT reference, amount_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'payment'",
+  ).bind(paid.enrolmentId).all();
+  assert.equal(paymentRows.results.length, 1);
+  assert.equal(paymentRows.results[0].amount_kobo, 1500000, "the original payment is untouched");
+
+  const listing = await adminGetAction(env, token, "student-enrolments", `&student_id=${paid.studentId}`);
+  assert.equal(listing.status, 200, JSON.stringify(listing.body));
+  const row = listing.body.enrolments[0];
+  assert.equal(row.cash_paid, 15000);
+  assert.equal(row.refunded, 5000);
+  assert.equal(row.refundable, 10000);
+  assert.equal(row.amount_paid, 10000);
+  assert.equal(row.balance_due, 20000);
+});
+
+test("a refund cannot exceed what the student paid", async () => {
+  const env = freshEnv();
+  const paid = await payIntent(env, { reference: "OCA-REFUND-2", course: COURSE_A });
+  const token = await createAdminSession(env.DB);
+
+  const tooMuch = await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 20000,
+    reason: "Attempted over-refund",
+  });
+  assert.equal(tooMuch.status, 400);
+  assert.match(tooMuch.body.message, /cannot exceed/i);
+
+  const ok = await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 15000,
+    reason: "Full refund on withdrawal",
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+
+  const again = await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 1,
+    reason: "One naira too many",
+  });
+  assert.equal(again.status, 400, "nothing is left to refund");
+  assert.match(again.body.message, /cannot exceed/i);
+
+  const refunds = await env.DB.prepare(
+    "SELECT COUNT(*) AS total, COALESCE(SUM(amount_kobo), 0) AS total_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'refund'",
+  ).bind(paid.enrolmentId).first();
+  assert.equal(refunds.total, 1);
+  assert.equal(refunds.total_kobo, 1500000);
+});
+
+test("a waiver clears part of the balance and cannot exceed it", async () => {
+  const env = freshEnv();
+  const paid = await payIntent(env, { reference: "OCA-WAIVER-1", course: COURSE_A });
+  const token = await createAdminSession(env.DB);
+
+  const tooMuch = await adminPostAction(env, token, "waiver", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 16000,
+    reason: "Attempted over-waiver",
+  });
+  assert.equal(tooMuch.status, 400);
+  assert.match(tooMuch.body.message, /cannot exceed/i);
+
+  const first = await adminPostAction(env, token, "waiver", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 10000,
+    reason: "Hardship support approved by the owner",
+  });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.balance_due, 5000, "₦30,000 fee − ₦15,000 paid − ₦10,000 waived");
+
+  const student = await env.DB.prepare(
+    "SELECT amount_paid, balance_due FROM students WHERE student_id = ?",
+  ).bind(paid.studentId).first();
+  assert.equal(student.amount_paid, 25000, "a waiver counts toward settled, not cash");
+  assert.equal(student.balance_due, 5000);
+
+  const second = await adminPostAction(env, token, "waiver", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 5000,
+    reason: "Clear the rest",
+  });
+  assert.equal(second.status, 200, JSON.stringify(second.body));
+  assert.equal(second.body.balance_due, 0);
+
+  const extra = await adminPostAction(env, token, "waiver", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 1,
+    reason: "Nothing left",
+  });
+  assert.equal(extra.status, 400);
+
+  // A fully waived course is not fully refundable: cash in hand is unchanged.
+  const listing = await adminGetAction(env, token, "student-enrolments", `&student_id=${paid.studentId}`);
+  const row = listing.body.enrolments[0];
+  assert.equal(row.waived, 15000);
+  assert.equal(row.refundable, 15000, "waivers do not create refundable cash");
+  assert.equal(row.balance_due, 0);
+});
+
+test("the statement shows refunds and waivers beside payments", async () => {
+  const env = freshEnv();
+  const paid = await payIntent(env, { reference: "OCA-ADJ-1", course: COURSE_A });
+  const token = await createAdminSession(env.DB);
+
+  await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 2000,
+    reason: "Price adjustment",
+  });
+  await adminPostAction(env, token, "waiver", {
+    student_id: paid.studentId,
+    enrolment_id: paid.enrolmentId,
+    amount: 3000,
+    reason: "Registration fee waived",
+  });
+
+  const adminStatement = await adminGetAction(
+    env, token, "student-receipt", `&student_id=${paid.studentId}`,
+  );
+  assert.equal(adminStatement.status, 200, JSON.stringify(adminStatement.body));
+  assert.equal(adminStatement.body.payments.length, 1);
+  assert.equal(adminStatement.body.adjustments.length, 2);
+  const kinds = adminStatement.body.adjustments.map((row) => row.kind).sort();
+  assert.deepEqual(kinds, ["refund", "waiver"]);
+
+  const sessionToken = await createSession(env.DB, paid.studentId);
+  const response = await portalMe({
+    request: studentRequest("/api/portal/me", sessionToken),
+    env,
+  });
+  const data = await response.json();
+  assert.equal(data.student.adjustments.length, 2);
+  assert.equal(data.student.amount_paid, 16000, "₦15,000 paid − ₦2,000 refunded + ₦3,000 waived");
+  assert.equal(data.student.balance_due, 14000);
+});
+
+test("a refund cannot be booked against another student's course", async () => {
+  const env = freshEnv();
+  const paid = await payIntent(env, { reference: "OCA-ADJ-2", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-ADJ-3", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+
+  const wrong = await adminPostAction(env, token, "refund", {
+    student_id: paid.studentId,
+    enrolment_id: "OCA-2026-999-WEB",
+    amount: 1000,
+    reason: "Wrong course",
+  });
+  assert.equal(wrong.status, 404);
+
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE kind = 'refund'",
+  ).first();
+  assert.equal(count.total, 0);
+});

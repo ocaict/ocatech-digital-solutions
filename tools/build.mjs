@@ -2865,6 +2865,39 @@ function renderPortalAdmin() {
           </form>
         </div>
       </div>
+
+      <!-- Refund / Waiver Modal -->
+      <div id="adjustment-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adjustment-title">
+        <div class="admin-edit-modal-sheet">
+          <div class="modal-head-row">
+            <div>
+              <h3 id="adjustment-title" class="modal-head-title">Record refund</h3>
+              <p id="adjustment-course" class="text-muted"></p>
+            </div>
+            <button type="button" id="close-adjustment-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div id="adjustment-msg" class="alert-box hidden" role="alert"></div>
+
+          <form id="adjustment-form" class="admin-form-grid">
+            <input type="hidden" id="adjustment-kind">
+            <input type="hidden" id="adjustment-enrolment-id">
+            <div class="form-group form-col-full">
+              <label for="adjustment-amount">Amount (₦) *</label>
+              <input type="number" id="adjustment-amount" min="1" step="1" required>
+              <small class="form-help" id="adjustment-hint"></small>
+            </div>
+            <div class="form-group form-col-full">
+              <label for="adjustment-reason">Reason *</label>
+              <input type="text" id="adjustment-reason" maxlength="200" placeholder="e.g. Student withdrew before class" required>
+            </div>
+            <div class="form-group form-col-full modal-action-row">
+              <button type="submit" id="adjustment-submit" class="button button-small">Record refund</button>
+              <button type="button" id="adjustment-cancel" class="button button-quiet button-small">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 </section>`;

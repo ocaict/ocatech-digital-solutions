@@ -1082,28 +1082,48 @@
     }
 
     if (stmtPaymentsBody) {
-      const list = Array.isArray(s.payments) ? s.payments : [];
-      if (list.length === 0) {
-        stmtPaymentsBody.innerHTML = `<tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>`;
-      } else {
-        stmtPaymentsBody.innerHTML = list.map((p) => {
-          const dt = p.paid_at
-            ? new Date(p.paid_at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
-            : "Confirmed";
-          const channelName = p.channel === "card" || p.channel === "paystack"
+      const paymentsList = Array.isArray(s.payments) ? s.payments : [];
+      const adjustmentList = Array.isArray(s.adjustments) ? s.adjustments : [];
+      const rows = [
+        ...paymentsList.map((p) => ({
+          at: p.paid_at,
+          reference: p.reference || "OCA-REF",
+          label: p.channel === "card" || p.channel === "paystack"
             ? "Online Paystack"
             : p.channel === "pos_at_center"
             ? "POS Terminal at Center"
             : p.channel === "bank_transfer"
             ? "Bank Transfer"
-            : "Cash at Center Desk";
+            : "Cash at Center Desk",
+          amount: Number(p.amount_paid || 0),
+          balance: Number(p.balance_due || 0),
+        })),
+        ...adjustmentList.map((a) => ({
+          at: a.created_at,
+          reference: a.reference || "OCA-ADJ",
+          label: a.kind === "refund" ? "Refund paid out" : "Fee waiver",
+          amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
+          balance: null,
+        })),
+      ].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+
+      if (rows.length === 0) {
+        stmtPaymentsBody.innerHTML = `<tr><td colspan="5" class="text-center py-2">No payment transactions recorded yet.</td></tr>`;
+      } else {
+        stmtPaymentsBody.innerHTML = rows.map((p) => {
+          const dt = p.at
+            ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
+            : "Confirmed";
+          const amountText = p.amount < 0
+            ? `−₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
-              <td><code>${escapeHtml(p.reference || "OCA-REF")}</code></td>
-              <td>${escapeHtml(channelName)}</td>
-              <td><strong>₦${Number(p.amount_paid || 0).toLocaleString("en-NG")}</strong></td>
-              <td>₦${Number(p.balance_due || 0).toLocaleString("en-NG")}</td>
+              <td><code>${escapeHtml(p.reference)}</code></td>
+              <td>${escapeHtml(p.label)}</td>
+              <td><strong>${amountText}</strong></td>
+              <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");

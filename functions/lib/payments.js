@@ -61,15 +61,21 @@ export async function recomputeStudentBalance(db, studentId) {
   const row = await db
     .prepare(
       `SELECT
-         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo
-                           WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS charged,
-         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo ELSE 0 END), 0) AS settled
+         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo ELSE 0 END), 0) AS charged,
+         COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount_kobo ELSE 0 END), 0) AS paid,
+         COALESCE(SUM(CASE WHEN kind = 'waiver' THEN amount_kobo ELSE 0 END), 0) AS waived,
+         COALESCE(SUM(CASE WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS refunded,
+         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo
+                           WHEN kind = 'refund' THEN -amount_kobo ELSE 0 END), 0) AS settled
        FROM ledger_entries WHERE student_id = ?`,
     )
     .bind(studentId)
     .first();
 
   const charged = Number(row?.charged || 0);
+  const paid = Number(row?.paid || 0);
+  const waived = Number(row?.waived || 0);
+  const refunded = Number(row?.refunded || 0);
   const settled = Number(row?.settled || 0);
   const balance = Math.max(0, charged - settled);
 
@@ -78,7 +84,14 @@ export async function recomputeStudentBalance(db, studentId) {
     .bind(Math.round(settled / KOBO), Math.round(balance / KOBO), studentId)
     .run();
 
-  return { chargedKobo: charged, settledKobo: settled, balanceKobo: balance };
+  return {
+    chargedKobo: charged,
+    paidKobo: paid,
+    waivedKobo: waived,
+    refundedKobo: refunded,
+    settledKobo: settled,
+    balanceKobo: balance,
+  };
 }
 
 /** Recalculate one enrolment's balance from the ledger. */
@@ -86,18 +99,27 @@ export async function recomputeEnrolmentBalance(db, enrolmentId) {
   const row = await db
     .prepare(
       `SELECT
-         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo
-                           WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS charged,
-         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo ELSE 0 END), 0) AS settled
+         COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo ELSE 0 END), 0) AS charged,
+         COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount_kobo ELSE 0 END), 0) AS paid,
+         COALESCE(SUM(CASE WHEN kind = 'waiver' THEN amount_kobo ELSE 0 END), 0) AS waived,
+         COALESCE(SUM(CASE WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0) AS refunded,
+         COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo
+                           WHEN kind = 'refund' THEN -amount_kobo ELSE 0 END), 0) AS settled
        FROM ledger_entries WHERE enrolment_id = ?`,
     )
     .bind(enrolmentId)
     .first();
 
   const charged = Number(row?.charged || 0);
+  const paid = Number(row?.paid || 0);
+  const waived = Number(row?.waived || 0);
+  const refunded = Number(row?.refunded || 0);
   const settled = Number(row?.settled || 0);
   return {
     chargedKobo: charged,
+    paidKobo: paid,
+    waivedKobo: waived,
+    refundedKobo: refunded,
     settledKobo: settled,
     balanceKobo: Math.max(0, charged - settled),
   };

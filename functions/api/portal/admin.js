@@ -361,6 +361,112 @@ export async function onRequestPost(context) {
     });
   }
 
+  // 4a. Refund money out, or waive part of a course balance.
+  // Both are append-only ledger entries. The balance is always derived, never edited.
+  if (action === "refund" || action === "waiver") {
+    const studentId = clean(body.student_id, 40);
+    const enrolmentId = clean(body.enrolment_id, 60);
+    const amount = Number(body.amount);
+    const reason = clean(body.reason, 200);
+    const isRefund = action === "refund";
+    const label = isRefund ? "Refund" : "Waiver";
+
+    if (!studentId || !enrolmentId) {
+      return jsonResponse({ ok: false, message: "Choose a student and a course." }, 400);
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10000000) {
+      return jsonResponse({ ok: false, message: "Enter a valid amount." }, 400);
+    }
+    if (!reason || reason.length < 3) {
+      return jsonResponse({ ok: false, message: `Enter a reason for the ${label.toLowerCase()}.` }, 400);
+    }
+
+    const enrolment = await env.DB.prepare(`
+      SELECT enrolment_id, course_title FROM enrolments
+      WHERE enrolment_id = ? AND student_id = ?
+    `).bind(enrolmentId, studentId).first();
+    if (!enrolment) {
+      return jsonResponse({ ok: false, message: "That course is not on this student's account." }, 404);
+    }
+
+    const amountKobo = Math.round(amount * 100);
+    const totals = await recomputeEnrolmentBalance(env.DB, enrolmentId);
+
+    if (isRefund) {
+      const refundableKobo = Math.max(0, totals.paidKobo - totals.refundedKobo);
+      if (amountKobo > refundableKobo) {
+        return jsonResponse({
+          ok: false,
+          message: `Refund cannot exceed ₦${Math.round(refundableKobo / 100).toLocaleString("en-NG")} already paid for this course.`,
+        }, 400);
+      }
+    } else {
+      const outstandingKobo = Math.max(0, totals.balanceKobo);
+      if (amountKobo > outstandingKobo) {
+        return jsonResponse({
+          ok: false,
+          message: `Waiver cannot exceed the ₦${Math.round(outstandingKobo / 100).toLocaleString("en-NG")} balance.`,
+        }, 400);
+      }
+    }
+
+    const reference = `OCA-${isRefund ? "REFUND" : "WAIVER"}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const note = `${label}: ${reason}`;
+
+    // The INSERT is guarded in SQL so two staff clicks cannot push a refund past
+    // what was paid, or a waiver past the outstanding balance.
+    const guard = isRefund
+      ? `(SELECT COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount_kobo
+                                   WHEN kind = 'refund' THEN -amount_kobo ELSE 0 END), 0)
+          FROM ledger_entries WHERE enrolment_id = ?)`
+      : `(SELECT COALESCE(SUM(CASE WHEN kind = 'charge' THEN amount_kobo
+                                   WHEN kind IN ('payment', 'waiver') THEN -amount_kobo
+                                   WHEN kind = 'refund' THEN amount_kobo ELSE 0 END), 0)
+          FROM ledger_entries WHERE enrolment_id = ?)`;
+
+    const inserted = await env.DB.prepare(`
+      INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+      SELECT ?, ?, ?, ?, ?, ?
+      WHERE ${guard} >= ?
+    `).bind(
+      studentId,
+      enrolmentId,
+      action,
+      reference,
+      amountKobo,
+      note,
+      enrolmentId,
+      amountKobo,
+    ).run();
+
+    if (Number(inserted?.meta?.changes || 0) === 0) {
+      return jsonResponse({
+        ok: false,
+        message: "The balance changed while saving. Reload the student and try again.",
+      }, 409);
+    }
+
+    const enrolmentBalance = await recomputeEnrolmentBalance(env.DB, enrolmentId);
+    await recomputeStudentBalance(env.DB, studentId);
+    const newBalance = Math.round(enrolmentBalance.balanceKobo / 100);
+
+    await audit(env, adminActor, action, studentId, {
+      enrolment_id: enrolmentId,
+      amount,
+      reason,
+      reference,
+      balance: newBalance,
+    });
+
+    return jsonResponse({
+      ok: true,
+      message: `${label} of ₦${amount.toLocaleString("en-NG")} recorded for ${enrolment.course_title}. Balance now ₦${newBalance.toLocaleString("en-NG")}.`,
+      reference,
+      amount,
+      balance_due: newBalance,
+    });
+  }
+
   // 4b. Add a second course to an existing student.
   if (action === "add-enrolment") {
     const studentId = clean(body.student_id, 40);
@@ -1001,6 +1107,9 @@ export async function onRequestGet(context) {
              (SELECT c.code FROM certificates c
               WHERE c.enrolment_id = e.enrolment_id AND c.revoked = 0
               LIMIT 1) AS certificate_code,
+             COALESCE(SUM(CASE WHEN l.kind = 'payment' THEN l.amount_kobo ELSE 0 END), 0) AS paid_kobo,
+             COALESCE(SUM(CASE WHEN l.kind = 'refund' THEN l.amount_kobo ELSE 0 END), 0) AS refunded_kobo,
+             COALESCE(SUM(CASE WHEN l.kind = 'waiver' THEN l.amount_kobo ELSE 0 END), 0) AS waived_kobo,
              COALESCE(SUM(
                CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
                     WHEN l.kind = 'refund' THEN -l.amount_kobo
@@ -1016,10 +1125,17 @@ export async function onRequestGet(context) {
     const enrolments = (results || []).map((row) => {
       const totalFee = Math.round(Number(row.total_fee_kobo || 0) / 100);
       const amountPaid = Math.round(Number(row.settled_kobo || 0) / 100);
+      const cashPaid = Math.round(Number(row.paid_kobo || 0) / 100);
+      const refunded = Math.round(Number(row.refunded_kobo || 0) / 100);
+      const waived = Math.round(Number(row.waived_kobo || 0) / 100);
       return {
         ...row,
         total_fee: totalFee,
         amount_paid: amountPaid,
+        cash_paid: cashPaid,
+        refunded,
+        waived,
+        refundable: Math.max(0, cashPaid - refunded),
         balance_due: Math.max(0, totalFee - amountPaid),
       };
     });
@@ -1042,10 +1158,20 @@ export async function onRequestGet(context) {
       ORDER BY paid_at DESC
     `).bind(studentId, student.phone).all();
 
+    // Refunds and waivers never live in the payments table; they are ledger
+    // entries. The statement shows them so the printed total matches the ledger.
+    const { results: adjustments } = await env.DB.prepare(`
+      SELECT reference, kind, amount_kobo, note, created_at, enrolment_id
+      FROM ledger_entries
+      WHERE student_id = ? AND kind IN ('refund', 'waiver')
+      ORDER BY created_at DESC, id DESC
+    `).bind(studentId).all();
+
     return jsonResponse({
       ok: true,
       student,
       payments: results || [],
+      adjustments: adjustments || [],
     });
   }
 
