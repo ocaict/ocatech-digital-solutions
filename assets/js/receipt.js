@@ -9,6 +9,7 @@
   const amountEl = document.querySelector("#rec-amount");
   const balanceEl = document.querySelector("#rec-balance");
   const studentIdEl = document.querySelector("#rec-student-id");
+  const statusEl = document.querySelector("#rec-status-pill");
   const waBtn = document.querySelector("#wa-confirm-btn");
   const printBtn = document.querySelector("#print-receipt-btn");
 
@@ -33,11 +34,26 @@
       const p = data.payment;
       if (nameEl) nameEl.textContent = p.name;
       if (courseEl) courseEl.textContent = p.course;
+      if (statusEl) {
+        if (p.status && p.status !== "success") {
+          statusEl.textContent = "Awaiting Confirmation";
+        } else if (p.channel === "card" || p.channel === "paystack") {
+          statusEl.textContent = "Paid Online";
+        } else if (p.channel === "pos_at_center") {
+          statusEl.textContent = "Paid by POS";
+        } else if (p.channel === "bank_transfer") {
+          statusEl.textContent = "Paid by Transfer";
+        } else {
+          statusEl.textContent = "Paid at Center";
+        }
+      }
       if (planEl) {
         planEl.textContent = p.plan === "half"
           ? "50% 1st Installment"
           : p.plan === "deposit"
           ? "Seat Reservation Deposit"
+          : p.plan === "balance_clearance"
+          ? "Balance Clearance"
           : "Full Tuition Fee";
       }
       if (amountEl) amountEl.textContent = `₦${Number(p.amount_paid).toLocaleString()}`;
@@ -62,6 +78,7 @@
       if (planEl) planEl.textContent = "Paystack Online Payment";
       if (amountEl) amountEl.textContent = "Verified";
       if (balanceEl) balanceEl.textContent = "See Center Desk";
+      if (statusEl) statusEl.textContent = "Payment Confirmed";
       if (waBtn) {
         const fallbackText = `Hello OCATECH, I just paid for my course online via Paystack. My reference is ${ref}.`;
         waBtn.href = `https://wa.me/2348165321429?text=${encodeURIComponent(fallbackText)}`;

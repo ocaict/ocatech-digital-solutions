@@ -3,6 +3,7 @@ import {
   normalizePhone,
   getCookie,
   getStudentFromSession,
+  verifyAdminSession,
 } from "../portal/auth-helper.js";
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -50,36 +51,73 @@ export async function onRequestGet(context) {
       return jsonResponse({ ok: false, message: "Receipt not found." }, 404);
     }
 
-    // A receipt shows what the ledger says was paid, not a stale intent amount.
-    // For a pending payment the ledger is empty, so fall back to the intent.
+    // A receipt belongs to one payment. Read that exact ledger entry instead of
+    // the running total, so a second payment does not change the first receipt.
+    let entry = null;
+    try {
+      entry = await env.DB.prepare(`
+        SELECT id, amount_kobo, enrolment_id
+        FROM ledger_entries
+        WHERE reference = ? AND kind = 'payment'
+      `).bind(ref).first();
+    } catch {}
+
+    // The balance shown is the balance immediately after this payment. Older
+    // rows without a ledger entry fall back to the current course balance.
+    let settledKobo = Number(row.settled_kobo || 0);
+    if (entry && entry.enrolment_id) {
+      try {
+        const atTime = await env.DB.prepare(`
+          SELECT COALESCE(SUM(
+                   CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo
+                        WHEN kind = 'refund' THEN -amount_kobo
+                        ELSE 0 END
+                 ), 0) AS settled
+          FROM ledger_entries
+          WHERE enrolment_id = ? AND id <= ?
+        `).bind(entry.enrolment_id, entry.id).first();
+        settledKobo = Number(atTime?.settled || 0);
+      } catch {}
+    }
+
     const totalFee = Number(row.total_fee || 0);
-    const ledgerPaid = Math.round(Number(row.settled_kobo || 0) / 100);
-    const amountPaid = row.status === "success" ? ledgerPaid : Number(row.intent_amount_paid || 0);
+    const ledgerPaid = Math.round(settledKobo / 100);
+    const paidKobo = entry ? Number(entry.amount_kobo || 0) : null;
+    const amountPaid = row.status === "success"
+      ? (paidKobo !== null ? Math.round(paidKobo / 100) : ledgerPaid)
+      : Number(row.intent_amount_paid || 0);
+    const balanceDue = entry
+      ? Math.max(0, totalFee - ledgerPaid)
+      : Math.max(0, totalFee - amountPaid);
     const receipt = {
       ...row,
       amount_paid: amountPaid,
-      balance_due: Math.max(0, totalFee - amountPaid),
+      balance_due: balanceDue,
     };
     delete receipt.intent_amount_paid;
     delete receipt.intent_balance_due;
     delete receipt.settled_kobo;
 
-    // Receipts are only fully readable by the student they belong to.
+    // Receipts are fully readable by the student they belong to, and by the desk.
     const session = await getStudentFromSession(env.DB, getCookie(request, COOKIE_NAME));
+    const isAdmin = Boolean(await verifyAdminSession(env.DB, request));
     const ownsReceipt = Boolean(
-      session && normalizePhone(row.phone) === normalizePhone(session.phone),
+      isAdmin ||
+      (session && normalizePhone(row.phone) === normalizePhone(session.phone)),
     );
 
     if (!ownsReceipt) {
       return jsonResponse({ ok: true, payment: publicView(receipt), student_id: null, redacted: true });
     }
 
-    let studentId = session.student_id;
-    try {
-      const student = await env.DB.prepare("SELECT student_id FROM students WHERE phone = ?")
-        .bind(normalizePhone(row.phone)).first();
-      studentId = student?.student_id || studentId;
-    } catch {}
+    let studentId = row.student_id || session?.student_id || null;
+    if (!studentId) {
+      try {
+        const student = await env.DB.prepare("SELECT student_id FROM students WHERE phone = ?")
+          .bind(normalizePhone(row.phone)).first();
+        studentId = student?.student_id || null;
+      } catch {}
+    }
 
     return jsonResponse({ ok: true, payment: receipt, student_id: studentId });
   } catch (err) {

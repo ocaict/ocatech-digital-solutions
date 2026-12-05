@@ -1088,6 +1088,7 @@
         ...paymentsList.map((p) => ({
           at: p.paid_at,
           reference: p.reference || "OCA-REF",
+          receipt: p.reference || "",
           label: p.channel === "card" || p.channel === "paystack"
             ? "Online Paystack"
             : p.channel === "pos_at_center"
@@ -1101,6 +1102,7 @@
         ...adjustmentList.map((a) => ({
           at: a.created_at,
           reference: a.reference || "OCA-ADJ",
+          receipt: "",
           label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` · ${a.course_title}` : ""}`,
           amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
           balance: null,
@@ -1120,7 +1122,10 @@
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
-              <td><code>${escapeHtml(p.reference)}</code></td>
+              <td>
+                <code>${escapeHtml(p.reference)}</code>
+                ${p.receipt ? `<br><a class="text-link" href="/payment-success/?ref=${encodeURIComponent(p.receipt)}" target="_blank" rel="noopener noreferrer">Receipt <span class="sr-only">(opens in a new tab)</span></a>` : ""}
+              </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
               <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>

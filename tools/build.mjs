@@ -1675,10 +1675,10 @@ function renderPaymentSuccess() {
     <div class="receipt-card" id="receipt-card">
       <div class="receipt-header">
         <div>
-          <h2 class="receipt-title">Official Enrolment Voucher</h2>
+          <h2 class="receipt-title">Official Payment Receipt</h2>
           <p class="receipt-subtitle">OCATECH Digital Solutions · 62 New Market Road, Onitsha</p>
         </div>
-        <span class="receipt-status-pill">Paid Online</span>
+        <span class="receipt-status-pill" id="rec-status-pill">Payment Confirmed</span>
       </div>
 
       <div class="receipt-grid" id="receipt-details">
@@ -1699,7 +1699,7 @@ function renderPaymentSuccess() {
           <strong class="receipt-val" id="rec-plan">Loading...</strong>
         </div>
         <div class="receipt-item">
-          <span class="receipt-label">Amount Paid Today</span>
+          <span class="receipt-label">Amount Paid</span>
           <strong class="receipt-val receipt-val-highlight" id="rec-amount">Loading...</strong>
         </div>
         <div class="receipt-item">
@@ -1729,7 +1729,7 @@ function renderPaymentSuccess() {
           Notify Admissions on WhatsApp <span class="sr-only">(opens in a new tab)</span>
         </a>
         <button class="button button-quiet" type="button" id="print-receipt-btn">
-          Print / Save Voucher
+          Print / Save Receipt
         </button>
         <p><a class="text-link" href="/">Return to Homepage</a></p>
       </div>

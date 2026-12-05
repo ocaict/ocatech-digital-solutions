@@ -6,7 +6,7 @@
 //   1. Overpayment is recorded and reported instead of silently absorbed.
 //   2. The dashboard gets a fee, paid and balance figure for every course.
 //   3. Materials cover every active course, not just the primary one.
-//   4. A receipt reads the ledger, so it cannot show a stale intent amount.
+//   4. A receipt reads its own ledger entry, so it cannot show a stale intent amount.
 //   5. A balance checkout names one course and cannot pay another student's.
 //   6. Desk actions add, edit and withdraw one course without touching the rest.
 
@@ -236,13 +236,13 @@ test("materials cover every active course and the shared shelf", async () => {
 /* 3. Receipts read the ledger                                         */
 /* ------------------------------------------------------------------ */
 
-test("a receipt shows the ledger total, not the stale intent amount", async () => {
+test("a receipt shows that payment and the balance after it, not a later total", async () => {
   const env = freshEnv();
   const first = await payIntent(env, { reference: "OCA-RCPT-1" });
   await payIntent(env, { reference: "OCA-RCPT-2" });
 
-  // The first receipt is requested after the second payment. It must reflect the
-  // course as it stands now, not the half payment it was created with.
+  // The first receipt is requested after the second payment. It must still show
+  // the first half payment and the balance as it stood then.
   const response = await receiptHandler({
     request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-1"),
     env,
@@ -252,8 +252,8 @@ test("a receipt shows the ledger total, not the stale intent amount", async () =
   const data = await response.json();
   assert.equal(data.ok, true);
   assert.equal(data.redacted, true, "an anonymous visitor sees the public view");
-  assert.equal(data.payment.amount_paid, COURSE_A.fee);
-  assert.equal(data.payment.balance_due, 0);
+  assert.equal(data.payment.amount_paid, COURSE_A.fee / 2);
+  assert.equal(data.payment.balance_due, COURSE_A.fee / 2);
   assert.equal("phone" in data.payment, false, "the phone number is not exposed");
 
   const token = await createSession(env.DB, first.studentId);
@@ -266,7 +266,48 @@ test("a receipt shows the ledger total, not the stale intent amount", async () =
   const ownerData = await ownerResponse.json();
   assert.equal(ownerData.redacted, undefined);
   assert.equal(ownerData.student_id, first.studentId);
-  assert.equal(ownerData.payment.amount_paid, COURSE_A.fee);
+  assert.equal(ownerData.payment.amount_paid, COURSE_A.fee / 2);
+  assert.equal(ownerData.payment.balance_due, COURSE_A.fee / 2);
+
+  // The second receipt shows the second half and a cleared balance.
+  const secondResponse = await receiptHandler({
+    request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-2", {
+      headers: { Cookie: createSessionCookie(token) },
+    }),
+    env,
+  });
+  const secondData = await secondResponse.json();
+  assert.equal(secondData.payment.amount_paid, COURSE_A.fee / 2);
+  assert.equal(secondData.payment.balance_due, 0);
+
+  // A later refund does not rewrite the receipt for a payment already made.
+  const adminToken = await createAdminSession(env.DB);
+  await adminPostAction(env, adminToken, "refund", {
+    student_id: first.studentId,
+    enrolment_id: first.enrolmentId,
+    amount: 2000,
+    reason: "Partial refund after the course started",
+  });
+  const afterRefund = await receiptHandler({
+    request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-1", {
+      headers: { Cookie: createSessionCookie(token) },
+    }),
+    env,
+  });
+  const afterData = await afterRefund.json();
+  assert.equal(afterData.payment.amount_paid, COURSE_A.fee / 2);
+  assert.equal(afterData.payment.balance_due, COURSE_A.fee / 2);
+
+  // The desk sees the full receipt, including the student ID.
+  const adminResponse = await receiptHandler({
+    request: new Request("https://ict.ocatech.workers.dev/api/pay/receipt?ref=OCA-RCPT-1", {
+      headers: { Cookie: `${ADMIN_COOKIE_NAME}=${adminToken}` },
+    }),
+    env,
+  });
+  const adminData = await adminResponse.json();
+  assert.equal(adminData.redacted, undefined);
+  assert.equal(adminData.student_id, first.studentId);
 });
 
 /* ------------------------------------------------------------------ */

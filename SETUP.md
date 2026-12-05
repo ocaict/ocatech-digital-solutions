@@ -145,7 +145,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 - **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a password of at least 12 characters. They are signed in straight away.
 - **Later visits:** email address + password.
 - **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
-- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, see refunds and waivers on their statement, and download a graduation certificate.
+- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, see refunds and waivers on their statement, open or save a receipt for each payment, and download a graduation certificate.
 - **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then click **Activation code** and give them the code. They activate at `/portal/activate/` and set a password. No account can sign in with a PIN any more.
 
 ## 8. Test the website

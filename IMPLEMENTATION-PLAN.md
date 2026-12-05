@@ -316,9 +316,11 @@ recovery path.
       this "works", but it means every receipt goes nowhere. Phase 3 makes email
       required; until then, keep the fallback but log a `payments: no-email` line
       so the owner can see how many real students have no address on file.
-- [ ] **2.5 — A receipt endpoint that reads the ledger.** `/api/pay/receipt.js`
-      currently returns `amount_paid` off the `payments` row. Amounts must be
-      derived from `ledger_entries` so a corrected ledger corrects the receipt.
+- [x] **2.5 — A receipt endpoint that reads the ledger.** `/api/pay/receipt.js`
+      returns that payment's own ledger amount and the balance immediately after
+      it, so a later payment or refund does not rewrite an old receipt. Every
+      statement row links to its receipt. Students and the desk see the full
+      version; anonymous visitors still get the redacted public view.
 - [x] **2.6 — Write the missing ledger kinds.** Admin `refund` and `waiver`
       actions (Phase 4) write `kind='refund'` and `'waiver'` as append-only
       entries. `recomputeStudentBalance` and `recomputeEnrolmentBalance` derive
