@@ -140,9 +140,10 @@ export async function onRequestGet(context) {
       ? config.courseCatalog[student.course_slug]
       : null;
 
-  // Keep one top-level certificate for cached dashboard bundles. It follows the
-  // primary course; every enrolment also carries its own.
-  certificate = primary?.certificate || certificates[0] || null;
+  // Keep one top-level certificate for older dashboard bundles, but only when it
+  // belongs to the course the bundle is showing. Every enrolment also carries its
+  // own certificate, so a completed second course still appears on its card.
+  certificate = primary?.certificate || null;
 
   return jsonResponse({
     ok: true,
