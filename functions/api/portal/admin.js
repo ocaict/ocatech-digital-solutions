@@ -555,31 +555,100 @@ export async function onRequestPost(context) {
     });
   }
 
-  // 6. Graduate Student & Issue Certificate
+  // 6. Graduate one course & issue its certificate
   if (action === "graduate") {
     const studentId = clean(body.student_id, 40);
+    const requestedEnrolmentId = clean(body.enrolment_id, 60);
     const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    await env.DB.prepare("UPDATE students SET status = 'completed' WHERE student_id = ?").bind(studentId).run();
-
-    // Check if a certificate already exists for this student.
-    const existing = await env.DB.prepare(
-      "SELECT code FROM certificates WHERE student_id = ? AND revoked = 0",
-    ).bind(studentId).first();
-
-    if (!existing) {
-      const certCode = student.student_id;
-      const today = new Date().toISOString().slice(0, 10);
-      await env.DB.prepare(`
-        INSERT INTO certificates (code, name, course, issued_on, revoked, student_id)
-        VALUES (?, ?, ?, ?, 0, ?)
-      `).bind(certCode, student.name, student.course_title, today, studentId).run();
+    // A certificate belongs to one course. When the desk does not name a course,
+    // only a single active course is unambiguous.
+    let enrolment = null;
+    if (requestedEnrolmentId) {
+      enrolment = await env.DB.prepare(
+        "SELECT * FROM enrolments WHERE enrolment_id = ? AND student_id = ?",
+      ).bind(requestedEnrolmentId, studentId).first();
+      if (!enrolment) {
+        return jsonResponse({ ok: false, message: "That course is not on this student's account." }, 404);
+      }
+    } else {
+      const { results } = await env.DB.prepare(
+        "SELECT * FROM enrolments WHERE student_id = ? AND status = 'active' ORDER BY enrolled_at ASC, enrolment_id ASC",
+      ).bind(studentId).all();
+      const active = results || [];
+      if (active.length === 0) {
+        return jsonResponse({ ok: false, message: "No active course to graduate. Open Courses to check the student's courses." }, 400);
+      }
+      if (active.length > 1) {
+        return jsonResponse({ ok: false, message: "This student holds more than one active course. Open Courses and graduate the course you mean." }, 400);
+      }
+      enrolment = active[0];
     }
 
-    await audit(env, adminActor, "graduate", studentId, { course: student.course_title });
+    if (enrolment.status === "withdrawn") {
+      return jsonResponse({ ok: false, message: "That course is withdrawn. Set it back to Active with Edit before graduating it." }, 400);
+    }
 
-    return jsonResponse({ ok: true, message: `Student marked graduated. Certificate code: ${student.student_id}` });
+    const today = new Date().toISOString().slice(0, 10);
+
+    // One certificate per enrolment. Clicking Graduate twice returns the same code.
+    let certificate = await env.DB.prepare(
+      "SELECT code, course, issued_on FROM certificates WHERE enrolment_id = ? AND revoked = 0",
+    ).bind(enrolment.enrolment_id).first();
+
+    if (enrolment.status !== "completed" || !certificate) {
+      await env.DB.prepare(`
+        UPDATE enrolments
+        SET status = 'completed', completed_at = COALESCE(completed_at, datetime('now'))
+        WHERE enrolment_id = ?
+      `).bind(enrolment.enrolment_id).run();
+    }
+
+    if (!certificate) {
+      const certCode = enrolment.enrolment_id;
+      const already = await env.DB.prepare("SELECT code FROM certificates WHERE code = ?")
+        .bind(certCode).first();
+
+      if (already) {
+        // A legacy code on the same row: re-point it at this enrolment.
+        await env.DB.prepare(`
+          UPDATE certificates
+          SET student_id = ?, enrolment_id = ?, course = ?, name = ?, revoked = 0
+          WHERE code = ?
+        `).bind(studentId, enrolment.enrolment_id, enrolment.course_title, student.name, certCode).run();
+      } else {
+        await env.DB.prepare(`
+          INSERT INTO certificates (code, name, course, issued_on, revoked, student_id, enrolment_id)
+          VALUES (?, ?, ?, ?, 0, ?, ?)
+        `).bind(certCode, student.name, enrolment.course_title, today, studentId, enrolment.enrolment_id).run();
+      }
+
+      certificate = { code: certCode, course: enrolment.course_title, issued_on: today };
+    }
+
+    // The person is graduated only when no course is still open.
+    const open = await env.DB.prepare(`
+      SELECT COUNT(*) AS total FROM enrolments
+      WHERE student_id = ? AND status IN ('active', 'transferred')
+    `).bind(studentId).first();
+    const allCoursesCompleted = Number(open?.total || 0) === 0;
+
+    await env.DB.prepare("UPDATE students SET status = ? WHERE student_id = ?")
+      .bind(allCoursesCompleted ? "completed" : "active", studentId).run();
+
+    await audit(env, adminActor, "graduate", studentId, {
+      course: enrolment.course_title,
+      enrolment_id: enrolment.enrolment_id,
+      certificate: certificate.code,
+    });
+
+    return jsonResponse({
+      ok: true,
+      message: `${enrolment.course_title} marked completed. Certificate code: ${certificate.code}`,
+      certificate,
+      all_courses_completed: allCoursesCompleted,
+    });
   }
 
   // 6b. Update Student Details
@@ -853,6 +922,9 @@ export async function onRequestGet(context) {
     const { results } = await env.DB.prepare(`
       SELECT e.enrolment_id, e.course_slug, e.course_title, e.batch_schedule,
              e.status, e.enrolled_at, e.completed_at, e.total_fee_kobo,
+             (SELECT c.code FROM certificates c
+              WHERE c.enrolment_id = e.enrolment_id AND c.revoked = 0
+              LIMIT 1) AS certificate_code,
              COALESCE(SUM(
                CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
                     WHEN l.kind = 'refund' THEN -l.amount_kobo
@@ -932,7 +1004,7 @@ export async function onRequestGet(context) {
 
   if (action === "students" || !action) {
     const q = clean(url.searchParams.get("q"), 80);
-    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, course_slug, total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at FROM students";
+    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, course_slug, total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at, (SELECT c.code FROM certificates c WHERE c.student_id = students.student_id AND c.revoked = 0 ORDER BY c.issued_on DESC LIMIT 1) AS certificate_code FROM students";
     let params = [];
 
     if (q) {

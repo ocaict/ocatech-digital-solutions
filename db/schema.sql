@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS certificates (
   course TEXT NOT NULL,
   issued_on TEXT NOT NULL,
   revoked INTEGER NOT NULL DEFAULT 0,
-  student_id TEXT
+  student_id TEXT,
+  enrolment_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS payments (
@@ -84,6 +85,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(kind, ident
 CREATE INDEX IF NOT EXISTS idx_auth_attempts_ip ON auth_attempts(kind, ip_hash, created_at);
 CREATE INDEX IF NOT EXISTS idx_payments_student ON payments(student_id, status);
 CREATE INDEX IF NOT EXISTS idx_certificates_student ON certificates(student_id);
+CREATE INDEX IF NOT EXISTS idx_certificates_enrolment ON certificates(enrolment_id);
 
 -- Append-only money movements. Student balance is derived from this table.
 CREATE TABLE IF NOT EXISTS ledger_entries (

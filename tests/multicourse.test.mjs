@@ -22,6 +22,7 @@ import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
 import { onRequestGet as portalMaterials } from "../functions/api/portal/materials.js";
 import { onRequestGet as receiptHandler } from "../functions/api/pay/receipt.js";
 import { onRequestPost as payBalance } from "../functions/api/portal/pay-balance.js";
+import { onRequestPost as verifyCertificate } from "../functions/api/verify.js";
 import {
   onRequestPost as adminPost,
   onRequestGet as adminGet,
@@ -522,3 +523,144 @@ test("the desk cannot add the same course twice", async () => {
   ).first();
   assert.equal(charges.total, 1, "no second charge for the same course");
 });
+
+/* ------------------------------------------------------------------ */
+/* 6. Graduation and certificates follow the course                    */
+/* ------------------------------------------------------------------ */
+
+test("graduating one course issues one certificate and leaves the other open", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-GRAD-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-GRAD-2", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+
+  const graduated = await adminPostAction(env, token, "graduate", {
+    student_id: first.studentId,
+    enrolment_id: first.enrolmentId,
+  });
+  assert.equal(graduated.status, 200, JSON.stringify(graduated.body));
+  assert.equal(graduated.body.certificate.code, first.enrolmentId);
+  assert.equal(graduated.body.certificate.course, COURSE_A.title);
+  assert.equal(graduated.body.all_courses_completed, false);
+
+  const firstRow = await env.DB.prepare(
+    "SELECT status, completed_at FROM enrolments WHERE enrolment_id = ?",
+  ).bind(first.enrolmentId).first();
+  assert.equal(firstRow.status, "completed");
+  assert.ok(firstRow.completed_at, "the course records when it was completed");
+
+  const secondRow = await env.DB.prepare(
+    "SELECT status FROM enrolments WHERE enrolment_id = ?",
+  ).bind(second.enrolmentId).first();
+  assert.equal(secondRow.status, "active", "the second course keeps running");
+
+  const student = await env.DB.prepare(
+    "SELECT status FROM students WHERE student_id = ?",
+  ).bind(first.studentId).first();
+  assert.equal(student.status, "active", "the person is not graduated while a course is open");
+
+  // The dashboard gets the certificate on the course it belongs to.
+  const sessionToken = await createSession(env.DB, first.studentId);
+  const response = await portalMe({
+    request: studentRequest("/api/portal/me", sessionToken),
+    env,
+  });
+  const data = await response.json();
+  const a = data.student.enrolments.find((row) => row.enrolment_id === first.enrolmentId);
+  const b = data.student.enrolments.find((row) => row.enrolment_id === second.enrolmentId);
+  assert.equal(a.certificate.code, first.enrolmentId);
+  assert.equal(b.certificate, null, "the open course has no certificate yet");
+
+  // The public verifier names the course, not just the student.
+  const verifyRequest = new Request("https://ict.ocatech.workers.dev/api/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: first.enrolmentId }),
+  });
+  const verified = await verifyCertificate({ request: verifyRequest, env });
+  const verifiedBody = await verified.json();
+  assert.equal(verifiedBody.ok, true);
+  assert.equal(verifiedBody.course, COURSE_A.title);
+  assert.equal(verifiedBody.name, "Ada Lovelace");
+});
+
+test("the last course graduates the person and every certificate is unique", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-LAST-1", course: COURSE_A });
+  const second = await payIntent(env, { reference: "OCA-LAST-2", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+
+  for (const enrolmentId of [first.enrolmentId, second.enrolmentId]) {
+    const result = await adminPostAction(env, token, "graduate", {
+      student_id: first.studentId,
+      enrolment_id: enrolmentId,
+    });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+  }
+
+  const student = await env.DB.prepare(
+    "SELECT status FROM students WHERE student_id = ?",
+  ).bind(first.studentId).first();
+  assert.equal(student.status, "completed", "all courses are complete");
+
+  const certs = await env.DB.prepare(
+    "SELECT code, enrolment_id, course FROM certificates WHERE student_id = ? ORDER BY code",
+  ).bind(first.studentId).all();
+  assert.equal(certs.results.length, 2, "one certificate per course");
+  assert.deepEqual(
+    certs.results.map((row) => row.code).sort(),
+    [first.enrolmentId, second.enrolmentId].sort(),
+  );
+
+  // Clicking Graduate again returns the existing certificate, not a duplicate.
+  const again = await adminPostAction(env, token, "graduate", {
+    student_id: first.studentId,
+    enrolment_id: first.enrolmentId,
+  });
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(again.body.certificate.code, first.enrolmentId);
+
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM certificates WHERE enrolment_id = ?",
+  ).bind(first.enrolmentId).first();
+  assert.equal(count.total, 1);
+});
+
+test("graduating without a course is refused when the student holds more than one", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-AMB-1", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-AMB-2", course: COURSE_B });
+  const token = await createAdminSession(env.DB);
+
+  const ambiguous = await adminPostAction(env, token, "graduate", {
+    student_id: first.studentId,
+  });
+  assert.equal(ambiguous.status, 400);
+  assert.match(ambiguous.body.message, /Courses/i);
+
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM certificates WHERE student_id = ?",
+  ).bind(first.studentId).first();
+  assert.equal(count.total, 0, "nothing is issued until a course is chosen");
+});
+
+test("another student's course cannot be graduated through the wrong record", async () => {
+  const env = freshEnv();
+  const first = await payIntent(env, { reference: "OCA-OWN-1", course: COURSE_A });
+  const token = await createAdminSession(env.DB);
+
+  env.DB.prepare(`
+    INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee)
+    VALUES ('OCA-2026-900', 'Grace Hopper', '08030000000', 'grace@example.com', ?, ?, ?)
+  `).bind(COURSE_B.slug, COURSE_B.title, COURSE_B.fee).run();
+
+  const blocked = await adminPostAction(env, token, "graduate", {
+    student_id: "OCA-2026-900",
+    enrolment_id: first.enrolmentId,
+  });
+  assert.equal(blocked.status, 404);
+
+  const certs = await env.DB.prepare("SELECT COUNT(*) AS total FROM certificates").first();
+  assert.equal(certs.total, 0);
+});
+

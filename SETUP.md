@@ -57,10 +57,11 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `008-enrolments.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `008-enrolments.sql`, then `009-certificates.sql`.
    `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
    `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
+   `009` ties each certificate to the course it was issued for. **Export the database first.** Run it once. It also moves any old certificate onto the matching course.
 4. With `OCATECH_DB` open, click **Settings** and copy the **Database ID** (a long code). Send it to whoever maintains the files. The database ID is not a password.
 5. Add this block to `wrangler.jsonc`, replacing the example ID with the copied one:
 
@@ -126,7 +127,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
      - **Withdraw** — take the student off one course without deleting the student or their payment records. Use **Edit** to set the status back to Active if they return.
      A student can hold several courses at once, and each balance is separate.
   5. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
-  6. **Graduate and certify.** Click **Graduate** to complete the record and publish a verifiable certificate at `/verify/`.
+  6. **Graduate and certify one course.** Open **Courses** on the student row, then click **Graduate** on the course that is finished. That course is marked completed and gets its own certificate. The **Certificate** button opens its public verification page. The student only shows as Graduated when every course is completed; a second course stays active and keeps its own balance.
   7. **Upload course material.** Publish PDFs, links and archives for any course.
   8. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
 
@@ -215,16 +216,18 @@ The website logs anonymous action clicks to the `events` table in your D1 databa
 
 ## 13. Issuing certificates for online verification
 
-When students graduate and receive their certificates, you can issue them with one click in the **Center Desk Admin Back-Office** (`/portal/admin/`), or add a row directly in the `certificates` table in D1 so employers or clients can verify them at `/verify/`:
+When a student finishes a course, open **Courses** on their row in the **Center Desk Admin Back-Office** (`/portal/admin/`) and click **Graduate** next to that course. The certificate code is the enrolment number, for example `OCA-2026-001-DIG`. Employers and clients verify it at `/verify/`.
+
+If you must add a certificate by hand in the D1 Console, include the course's `enrolment_id` so the student dashboard can show it on the right course:
 
 ```sql
-INSERT INTO certificates (code, name, course, issued_on)
-VALUES ('OCA-2026-001', 'Chukwuma Okoye', 'Full-Stack Web Design & Development', '2026-11-25');
+INSERT INTO certificates (code, name, course, issued_on, enrolment_id, student_id)
+VALUES ('OCA-2026-001-DIG', 'Chukwuma Okoye', 'Digital Marketing', '2026-11-25', 'OCA-2026-001-DIG', 'OCA-2026-001');
 ```
 
 To revoke a certificate if needed:
 ```sql
-UPDATE certificates SET revoked = 1 WHERE code = 'OCA-2026-001';
+UPDATE certificates SET revoked = 1 WHERE code = 'OCA-2026-001-DIG';
 ```
 
 ## 14. Google reviews template (for students)

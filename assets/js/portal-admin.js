@@ -309,7 +309,7 @@
               <button class="btn-action btn-courses" data-action="courses" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Courses</button>
               <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
               <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
-              ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
+              ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.certificate_code || s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
               <button class="btn-action btn-danger" data-action="delete" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Delete</button>
             </div>
           </td>
@@ -483,6 +483,8 @@
                   <td>
                     <div class="admin-table-actions">
                       <button class="btn-action btn-edit" data-enrol-action="edit" data-enrolment-id="${escapeHtml(e.enrolment_id)}">Edit</button>
+                      ${e.status === "active" ? `<button class="btn-action btn-grad" data-enrol-action="graduate" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Graduate</button>` : ""}
+                      ${e.status === "completed" ? `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(e.certificate_code || e.enrolment_id)}" target="_blank" rel="noopener noreferrer">Certificate</a>` : ""}
                       ${e.status === "active" ? `<button class="btn-action btn-danger" data-enrol-action="withdraw" data-enrolment-id="${escapeHtml(e.enrolment_id)}" data-course="${escapeHtml(e.course_title)}">Withdraw</button>` : ""}
                     </div>
                   </td>
@@ -574,13 +576,37 @@
     }
   }
 
+  async function graduateCourse(enrolmentId, courseTitle) {
+    if (!window.confirm(`Mark ${courseTitle} as completed and issue its certificate?`)) return;
+
+    try {
+      const res = await fetch("/api/portal/admin?action=graduate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ student_id: coursesStudentId, enrolment_id: enrolmentId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not graduate the course.");
+
+      setCoursesMessage(data.message, "success");
+      await loadCourses();
+      loadStudents(searchInput ? searchInput.value.trim() : "");
+    } catch (err) {
+      setCoursesMessage(err.message, "error");
+    }
+  }
+
   if (coursesModalList) {
     coursesModalList.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-enrol-action]");
       if (!button) return;
       const enrolmentId = button.getAttribute("data-enrolment-id");
-      if (button.getAttribute("data-enrol-action") === "edit") {
+      const action = button.getAttribute("data-enrol-action");
+      if (action === "edit") {
         editCourse(enrolmentId);
+      } else if (action === "graduate") {
+        graduateCourse(enrolmentId, button.getAttribute("data-course"));
       } else {
         withdrawCourse(enrolmentId, button.getAttribute("data-course"));
       }
@@ -742,7 +768,7 @@
 
       // Graduate
       if (action === "grad") {
-        if (!window.confirm(`Mark ${studentName} (${studentId}) as graduated and generate verifiable Certificate?`)) return;
+        if (!window.confirm(`Mark ${studentName} (${studentId}) as graduated and generate a verifiable certificate? If they hold more than one course, open Courses and graduate the course you mean.`)) return;
 
         try {
           const res = await fetch("/api/portal/admin?action=graduate", {

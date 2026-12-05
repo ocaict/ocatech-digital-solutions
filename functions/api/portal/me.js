@@ -23,16 +23,25 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Session expired or invalid" }, 401);
   }
 
-  // Certificate lookup is scoped to this student. The name fallback only applies to
-  // legacy rows written before certificates carried a student_id.
+  // Certificates are per course. The legacy name fallback only applies to rows
+  // written before certificates carried a student_id.
   let certificate = null;
+  let certificates = [];
   try {
-    const certRow = await env.DB.prepare(`
-      SELECT code, course, issued_on FROM certificates
+    const { results } = await env.DB.prepare(`
+      SELECT code, course, issued_on, enrolment_id FROM certificates
       WHERE revoked = 0 AND (student_id = ? OR (student_id IS NULL AND name = ?))
-    `).bind(student.student_id, student.name).first();
-    certificate = certRow || null;
+      ORDER BY issued_on ASC
+    `).bind(student.student_id, student.name).all();
+    certificates = results || [];
   } catch {}
+
+  const certByEnrolment = new Map();
+  const certByCourse = new Map();
+  for (const cert of certificates) {
+    if (cert.enrolment_id) certByEnrolment.set(cert.enrolment_id, cert);
+    if (cert.course) certByCourse.set(cert.course, cert);
+  }
 
   // Payment history for this student only. Never match on name.
   let payments = [];
@@ -112,6 +121,10 @@ export async function onRequestGet(context) {
         outcomes: meta?.outcomes || [],
         tools: meta?.tools || [],
         final_project: meta?.finalProject || "",
+        certificate:
+          certByEnrolment.get(row.enrolment_id) ||
+          certByCourse.get(row.course_title) ||
+          null,
       };
     });
   } catch (error) {
@@ -126,6 +139,10 @@ export async function onRequestGet(context) {
     : config.courseCatalog
       ? config.courseCatalog[student.course_slug]
       : null;
+
+  // Keep one top-level certificate for cached dashboard bundles. It follows the
+  // primary course; every enrolment also carries its own.
+  certificate = primary?.certificate || certificates[0] || null;
 
   return jsonResponse({
     ok: true,

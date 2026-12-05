@@ -48,7 +48,8 @@ Each phase leaves the site working. No phase locks an existing student out.
 - [x] `pay/receipt.js`: anonymous callers get a redacted receipt (no phone, no email).
 - [x] `worker.js`: same-origin check on every mutating route (Origin / `Sec-Fetch-Site`).
 - [x] `admin.js`: student statement scoped by `student_id`, not name.
-- [x] Certificates now carry `student_id`.
+- [x] Certificates now carry `student_id` and `enrolment_id` (`009-certificates.sql`).
+      One certificate per course, and `/verify` shows the course it was issued for.
 
 ---
 

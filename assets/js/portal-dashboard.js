@@ -179,7 +179,7 @@
 
     // Certificate card
     if (certStatusWrap) {
-      if (s.status === "completed" || cert) {
+      if (cert) {
         certStatusWrap.innerHTML = `
           <div class="cert-card cert-card-issued">
             <div class="cert-icon" aria-hidden="true">
@@ -187,10 +187,10 @@
             </div>
             <div>
               <h3>Official Certificate of Completion Issued</h3>
-              <p>Your certificate has been formally awarded and is registered in the public verification ledger.</p>
+              <p>Your certificate for ${escapeHtml(cert.course || s.course_title)} is registered in the public verification ledger.</p>
               <div class="cert-actions">
-                <a class="button button-small" href="/verify/?code=${encodeURIComponent(s.student_id)}">
-                  View Public Verification (${s.student_id})
+                <a class="button button-small" href="/verify/?code=${encodeURIComponent(cert.code)}">
+                  View Public Verification (${escapeHtml(cert.code)})
                 </a>
               </div>
             </div>
@@ -243,6 +243,12 @@
       const payButton = balance > 0 && status === "active"
         ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay ₦${balance.toLocaleString("en-NG")}</button>`
         : `<span class="badge-paid">${balance > 0 ? "Balance outstanding" : "Fully paid"}</span>`;
+      const cert = e.certificate;
+      const certButton = cert
+        ? `<a class="button button-small button-outline" href="/verify/?code=${encodeURIComponent(cert.code)}" target="_blank" rel="noopener noreferrer">View certificate (${escapeHtml(cert.code)})</a>`
+        : status === "completed"
+          ? `<span class="text-muted">Certificate will appear here once the desk issues it.</span>`
+          : "";
 
       return `
         <article class="enrolment-card">
@@ -258,7 +264,7 @@
             <span><strong>Paid:</strong> ₦${paid.toLocaleString("en-NG")}</span>
             <span><strong>Balance:</strong> ₦${balance.toLocaleString("en-NG")}</span>
           </div>
-          <div class="enrolment-actions">${payButton}</div>
+          <div class="enrolment-actions">${payButton}${certButton}</div>
         </article>
       `;
     }).join("");

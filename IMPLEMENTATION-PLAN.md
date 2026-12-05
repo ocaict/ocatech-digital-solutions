@@ -232,29 +232,31 @@ there is never a window where new rows land with a `NULL` enrolment.
 - [x] **1.9 — `functions/api/portal/admin.js`** has `add-enrolment`,
       `update-enrolment` (batch, fee, status) and `withdraw-enrolment`. The admin
       directory has a **Courses** button that lists every course, adds one, edits
-      one, and withdraws one. `graduate` still closes the whole student record,
-      not one enrolment.
-- [ ] **1.10 — Certificates** carry `enrolment_id`; `/verify` resolves through it.
+      one, and withdraws one. **Graduate** sits on each course row.
+- [x] **1.10 — Certificates** carry `enrolment_id` (`009-certificates.sql`). The
+      certificate code is the enrolment number. `/verify` names the course, the
+      dashboard shows a certificate on its course card, and the person only shows
+      Graduated when every course is completed.
 - [x] **1.11 — `db/schema.sql`** matches the migrated shape, and the two rebuilt
       tables appear in their new form.
 
 ### Progress
 
-Done: `008-enrolments.sql`, the matching `db/schema.sql` shape, `ensureEnrolment`,
-per-enrolment charges, `recomputeEnrolmentBalance`, the Phase 0 409 removed, the
-desk paths (`new-student`, `record-payment`, the fee change in `update-student`)
-scoped to an enrolment, `enrolments` returned by `/api/portal/me`, materials for
-every active course, one dashboard card per course, and the admin **Courses**
-panel for adding, editing and withdrawing one course.
+Done: `008-enrolments.sql`, `009-certificates.sql`, the matching `db/schema.sql`
+shape, `ensureEnrolment`, per-enrolment charges, `recomputeEnrolmentBalance`, the
+Phase 0 409 removed, the desk paths (`new-student`, `record-payment`, the fee
+change in `update-student`) scoped to an enrolment, `enrolments` returned by
+`/api/portal/me`, materials for every active course, one dashboard card per
+course, the admin **Courses** panel for adding, editing and withdrawing one
+course, and per-course graduation with one verifiable certificate per course.
 
 Still open: `1.1` (stop writing the course columns on `students` — kept for one
-release so cached bundles do not break), `1.10` certificates per enrolment,
-per-course syllabus progress, and scoping attendance/project submissions to an
-enrolment.
+release so cached bundles do not break), per-course syllabus progress, and
+scoping attendance/project submissions to an enrolment.
 
-A two-course student is now charged, enrolled, displayed and payable correctly.
-The syllabus and toolkit still follow the primary course, and graduating still
-closes the student record rather than one enrolment.
+A two-course student is now charged, enrolled, displayed, payable and graduated
+correctly. The syllabus, toolkit, attendance register and capstone submission
+still follow the primary course.
 
 ### Acceptance
 
