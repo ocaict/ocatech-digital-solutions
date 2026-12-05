@@ -1101,7 +1101,7 @@
         ...adjustmentList.map((a) => ({
           at: a.created_at,
           reference: a.reference || "OCA-ADJ",
-          label: a.kind === "refund" ? "Refund paid out" : "Fee waiver",
+          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` · ${a.course_title}` : ""}`,
           amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
           balance: null,
         })),

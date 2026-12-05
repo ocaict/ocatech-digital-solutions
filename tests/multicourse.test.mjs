@@ -1066,6 +1066,11 @@ test("the statement shows refunds and waivers beside payments", async () => {
   assert.equal(adminStatement.body.adjustments.length, 2);
   const kinds = adminStatement.body.adjustments.map((row) => row.kind).sort();
   assert.deepEqual(kinds, ["refund", "waiver"]);
+  assert.equal(
+    adminStatement.body.adjustments.find((row) => row.kind === "refund").course_title,
+    COURSE_A.title,
+    "each adjustment names its course",
+  );
 
   const sessionToken = await createSession(env.DB, paid.studentId);
   const response = await portalMe({

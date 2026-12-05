@@ -59,10 +59,12 @@ export async function onRequestGet(context) {
   let adjustments = [];
   try {
     const { results } = await env.DB.prepare(`
-      SELECT reference, kind, amount_kobo, note, created_at, enrolment_id
-      FROM ledger_entries
-      WHERE student_id = ? AND kind IN ('refund', 'waiver')
-      ORDER BY created_at DESC, id DESC
+      SELECT l.reference, l.kind, l.amount_kobo, l.note, l.created_at,
+             l.enrolment_id, e.course_title
+      FROM ledger_entries l
+      LEFT JOIN enrolments e ON e.enrolment_id = l.enrolment_id
+      WHERE l.student_id = ? AND l.kind IN ('refund', 'waiver')
+      ORDER BY l.created_at DESC, l.id DESC
     `).bind(student.student_id).all();
     adjustments = results || [];
   } catch {}
