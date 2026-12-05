@@ -68,10 +68,10 @@ course can no longer be sold until the schema supports it.
       remove the corresponding `''` value. The student row is created with
       `password_hash` defaulting to `''`, which is already the correct "not yet
       activated" state.
-- [ ] **0.3 — Retire the stale migration note.** `006-retire-pins.sql` cannot run
-      on a fresh database (no `DROP COLUMN IF EXISTS`). Add `007-schema-drift.sql`
-      that documents the reconciliation and is safe to run twice — see the
-      template at the end of this phase.
+- [x] **0.3 — Retire the stale migration note.** `006-retire-pins.sql` cannot run
+      on a fresh database (no `DROP COLUMN IF EXISTS`). `db/migrations/007-schema-drift.sql`
+      reconciles indexes and cleans up legacy PIN attempt rows idempotently on
+      both fresh and migrated databases.
 - [x] **0.4 — Block second-course sales temporarily.** In `functions/api/pay/init.js`,
       after normalising the phone, look up an existing student. If that student
       has an active enrolment for a **different** course, return HTTP 409 with:
@@ -306,16 +306,13 @@ recovery path.
       still record the payment (the money is real), mark the ledger note
       `(overpaid; refund due)`, warn in logs, and return `{ ok: true, overpaidKobo }`
       so the desk can refund the difference. Never silently absorb it.
-- [ ] **2.3 — Reject stale intents.** `pay-balance.js` builds the intent from
-      `student.balance_due`, which is a cached column. Compute it from the ledger
-      at init time, and if the callback amount no longer matches an outstanding
-      balance (because a desk payment landed in between), fail closed with
-      `amount-mismatch` and alert the owner — do not credit.
-- [ ] **2.4 — Kill the fake email.** `pay-balance.js` and `pay/init.js` fall back
-      to `${phone}@student.ocatech.workers.dev`. Paystack accepts any email, so
-      this "works", but it means every receipt goes nowhere. Phase 3 makes email
-      required; until then, keep the fallback but log a `payments: no-email` line
-      so the owner can see how many real students have no address on file.
+- [x] **2.3 — Reject stale intents.** `pay-balance.js` computes the balance from
+      the ledger at init time, and `fulfilPayment` fails closed with
+      `amount-mismatch` (and alerts `NOTIFY_EMAIL`) if a `balance_clearance`
+      intent exceeds the current outstanding balance after a desk payment or waiver.
+- [x] **2.4 — Log the fake-email fallback.** While email is still optional
+      before Phase 3, `pay/init.js` and `pay-balance.js` log a `payments: no-email`
+      warning whenever the `${phone}@student.ocatech.workers.dev` fallback is used.
 - [x] **2.5 — A receipt endpoint that reads the ledger.** `/api/pay/receipt.js`
       returns that payment's own ledger amount and the balance immediately after
       it, so a later payment or refund does not rewrite an old receipt. Every
@@ -331,15 +328,16 @@ recovery path.
 Currently the file only covers `verifyWebhookSignature` and `generateNumericCode`.
 There is zero coverage of fulfilment, which is where the money is.
 
-- [ ] duplicate webhook (same reference, twice) credits once
-- [ ] webhook for an unknown reference returns `unknown-reference` and writes nothing
-- [ ] amount mismatch (under and over) writes nothing
-- [ ] currency mismatch writes nothing
-- [ ] second course charges and credits the right enrolment (Phase 1)
-- [ ] a failure injected mid-batch leaves **no** partial ledger rows
-- [ ] `balance_due` equals `charge − payments − waivers + refunds` after each case
-- [ ] overpayment returns `overpaidKobo` and does not inflate the balance
-- [ ] a replayed *activation* email does not re-send
+- [x] duplicate webhook (same reference, twice) credits once
+- [x] webhook for an unknown reference returns `unknown-reference` and writes nothing
+- [x] amount mismatch (under and over) writes nothing
+- [x] currency mismatch writes nothing
+- [x] second course charges and credits the right enrolment (Phase 1)
+- [x] a failure injected mid-batch leaves **no** partial ledger rows
+- [x] `balance_due` equals `charge − payments − waivers + refunds` after each case
+- [x] overpayment returns `overpaidKobo` and does not inflate the balance
+- [x] stale `balance_clearance` intent fails closed after a desk payment
+- [ ] a replayed *activation* email does not re-send *(Phase 3)*
 
 ### Acceptance
 

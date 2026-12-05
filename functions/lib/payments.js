@@ -273,6 +273,69 @@ async function sendPaymentEmail(env, payment, channel) {
   }
 }
 
+async function sendMismatchAlert(env, details) {
+  if (!env?.RESEND_API_KEY || !env?.NOTIFY_EMAIL) return false;
+  const lines = [
+    "Payment held for manual review (not credited):",
+    `Reference: ${details.reference}`,
+    `Reason: ${details.reason}`,
+    `Expected intent (NGN): ${Math.round(Number(details.expectedKobo || 0) / KOBO).toLocaleString()}`,
+    `Received from Paystack (NGN): ${Math.round(Number(details.receivedKobo || 0) / KOBO).toLocaleString()}`,
+    details.outstandingKobo !== undefined
+      ? `Current balance due (NGN): ${Math.round(Number(details.outstandingKobo || 0) / KOBO).toLocaleString()}`
+      : null,
+    `Time: ${new Date().toISOString()}`,
+  ].filter(Boolean);
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
+        to: [env.NOTIFY_EMAIL],
+        subject: `Payment review needed: ${details.reference} (${details.reason})`,
+        text: lines.join("\n"),
+      }),
+    });
+    return response.ok;
+  } catch (error) {
+    console.error("Resend mismatch alert error:", error);
+    return false;
+  }
+}
+
+/**
+ * Fail closed if a balance_clearance intent exceeds what the enrolment currently owes
+ * (for example, when a desk payment or waiver settled the balance mid-checkout).
+ */
+async function checkStaleBalanceIntent(env, db, { payment, enrolmentId, expectedKobo, receivedKobo }) {
+  if (payment.plan !== "balance_clearance" || !enrolmentId) return null;
+  const before = await recomputeEnrolmentBalance(db, enrolmentId);
+  const chargedKobo = before.chargedKobo > 0
+    ? before.chargedKobo
+    : Math.round(Number(payment.total_fee) * KOBO);
+  const outstandingKobo = Math.max(0, chargedKobo - before.settledKobo);
+  if (expectedKobo <= outstandingKobo) return null;
+
+  console.error("payments: stale balance intent rejected", {
+    reference: payment.reference,
+    expectedKobo,
+    outstandingKobo,
+  });
+  await sendMismatchAlert(env, {
+    reference: payment.reference,
+    reason: "stale-balance-intent",
+    expectedKobo,
+    receivedKobo,
+    outstandingKobo,
+  }).catch(() => {});
+  return { ok: false, reason: "amount-mismatch", payment, outstandingKobo };
+}
+
 /**
  * Apply a confirmed Paystack transaction exactly once.
  *
@@ -309,6 +372,12 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
       expectedKobo,
       receivedKobo: Number(amountKobo),
     });
+    await sendMismatchAlert(env, {
+      reference,
+      reason: "amount-mismatch",
+      expectedKobo,
+      receivedKobo: amountKobo,
+    }).catch(() => {});
     return { ok: false, reason: "amount-mismatch", payment };
   }
   if (currency && String(currency).toUpperCase() !== "NGN") {
@@ -316,8 +385,26 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
     return { ok: false, reason: "currency-mismatch", payment };
   }
 
+  const preCheck = await checkStaleBalanceIntent(env, db, {
+    payment,
+    enrolmentId: payment.enrolment_id,
+    expectedKobo,
+    receivedKobo: amountKobo,
+  });
+  if (preCheck) return preCheck;
+
   const courseSlug = resolveCourseSlug(payment);
   const { studentId, enrolmentId } = await ensureEnrolment(db, payment, courseSlug);
+
+  if (!payment.enrolment_id) {
+    const postCheck = await checkStaleBalanceIntent(env, db, {
+      payment,
+      enrolmentId,
+      expectedKobo,
+      receivedKobo: amountKobo,
+    });
+    if (postCheck) return postCheck;
+  }
 
   // The amount the student still owes on this course before this payment. A desk
   // payment or a second course must not make this payment disappear. The charge

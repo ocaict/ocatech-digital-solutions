@@ -104,6 +104,9 @@ export async function onRequestPost(context) {
   }
 
   const cleanPhone = student.phone.replace(/\D/g, "");
+  if (!student.email) {
+    console.warn("payments: no-email", { reference, route: "portal/pay-balance", studentId: student.student_id });
+  }
   const customerEmail = student.email || `${cleanPhone}@student.ocatech.workers.dev`;
   const callbackUrl = `${config.siteUrl}/api/pay/verify`;
 

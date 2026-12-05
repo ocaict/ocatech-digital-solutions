@@ -1,8 +1,60 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { verifyWebhookSignature } from "../functions/lib/payments.js";
-import { hmacSha512Hex, generateNumericCode } from "../functions/lib/auth.js";
+import { createD1 } from "./helpers/d1.mjs";
+import {
+  verifyWebhookSignature,
+  fulfilPayment,
+  recomputeEnrolmentBalance,
+} from "../functions/lib/payments.js";
+import { hmacSha512Hex, generateNumericCode, createSession, COOKIE_NAME } from "../functions/lib/auth.js";
+import { onRequestPost as payInitPost } from "../functions/api/pay/init.js";
+import { onRequestPost as payBalancePost } from "../functions/api/portal/pay-balance.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
+const driftSql = fs.readFileSync(path.join(root, "db", "migrations", "007-schema-drift.sql"), "utf8");
+
+function freshEnv() {
+  const DB = createD1();
+  DB.exec(schemaSql);
+  return { DB, IP_SALT: "test-salt" };
+}
+
+function insertIntent(env, {
+  reference,
+  phone = "08165321429",
+  email = "ada@example.com",
+  courseSlug = "digital-marketing",
+  courseTitle = "Digital Marketing",
+  totalFee = 100000,
+  amountPaid = 50000,
+  plan = "half",
+  studentId = null,
+  enrolmentId = null,
+} = {}) {
+  env.DB.prepare(`
+    INSERT INTO payments
+      (reference, name, phone, email, course, course_slug, total_fee,
+       amount_paid, balance_due, plan, status, student_id, enrolment_id)
+    VALUES (?, 'Ada Lovelace', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).bind(
+    reference,
+    phone,
+    email,
+    courseTitle,
+    courseSlug,
+    totalFee,
+    amountPaid,
+    Math.max(0, totalFee - amountPaid),
+    plan,
+    studentId,
+    enrolmentId,
+  ).run();
+}
 
 const SECRET = "sk_test_example_secret";
 
@@ -45,4 +97,283 @@ test("generateNumericCode returns the requested number of digits", () => {
 test("generateNumericCode is not trivially predictable", () => {
   const codes = new Set(Array.from({ length: 50 }, () => generateNumericCode(6)));
   assert.ok(codes.size > 40, "50 draws should almost never collide");
+});
+
+test("007-schema-drift.sql runs cleanly twice on a fresh database", () => {
+  const env = freshEnv();
+  env.DB.exec(driftSql);
+  env.DB.exec(driftSql);
+  const idx = env.DB.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_students_email'").get();
+  assert.ok(idx, "unique email index stays in place");
+});
+
+test("duplicate webhook fulfils once and leaves a single ledger credit", async () => {
+  const env = freshEnv();
+  insertIntent(env, { reference: "OCA-DUP-1" });
+
+  const first = await fulfilPayment(env, {
+    reference: "OCA-DUP-1",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+  const second = await fulfilPayment(env, {
+    reference: "OCA-DUP-1",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+
+  assert.equal(first.ok, true);
+  assert.equal(first.alreadyApplied, false);
+  assert.equal(second.ok, true);
+  assert.equal(second.alreadyApplied, true);
+
+  const credits = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE reference = 'OCA-DUP-1'",
+  ).first();
+  assert.equal(credits.total, 1);
+});
+
+test("unknown reference returns unknown-reference and writes nothing", async () => {
+  const env = freshEnv();
+  const result = await fulfilPayment(env, {
+    reference: "OCA-UNKNOWN",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "unknown-reference");
+
+  const rows = await env.DB.prepare("SELECT COUNT(*) AS total FROM ledger_entries").first();
+  assert.equal(rows.total, 0);
+});
+
+test("amount mismatch (under and over) and currency mismatch write nothing", async () => {
+  const env = freshEnv();
+  insertIntent(env, { reference: "OCA-MISMATCH", amountPaid: 50000 });
+
+  const under = await fulfilPayment(env, {
+    reference: "OCA-MISMATCH",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 49900 * 100,
+    currency: "NGN",
+  });
+  assert.equal(under.ok, false);
+  assert.equal(under.reason, "amount-mismatch");
+
+  const over = await fulfilPayment(env, {
+    reference: "OCA-MISMATCH",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50500 * 100,
+    currency: "NGN",
+  });
+  assert.equal(over.ok, false);
+  assert.equal(over.reason, "amount-mismatch");
+
+  const fx = await fulfilPayment(env, {
+    reference: "OCA-MISMATCH",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "USD",
+  });
+  assert.equal(fx.ok, false);
+  assert.equal(fx.reason, "currency-mismatch");
+
+  const ledgerCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM ledger_entries").first();
+  const studentCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM students").first();
+  const paymentRow = await env.DB.prepare("SELECT status FROM payments WHERE reference = 'OCA-MISMATCH'").first();
+  assert.equal(ledgerCount.total, 0);
+  assert.equal(studentCount.total, 0);
+  assert.equal(paymentRow.status, "pending");
+});
+
+test("mid-batch failure leaves no partial charge or credit rows", async () => {
+  const env = freshEnv();
+  insertIntent(env, { reference: "OCA-BATCH-FAIL", amountPaid: 50000 });
+
+  // Inject a failure on the 2nd statement inside batch() after the charge statement runs.
+  const realBatch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    env.DB.raw.exec("BEGIN");
+    try {
+      const first = statements[0];
+      env.DB.raw.prepare(first.sql).run(...(first.params || []));
+      throw new Error("simulated D1 batch failure");
+    } catch (err) {
+      env.DB.raw.exec("ROLLBACK");
+      throw err;
+    }
+  };
+
+  await assert.rejects(
+    () => fulfilPayment(env, {
+      reference: "OCA-BATCH-FAIL",
+      channel: "card",
+      paidAt: new Date().toISOString(),
+      amountKobo: 50000 * 100,
+      currency: "NGN",
+    }),
+    /simulated D1 batch failure/,
+  );
+
+  env.DB.batch = realBatch;
+  const ledgerRows = await env.DB.prepare("SELECT COUNT(*) AS total FROM ledger_entries").first();
+  const paymentRow = await env.DB.prepare("SELECT status FROM payments WHERE reference = 'OCA-BATCH-FAIL'").first();
+  assert.equal(ledgerRows.total, 0, "charge must roll back with the batch");
+  assert.equal(paymentRow.status, "pending", "payment status must stay pending");
+});
+
+test("stale balance_clearance intent is rejected when a desk payment clears the balance first", async () => {
+  const env = freshEnv();
+  insertIntent(env, { reference: "OCA-FIRST-HALF", amountPaid: 50000, plan: "half" });
+  const initial = await fulfilPayment(env, {
+    reference: "OCA-FIRST-HALF",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+  assert.equal(initial.ok, true);
+
+  // Student opens Paystack balance checkout for the remaining ₦50,000.
+  insertIntent(env, {
+    reference: "OCA-BAL-STALE",
+    amountPaid: 50000,
+    plan: "balance_clearance",
+    studentId: initial.studentId,
+    enrolmentId: initial.enrolmentId,
+  });
+
+  // Before Paystack returns, a desk cashier records a ₦50,000 cash payment on the ledger.
+  await env.DB.prepare(`
+    INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+    VALUES (?, ?, 'payment', 'OCA-DESK-CLEAR', ?, 'Desk cash')
+  `).bind(initial.studentId, initial.enrolmentId, 50000 * 100).run();
+
+  // Now the stale Paystack balance callback arrives and must fail closed.
+  const stale = await fulfilPayment(env, {
+    reference: "OCA-BAL-STALE",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+
+  assert.equal(stale.ok, false);
+  assert.equal(stale.reason, "amount-mismatch");
+  assert.equal(stale.outstandingKobo, 0);
+
+  const staleCredit = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE reference = 'OCA-BAL-STALE'",
+  ).first();
+  const staleRow = await env.DB.prepare(
+    "SELECT status FROM payments WHERE reference = 'OCA-BAL-STALE'",
+  ).first();
+  assert.equal(staleCredit.total, 0);
+  assert.equal(staleRow.status, "pending");
+});
+
+test("balance_due equals charge minus payments minus waivers plus refunds", async () => {
+  const env = freshEnv();
+  insertIntent(env, { reference: "OCA-BAL-MATH", totalFee: 100000, amountPaid: 50000, plan: "half" });
+  const res = await fulfilPayment(env, {
+    reference: "OCA-BAL-MATH",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 50000 * 100,
+    currency: "NGN",
+  });
+  assert.equal(res.balanceDue, 50000);
+
+  await env.DB.prepare(`
+    INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+    VALUES (?, ?, 'waiver', 'OCA-WAIVE-1', ?, 'Scholarship')
+  `).bind(res.studentId, res.enrolmentId, 15000 * 100).run();
+
+  await env.DB.prepare(`
+    INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+    VALUES (?, ?, 'refund', 'OCA-REFUND-1', ?, 'Partial refund')
+  `).bind(res.studentId, res.enrolmentId, 10000 * 100).run();
+
+  const after = await recomputeEnrolmentBalance(env.DB, res.enrolmentId);
+  assert.equal(after.chargedKobo, 100000 * 100);
+  assert.equal(after.paidKobo, 50000 * 100);
+  assert.equal(after.waivedKobo, 15000 * 100);
+  assert.equal(after.refundedKobo, 10000 * 100);
+  assert.equal(after.balanceKobo, (100000 - 50000 - 15000 + 10000) * 100);
+});
+
+test("pay/init and pay-balance log payments: no-email when email is missing", async () => {
+  const env = freshEnv();
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "));
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    status: true,
+    data: { authorization_url: "https://checkout.paystack.com/test", access_code: "acc", reference: "ref" },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  try {
+    env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
+    const initRes = await payInitPost({
+      request: new Request("https://ict.ocatech.workers.dev/api/pay/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: "https://ict.ocatech.workers.dev" },
+        body: JSON.stringify({
+          name: "Chinedu Okafor",
+          phone: "08165321429",
+          course: "digital-marketing",
+          plan: "half",
+        }),
+      }),
+      env,
+    });
+    assert.equal(initRes.status, 200);
+
+    await env.DB.prepare(`
+      INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid, balance_due, status)
+      VALUES ('OCA-2026-099', 'No Email Student', '08031112222', NULL, 'digital-marketing', 'Digital Marketing', 100000, 50000, 50000, 'active')
+    `).run();
+    await env.DB.prepare(`
+      INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status)
+      VALUES ('OCA-2026-099-DIG', 'OCA-2026-099', 'digital-marketing', 'Digital Marketing', 10000000, 'active')
+    `).run();
+    await env.DB.prepare(`
+      INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+      VALUES ('OCA-2026-099', 'OCA-2026-099-DIG', 'charge', 'enrol:OCA-2026-099-DIG', 10000000, 'Course fee'),
+             ('OCA-2026-099', 'OCA-2026-099-DIG', 'payment', 'OCA-P-1', 5000000, 'Half')
+    `).run();
+
+    const token = await createSession(env.DB, "OCA-2026-099");
+    const balRes = await payBalancePost({
+      request: new Request("https://ict.ocatech.workers.dev/api/portal/pay-balance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://ict.ocatech.workers.dev",
+          Cookie: `${COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({ enrolment_id: "OCA-2026-099-DIG" }),
+      }),
+      env,
+    });
+    assert.equal(balRes.status, 200);
+
+    const noEmailWarnings = warnings.filter((w) => w.includes("payments: no-email"));
+    assert.equal(noEmailWarnings.length, 2, "both pay/init and pay-balance should log payments: no-email");
+  } finally {
+    console.warn = origWarn;
+    globalThis.fetch = origFetch;
+  }
 });

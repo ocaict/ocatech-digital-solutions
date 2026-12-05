@@ -131,6 +131,9 @@ export async function onRequestPost(context) {
 
   // Use student's email or fallback to a phone-based email identifier
   const cleanDigits = phoneDigits.replace(/^\+?234/, "0");
+  if (!email) {
+    console.warn("payments: no-email", { reference, route: "pay/init" });
+  }
   const customerEmail = email || `${cleanDigits}@student.ocatech.workers.dev`;
   const callbackUrl = `${config.siteUrl}/api/pay/verify`;
 
