@@ -30,6 +30,43 @@ import {
 
 const encoder = new TextEncoder();
 
+/** Match both 0816... and 234816... formats stored across students and leads. */
+function phoneVariants(phone) {
+  const local = normalizePhone(phone);
+  const e164Digits = local.startsWith("0") ? `234${local.slice(1)}` : local;
+  return { local, e164Digits };
+}
+
+/** Delete any R2 objects belonging to a student's submissions. Non-fatal if BUCKET is absent. */
+async function deleteStudentUploads(env, studentId, projectUrls = []) {
+  if (!env?.BUCKET) return 0;
+  const keys = new Set();
+  for (const url of projectUrls) {
+    if (typeof url === "string" && url.startsWith("/api/portal/files/")) {
+      try {
+        const key = decodeURIComponent(url.slice("/api/portal/files/".length));
+        if (key.startsWith(`submissions/${studentId}/`)) keys.add(key);
+      } catch {}
+    }
+  }
+  if (typeof env.BUCKET.list === "function") {
+    try {
+      const listed = await env.BUCKET.list({ prefix: `submissions/${studentId}/` });
+      for (const obj of listed?.objects || []) {
+        if (obj?.key) keys.add(obj.key);
+      }
+    } catch {}
+  }
+  let deleted = 0;
+  for (const key of keys) {
+    try {
+      await env.BUCKET.delete(key);
+      deleted += 1;
+    } catch {}
+  }
+  return deleted;
+}
+
 /** Record one staff action. Failures here must never break the action itself. */
 async function audit(env, actor, action, target, detail) {
   try {
@@ -895,6 +932,70 @@ export async function onRequestPost(context) {
     });
   }
 
+  // 6d. NDPA hard erasure: removes personal profile, auth, attendance, leads,
+  // certificates and uploaded R2 files while keeping legally required ledger rows.
+  if (action === "erase-student") {
+    const studentId = clean(body.student_id, 40);
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    const student = await env.DB.prepare(
+      "SELECT student_id, name, phone, email FROM students WHERE student_id = ?",
+    ).bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    const { results: subs } = await env.DB.prepare(
+      "SELECT project_url FROM project_submissions WHERE student_id = ?",
+    ).bind(studentId).all();
+    const r2Deleted = await deleteStudentUploads(
+      env,
+      studentId,
+      (subs || []).map((s) => s.project_url),
+    );
+
+    const { local, e164Digits } = phoneVariants(student.phone);
+    const placeholderPhone = `erased:${studentId}`;
+    const emailNorm = student.email ? normalizeEmail(student.email) : "__none__";
+
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("DELETE FROM auth_tokens WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("DELETE FROM attendance WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("DELETE FROM project_submissions WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("DELETE FROM certificates WHERE student_id = ?").bind(studentId),
+      env.DB.prepare(
+        `DELETE FROM leads
+         WHERE phone IN (?, ?)
+            OR (email IS NOT NULL AND trim(email) != '' AND lower(trim(email)) = ?)`,
+      ).bind(local || "__none__", e164Digits || "__none__", emailNorm),
+      env.DB.prepare(
+        `UPDATE students
+         SET name = 'Erased Student',
+             phone = ?,
+             email = NULL,
+             password_hash = '',
+             email_verified_at = NULL,
+             email_verified_by = NULL,
+             batch_schedule = NULL,
+             notes = NULL,
+             status = 'archived'
+         WHERE student_id = ?`,
+      ).bind(placeholderPhone, studentId),
+      env.DB.prepare(
+        `UPDATE payments
+         SET name = 'Erased Student', phone = ?, email = NULL
+         WHERE student_id = ? OR phone IN (?, ?)`,
+      ).bind(placeholderPhone, studentId, local || "__none__", e164Digits || "__none__"),
+    ]);
+
+    await audit(env, adminActor, "erase-student", studentId, { r2Deleted });
+
+    return jsonResponse({
+      ok: true,
+      message: `Personal data for ${studentId} erased. Required fee ledger rows were retained.`,
+      r2Deleted,
+    });
+  }
+
   // 7. Add Course Material
   if (action === "add-material") {
     const courseSlug = clean(body.course_slug, 80);
@@ -1034,6 +1135,73 @@ export async function onRequestGet(context) {
   const isAdmin = await verifyAdminSession(env.DB, request);
   if (!isAdmin) {
     return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
+  }
+  const adminActor = isAdmin.actor || "admin (shared password)";
+
+  // NDPA data subject export: everything held for one student, without password_hash.
+  if (action === "export-student") {
+    const studentId = clean(url.searchParams.get("student_id"), 40);
+    if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
+
+    const student = await env.DB.prepare(
+      `SELECT student_id, name, phone, email, email_verified_at, email_verified_by,
+              course_slug, course_title, total_fee, amount_paid, balance_due,
+              batch_schedule, status, enrolled_at, notes
+       FROM students WHERE student_id = ?`,
+    ).bind(studentId).first();
+    if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    const { local, e164Digits } = phoneVariants(student.phone);
+    const emailNorm = student.email ? normalizeEmail(student.email) : "__none__";
+
+    const [enrolments, payments, ledger, attendance, projects, certificates, leads, auditRows] = await Promise.all([
+      env.DB.prepare("SELECT * FROM enrolments WHERE student_id = ? ORDER BY enrolled_at ASC").bind(studentId).all(),
+      env.DB.prepare(
+        `SELECT * FROM payments WHERE student_id = ? OR phone IN (?, ?) ORDER BY created_at DESC`,
+      ).bind(studentId, local || "__none__", e164Digits || "__none__").all(),
+      env.DB.prepare(
+        "SELECT id, enrolment_id, kind, reference, amount_kobo, currency, note, created_at FROM ledger_entries WHERE student_id = ? ORDER BY id ASC",
+      ).bind(studentId).all(),
+      env.DB.prepare("SELECT enrolment_id, date, status, recorded_at FROM attendance WHERE student_id = ? ORDER BY date DESC").bind(studentId).all(),
+      env.DB.prepare(
+        "SELECT enrolment_id, project_title, project_url, notes, status, trainer_feedback, submitted_at, reviewed_at FROM project_submissions WHERE student_id = ?",
+      ).bind(studentId).all(),
+      env.DB.prepare("SELECT code, enrolment_id, course, issued_on, revoked FROM certificates WHERE student_id = ?").bind(studentId).all(),
+      env.DB.prepare(
+        `SELECT * FROM leads
+         WHERE phone IN (?, ?)
+            OR (email IS NOT NULL AND trim(email) != '' AND lower(trim(email)) = ?)
+         ORDER BY created_at DESC`,
+      ).bind(local || "__none__", e164Digits || "__none__", emailNorm).all(),
+      env.DB.prepare("SELECT at, actor, action, detail FROM admin_audit WHERE target = ? ORDER BY id DESC LIMIT 100").bind(studentId).all(),
+    ]);
+
+    let r2Objects = [];
+    if (env.BUCKET && typeof env.BUCKET.list === "function") {
+      try {
+        const listed = await env.BUCKET.list({ prefix: `submissions/${studentId}/` });
+        r2Objects = (listed?.objects || []).map((o) => ({ key: o.key, size: o.size, uploaded: o.uploaded }));
+      } catch {}
+    }
+
+    await audit(env, adminActor, "export-student", studentId);
+
+    return jsonResponse({
+      ok: true,
+      exported_at: new Date().toISOString(),
+      data: {
+        student,
+        enrolments: enrolments.results || [],
+        payments: payments.results || [],
+        ledger_entries: ledger.results || [],
+        attendance: attendance.results || [],
+        project_submissions: projects.results || [],
+        certificates: certificates.results || [],
+        leads: leads.results || [],
+        r2_objects: r2Objects,
+        audit_log: auditRows.results || [],
+      },
+    });
   }
 
   // Attendance register lookup for one date, one row per active course.

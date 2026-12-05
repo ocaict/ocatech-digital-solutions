@@ -457,24 +457,27 @@ are attributable.
 
 ### Tasks
 
-- [ ] **6.1 — Rewrite `/privacy`.** It currently covers enquiries only. Add:
-      account data (name, phone, email, password hash, sessions), payment data
-      and the Paystack relationship, attendance, submissions and uploaded files,
-      certificates. For each: what, why (lawful basis), how long, who can see it.
-- [ ] **6.2 — Retention periods** the owner can actually keep: leads 12 months,
-      student records 7 years after the last payment (Nigerian financial record
-      practice), uploads for the duration of the course plus 6 months.
-- [ ] **6.3 — Rights and contact.** Access, correction, deletion, and the NDPC
-      complaint route. A working contact address, not a placeholder.
-- [ ] **6.4 — Breach note.** State that a personal-data breach is reported to the
-      NDPC within 72 hours of becoming aware, and name who decides that internally.
-- [ ] **6.5 — Consent at checkout.** A checkbox that records a timestamp and the
-      policy version on the `payments` intent.
-- [ ] **6.6 — Data export and delete per student**, as admin actions: a JSON
-      dump of everything held for one student, and a hard delete that keeps only
-      the ledger rows the law requires.
-- [ ] **6.7 — Mark the page for legal review** in `OPEN-QUESTIONS.md`. It is a
-      good-faith draft, not advice.
+- [x] **6.1 — Rewrite `/privacy`.** Covers enquiries, student accounts (name,
+      phone, email, password hash, sessions), Paystack payments & fee ledger,
+      attendance, submissions and R2 files, and certificates — with what, why
+      (lawful basis), retention, and who can see it.
+- [x] **6.2 — Retention periods** published: enquiries 12 months, financial and
+      certificate records 7 years after the last payment, R2 uploads for the
+      course duration plus 6 months, auth logs/tokens 7 days, sessions 14 days.
+- [x] **6.3 — Rights and contact.** Access, correction, deletion, `ocatechskill@gmail.com`
+      contact, and the NDPC complaint route.
+- [x] **6.4 — Breach note.** States that personal-data breaches are assessed by the
+      Centre Director (`ocatechskill@gmail.com`) and reported to the NDPC within
+      72 hours of becoming aware.
+- [x] **6.5 — Consent at checkout.** Records `consent_at` and `policy_version` on
+      both `payments` and `leads` (`db/migrations/011-privacy-consent.sql` +
+      `db/schema.sql`).
+- [x] **6.6 — Data export and delete per student**, in `/portal/admin/`
+      (`export-student` JSON download excluding `password_hash`, and
+      `erase-student` scrubbing PII, sessions, leads, attendance, projects,
+      certificates and R2 files while keeping legal `ledger_entries`).
+- [x] **6.7 — Marked as a draft for owner review** in `OPEN-QUESTIONS.md`, on
+      `/privacy/`, and in HTML comments (not formal legal advice).
 
 ---
 

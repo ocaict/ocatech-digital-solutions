@@ -131,7 +131,10 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
      - A **refund** is money paid back out. It cannot exceed what the student actually paid for that course, less anything already refunded.
      - A **waiver** cancels part of what is still owed. It cannot exceed the outstanding balance.
      - Both are written to the ledger and appear on the student’s statement. Nothing is deleted or edited.
-     The refund policy itself is still awaiting the owner’s confirmation; record only what the owner has approved.
+     - See https://ict.ocatech.workers.dev/refund-policy/ for the published refund rules.
+  6. **Export or erase a student’s data (NDPA).** Click **Edit** on a student row. At the bottom of the window:
+     - **Export Student JSON** downloads every record held for that student.
+     - **Erase Personal Data** deletes personal details, sessions, attendance, leads, certificates, and uploaded assignment files while keeping anonymized fee ledger entries required for accounting.
   6. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
   7. **Graduate and certify one course.** Open **Courses** on the student row, then click **Graduate** on the course that is finished. That course is marked completed and gets its own certificate. The **Certificate** button opens its public verification page. The student only shows as Graduated when every course is completed; a second course stays active and keeps its own balance.
   8. **Take daily attendance.** In the **Daily Lab Attendance Register**, choose the date and optional batch. Each active course appears as its own row, so a student taking two courses is marked once for each. Present and absent are one tap.

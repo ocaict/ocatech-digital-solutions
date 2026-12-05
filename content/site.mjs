@@ -503,17 +503,21 @@ export const showcasePage = {
 };
 
 export const privacy = {
-  seoTitle: "Privacy | OCATECH Digital Solutions",
-  seoDescription: "How OCATECH Digital Solutions collects, uses and protects the details you send through our website and chat assistant.",
-  h1: "Privacy",
+  seoTitle: "Privacy Policy (NDPA) | OCATECH Digital Solutions",
+  seoDescription: "How OCATECH Digital Solutions in Onitsha collects, protects, uses, retains, and deletes personal data under Nigeria’s Data Protection Act (NDPA).",
+  h1: "Privacy policy",
+  effectiveDate: "2026-12-05",
   sections: [
-    ["What we collect", "When you apply or request a quote, we collect your name, phone number, email (if you give one), the course or service you want and any message you write. When you use the chat assistant, your messages are processed to produce a reply."],
-    ["Why we collect it", "To contact you about your enquiry, to arrange classes or installation, and to improve our service."],
-    ["Where it goes", "Form details are stored in our database and sent to our email. Chat messages are sent to an AI service to generate answers. Please do not type passwords, bank details or other sensitive information into the chat or the form."],
-    ["How long we keep it", "We keep enquiries for as long as we need them to follow up and keep records, and then delete them."],
-    ["Cookies and analytics", "We do not use advertising cookies. We record anonymous button clicks (such as clicking to call or open WhatsApp) to see which pages are helpful. No personal details, names, IP addresses or cookies are attached to these counts."],
-    ["Your choices", "You can ask us to see, correct or delete your details by emailing ocatechskill@gmail.com."],
-    ["Contact", "OCATECH Digital Solutions, 62 New Market Road, Onitsha, Anambra State."],
+    ["Who we are", "OCATECH Digital Solutions, 62 New Market Road, Onitsha, Anambra State, Nigeria (email: ocatechskill@gmail.com). This policy explains how we handle personal data across our website, enquiry forms, Paystack payments, and student portal. Note: this plain-English policy is a working draft for owner review and is not formal legal advice."],
+    ["Enquiries and quotes", "When you submit an enquiry, quote, free-class, or team-training form, we collect your name, phone number, email (if provided), course or service choice, message, consent timestamp, and referral source (UTM parameters). Lawful basis: taking steps at your request before enrolment or service delivery. Only authorised OCATECH staff read these enquiries."],
+    ["Student portal accounts", "When you enrol, we store your name, phone number, email address, batch schedule, and a salted PBKDF2-SHA256 hash of your password (never your plain password). One-time activation/reset codes are stored only as hashes, and active sign-in sessions use secure HttpOnly cookies. Lawful basis: performing your training contract."],
+    ["Payments and fee ledger", "Online payments are processed by Paystack. Paystack collects card or bank authorisation details directly under PCI-DSS — OCATECH never sees or stores card numbers, CVVs, or bank PINs. We store your payment reference, course, plan, amounts paid, waivers, refunds, and checkout consent timestamp in an append-only fee ledger. Lawful basis: contract performance and Nigerian financial recordkeeping obligations."],
+    ["Attendance, assignments, and certificates", "During training, we record daily lab attendance, capstone project links or files uploaded to Cloudflare R2 object storage, and issued graduation certificates (verifiable by certificate code at /verify/). Lawful basis: delivering your course and verifying genuine certificates."],
+    ["Chat assistant and anonymous click counts", "Messages you type into the website assistant are sent to an AI provider (Groq) to generate answers; please do not type passwords, BVN, or bank details into the chat or enquiry forms. We also record aggregate daily button clicks (such as Call or WhatsApp taps) with no names, phones, IP addresses, or cookies attached."],
+    ["Service providers we rely on", "We do not sell personal data. To operate the site and portal, data passes through Cloudflare (hosting, D1 database, and R2 file storage), Paystack (online payments), Resend (email notifications), and Groq (chat replies)."],
+    ["How long we keep data", "Enquiries and quotes: up to 12 months after last contact. Student financial and certificate records (payments, fee ledger, issued certificates): 7 years after the last payment, in line with Nigerian financial recordkeeping practice. Uploaded assignment files in R2 storage: duration of your course plus 6 months. Login attempt logs and expired one-time codes are cleaned automatically after 7 days; portal sessions expire after 14 days."],
+    ["Your rights under the NDPA", "Under the Nigeria Data Protection Act (NDPA), you may request access to a copy of your data, ask us to correct inaccurate details, or request deletion (subject to accounting ledger records we are required by law to retain). Contact ocatechskill@gmail.com or visit 62 New Market Road, Onitsha. You also have the right to complain to the Nigeria Data Protection Commission (NDPC)."],
+    ["Data breaches", "If a personal-data breach occurs that poses a risk to your rights, the Centre Director (ocatechskill@gmail.com) assesses the incident and notifies the Nigeria Data Protection Commission (NDPC) within 72 hours of becoming aware, as well as affected students where required."],
   ],
 };
 

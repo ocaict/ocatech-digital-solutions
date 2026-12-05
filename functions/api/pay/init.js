@@ -1,6 +1,8 @@
 import { config } from "../../generated/chat-facts.mjs";
 import { normalizePhone, normalizeEmail, isValidEmail } from "../portal/auth-helper.js";
 
+const POLICY_VERSION = "2026-12-05";
+
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -60,6 +62,17 @@ export async function onRequestPost(context) {
     }, 400);
   }
 
+  if (body.consent === false || body.consent === "false") {
+    return jsonResponse({
+      ok: false,
+      message: "Please tick the privacy consent box before starting payment.",
+    }, 400);
+  }
+
+  const consented = body.consent === true || body.consent === "true" || body.consent === "on" || body.consent === "1";
+  const consentAt = consented ? new Date().toISOString() : null;
+  const policyVersion = consented ? (clean(body.policy_version, 24) || POLICY_VERSION) : null;
+
   const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
   if (!course) {
     return jsonResponse({ ok: false, message: "Please select a valid course." }, 400);
@@ -85,42 +98,48 @@ export async function onRequestPost(context) {
 
   if (env.DB) {
     try {
-      // Record lead in leads table
-      const leadRes = await env.DB.prepare(`
-        INSERT INTO leads (type, name, phone, email, course, mode, status, source_page, utm_source, utm_medium, utm_campaign, referrer)
-        VALUES ('learn', ?, ?, ?, ?, ?, 'payment_pending', ?, ?, ?, ?, ?)
-      `).bind(
-        name,
-        phone,
-        email || null,
-        courseSlug,
-        mode,
-        sourcePage,
+      // Record lead in leads table (tolerate databases before 011-privacy-consent.sql)
+      const leadParams = [
+        name, phone, email || null, courseSlug, mode, sourcePage,
         clean(body.utm_source, 80) || null,
         clean(body.utm_medium, 80) || null,
         clean(body.utm_campaign, 80) || null,
-        clean(body.referrer, 200) || null
-      ).run();
+        clean(body.referrer, 200) || null,
+      ];
+      let leadRes;
+      try {
+        leadRes = await env.DB.prepare(`
+          INSERT INTO leads (type, name, phone, email, course, mode, status, source_page, utm_source, utm_medium, utm_campaign, referrer, consent_at, policy_version)
+          VALUES ('learn', ?, ?, ?, ?, ?, 'payment_pending', ?, ?, ?, ?, ?, ?, ?)
+        `).bind(...leadParams, consentAt, policyVersion).run();
+      } catch (leadErr) {
+        if (!/no such column/i.test(leadErr?.message || "")) throw leadErr;
+        leadRes = await env.DB.prepare(`
+          INSERT INTO leads (type, name, phone, email, course, mode, status, source_page, utm_source, utm_medium, utm_campaign, referrer)
+          VALUES ('learn', ?, ?, ?, ?, ?, 'payment_pending', ?, ?, ?, ?, ?)
+        `).bind(...leadParams).run();
+      }
 
       const leadId = leadRes?.meta?.last_row_id || null;
 
       // Record the pending intent. The webhook fulfils it; this row is the amount authority.
-      await env.DB.prepare(`
-        INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-      `).bind(
-        reference,
-        leadId,
-        name,
-        phone,
-        email || null,
-        course.title,
-        courseSlug,
-        totalFee,
-        amountToPay,
-        balanceDue,
-        plan
-      ).run();
+      const payParams = [
+        reference, leadId, name, phone, email || null,
+        course.title, courseSlug, totalFee, amountToPay, balanceDue, plan,
+      ];
+      try {
+        await env.DB.prepare(`
+          INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status, consent_at, policy_version)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+        `).bind(...payParams, consentAt, policyVersion).run();
+      } catch (payErr) {
+        if (!/no such column/i.test(payErr?.message || "")) throw payErr;
+        console.warn("pay/init: run db/migrations/011-privacy-consent.sql to store consent_at");
+        await env.DB.prepare(`
+          INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        `).bind(...payParams).run();
+      }
     } catch (err) {
       // Without the intent row the webhook cannot verify the amount, so do not take money.
       console.error("D1 error in pay/init:", err);

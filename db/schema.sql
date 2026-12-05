@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS leads (
   utm_source TEXT,
   utm_medium TEXT,
   utm_campaign TEXT,
-  referrer TEXT
+  referrer TEXT,
+  consent_at TEXT,
+  policy_version TEXT
 );
 
 -- Migration for existing databases:
@@ -69,7 +71,9 @@ CREATE TABLE IF NOT EXISTS payments (
   channel TEXT,
   paid_at TEXT,
   student_id TEXT,
-  applied_at TEXT
+  applied_at TEXT,
+  consent_at TEXT,
+  policy_version TEXT
 );
 
 CREATE TABLE IF NOT EXISTS auth_attempts (

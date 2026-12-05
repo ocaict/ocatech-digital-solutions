@@ -1362,6 +1362,7 @@ function renderApply() {
             <input type="hidden" name="utm_medium" value="">
             <input type="hidden" name="utm_campaign" value="">
             <input type="hidden" name="referrer" value="">
+            <input type="hidden" name="policy_version" value="${esc(privacy.effectiveDate || "2026-12-05")}">
 
             <p class="consent">
               <label>
@@ -1507,6 +1508,7 @@ function renderQuote() {
             <input type="hidden" name="utm_medium" value="">
             <input type="hidden" name="utm_campaign" value="">
             <input type="hidden" name="referrer" value="">
+            <input type="hidden" name="policy_version" value="${esc(privacy.effectiveDate || "2026-12-05")}">
 
             <p class="consent">
               <label>
@@ -1645,9 +1647,19 @@ function renderContact() {
 
 function renderPrivacy() {
   const inner = `<!-- Draft for owner review. Not legal advice. -->
-<section class="page-head wrap"><h1>${esc(privacy.h1)}</h1></section>
+${renderBreadcrumbs([["Home", "/"], ["Privacy policy", "/privacy/"]])}
+<section class="page-head wrap">
+  <h1>${esc(privacy.h1)}</h1>
+  <p class="course-lead-copy">Effective ${esc(privacy.effectiveDate || "2026-12-05")} · Draft for owner review (not formal legal advice).</p>
+</section>
 <section class="section"><div class="wrap prose">${privacy.sections.map(([heading, text]) => `<section><h2>${esc(heading)}</h2><p>${esc(text)}</p></section>`).join("")}</div></section>`;
-  return { title: privacy.seoTitle, description: privacy.seoDescription, canonical: urls.for("/privacy/"), inner, jsonLd: [] };
+  return {
+    title: privacy.seoTitle,
+    description: privacy.seoDescription,
+    canonical: urls.for("/privacy/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Privacy policy", urls.for("/privacy/")]])],
+  };
 }
 
 function renderRefundPolicy() {
@@ -2822,6 +2834,13 @@ function renderPortalAdmin() {
               <button type="button" id="cancel-edit-btn" class="button button-quiet button-small">Cancel</button>
             </div>
           </form>
+          <div class="admin-ndpa-box">
+            <p class="form-help"><strong>Data Rights (NDPA):</strong> Export all stored records for this student, or permanently erase personal details while keeping legally required fee ledger entries.</p>
+            <div class="modal-action-row">
+              <button type="button" id="export-student-json-btn" class="button button-outline button-small">Export Student JSON</button>
+              <button type="button" id="erase-student-btn" class="button button-quiet button-small">Erase Personal Data</button>
+            </div>
+          </div>
         </div>
       </div>
 

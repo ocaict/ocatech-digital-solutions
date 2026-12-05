@@ -16,7 +16,7 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees |
 | “One place” claim | Does the center really teach and do the installation work itself? | The home and About claim is hidden |
 | Online delivery | Does online delivery apply to every course? | Courses are in person by default; online availability is not claimed |
-| Privacy retention | How long enquiries are kept, and which analytics are used | Draft uses “as long as needed, then deleted”; no analytics |
+| Privacy retention | Confirmed or legal review of draft periods (enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months) and whether analytics stays off | Published at `/privacy/` (marked as draft for owner review); no third-party analytics |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown; each completed course gets its own certificate and a `/verify/` lookup, with no other verification claim |
 | Refund and deposit policy | Confirmed: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule; published only on `/refund-policy/` (not on `/apply/`) | Published at `/refund-policy/`, linked from footer, `/fees/`, and student receipt emails |
 | Terms page (`/terms/`) | Attendance, conduct, materials licence, and certificate conditions to publish | Not published yet |

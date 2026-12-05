@@ -96,6 +96,8 @@
   const editFee = document.querySelector("#edit-student-fee");
   const closeEditModalBtn = document.querySelector("#close-edit-modal-btn");
   const cancelEditBtn = document.querySelector("#cancel-edit-btn");
+  const exportStudentJsonBtn = document.querySelector("#export-student-json-btn");
+  const eraseStudentBtn = document.querySelector("#erase-student-btn");
 
   // Manage Courses Modal Elements
   const coursesModal = document.querySelector("#courses-modal");
@@ -1026,6 +1028,72 @@
   if (cancelEditBtn) {
     cancelEditBtn.addEventListener("click", () => {
       if (editModal) editModal.classList.add("hidden");
+    });
+  }
+
+  // NDPA Data Export (JSON) & Hard Erasure from Edit Student Modal
+  if (exportStudentJsonBtn) {
+    exportStudentJsonBtn.addEventListener("click", async () => {
+      const studentId = editId?.value.trim();
+      if (!studentId) return;
+      exportStudentJsonBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/portal/admin?action=export-student&student_id=${encodeURIComponent(studentId)}`, {
+          credentials: "same-origin",
+        });
+        if (res.status === 401) { window.location.reload(); return; }
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || !payload.ok) throw new Error(payload.message || "Could not export student data.");
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `ocatech-data-export-${studentId}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        setMsg(editMsg, `Exported ${studentId} JSON record.`, "success");
+      } catch (err) {
+        setMsg(editMsg, err.message, "error");
+      } finally {
+        exportStudentJsonBtn.disabled = false;
+      }
+    });
+  }
+
+  if (eraseStudentBtn) {
+    eraseStudentBtn.addEventListener("click", async () => {
+      const studentId = editId?.value.trim();
+      const studentName = editName?.value.trim() || studentId;
+      if (!studentId) return;
+      if (!window.confirm(
+        `Erase all personal data for ${studentName} (${studentId})?\n\n` +
+        "This permanently removes their name, phone, email, sessions, attendance, leads, certificates, and uploaded assignment files. " +
+        "Only anonymized financial ledger rows are kept for legal recordkeeping. This cannot be undone.",
+      )) return;
+
+      eraseStudentBtn.disabled = true;
+      try {
+        const res = await fetch("/api/portal/admin?action=erase-student", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id: studentId }),
+        });
+        if (res.status === 401) { window.location.reload(); return; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not erase personal data.");
+
+        alert(data.message);
+        if (editModal) editModal.classList.add("hidden");
+        loadStudents(searchInput ? searchInput.value.trim() : "");
+      } catch (err) {
+        setMsg(editMsg, err.message, "error");
+      } finally {
+        eraseStudentBtn.disabled = false;
+      }
     });
   }
 

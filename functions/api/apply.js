@@ -102,6 +102,7 @@ function validate(data) {
 
   out.message = details.length ? details.join(" | ").slice(0, 600) : "";
   out.consent = data.consent === true || data.consent === "true" || data.consent === "on" || data.consent === "1";
+  out.policyVersion = clean(data.policy_version, 24) || "2026-12-05";
   out.sourcePage = clean(data.sourcePage, 200);
   out.website = clean(data.website, 200);
   out.turnstileToken = clean(data.turnstileToken, 500);
@@ -202,15 +203,28 @@ export async function onRequestPost(context) {
   let emailed = false;
   try {
     if (env.DB) {
-      await env.DB.prepare(`INSERT INTO leads
-        (type, name, phone, email, course, service, mode, start_pref, message, source_page, status, utm_source, utm_medium, utm_campaign, referrer)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`)
-        .bind(lead.type, lead.name, lead.phone, lead.email || null,
-          lead.type === "learn" ? lead.course : null,
-          lead.type === "service" ? lead.service : null,
-          lead.mode || null, lead.start || null, lead.message || null, lead.sourcePage || null,
-          lead.utm_source || null, lead.utm_medium || null, lead.utm_campaign || null, lead.referrer || null)
-        .run();
+      const leadParams = [
+        lead.type, lead.name, lead.phone, lead.email || null,
+        lead.type === "learn" ? lead.course : null,
+        lead.type === "service" ? lead.service : null,
+        lead.mode || null, lead.start || null, lead.message || null, lead.sourcePage || null,
+        lead.utm_source || null, lead.utm_medium || null, lead.utm_campaign || null, lead.referrer || null,
+      ];
+      try {
+        await env.DB.prepare(`INSERT INTO leads
+          (type, name, phone, email, course, service, mode, start_pref, message, source_page, status, utm_source, utm_medium, utm_campaign, referrer, consent_at, policy_version)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?)`)
+          .bind(...leadParams, new Date().toISOString(), lead.policyVersion)
+          .run();
+      } catch (insertErr) {
+        if (!/no such column/i.test(insertErr?.message || "")) throw insertErr;
+        console.warn("apply: run db/migrations/011-privacy-consent.sql to store consent_at");
+        await env.DB.prepare(`INSERT INTO leads
+          (type, name, phone, email, course, service, mode, start_pref, message, source_page, status, utm_source, utm_medium, utm_campaign, referrer)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`)
+          .bind(...leadParams)
+          .run();
+      }
       saved = true;
 
       // An enquiry is a lead, not a student. Portal accounts are created at the desk

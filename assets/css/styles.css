@@ -5318,6 +5318,12 @@ form input[type="radio"], form input[type="checkbox"] { width: 20px; height: 20p
   margin-top: .75rem;
 }
 
+.admin-ndpa-box {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
 .attendance-log-table {
   width: 100%;
   border-collapse: collapse;
