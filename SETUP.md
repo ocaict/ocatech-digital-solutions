@@ -120,10 +120,15 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
      **The email address is required.** It is the student’s sign-in name, so read it back to them before saving.
   2. **Hand over the activation code.** When the student is saved, the screen shows a one-time code like `ABCDE-FGHJK`. Give it to the student. It expires in 30 days.
   3. **Record a second payment.** Find the student and click **Record Cash/POS**. The balance updates immediately and the payment is written to the ledger.
-  4. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
-  5. **Graduate and certify.** Click **Graduate** to complete the record and publish a verifiable certificate at `/verify/`.
-  6. **Upload course material.** Publish PDFs, links and archives for any course.
-  7. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
+  4. **Manage courses.** Click **Courses** on a student row to see every course they hold, each with its own fee, paid amount and balance. From there you can:
+     - **Add a course** — choose the course, fee and batch. A second course is a second enrolment, not a second account.
+     - **Edit** — change the agreed fee, batch or status.
+     - **Withdraw** — take the student off one course without deleting the student or their payment records. Use **Edit** to set the status back to Active if they return.
+     A student can hold several courses at once, and each balance is separate.
+  5. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
+  6. **Graduate and certify.** Click **Graduate** to complete the record and publish a verifiable certificate at `/verify/`.
+  7. **Upload course material.** Publish PDFs, links and archives for any course.
+  8. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
 
 ### Student Learning Portal
 
@@ -131,21 +136,8 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 - **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a password of at least 12 characters. They are signed in straight away.
 - **Later visits:** email address + password.
 - **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
-- **What students can do:** view the timetable, see fees paid and outstanding, pay the balance online through Paystack, download weekly materials, submit a capstone project, and download a graduation certificate.
-- **Old accounts:** a student created before this change can sign in with phone number + PIN as before, and the portal offers to set a password from the security card. Nothing locks them out.
-
-### Retiring PIN sign-in
-
-The admin directory shows a banner counting how many active students still sign in with a PIN. When it says **0**, or when every remaining student has been given an activation code:
-
-1. In Cloudflare go to **Settings → Variables and secrets** and add a variable named `PORTAL_PIN_LOGIN` with the value `false`.
-2. Click **Deploy**. PIN sign-in now answers “PIN sign-in has been retired” and points to email sign-in. Nothing is deleted, so you can set it back to `true` if you missed someone.
-3. Once you are sure, change `"portalPinLogin": true` to `false` in `data/site.json` so the public login page stops mentioning PINs.
-4. Ask the person maintaining the files to remove the PIN column after that.
-
-Do not skip step 1 while a student has never signed in and has no password. They would have no way in until you issue an activation code.
-
-
+- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, submit a capstone project, and download a graduation certificate.
+- **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then click **Activation code** and give them the code. They activate at `/portal/activate/` and set a password. No account can sign in with a PIN any more.
 
 ## 8. Test the website
 

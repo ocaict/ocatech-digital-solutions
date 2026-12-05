@@ -124,23 +124,18 @@ WhatsApp), which is the same channel the centre already uses.
 - [x] Identical error for unknown email and wrong password; dummy hash keeps timing equal.
 - [x] Admin "Reset password" issues a one-time code; no one can see or set a password.
 - [x] `/portal/activate/` page, own CSP, `noindex`.
-- [x] Legacy phone + PIN login still works and is now a migration path, not the default.
-- [x] PIN sign-in sits behind `flags.portalPinLogin` (now `true`), switchable with the
-      `PORTAL_PIN_LOGIN` variable without a rebuild.
-- [x] Admin directory shows **Not activated** and a readiness banner with the count of
-      students still on a PIN (`?action=pin-status`).
-- [ ] **Owner:** reissue activation codes for existing students, then set
-      `portalPinLogin: false`, then delete the PIN path and the `pin_hash` column.
+- [x] Phone + PIN login is retired. `006-retire-pins.sql` dropped `pin_hash`, the PIN
+      endpoint and its route are gone, and only email + password signs a student in.
+- [x] Admin directory shows **Not activated** and a readiness banner counting students
+      who still need an email or an activation code.
+- [ ] **Owner:** for any student who joined before email sign-in, add their email in
+      **Edit**, then click **Activation code** and give them the code.
 
-### Flipping the flag
+### PIN retirement (done)
 
-1. Copy `PORTAL_PIN_LOGIN=false` into Cloudflare → **Settings → Variables and secrets**.
-   The change takes effect on the next deploy and does not need a rebuild of the flag.
-2. The old endpoint then answers `410` with a message that points to email sign-in.
-   No session is issued and no database row is changed, so it is reversible.
-3. Only after every student has signed in once: delete `functions/api/portal/login.js`,
-   its route in `worker.js`, the PIN branch in `portal-login.js`, and drop `pin_hash`
-   in a new `006-retire-pins.sql`.
+Migration `006-retire-pins.sql` was applied after the student table was confirmed empty.
+There is no flag to flip and no PIN fallback. A student who cannot sign in needs an email
+address on their record and a fresh activation code from the desk.
 
 **Acceptance:** `tests/email-auth.test.mjs` covers password policy, email normalisation,
 code format, single use, wrong student, wrong purpose, expiry and re-issue.
