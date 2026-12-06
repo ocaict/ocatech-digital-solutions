@@ -78,7 +78,33 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
 
 6. Commit and push. Cloudflare redeploys with the `DB` binding in place.
 
-## 5. Add email notices
+## 5. Add email notices (free Gmail via Google Apps Script OR Resend)
+
+Without a custom domain, Resend’s test sender can only email your own inbox (`NOTIFY_EMAIL`). To send **student payment receipts, activation codes, and password-reset emails** right away from `ocatechskill@gmail.com` for $0, set up the Google Apps Script relay:
+
+### Option A — Free Gmail relay via Google Apps Script (no custom domain needed)
+
+1. Sign in to Google with **`ocatechskill@gmail.com`**.
+2. Open https://script.new to start a new script project, and give it a title such as **OCATECH Email Relay**.
+3. Copy the entire contents of `tools/google-apps-script-email.gs` from this repo and paste it into `Code.gs` (replacing the starter code).
+4. Generate or invent a long random password (at least 24 characters, no spaces), and replace `PASTE_YOUR_LONG_RANDOM_SECRET_HERE` on line 20 of `Code.gs` with that password. Save (`Ctrl+S`).
+5. Click **Run** at the top (with `testQuotaCheck` selected) → **Review permissions** → choose `ocatechskill@gmail.com` → **Advanced → Go to OCATECH Email Relay (unsafe) → Allow** (this approves Gmail sending on your own script).
+6. Click **Deploy → New deployment** → click the gear icon next to **Select type** → choose **Web app**:
+   - **Description:** `OCATECH email relay`
+   - **Execute as:** `Me (ocatechskill@gmail.com)`
+   - **Who has access:** `Anyone`
+7. Click **Deploy**, and copy the **Web app URL** (it ends in `/exec`).
+8. In Cloudflare (**Workers & Pages → ict → Settings → Variables and secrets**), add these encrypted secrets/variables and click **Deploy**:
+
+| Name | Value |
+|---|---|
+| `APPS_SCRIPT_URL` | Your copied Web app URL ending in `/exec` |
+| `APPS_SCRIPT_SECRET` | The exact same long password you put in `Code.gs` |
+| `NOTIFY_EMAIL` | `ocatechskill@gmail.com` (receives enquiry, payment, and daily alert notices) |
+
+> **Free limit:** Free `@gmail.com` accounts allow up to **100 email recipients per rolling 24 hours** (plenty for daily student receipts, password resets, and owner alerts). Never share `APPS_SCRIPT_SECRET`. If you ever change `Code.gs`, deploy a **New version** under **Deploy → Manage deployments → Edit**.
+
+### Option B — Resend (if you verify a custom domain later)
 
 1. Go to https://resend.com/api-keys and create a free API key.
 2. In Cloudflare, add these under **Settings → Runtime variables and secrets**. Tick **Encrypt** for the key:
@@ -87,11 +113,9 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
 |---|---|
 | `RESEND_API_KEY` | The key from Resend |
 | `NOTIFY_EMAIL` | Your own Resend account email until you verify a domain |
-| `RESEND_FROM` | Leave blank at first |
+| `RESEND_FROM` | Leave blank at first (`OCATECH <enquiries@your-domain>` once verified) |
 
-3. Save and deploy.
-
-Resend’s test sender can only deliver to the email address on your Resend account. After you verify your own domain, set `RESEND_FROM` to something like `OCATECH <enquiries@your-domain>` and change `NOTIFY_EMAIL` to the inbox you want. If the keys are already in `.env` locally, copy the same values here; Cloudflare does not read `.env`.
+3. Save and deploy. If both a verified `RESEND_FROM` domain and `APPS_SCRIPT_URL` are present, Resend is used automatically; otherwise Google Apps Script handles all student and owner emails. If keys are already in `.env` locally, copy the same values here; Cloudflare does not read `.env`.
 
 A live test was received on 26 Nov 2026. The test enquiries named **Route Test** and **Resend Test** can be deleted from the D1 `leads` table.
 

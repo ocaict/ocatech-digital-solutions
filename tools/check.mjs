@@ -279,7 +279,7 @@ if (fs.existsSync(video)) {
 } else fail("Video is missing from dist/assets/video/.");
 
 const secretPatterns = [
-  /(?:GROQ_API_KEY|RESEND_API_KEY|TURNSTILE_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_\-]{12,}/,
+  /(?:GROQ_API_KEY|RESEND_API_KEY|TURNSTILE_SECRET|APPS_SCRIPT_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_\-]{12,}/,
   /sk-[A-Za-z0-9_\-]{16,}/,
   /re_[A-Za-z0-9]{16,}/,
 ];

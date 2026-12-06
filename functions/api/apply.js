@@ -1,4 +1,5 @@
 import { config } from "../generated/chat-facts.mjs";
+import { canEmailOwner, sendTransactionalEmail } from "../lib/email.js";
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -123,7 +124,7 @@ function validate(data) {
 }
 
 async function sendEmail(env, lead) {
-  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) return false;
+  if (!canEmailOwner(env)) return false;
   const subjectLabel = lead.type === "service" ? `${lead.service || "service"} quote request`
     : lead.type === "taster" ? "free class sign-up"
     : lead.type === "team" ? "team training enquiry"
@@ -144,20 +145,15 @@ async function sendEmail(env, lead) {
     lead.referrer ? `Referrer: ${lead.referrer}` : null,
     `Time: ${new Date().toISOString()}`,
   ].filter(Boolean);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.RESEND_FROM || "OCATECH website <onboarding@resend.dev>",
-      to: [env.NOTIFY_EMAIL],
-      subject: clean(`New ${subjectLabel} from ${lead.name}`, 140),
-      text: lines.join("\n"),
-    }),
+  return sendTransactionalEmail(env, {
+    to: env.NOTIFY_EMAIL,
+    replyTo: lead.email || undefined,
+    from: env.RESEND_FROM || "OCATECH website <onboarding@resend.dev>",
+    fromName: "OCATECH Digital Solutions",
+    subject: clean(`New ${subjectLabel} from ${lead.name}`, 140),
+    text: lines.join("\n"),
+    allowSandboxResend: true,
   });
-  return response.ok;
 }
 
 export async function onRequestPost(context) {

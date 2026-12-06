@@ -15,6 +15,14 @@ import {
   hmacSha512Hex,
   timingSafeEqualHex,
 } from "./auth.js";
+import {
+  canEmailOwner,
+  canEmailStudents,
+  hasVerifiedResendSender,
+  sendTransactionalEmail,
+} from "./email.js";
+
+export { hasVerifiedResendSender };
 
 const KOBO = 100;
 
@@ -59,7 +67,7 @@ export async function sendDailyPaymentDigest(env) {
   }
 
   if (rows.length === 0) return { ok: true, sent: false, count: 0 };
-  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) {
+  if (!canEmailOwner(env)) {
     return { ok: false, reason: "email-not-configured", count: rows.length };
   }
 
@@ -72,20 +80,15 @@ export async function sendDailyPaymentDigest(env) {
   ];
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.RESEND_FROM || "OCATECH Alerts <onboarding@resend.dev>",
-        to: [env.NOTIFY_EMAIL],
-        subject: `OCATECH Daily Alert Digest: ${rows.length} payment issue${rows.length === 1 ? "" : "s"} to review`,
-        text: lines.join("\n"),
-      }),
+    const sent = await sendTransactionalEmail(env, {
+      to: env.NOTIFY_EMAIL,
+      from: env.RESEND_FROM || "OCATECH Alerts <onboarding@resend.dev>",
+      fromName: "OCATECH Alerts",
+      subject: `OCATECH Daily Alert Digest: ${rows.length} payment issue${rows.length === 1 ? "" : "s"} to review`,
+      text: lines.join("\n"),
+      allowSandboxResend: true,
     });
-    if (!response.ok) return { ok: false, reason: "resend-failed", count: rows.length };
+    if (!sent) return { ok: false, reason: "resend-failed", count: rows.length };
 
     const ids = rows.map((r) => Number(r.id)).filter((id) => Number.isFinite(id));
     if (ids.length > 0) {
@@ -331,13 +334,8 @@ function formatPlanLabel(plan) {
   return "Full Tuition Fee";
 }
 
-export function hasVerifiedResendSender(env) {
-  const from = String(env?.RESEND_FROM || "").trim();
-  return Boolean(from && !from.toLowerCase().includes("resend.dev"));
-}
-
 async function sendPaymentEmail(env, payment, channel) {
-  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) return false;
+  if (!canEmailOwner(env)) return false;
 
   const planLabel = formatPlanLabel(payment.plan);
   const remaining = Number(payment.course_balance_due ?? payment.balance_due ?? 0);
@@ -357,29 +355,23 @@ async function sendPaymentEmail(env, payment, channel) {
   ];
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
-        to: [env.NOTIFY_EMAIL],
-        reply_to: payment.email || undefined,
-        subject: `Payment confirmed: NGN ${Number(payment.amount_paid).toLocaleString()} from ${payment.name} (${payment.course})`,
-        text: lines.join("\n"),
-      }),
+    return await sendTransactionalEmail(env, {
+      to: env.NOTIFY_EMAIL,
+      from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
+      fromName: "OCATECH Payments",
+      replyTo: payment.email || undefined,
+      subject: `Payment confirmed: NGN ${Number(payment.amount_paid).toLocaleString()} from ${payment.name} (${payment.course})`,
+      text: lines.join("\n"),
+      allowSandboxResend: true,
     });
-    return response.ok;
   } catch (error) {
-    console.error("Resend payment email error:", error);
+    console.error("Payment notification email error:", error);
     return false;
   }
 }
 
 async function sendStudentReceiptEmail(env, db, payment) {
-  if (!env?.RESEND_API_KEY || !hasVerifiedResendSender(env)) return false;
+  if (!canEmailStudents(env)) return false;
 
   const recipient = normalizeEmail(payment.email);
   if (!isValidEmail(recipient)) return false;
@@ -439,28 +431,21 @@ async function sendStudentReceiptEmail(env, db, payment) {
   );
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.RESEND_FROM.trim(),
-        to: [recipient],
-        subject: `OCATECH Payment Receipt (${payment.reference}) — ${payment.course}`,
-        text: lines.join("\n"),
-      }),
+    return await sendTransactionalEmail(env, {
+      to: recipient,
+      from: env.RESEND_FROM ? env.RESEND_FROM.trim() : undefined,
+      fromName: "OCATECH Digital Solutions",
+      subject: `OCATECH Payment Receipt (${payment.reference}) — ${payment.course}`,
+      text: lines.join("\n"),
     });
-    return response.ok;
   } catch (error) {
-    console.error("Resend student receipt email error:", error);
+    console.error("Student receipt email error:", error);
     return false;
   }
 }
 
 async function sendMismatchAlert(env, details) {
-  if (!env?.RESEND_API_KEY || !env?.NOTIFY_EMAIL) return false;
+  if (!canEmailOwner(env)) return false;
   const lines = [
     "Payment held for manual review (not credited):",
     `Reference: ${details.reference}`,
@@ -474,22 +459,16 @@ async function sendMismatchAlert(env, details) {
   ].filter(Boolean);
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
-        to: [env.NOTIFY_EMAIL],
-        subject: `Payment review needed: ${details.reference} (${details.reason})`,
-        text: lines.join("\n"),
-      }),
+    return await sendTransactionalEmail(env, {
+      to: env.NOTIFY_EMAIL,
+      from: env.RESEND_FROM || "OCATECH Payments <onboarding@resend.dev>",
+      fromName: "OCATECH Payments",
+      subject: `Payment review needed: ${details.reference} (${details.reason})`,
+      text: lines.join("\n"),
+      allowSandboxResend: true,
     });
-    return response.ok;
   } catch (error) {
-    console.error("Resend mismatch alert error:", error);
+    console.error("Payment mismatch alert email error:", error);
     return false;
   }
 }

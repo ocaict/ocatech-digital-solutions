@@ -1,0 +1,141 @@
+/**
+ * Shared outbound transactional email sender for Cloudflare Workers.
+ *
+ * Transport priority:
+ *   1. Resend with a verified custom-domain sender (`RESEND_API_KEY` + non-`resend.dev` `RESEND_FROM`)
+ *   2. Google Apps Script Gmail Web App (`APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET`)
+ *   3. Resend sandbox (`onboarding@resend.dev`) only when `allowSandboxResend` is true (owner inbox alerts)
+ */
+
+import { normalizeEmail, isValidEmail } from "./auth.js";
+
+/** Return true when RESEND_FROM is configured with a verified domain rather than resend.dev. */
+export function hasVerifiedResendSender(env) {
+  const from = String(env?.RESEND_FROM || "").trim();
+  return Boolean(from && !from.toLowerCase().includes("resend.dev"));
+}
+
+/** Return true when the Google Apps Script Gmail relay URL and secret are both set. */
+export function hasAppsScriptEmail(env) {
+  const url = String(env?.APPS_SCRIPT_URL || "").trim();
+  const secret = String(env?.APPS_SCRIPT_SECRET || "").trim();
+  return Boolean(url.startsWith("https://") && secret);
+}
+
+/** Student-facing emails require a verified Resend domain or the Google Apps Script Gmail relay. */
+export function canEmailStudents(env) {
+  return Boolean((env?.RESEND_API_KEY && hasVerifiedResendSender(env)) || hasAppsScriptEmail(env));
+}
+
+/** Owner alerts can also fall back to Resend's sandbox sender when NOTIFY_EMAIL is set. */
+export function canEmailOwner(env) {
+  return Boolean(env?.NOTIFY_EMAIL && (canEmailStudents(env) || env?.RESEND_API_KEY));
+}
+
+function cleanRecipients(to) {
+  const list = Array.isArray(to) ? to : [to];
+  return list.map((addr) => normalizeEmail(addr)).filter((addr) => isValidEmail(addr));
+}
+
+async function sendViaResend(env, { toList, from, replyTo, subject, text }) {
+  const payload = {
+    from,
+    to: toList,
+    subject,
+    text,
+  };
+  if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
+    payload.reply_to = normalizeEmail(replyTo);
+  }
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  return response.ok;
+}
+
+async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text }) {
+  const payload = {
+    secret: String(env.APPS_SCRIPT_SECRET).trim(),
+    to: toList.join(", "),
+    subject,
+    text,
+    fromName: fromName || "OCATECH Digital Solutions",
+  };
+  if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
+    payload.replyTo = normalizeEmail(replyTo);
+  }
+  const response = await fetch(String(env.APPS_SCRIPT_URL).trim(), {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) return false;
+  const raw = await response.text().catch(() => "");
+  if (!raw) return true;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.ok === false || parsed.status === "error")) {
+      console.error("email: apps script rejected request", { error: parsed.error || parsed.message || "unknown" });
+      return false;
+    }
+    return Boolean(parsed?.ok || parsed?.status === "success");
+  } catch {
+    // Non-JSON HTML from Apps Script typically means Web App access is not set to "Anyone".
+    console.error("email: apps script returned non-JSON response");
+    return false;
+  }
+}
+
+/** Send one plain-text transactional email using the highest-priority configured provider. */
+export async function sendTransactionalEmail(env, {
+  to,
+  subject,
+  text,
+  from,
+  fromName = "OCATECH Digital Solutions",
+  replyTo,
+  allowSandboxResend = false,
+}) {
+  const toList = cleanRecipients(to);
+  if (toList.length === 0 || !subject || !text) return false;
+
+  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) {
+    return sendViaResend(env, {
+      toList,
+      from: String(from || env.RESEND_FROM).trim(),
+      replyTo,
+      subject,
+      text,
+    });
+  }
+
+  if (hasAppsScriptEmail(env)) {
+    return sendViaAppsScript(env, {
+      toList,
+      fromName,
+      replyTo,
+      subject,
+      text,
+    });
+  }
+
+  if (allowSandboxResend && env?.RESEND_API_KEY) {
+    return sendViaResend(env, {
+      toList,
+      from: String(from || env.RESEND_FROM || "OCATECH website <onboarding@resend.dev>").trim(),
+      replyTo,
+      subject,
+      text,
+    });
+  }
+
+  return false;
+}

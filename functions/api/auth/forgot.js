@@ -13,7 +13,7 @@ import {
   hashIp,
   logAttempt,
 } from "../../lib/auth.js";
-import { hasVerifiedResendSender } from "../../lib/payments.js";
+import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
 
 const GENERIC_OK =
   "If that email address is registered, we have sent a password reset link and code. Check your inbox (and spam folder).";
@@ -73,7 +73,7 @@ export async function onRequestPost(context) {
 
   await logAttempt(env.DB, "forgot", email, ipHash, emailThrottled ? "throttled" : "request");
 
-  const emailEnabled = Boolean(env.RESEND_API_KEY && hasVerifiedResendSender(env));
+  const emailEnabled = canEmailStudents(env);
 
   if (!emailThrottled && emailEnabled) {
     try {
@@ -83,30 +83,24 @@ export async function onRequestPost(context) {
         const siteUrl = config.siteUrl || "https://ict.ocatech.workers.dev";
         const resetUrl = `${siteUrl}/portal/reset/?email=${encodeURIComponent(student.email)}&code=${encodeURIComponent(code)}`;
 
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: env.RESEND_FROM.trim(),
-            to: [student.email],
-            subject: "Reset your OCATECH Student Portal password",
-            text: [
-              `Hello ${student.name},`,
-              "",
-              "We received a request to reset your OCATECH Student Portal password.",
-              "",
-              `Open this link to choose a new password: ${resetUrl}`,
-              `Or enter this reset code manually: ${code}`,
-              "",
-              "This code works once and expires in 1 hour. If you did not request a reset, you can ignore this email.",
-              "",
-              "Need help? Message us on WhatsApp: https://wa.me/2348165321429",
-              "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
-            ].join("\n"),
-          }),
+        await sendTransactionalEmail(env, {
+          from: env.RESEND_FROM ? env.RESEND_FROM.trim() : undefined,
+          fromName: "OCATECH Student Portal",
+          to: student.email,
+          subject: "Reset your OCATECH Student Portal password",
+          text: [
+            `Hello ${student.name},`,
+            "",
+            "We received a request to reset your OCATECH Student Portal password.",
+            "",
+            `Open this link to choose a new password: ${resetUrl}`,
+            `Or enter this reset code manually: ${code}`,
+            "",
+            "This code works once and expires in 1 hour. If you did not request a reset, you can ignore this email.",
+            "",
+            "Need help? Message us on WhatsApp: https://wa.me/2348165321429",
+            "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+          ].join("\n"),
         }).catch((err) => {
           console.error("auth/forgot email send error:", { message: err?.message });
         });
