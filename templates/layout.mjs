@@ -88,8 +88,6 @@ export function footer(site, shared) {
     ...shared.nav,
     ["Course fees", "/fees/"],
     ["Course prospectus", "/prospectus/"],
-    ["For teams", "/training-for-teams/"],
-    ["Local guides", "/guides/"],
     ["Verify certificate", "/verify/"],
     ["Student portal", "/portal/login/"],
     ["Apply", "/apply/"],

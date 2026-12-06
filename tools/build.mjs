@@ -1015,10 +1015,6 @@ function renderAbout() {
 
 function renderApply() {
   const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
-  const statusOptions = (applyCopy.statuses || []).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-  const goalOptions = (applyCopy.goals || []).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
-  const laptopOptions = (applyCopy.laptopOptions || []).map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
-  const referralOptions = (applyCopy.referrals || []).map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
@@ -1094,53 +1090,7 @@ function renderApply() {
               </select>
             </p>
 
-            <fieldset class="form-fieldset">
-              <legend>${esc(applyCopy.fields.mode)} <span class="req">*</span></legend>
-              <div class="mode-chips">
-                <label class="chip-label">
-                  <input type="radio" name="mode" value="In person" checked>
-                  <span class="chip-pill">${svgIcons.pin} In person (Onitsha)</span>
-                </label>
-                <label class="chip-label">
-                  <input type="radio" name="mode" value="Online">
-                  <span class="chip-pill">${svgIcons.laptop} Online</span>
-                </label>
-              </div>
-            </fieldset>
-
-            <div class="form-row-2">
-              <p class="form-field">
-                <label for="current_status">${esc(applyCopy.fields.status)}</label>
-                <select id="current_status" name="current_status">
-                  <option value="" disabled selected>Select your current status</option>
-                  ${statusOptions}
-                </select>
-              </p>
-              <p class="form-field">
-                <label for="goal">${esc(applyCopy.fields.goal)}</label>
-                <select id="goal" name="goal">
-                  <option value="" disabled selected>Select your choice</option>
-                  ${goalOptions}
-                </select>
-              </p>
-            </div>
-
-            <div class="form-row-2">
-              <p class="form-field">
-                <label for="has_laptop">${esc(applyCopy.fields.laptop)}</label>
-                <select id="has_laptop" name="has_laptop">
-                  <option value="" disabled selected>Select your choice</option>
-                  ${laptopOptions}
-                </select>
-              </p>
-              <p class="form-field">
-                <label for="referral">${esc(applyCopy.fields.referral)}</label>
-                <select id="referral" name="referral">
-                  <option value="" disabled selected>Select an option</option>
-                  ${referralOptions}
-                </select>
-              </p>
-            </div>
+            <input type="hidden" name="mode" value="In person">
 
             <p class="form-field">
               <label for="message">${esc(applyCopy.fields.message)}</label>
@@ -2932,26 +2882,6 @@ function renderPortalAdmin() {
   };
 }
 
-function renderReview() {
-  const reviewUrl = site.contact.googleReviewUrl || "https://g.page/r/CYmQp_WwwYMxEBM/review";
-  const inner = `<section class="page-head wrap text-center">
-<h1>Leave a Review for OCATECH</h1>
-<p class="section-lead">Taking you to our Google review page…</p>
-<div class="hero-actions">
-  <a class="button button-wa" href="${esc(reviewUrl)}">Click here if not redirected automatically</a>
-</div>
-<p class="contact-muted">Thank you for sharing your experience with OCATECH Digital Solutions.</p>
-<meta http-equiv="refresh" content="0; url=${esc(reviewUrl)}">
-</section>`;
-  return {
-    title: "Leave a Review | OCATECH",
-    description: "Review OCATECH Digital Solutions on Google.",
-    canonical: urls.for("/review/"),
-    inner,
-    jsonLd: [],
-  };
-}
-
 const headerRules = [];
 
 // ── Fees page ─────────────────────────────────────────────────────────────────
@@ -3181,67 +3111,6 @@ function renderProspectus() {
   };
 }
 
-// ── Training for teams page ────────────────────────────────────────────────────
-function renderTeams() {
-  const courseGroups = site.tracks.map((track) => {
-    const courses = courseData.filter((c) => c.track === track.id).map((c) => esc(c.title)).join(", ");
-    return courses ? `<li><strong>${esc(track.name)}:</strong> ${courses}</li>` : "";
-  }).filter(Boolean).join("");
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Training for teams", "/training-for-teams/"]])}
-<section class="page-head wrap">
-  <h1>Training for teams, schools and businesses</h1>
-  <p class="course-lead-copy">We can deliver structured digital skills training for your group — at our Onitsha center or at your premises. Tell us your goal and team size, and we will propose a plan.</p>
-</section>
-<section class="section">
-  <div class="wrap two-col-info">
-    <div class="info-card">
-      <h2>What we can teach</h2>
-      <p>All 17 of our courses are available for group delivery. Topics include:</p>
-      <ul class="plain-list">${courseGroups}</ul>
-      <h2>How it works</h2>
-      <ol class="plain-list">
-        <li>Send us a message with your organisation name, team size, and the skills you want covered.</li>
-        <li>We propose a schedule, format, and fee structure based on your group.</li>
-        <li>We confirm dates and begin training.</li>
-      </ol>
-      <p>We do not publish package prices for group training because every group is different. Contact us and we will discuss options.</p>
-    </div>
-    <div class="info-card">
-      <h2>Send an enquiry</h2>
-      <form id="apply-form" action="/api/apply" method="post" data-success="/success/" data-whatsapp="${esc(whatsapp(sharedCopy.whatsappPresets.general))}" data-messages='{"name":"Please enter your full name (at least 2 characters).","phone":"Please enter a valid Nigerian phone number.","consent":"Please accept the privacy policy.","sending":"Sending…","success":"Thank you","successText":"We have received your enquiry. Our team will get back to you on WhatsApp.","limit":"Too many attempts. Please try again later.","error":"Something went wrong. Please try again or contact us on WhatsApp."}'>
-        <div id="form-errors" class="form-errors" role="alert" hidden></div>
-        <input type="hidden" name="type" value="team">
-        <input type="hidden" name="course" value="not-sure-yet">
-        <input type="hidden" name="sourcePage" id="source-page" value="">
-        <input type="hidden" name="utm_source" value="">
-        <input type="hidden" name="utm_medium" value="">
-        <input type="hidden" name="utm_campaign" value="">
-        <input type="hidden" name="referrer" value="">
-        <p class="honeypot" aria-hidden="true"><label>Leave blank <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
-        <div class="form-grid">
-          <p class="form-field"><label for="org-name">Organisation or school name *</label><input id="org-name" name="name" type="text" required minlength="2" maxlength="80" autocomplete="organization" placeholder="e.g. Swift Logistics Ltd"></p>
-          <p class="form-field"><label for="org-phone">Contact phone / WhatsApp *</label><input id="org-phone" name="phone" type="tel" required autocomplete="tel" placeholder="e.g. 0816 532 1429"></p>
-          <p class="form-field"><label for="org-email">Email (optional)</label><input id="org-email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></p>
-          <p class="form-field"><label for="org-size">Number of people</label><input id="org-size" name="team_size" type="text" maxlength="40" placeholder="e.g. 10–15 staff"></p>
-          <p class="form-field"><label for="org-topic">Topic or skill area</label><input id="org-topic" name="topic" type="text" maxlength="120" placeholder="e.g. Microsoft Office, CCTV, Web Design"></p>
-          <p class="form-field"><label for="org-message">Any other details</label><textarea id="org-message" name="message" rows="3" maxlength="600" placeholder="Preferred dates, location preference, any questions…"></textarea></p>
-          <p class="consent"><label><input type="checkbox" name="consent" value="true" required><span>I agree that OCATECH can contact me about this enquiry. <a href="/privacy/">Privacy Policy</a></span></label></p>
-          <button class="button button-full" type="submit">Send enquiry ${svgIcons.arrowRight}</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</section>`;
-  return {
-    title: "Training for teams and businesses | OCATECH Digital Solutions",
-    description: "Group digital skills training for teams, schools and businesses in Onitsha and Anambra. All topics available. Contact us for a custom plan.",
-    canonical: urls.for("/training-for-teams/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Training for teams", urls.for("/training-for-teams/")]])],
-    extraScripts: [assets.form],
-  };
-}
-
 // ── Certificate verify page ────────────────────────────────────────────────────
 function renderVerify() {
   const params = ""; // server-side result shown via GET params in JS-off fallback
@@ -3268,148 +3137,6 @@ function renderVerify() {
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Verify certificate", urls.for("/verify/")]])],
     extraScripts: [assets.verify],
-  };
-}
-
-// ── Guides index ───────────────────────────────────────────────────────────────
-const guides = [
-  {
-    slug: "choose-a-computer-training-center-onitsha",
-    title: "How to choose a computer training center in Onitsha",
-    description: "What to look for when picking an ICT training center in Onitsha: hands-on time, class size, payment terms and what you finish with.",
-    draft: false,
-    body: `${renderBreadcrumbs([["Home", "/"], ["Guides", "/guides/"], ["How to choose a computer training center", "/guides/choose-a-computer-training-center-onitsha/"]])}
-<article class="guide-page">
-<header class="page-head wrap">
-  <p class="hero-kicker">Local guide · Onitsha</p>
-  <h1>How to choose a computer training center in Onitsha</h1>
-  <p class="course-lead-copy">The number of ICT training centers in Onitsha has grown. Some are excellent; others take your money and leave you with a certificate that opens no doors. Here is what to look for before you pay.</p>
-</header>
-<section class="section">
-  <div class="wrap guide-wrap">
-    <h2>Visit before you pay</h2>
-    <p>Any center that refuses to let you visit and see their computers first is a red flag. A genuine training center will invite you to see the classroom, meet instructors and ask questions before you commit any money.</p>
-    <p>When you visit, look at the computers. Are they working and reasonably current? Is the room set up for learning, with enough space per student? Talk to any students you see there.</p>
-
-    <h2>Ask what you will finish with</h2>
-    <p>The most important question you can ask is: "What will I be able to do when I complete this course?" A good center gives you a straight answer — a project you will build, a skill you will demonstrate, or a task you will complete on your own. Vague answers like "you will be a professional" or "industry-ready" should raise caution.</p>
-    <p>At OCATECH, every course ends with a practical project. You can check our <a href="/courses/">courses</a> to see what each one builds before you enrol.</p>
-
-    <h2>Class size and hands-on time</h2>
-    <p>Large classes where students share one computer between three people cut your practice time. Ask exactly how many students share each machine during practical sessions. The closer to one-to-one, the more you learn.</p>
-    <p>Ask what proportion of class time is spent practising versus listening to a lecture. Good digital skills training is mostly practical. If most sessions are just watching a slideshow or someone else type, you will struggle to apply the skill independently.</p>
-
-    <h2>Understand the payment terms</h2>
-    <p>Ask for the full fee upfront in writing, before you sign or pay anything. Find out whether installments are available and what happens if you miss a payment. Confirm which payment methods are accepted — most honest centers accept bank transfer, POS or cash at the desk. Be cautious if you are asked to pay into a personal account sent by text or WhatsApp rather than a business account confirmed by the center itself.</p>
-
-    <h2>Red flags to watch for</h2>
-    <ul>
-      <li>Promised job placement without any detail of how</li>
-      <li>Certificates from unrecognized bodies used as the main selling point</li>
-      <li>No physical address, or an address that does not match a real premises</li>
-      <li>Pressure to pay immediately before you have visited or asked questions</li>
-      <li>Trainers who cannot answer specific questions about the course content</li>
-    </ul>
-
-    <h2>Local knowledge matters</h2>
-    <p>An Onitsha-based center understands the local market. If you are training to freelance or work locally, it helps to train somewhere that knows Anambra employers, the kinds of projects common in the region and the realistic earning potential for local work.</p>
-
-    <h2>Start with a visit to OCATECH</h2>
-    <p>We are at <a href="/contact/">62 New Market Road, Onitsha</a>, beside the Glo Office and Mr. Bigg’s at Ogbommanu. You are welcome to visit any weekday or Saturday between 8AM and 6PM, see the center, and talk to us about which course fits your goal. There is no obligation.</p>
-    <p>You can also <a href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">message us on WhatsApp</a> to ask a question first.</p>
-  </div>
-</section>
-</article>`,
-  },
-  {
-    slug: "ai-tools-for-onitsha-traders",
-    title: "AI tools for Onitsha traders: five ways to save time",
-    description: "Five practical ways Onitsha traders and business owners can use AI tools today to reply to customers, write product descriptions and more.",
-    draft: false,
-    body: `${renderBreadcrumbs([["Home", "/"], ["Guides", "/guides/"], ["AI tools for Onitsha traders", "/guides/ai-tools-for-onitsha-traders/"]])}
-<article class="guide-page">
-<header class="page-head wrap">
-  <p class="hero-kicker">Local guide · Onitsha</p>
-  <h1>AI tools for Onitsha traders: five ways to save time</h1>
-  <p class="course-lead-copy">AI tools are now accessible enough for any business owner with a smartphone. Here are five practical uses that can save you time today — plus a note on what to watch out for.</p>
-</header>
-<section class="section">
-  <div class="wrap guide-wrap">
-    <h2>1. Reply to customer messages faster</h2>
-    <p>If you sell on WhatsApp, Instagram or Facebook, you likely spend a large part of your day replying to the same questions: "Is this available?", "What is the price?", "Can you deliver to Awka?".</p>
-    <p>AI chat tools like ChatGPT or Google Gemini can help you draft quick, polite replies. You type the question and ask the tool to write a short professional response. You read it, adjust it if needed, and send it. This cuts reply time from several minutes to under one minute for each message.</p>
-
-    <h2>2. Write product descriptions</h2>
-    <p>Describing your products clearly and attractively takes time. An AI tool can generate a draft description from a few bullet points you give it — material, size, price, use case. The result is not perfect, but it is a solid starting point that you edit, not write from scratch.</p>
-    <p>This is particularly useful if you sell on Jumia, Jiji or your own WhatsApp catalogue and have many products to list.</p>
-
-    <h2>3. Create price lists and quotations</h2>
-    <p>If you regularly write out price lists or quotations by hand, an AI tool can format them neatly from the information you give it. You tell it your products, quantities and prices; it produces a formatted list you can copy or screenshot.</p>
-
-    <h2>4. Draft social media posts</h2>
-    <p>Posting regularly on Facebook or WhatsApp Status keeps your business visible. AI tools can suggest short posts for promotions, restocks or simply introducing a product. You still need to check the content, add your own photos and make it sound like you — but the AI removes the blank-page problem.</p>
-
-    <h2>5. Simple bookkeeping summaries</h2>
-    <p>If you keep a record of daily sales in a notebook or spreadsheet, you can paste the numbers into an AI chat tool and ask it to summarise your week: total sales, busiest day, which product sold most. This is not a replacement for proper bookkeeping, but it can give you a quick picture without spending an hour adding things up.</p>
-
-    <h2>Important cautions</h2>
-    <p><strong>Always check AI answers before you use them.</strong> AI tools sometimes get facts wrong — a price, a date, a quantity. Never copy an AI response to a customer without reading it first.</p>
-    <p><strong>Protect customer data.</strong> Do not paste customer names, phone numbers or bank details into AI tools. Use only the information needed for the task.</p>
-    <p><strong>AI does not replace human judgment.</strong> Business decisions — what to stock, what to charge, who to trust — still require your knowledge and experience of the local market.</p>
-
-    <h2>Learn more at OCATECH</h2>
-    <p>Our <a href="/courses/ai-tools-for-business-and-productivity/">AI Tools for Business and Productivity</a> course teaches Onitsha traders and professionals how to use the leading AI tools effectively and safely. No technical background is required.</p>
-    <p><a href="${esc(whatsapp("Hello OCATECH, I want to learn more about the AI Tools for Business and Productivity course."))}">Message us on WhatsApp</a> for more information, or <a href="/apply/?course=ai-tools-for-business-and-productivity">apply now</a>.</p>
-  </div>
-</section>
-</article>`,
-  },
-];
-
-function articleJsonLd(guide, url) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: guide.title,
-    description: guide.description,
-    url,
-    author: { "@type": "Organization", name: site.brand.name, url: urls.home },
-    publisher: { "@type": "Organization", name: site.brand.name, url: urls.home },
-    inLanguage: "en",
-  };
-}
-
-function renderGuide(guide) {
-  const url = urls.for(`/guides/${guide.slug}/`);
-  return {
-    title: `${guide.title} | OCATECH Digital Solutions`,
-    description: guide.description,
-    canonical: url,
-    noindex: Boolean(guide.draft),
-    inner: guide.body,
-    jsonLd: [articleJsonLd(guide, url), breadcrumbJsonLd([["Home", urls.home], ["Guides", urls.for("/guides/")], [guide.title, url]])],
-  };
-}
-
-function renderGuidesIndex() {
-  const cards = guides.map((g) => `
-  <article class="guide-card">
-    <h2><a href="/guides/${esc(g.slug)}/">${esc(g.title)}</a></h2>
-    <p>${esc(g.description)}</p>
-    <a class="text-link" href="/guides/${esc(g.slug)}/">Read the guide ${svgIcons.arrowRight}</a>
-  </article>`).join("");
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Guides", "/guides/"]])}
-<section class="page-head wrap">
-  <h1>Local guides</h1>
-  <p class="course-lead-copy">Practical advice for people in Onitsha and Anambra on ICT training, tech services and digital tools for business.</p>
-</section>
-<section class="section"><div class="wrap guides-grid">${cards}</div></section>`;
-  return {
-    title: "Local guides | OCATECH Digital Solutions",
-    description: "Practical guides on ICT training, CCTV installation and AI tools for businesses and traders in Onitsha and Anambra.",
-    canonical: urls.for("/guides/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Guides", urls.for("/guides/")]])],
   };
 }
 
@@ -3662,7 +3389,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/review/", "/fees/", "/prospectus/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/verify/", "/portal/login/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3705,23 +3432,16 @@ const pages = [
   ["terms/index.html", renderTerms()],
   ["success/index.html", renderSuccess()],
   ["payment-success/index.html", renderPaymentSuccess()],
-  ["review/index.html", renderReview()],
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
-  ["training-for-teams/index.html", renderTeams()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],
   ["portal/reset/index.html", renderPortalReset()],
   ["portal/index.html", renderPortalDashboard()],
   ["portal/admin/index.html", renderPortalAdmin()],
-  ["guides/index.html", renderGuidesIndex()],
   ["404.html", render404()],
 ];
-
-for (const guide of guides) {
-  pages.push([`guides/${guide.slug}/index.html`, renderGuide(guide)]);
-}
 
 for (const t of tutorials) {
   pages.push([`tutorials/${t.slug}/index.html`, renderTutorial(t)]);
