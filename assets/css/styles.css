@@ -3385,13 +3385,26 @@ p.about-reg {
 }
 
 @media (min-width: 760px) {
-  .menu-toggle { display: none; }
-  .site-nav { display: flex; }
-  .header-wa { display: none; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
   .gallery figure:last-of-type { grid-column: 1 / -1; }
   .contact-grid { grid-template-columns: repeat(2, 1fr); }
   .footer-grid { grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 3rem; }
+}
+
+/* Seven nav links plus Portal, Apply and WhatsApp need the room; tablets keep the menu button. */
+@media (min-width: 1024px) {
+  .menu-toggle { display: none; }
+  .site-nav { display: flex; }
+  .header-wa { display: none; }
+  .header-inner { gap: .75rem; }
+  .site-nav { gap: .6rem; }
+  .site-nav a:not(.button) { font-size: .86rem; }
+}
+
+@media (min-width: 1160px) {
+  .header-inner { gap: 1rem; }
+  .site-nav { gap: .9rem; }
+  .site-nav a:not(.button) { font-size: .9rem; }
 }
 
 

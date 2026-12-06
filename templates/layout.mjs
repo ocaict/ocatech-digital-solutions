@@ -86,15 +86,9 @@ export function header(site, shared, assets, canonicalPath) {
 export function footer(site, shared) {
   const navLinks = [
     ...shared.nav,
-    ["Corporate training", "/corporate-training/"],
     ["Course fees", "/fees/"],
     ["Course prospectus", "/prospectus/"],
     ["Verify certificate", "/verify/"],
-    ["Student portal", "/portal/login/"],
-    ["Apply", "/apply/"],
-    ["Privacy", "/privacy/"],
-    ["Refund policy", "/refund-policy/"],
-    ["Terms", "/terms/"],
   ];
   const links = navLinks
     .map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("");
@@ -184,7 +178,7 @@ export function footer(site, shared) {
   </div>
   <div class="wrap legal">
     <p>© ${new Date().getUTCFullYear()} ${esc(shared.legal)}</p>
-    <p class="legal-links"><a href="/privacy/">Privacy</a> · <a href="/contact/">Contact</a></p>
+    <p class="legal-links"><a href="/privacy/">Privacy</a> · <a href="/refund-policy/">Refund policy</a> · <a href="/terms/">Terms</a> · <a href="/contact/">Contact</a> · <a href="/apply/">Apply</a></p>
   </div>
 </footer>`;
 }

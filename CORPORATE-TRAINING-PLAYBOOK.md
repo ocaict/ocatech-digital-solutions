@@ -81,8 +81,8 @@ Ship **Option A**. Then add, in this order: a print-to-PDF one-page proposal on 
    - JSON-LD: `Service` (provider = OCATECH `EducationalOrganization`, `areaServed` = Onitsha, Nkpor, Obosi, Awka), `FAQPage` from the FAQ list, `BreadcrumbList`;
    - page body follows the section order in section 5.
 3. **Register the page** — add `["corporate-training/index.html", renderCorporateTraining()]` to the `pages` array and `"/corporate-training/"` to `sitemapPaths`, both in `tools/build.mjs`.
-4. **Form** — plain HTML POST to `/api/apply`, `data-success="/success/"`, hidden `type="team"`, honeypot `website`, consent checkbox, and `mode` limited to `In person`, `Online`, `Not sure` (those are the only values the API accepts). Put “At our office” and the town into the free-text `location` field, which the API already appends to the lead details. `start` must be one of `As soon as possible`, `Within a month`, `Just exploring` or empty.
-5. **Navigation** — add `["Corporate training", "/corporate-training/"]` to `navLinks` in `templates/layout.mjs` (footer only, to keep the top nav at six links), and a small callout card on `/services/` and `/courses/` linking to it.
+4. **Form** — plain HTML POST to `/api/apply`, `data-success="/success/"`, hidden `type="team"`, honeypot `website`, consent checkbox, and `mode` limited to `In person`, `At your premises`, `Online` or empty (`No preference`), against the API whitelist. Put the town into the free-text `location` field, which the API already appends to the lead details. `start` must be one of `As soon as possible`, `Within a month`, `Just exploring` or empty.
+5. **Navigation** — add `["Corporate training", "/corporate-training/"]` to `nav` in `content/site.mjs`, which feeds both the header and the footer quick links, plus a callout card on `/services/` and `/courses/`. The header now carries seven links, so the full nav only switches on at 1024 px; tablets and phones use the Menu button.
 6. **Chat and WhatsApp** — update `chat.handoff` and the chatbot system prompt in `content/site.mjs` so corporate questions route to the page, and add a corporate WhatsApp preset (section 5.6).
 7. **Privacy** — extend `privacy.sections[1]` in `content/site.mjs` to say team enquiries are stored and used to prepare a quote.
 8. **Verify** — `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/`. `check.mjs` will confirm the new page has a title, description, canonical, one H1, valid JSON-LD, that all internal links resolve and that the sitemap lists it.
@@ -256,7 +256,7 @@ Paste-ready. Typographic apostrophes and curly quotes are intentional.
 >
 > **Subject options:** Office productivity · AI at work · Data and reporting · Digital marketing and content · Web and software · Networking and security · A mix of these
 >
-> **Format options:** At the OCATECH center · At our office · Live online · Not sure yet
+> **Format options:** At our center in Onitsha · Your office or school · Live online (default `No preference`, so a team can skip the choice)
 >
 > **Consent:** I agree that OCATECH may contact me about this request. See the privacy policy.
 >

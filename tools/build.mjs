@@ -1567,7 +1567,7 @@ function renderCorporateTraining() {
               <p class="form-field">
                 <label for="mode">Preferred format</label>
                 <select id="mode" name="mode">
-                  <option value="" selected>Not sure yet</option>
+                  <option value="" selected>No preference</option>
                   ${modeOptions}
                 </select>
               </p>

@@ -4,6 +4,7 @@ export const shared = {
     ["Paths", "/paths/"],
     ["Tutorials", "/tutorials/"],
     ["Services", "/services/"],
+    ["Corporate training", "/corporate-training/"],
     ["About", "/about/"],
     ["Contact", "/contact/"],
   ],
@@ -514,7 +515,7 @@ export const corporate = {
     },
     teamSizes: ["2–5 staff", "6–15 staff", "16–30 staff", "30 or more staff"],
     topics: ["Office productivity", "AI at work", "Data and reporting", "Digital marketing and content", "Web and software", "Networking and security", "A mix of these"],
-    modes: [["In person", "At our center in Onitsha"], ["At your premises", "Your office or school"], ["Online", "Live online"], ["Not sure", "Not sure yet"]],
+    modes: [["In person", "At our center in Onitsha"], ["At your premises", "Your office or school"], ["Online", "Live online"]],
     submit: "Send quote request",
     note: "Getting a quote is free. We reply on WhatsApp or by email.",
     benefits: [
