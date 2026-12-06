@@ -534,6 +534,20 @@ export const refundPolicy = {
   ],
 };
 
+export const terms = {
+  seoTitle: "Terms of Enrolment | OCATECH Digital Solutions",
+  seoDescription: "Read the enrolment, attendance, lab conduct, materials, and certificate terms for OCATECH Digital Solutions in Onitsha.",
+  h1: "Terms of enrolment",
+  sections: [
+    ["Enrolment and fees", "Enrolment secures your place in an agreed course and class batch at OCATECH Digital Solutions (62 New Market Road, Onitsha). Tuition and installment details are shown on each course page and on the Course fees page. Refunds are governed by our Refund policy."],
+    ["Attendance", "Students are expected to attend their scheduled sessions on time. Missed classes cannot be redone."],
+    ["Lab conduct and equipment", "Computers and equipment at the training center must be handled with care at all times. Students are expected to follow trainer instructions and respect lab workstations, software setups, and fellow learners."],
+    ["Course materials", "Lecture notes, PDFs, templates, and practice files shared in class or through the Student Portal are licensed for your personal study only. They may not be resold, republished, or redistributed."],
+    ["Certificate conditions", "A Certificate of Completion is issued per course only after you have finished your classes, submitted and cleared your capstone project, and settled your full tuition for that course. Genuine certificates can be verified at /verify/."],
+    ["Questions", "If you have questions about these terms before enrolling, speak with our admissions desk at 62 New Market Road, Onitsha, or message us on WhatsApp (0816 532 1429)."],
+  ],
+};
+
 export const notFound = {
   h1: "We could not find that page",
   text: "The link may be old or mistyped. Try one of these.",

@@ -409,15 +409,17 @@ refunds and waivers can be recorded from the admin **Courses** panel.
       owner instruction). Covers the confirmed rules: non-refundable tuition and
       ₦10,000 deposit after payment; refund within 3–5 business days if OCATECH
       cancels without rescheduling; requests via 62 New Market Road or WhatsApp.
-- [ ] **4.4 — `/terms/`** covering enrolment, attendance, conduct, materials
-      licence, and certificate conditions. Also owner-supplied.
-- [x] **4.5 — Link `/refund-policy/` from `tools/build.mjs`** footer and add it
-      to `tools/check.mjs` link verification (`/terms/` remains pending 4.4).
+- [x] **4.4 — `/terms/`** published at `/terms/` using owner-confirmed rules:
+      missed classes cannot be redone; lab computers and equipment must be
+      handled with care; materials are for personal study only (no resale or
+      redistribution); certificate requires finishing classes, clearing the
+      capstone, and settling full tuition.
+- [x] **4.5 — Link both from `tools/build.mjs`** footer and add them to
+      `tools/check.mjs` link verification.
 
 ### Owner action
 
-Refund rules are confirmed (`4.3`). Remaining: general enrolment `/terms/` wording
-(`4.4`), if desired.
+Completed — both `/refund-policy/` and `/terms/` are confirmed and published.
 
 ---
 

@@ -96,6 +96,7 @@ export function footer(site, shared) {
     ["Apply", "/apply/"],
     ["Privacy", "/privacy/"],
     ["Refund policy", "/refund-policy/"],
+    ["Terms", "/terms/"],
   ];
   const links = navLinks
     .map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("");
