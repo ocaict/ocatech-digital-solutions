@@ -1996,7 +1996,7 @@ function renderPortalActivate() {
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Activate", urls.for("/portal/activate/")]])],
     extraScripts: [assets.portalActivate],
-    extraHead: `<meta name="robots" content="noindex">`,
+    noindex: true,
   };
 }
 
@@ -2062,7 +2062,7 @@ function renderPortalReset() {
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Reset password", urls.for("/portal/reset/")]])],
     extraScripts: [assets.portalReset],
-    extraHead: `<meta name="robots" content="noindex">`,
+    noindex: true,
   };
 }
 
