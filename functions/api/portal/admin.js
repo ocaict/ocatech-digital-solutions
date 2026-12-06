@@ -4,6 +4,7 @@ import {
   recomputeStudentBalance,
   recomputeEnrolmentBalance,
   enrolmentIdFor,
+  sendDailyPaymentDigest,
 } from "../../lib/payments.js";
 import {
   ADMIN_COOKIE_NAME,
@@ -37,7 +38,7 @@ import {
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
-  "refund", "waiver", "delete-student", "erase-student", "create-staff", "update-staff",
+  "refund", "waiver", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest",
 ]);
 const OWNER_ONLY_GET = new Set([
   "export-student", "staff-list", "audit-log",
@@ -1319,6 +1320,21 @@ export async function onRequestPost(context) {
       message: `${member.name} (${staffId}) updated.`,
       staff: { staff_id: staffId, name: member.name, email: member.email, role: nextRole, active: nextActive },
     });
+  }
+
+  // 12. Send daily payment alert digest on demand (owner only)
+  if (action === "send-digest") {
+    const result = await sendDailyPaymentDigest(env);
+    await audit(env, adminActor, "send-digest", null, result);
+    return jsonResponse({
+      ok: result.ok,
+      ...result,
+      message: result.sent
+        ? `Sent alert digest (${result.count} item${result.count === 1 ? "" : "s"}).`
+        : result.count === 0
+          ? "No pending payment alerts to send."
+          : `Could not send digest (${result.reason}).`,
+    }, result.ok ? 200 : 502);
   }
 
   return jsonResponse({ ok: false, message: "Unknown admin action." }, 400);

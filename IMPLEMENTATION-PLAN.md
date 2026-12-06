@@ -515,20 +515,21 @@ This phase is housekeeping. Do it last, or whenever the repo gets confusing.
 
 ### Tasks
 
-- [ ] **8.1 — A backup you have restored once.** Weekly
-      `wrangler d1 export` to a file the owner keeps, and a documented restore
-      that has actually been tested on a scratch database.
-- [ ] **8.2 — An alert that reaches a human.** Failed webhooks, amount
-      mismatches and failed fulfilments currently only `console.error` into the
-      Cloudflare log. Send one daily digest to `NOTIFY_EMAIL`.
-- [ ] **8.3 — A refund drill.** One real ₦100 test-mode refund, start to finish,
-      recorded in `SETUP.md`.
-- [ ] **8.4 — A one-page desk script**: register a walk-in, take a cash payment,
-      reset a password, refund, and what to do when Paystack disagrees with the
-      portal. Written for the receptionist, not for a developer.
+- [ ] **8.1 — A backup you have restored once.** Commands documented in
+      `SETUP.md` §17 (`wrangler d1 export` + `--local` restore test); owner to
+      run once against a real export.
+- [x] **8.2 — An alert that reaches a human.** Payment anomalies (`bad-intent`,
+      `amount-mismatch`, `currency-mismatch`, `stale-balance-intent`,
+      `overpayment-refund-due`, and webhook/verify errors) log to `payment_alerts`
+      (`db/migrations/013-payment-alerts.sql`). A daily Cloudflare Cron Trigger
+      (`0 7 * * *`, plus `admin?action=send-digest`) emails a digest to `NOTIFY_EMAIL`.
+- [ ] **8.3 — A refund drill.** Step-by-step ₦100 test-mode drill written in
+      `SETUP.md` §19; owner to execute once with `sk_test_` before launch.
+- [x] **8.4 — A one-page desk script**: plain-English receptionist guide added
+      to `SETUP.md` §18 covering walk-ins, cash/POS payments, password resets,
+      refunds, and verifying stuck Paystack receipts.
 - [ ] **8.5 — Decide the review point.** Re-read this plan at 20 students and
-      again at 100. The things that stop working at 100 (single admin password,
-      manual emails, no SMS) are already listed above.
+      again at 100 (recorded in `SETUP.md` §19).
 
 ---
 

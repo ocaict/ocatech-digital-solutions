@@ -107,6 +107,18 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
 CREATE INDEX IF NOT EXISTS idx_ledger_student ON ledger_entries(student_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_ledger_enrolment ON ledger_entries(enrolment_id, created_at);
 
+CREATE TABLE IF NOT EXISTS payment_alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  route TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  reference TEXT,
+  detail TEXT,
+  digest_sent_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_alerts_unsent ON payment_alerts(digest_sent_at, created_at);
+
 CREATE TABLE IF NOT EXISTS admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL DEFAULT (datetime('now')),

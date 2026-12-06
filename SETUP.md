@@ -299,3 +299,56 @@ Recheck these limits if the site grows.
    - `steps` — chapter timestamps as `{ "time": "00:00", "title": "…" }` objects (check the YouTube video description for chapters)
 4. Commit and push. The tutorial page is built automatically.
 5. Request indexing in Google Search Console as above.
+
+## 17. Weekly database backup and restore check
+
+Take a full backup of your database every Friday before closing (or after any busy registration week) and keep a copy in Google Drive or on a separate drive:
+
+```bash
+npx wrangler d1 export ocatech_db --remote --output=ocatech-backup-YYYY-MM-DD.sql
+```
+
+### How to verify a backup works (safe local test — never touches live data)
+Run this once to prove your backup file can rebuild a database cleanly:
+
+```bash
+npx wrangler d1 execute ocatech_db --local --file=ocatech-backup-YYYY-MM-DD.sql
+npx wrangler d1 execute ocatech_db --local --command="SELECT COUNT(*) AS students FROM students;"
+```
+
+If that returns the right student count, your backup is healthy. To restore onto the live database in an emergency, run `--remote --file=ocatech-backup-YYYY-MM-DD.sql` only after exporting the current broken database first.
+
+## 18. One-page receptionist desk script
+
+Print or keep this checklist at the reception desk at **62 New Market Road, Onitsha**:
+
+1. **Sign in to the desk portal:**
+   - Open `https://ict.ocatech.workers.dev/portal/admin/`.
+   - Enter your **Staff Email** and **Password**.
+2. **Register a walk-in student:**
+   - Scroll to **Register Walk-In Student (Cash / POS)**.
+   - Enter full name, phone number, **email address** (read it back to them carefully — this is their portal sign-in), course, batch, and amount paid today.
+   - Click **Register Student**. Copy the one-time **Activation Code** (`ABCDE-FGHJK`) shown on screen and hand it to the student on paper or WhatsApp.
+   - Tell them to open `/portal/activate/` on their phone, enter their email, the code, and a password of at least 12 characters.
+3. **Take a cash, POS, or bank-transfer payment for an existing student:**
+   - Search the student by name, phone, or Student ID (`OCA-2026-...`).
+   - Click **Record Cash/POS**, enter the exact Naira amount paid today, and choose the channel (`cash_at_center`, `pos_at_center`, or `bank_transfer`).
+   - Click **Send WhatsApp Receipt** in the confirmation banner to send their receipt straight to their WhatsApp.
+4. **Student forgot password or cannot sign in:**
+   - Find the student in the directory and click **Activation code** (if they never activated) or **Reset password** (if they did).
+   - Send them the new 10-character code and `/portal/activate/` link on WhatsApp. Never ask for or type their password yourself.
+5. **Refunds and waivers (Owner only):**
+   - Ask the Centre Owner — desk staff accounts cannot record refunds or waivers.
+   - Owner steps: find the student → click **Courses** → click **Refund** (or **Waive**) on that course → enter the exact Naira amount and short reason. Approved refunds take **3–5 business days** per `/refund-policy/`.
+6. **If Paystack says "Paid" on the student's phone, but the portal balance did not change:**
+   - Ask for the student's payment reference (`OCA-...`) from their Paystack receipt or screenshot.
+   - Open the browser to `https://ict.ocatech.workers.dev/api/pay/verify?reference=OCA-...` (this asks Paystack directly and applies the payment once if confirmed).
+   - Check the **Owner's `NOTIFY_EMAIL` inbox** for any daily alert digest (`08:00 WAT`), and compare against the Paystack dashboard before taking any manual action.
+
+## 19. Pre-launch refund drill and growth milestones
+
+- **Test refund drill (do once before launch):**
+  1. Switch `PAYSTACK_SECRET_KEY` temporarily to `sk_test_...`, make one ₦100 test checkout on `/apply/`, and confirm the student + ₦100 credit appear in `/portal/admin/`.
+  2. Refund that ₦100 in the Paystack Test dashboard, then record the ₦100 **Refund** in `/portal/admin/` → **Courses** → verify the course balance updates cleanly, then switch `PAYSTACK_SECRET_KEY` back to `sk_live_...`.
+- **When you reach 20 active students:** review backups, daily alert emails, and whether a custom domain + verified Resend sender (`RESEND_FROM`) should be added for automated receipt & password-reset emails.
+- **When you reach 100 active students:** consider Workers Paid (`$5/month`) to raise `PIN_ITERATIONS=200000`, plus Cloudflare Access for staff SSO.

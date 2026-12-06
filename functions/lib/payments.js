@@ -24,6 +24,84 @@ export async function verifyWebhookSignature(rawBody, signature, secret) {
   return timingSafeEqualHex(expected, signature);
 }
 
+/** Record a non-PII payment anomaly for the daily owner digest email. Never throws. */
+export async function recordPaymentAlert(env, { route, reason, reference = null, detail = null }) {
+  const db = env?.DB;
+  if (!db) return false;
+  try {
+    const cleanDetail = detail ? JSON.stringify(detail).slice(0, 500) : null;
+    await db
+      .prepare("INSERT INTO payment_alerts (route, reason, reference, detail) VALUES (?, ?, ?, ?)")
+      .bind(String(route || "payments").slice(0, 60), String(reason || "unknown").slice(0, 60), reference ? String(reference).slice(0, 80) : null, cleanDetail)
+      .run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Send one daily digest email covering all unsent payment_alerts, then mark them sent.
+ * Does nothing when there are zero pending alerts.
+ */
+export async function sendDailyPaymentDigest(env) {
+  const db = env?.DB;
+  if (!db) return { ok: false, reason: "no-db", count: 0 };
+
+  let rows = [];
+  try {
+    const res = await db
+      .prepare("SELECT id, created_at, route, reason, reference, detail FROM payment_alerts WHERE digest_sent_at IS NULL ORDER BY id ASC LIMIT 100")
+      .all();
+    rows = res?.results || [];
+  } catch {
+    return { ok: false, reason: "table-missing", count: 0 };
+  }
+
+  if (rows.length === 0) return { ok: true, sent: false, count: 0 };
+  if (!env.RESEND_API_KEY || !env.NOTIFY_EMAIL) {
+    return { ok: false, reason: "email-not-configured", count: rows.length };
+  }
+
+  const lines = [
+    `OCATECH Daily Payment Alert Digest (${rows.length} item${rows.length === 1 ? "" : "s"})`,
+    "",
+    ...rows.map((r) => `- [${r.created_at}] ${r.route} · ${r.reason}${r.reference ? ` · ref=${r.reference}` : ""}${r.detail ? ` · ${r.detail}` : ""}`),
+    "",
+    "Review these references in your Paystack dashboard and /portal/admin/.",
+  ];
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM || "OCATECH Alerts <onboarding@resend.dev>",
+        to: [env.NOTIFY_EMAIL],
+        subject: `OCATECH Daily Alert Digest: ${rows.length} payment issue${rows.length === 1 ? "" : "s"} to review`,
+        text: lines.join("\n"),
+      }),
+    });
+    if (!response.ok) return { ok: false, reason: "resend-failed", count: rows.length };
+
+    const ids = rows.map((r) => Number(r.id)).filter((id) => Number.isFinite(id));
+    if (ids.length > 0) {
+      const placeholders = ids.map(() => "?").join(", ");
+      await db
+        .prepare(`UPDATE payment_alerts SET digest_sent_at = datetime('now') WHERE id IN (${placeholders})`)
+        .bind(...ids)
+        .run();
+    }
+    return { ok: true, sent: true, count: rows.length };
+  } catch (error) {
+    console.error("payments: daily digest send failed", { message: error?.message });
+    return { ok: false, reason: "network-error", count: rows.length };
+  }
+}
+
 /** Resolve the course slug from the stored payment row, tolerating legacy rows. */
 function resolveCourseSlug(payment) {
   if (payment.course_slug) return payment.course_slug;
@@ -434,6 +512,12 @@ async function checkStaleBalanceIntent(env, db, { payment, enrolmentId, expected
     expectedKobo,
     outstandingKobo,
   });
+  await recordPaymentAlert(env, {
+    route: "payments",
+    reason: "stale-balance-intent",
+    reference: payment.reference,
+    detail: { expectedKobo, outstandingKobo },
+  });
   await sendMismatchAlert(env, {
     reference: payment.reference,
     reason: "stale-balance-intent",
@@ -472,6 +556,7 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
 
   const expectedKobo = Math.round(Number(payment.amount_paid) * KOBO);
   if (!Number.isFinite(expectedKobo) || expectedKobo <= 0) {
+    await recordPaymentAlert(env, { route: "payments", reason: "bad-intent", reference });
     return { ok: false, reason: "bad-intent", payment };
   }
   if (Number(amountKobo) !== expectedKobo) {
@@ -479,6 +564,12 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
       reference,
       expectedKobo,
       receivedKobo: Number(amountKobo),
+    });
+    await recordPaymentAlert(env, {
+      route: "payments",
+      reason: "amount-mismatch",
+      reference,
+      detail: { expectedKobo, receivedKobo: Number(amountKobo) },
     });
     await sendMismatchAlert(env, {
       reference,
@@ -490,6 +581,12 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
   }
   if (currency && String(currency).toUpperCase() !== "NGN") {
     console.error("payments: currency mismatch", { reference, currency });
+    await recordPaymentAlert(env, {
+      route: "payments",
+      reason: "currency-mismatch",
+      reference,
+      detail: { currency },
+    });
     return { ok: false, reason: "currency-mismatch", payment };
   }
 
@@ -593,6 +690,12 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
     console.warn("payments: overpayment recorded for manual refund", {
       reference,
       overpaidKobo,
+    });
+    await recordPaymentAlert(env, {
+      route: "payments",
+      reason: "overpayment-refund-due",
+      reference,
+      detail: { overpaidKobo },
     });
   }
 

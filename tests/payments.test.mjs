@@ -9,6 +9,8 @@ import {
   verifyWebhookSignature,
   fulfilPayment,
   recomputeEnrolmentBalance,
+  recordPaymentAlert,
+  sendDailyPaymentDigest,
 } from "../functions/lib/payments.js";
 import { hmacSha512Hex, generateNumericCode, createSession, COOKIE_NAME } from "../functions/lib/auth.js";
 import { onRequestPost as payInitPost } from "../functions/api/pay/init.js";
@@ -438,6 +440,58 @@ test("fulfilPayment emails owner and student with activation code once, and does
     });
     assert.equal(replay.alreadyApplied, true);
     assert.equal(sent.length, 2, "replayed webhook must not re-send emails");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("payment alerts record anomalies and sendDailyPaymentDigest emails once then clears queue", async () => {
+  const env = freshEnv();
+  env.RESEND_API_KEY = "re_test_key";
+  env.NOTIFY_EMAIL = "owner@ocatech.com.ng";
+
+  // Trigger an amount-mismatch alert through fulfilPayment and a custom webhook alert.
+  insertIntent(env, { reference: "OCA-ALERT-1", amountPaid: 50000 });
+  await fulfilPayment(env, {
+    reference: "OCA-ALERT-1",
+    channel: "card",
+    paidAt: new Date().toISOString(),
+    amountKobo: 40000 * 100,
+    currency: "NGN",
+  });
+  await recordPaymentAlert(env, {
+    route: "pay/webhook",
+    reason: "unexpected-error",
+    reference: "OCA-ALERT-2",
+    detail: { message: "simulated outage" },
+  });
+
+  const sentDigests = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("api.resend.com/emails")) {
+      sentDigests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "digest-id" }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+
+  try {
+    const firstRun = await sendDailyPaymentDigest(env);
+    assert.equal(firstRun.ok, true);
+    assert.equal(firstRun.sent, true);
+    assert.equal(firstRun.count, 2);
+    assert.equal(sentDigests.length, 1);
+    assert.match(sentDigests[0].text, /OCA-ALERT-1/);
+    assert.match(sentDigests[0].text, /OCA-ALERT-2/);
+    assert.match(sentDigests[0].text, /amount-mismatch/);
+
+    // A second cron run on a quiet day must not send an empty email.
+    const secondRun = await sendDailyPaymentDigest(env);
+    assert.equal(secondRun.ok, true);
+    assert.equal(secondRun.sent, false);
+    assert.equal(secondRun.count, 0);
+    assert.equal(sentDigests.length, 1);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -18,6 +18,7 @@ import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { isSameOrigin } from "./lib/auth.js";
+import { sendDailyPaymentDigest } from "./lib/payments.js";
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -105,5 +106,9 @@ export default {
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendDailyPaymentDigest(env));
   },
 };

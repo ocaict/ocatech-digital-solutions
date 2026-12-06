@@ -6,7 +6,7 @@
 // Responses: 200 means "handled, do not retry". 5xx asks Paystack to retry.
 // 401 means the signature was wrong and the request is dropped.
 
-import { verifyWebhookSignature, fulfilPayment } from "../../lib/payments.js";
+import { verifyWebhookSignature, fulfilPayment, recordPaymentAlert } from "../../lib/payments.js";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -72,9 +72,11 @@ export async function onRequestPost(context) {
     }
 
     console.error("pay/webhook: fulfilment failed", { reference, reason: result.reason });
+    await recordPaymentAlert(env, { route: "pay/webhook", reason: result.reason || "fulfilment-failed", reference });
     return json({ ok: false, reason: result.reason }, 500);
   } catch (error) {
     console.error("pay/webhook: unexpected error", { reference, message: error?.message });
+    await recordPaymentAlert(env, { route: "pay/webhook", reason: "unexpected-error", reference, detail: { message: error?.message } });
     return json({ ok: false }, 500);
   }
 }

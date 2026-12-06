@@ -6,7 +6,7 @@
 //
 // A failed check never redirects to a success page.
 
-import { fulfilPayment } from "../../lib/payments.js";
+import { fulfilPayment, recordPaymentAlert } from "../../lib/payments.js";
 
 const redirect = (location) => new Response(null, {
   status: 303,
@@ -38,6 +38,7 @@ export async function onRequestGet(context) {
     payload = await response.json();
   } catch (error) {
     console.error("pay/verify: Paystack verify request failed", { message: error?.message });
+    await recordPaymentAlert(env, { route: "pay/verify", reason: "paystack-request-failed", reference, detail: { message: error?.message } });
     return redirect("/apply/?error=payment_unconfirmed");
   }
 
@@ -62,12 +63,14 @@ export async function onRequestGet(context) {
 
     if (!result.ok) {
       console.error("pay/verify: fulfilment refused", { reference, reason: result.reason });
+      await recordPaymentAlert(env, { route: "pay/verify", reason: result.reason || "fulfilment-refused", reference });
       return redirect("/apply/?error=payment_review");
     }
 
     return redirect(successUrl(reference));
   } catch (error) {
     console.error("pay/verify: fulfilment error", { reference, message: error?.message });
+    await recordPaymentAlert(env, { route: "pay/verify", reason: "fulfilment-error", reference, detail: { message: error?.message } });
     return redirect("/apply/?error=payment_unconfirmed");
   }
 }
