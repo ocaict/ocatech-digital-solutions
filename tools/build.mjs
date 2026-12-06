@@ -474,11 +474,11 @@ function renderCourses() {
 <p>${esc(coursesPage.intro)}</p>
 <div class="courses-paths-banner">
   <div class="banner-text">
-    <strong>Not sure what comes next?</strong>
-    <p>Explore our step-by-step career roadmaps to see how courses connect from beginner to advanced.</p>
+    <strong>Not sure what order to take?</strong>
+    <p>See how our courses build on each other from beginner to advanced.</p>
   </div>
   <div class="banner-actions">
-    <a class="button button-small button-quiet" href="/paths/">View Learning Paths ${svgIcons.arrowRight}</a>
+    <a class="button button-small button-quiet" href="/paths/">See learning paths ${svgIcons.arrowRight}</a>
     <a class="button button-small button-outline" href="/prospectus/">Print Prospectus (A4)</a>
   </div>
 </div>
@@ -492,7 +492,7 @@ function renderCourses() {
 }
 
 function renderPaths() {
-  const stepLabels = ["Digital Foundation", "Core Skill", "Specialization", "Advanced Practice", "Capstone Project"];
+  const stepLabels = ["Starter", "Core", "Focus", "Advanced", "Final project"];
 
   const pathCards = site.paths.map((path) => {
     const meta = pathsPage.meta[path.id] || {};
@@ -502,12 +502,12 @@ function renderPaths() {
     const waUrl = whatsapp(`Hello OCATECH, I want to learn more about the ${path.name} learning path.`);
 
     const steps = courses.map((course, idx) => {
-      const stepName = stepLabels[idx] || `Stage 0${idx + 1}`;
+      const stepName = stepLabels[idx] || `Step 0${idx + 1}`;
       const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
       return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">₦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
     }).join("");
 
-    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Career Path")}</span><span class="path-level-pill">${courses.length} sequential courses</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Target Roles:</span><span class="outcome-value">${esc(meta.targetRoles || "Tech Professional")}</span></div><div class="outcome-item"><span class="outcome-label">Key Outcome:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header><div class="path-roadmap-wrap"><h3 class="roadmap-heading">Recommended Sequence:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this Path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Chat with Advisor</a></div><span class="path-admissions-note">Open admissions · Learn at your pace</span></footer></article>`;
+    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header><div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">Start any time · Learn at your pace</span></footer></article>`;
   }).join("");
 
   const howPoints = (pathsPage.howItWorks.points || []).map(([title, desc], idx) => `
@@ -528,9 +528,9 @@ function renderPaths() {
       <p class="paths-hero-lead">${esc(pathsPage.lead)}</p>
       
       <div class="paths-hero-trust" aria-label="Key highlights">
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 6 Structured Tracks</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> From Absolute Beginner</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Recognized Certificates</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 6 clear tracks</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Beginner friendly</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Certificate of completion</span>
       </div>
     </div>
   </div>
@@ -540,9 +540,9 @@ function renderPaths() {
   <div class="wrap">
     <div class="paths-intro-bar">
       <div>
-        <p class="hero-kicker">End-to-End Progression</p>
-        <h2>Select your career destination</h2>
-        <p class="section-subtitle">Each path is logically sequenced so you always build on what you previously mastered.</p>
+        <p class="hero-kicker">Course tracks</p>
+        <h2>Choose a learning path</h2>
+        <p class="section-subtitle">Each path puts the beginner course first and builds step by step.</p>
       </div>
     </div>
 
@@ -555,9 +555,9 @@ function renderPaths() {
 <section class="section section-alt paths-how-section">
   <div class="wrap">
     <div class="section-title-wrap text-center">
-      <p class="hero-kicker">Guaranteed Clarity</p>
+      <p class="hero-kicker">How it works</p>
       <h2>${esc(pathsPage.howItWorks.heading)}</h2>
-      <p class="section-subtitle">Designed to help you build real-world capability without tutorial frustration.</p>
+      <p class="section-subtitle">Learn one step at a time with an instructor beside you.</p>
     </div>
     <div class="paths-how-grid">
       ${howPoints}
@@ -569,7 +569,7 @@ function renderPaths() {
   <div class="wrap">
     <div class="paths-advisory-box">
       <div class="paths-advisory-text">
-        <span class="path-badge">Personalized Assessment</span>
+        <span class="path-badge">Need advice?</span>
         <h2>${esc(pathsPage.advisory.heading)}</h2>
         <p>${esc(pathsPage.advisory.text)}</p>
       </div>
