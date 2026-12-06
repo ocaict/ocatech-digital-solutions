@@ -1745,11 +1745,10 @@ function renderContact() {
 }
 
 function renderPrivacy() {
-  const inner = `<!-- Draft for owner review. Not legal advice. -->
-${renderBreadcrumbs([["Home", "/"], ["Privacy policy", "/privacy/"]])}
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Privacy policy", "/privacy/"]])}
 <section class="page-head wrap">
   <h1>${esc(privacy.h1)}</h1>
-  <p class="course-lead-copy">Effective ${esc(privacy.effectiveDate || "2026-12-05")} · Draft for owner review (not formal legal advice).</p>
+  <p class="course-lead-copy">Effective ${esc(privacy.effectiveDate || "2026-12-05")}</p>
 </section>
 <section class="section"><div class="wrap prose">${privacy.sections.map(([heading, text]) => `<section><h2>${esc(heading)}</h2><p>${esc(text)}</p></section>`).join("")}</div></section>`;
   return {

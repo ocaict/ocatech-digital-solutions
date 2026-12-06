@@ -16,7 +16,7 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees |
 | “One place” claim | Does the center really teach and do the installation work itself? | The home and About claim is hidden |
 | Online delivery | Does online delivery apply to every course? | Courses are in person by default; online availability is not claimed |
-| Privacy retention | Confirmed or legal review of draft periods (enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months) and whether analytics stays off | Published at `/privacy/` (marked as draft for owner review); no third-party analytics |
+| Privacy retention | Confirmed: enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off | Approved by the owner in December 2026. Published at `/privacy/` without a draft notice; no third-party analytics |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown; each completed course gets its own certificate and a `/verify/` lookup, with no other verification claim |
 | Refund and deposit policy | Confirmed: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule; published only on `/refund-policy/` (not on `/apply/`) | Published at `/refund-policy/`, linked from footer, `/fees/`, and student receipt emails |
 | Terms page (`/terms/`) | Confirmed: missed classes cannot be redone; computers/equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defense, and full tuition | Published at `/terms/`, linked from footer and `/fees/` |
@@ -31,5 +31,3 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Invoices and purchase orders | Can OCATECH issue an invoice and accept a PO from a company or school? | The FAQ says a written quote is sent and a receipt is issued, and asks what the organisation needs. It does not claim invoicing or POs |
 | Corporate certificate wording | Same certificate of completion, or a separate corporate wording? Are attendance reports issued? | Same certificate of completion, checkable at `/verify/`. No attendance reports promised |
 | Naming clients | Permission to name a past or current corporate client on the site | No client, logo or testimonial is named anywhere |
-
-The privacy page is a draft for owner review. It is not legal advice.
