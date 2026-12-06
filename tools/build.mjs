@@ -1791,9 +1791,9 @@ function renderPaymentSuccess() {
 function renderPortalLogin() {
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"]])}
 <section class="page-head wrap text-center portal-hero">
-  <span class="eyebrow">Student Hub</span>
-  <h1>Student Portal Login</h1>
-  <p class="section-lead">Access your lecture materials, track fee balance, download practice assets, and check your timetable.</p>
+  <span class="eyebrow">Student portal</span>
+  <h1>Student sign in</h1>
+  <p class="section-lead">Download class files, see your timetable, and check your fee balance.</p>
 </section>
 
 <section class="section">
@@ -1822,14 +1822,14 @@ function renderPortalLogin() {
       <div class="portal-card-footer">
         <p>First time here? <a href="/portal/activate/" class="text-link">Activate your account</a> with the code from the desk.</p>
         <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
-        <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Center Desk &amp; Staff Login</a></p>
+        <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Staff sign in</a></p>
       </div>
     </div>
   </div>
 </section>`;
 
   return {
-    title: "Student Portal Login | OCATECH Digital Solutions",
+    title: "Student sign in | OCATECH Digital Solutions",
     description: "Sign in to your OCATECH student account: download course materials, check your timetable, and track or pay your tuition balance.",
     canonical: urls.for("/portal/login/"),
     inner,
@@ -1842,7 +1842,7 @@ function renderPortalLogin() {
 function renderPortalActivate() {
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Activate", "/portal/activate/"]])}
 <section class="page-head wrap text-center portal-hero">
-  <span class="eyebrow">Student Hub</span>
+  <span class="eyebrow">Account setup</span>
   <h1>Activate your account</h1>
   <p class="section-lead">Use the activation code the centre gave you to set your password and open your portal.</p>
 </section>
@@ -1856,7 +1856,7 @@ function renderPortalActivate() {
         <div class="form-group">
           <label for="activate-email">Email address</label>
           <input type="email" id="activate-email" name="email" placeholder="you@example.com" autocomplete="email" required>
-          <small class="form-help">The same email the centre recorded for you.</small>
+          <small class="form-help">The email registered for you at OCATECH.</small>
         </div>
 
         <div class="form-group">
@@ -1902,7 +1902,7 @@ function renderPortalActivate() {
 function renderPortalReset() {
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Reset password", "/portal/reset/"]])}
 <section class="page-head wrap text-center portal-hero">
-  <span class="eyebrow">Student Hub</span>
+  <span class="eyebrow">Password help</span>
   <h1>Reset your password</h1>
   <p class="section-lead">Request a reset code by email, or enter a reset code you already received from the desk or your inbox.</p>
 </section>
@@ -1910,7 +1910,7 @@ function renderPortalReset() {
 <section class="section">
   <div class="wrap portal-wrap">
     <div class="portal-card">
-      <h2 class="portal-card-heading">1. Request a reset link</h2>
+      <h2 class="portal-card-heading">1. Get a reset code by email</h2>
       <div id="forgot-msg" class="alert-box hidden" role="alert"></div>
       <form id="portal-forgot-form" class="portal-form">
         <div class="form-group">
@@ -1918,7 +1918,7 @@ function renderPortalReset() {
           <input type="email" id="forgot-email" name="email" placeholder="you@example.com" autocomplete="email" required>
           <small class="form-help">Enter the email address on your OCATECH student record.</small>
         </div>
-        <button type="submit" id="forgot-submit-btn" class="button button-full">Send reset link</button>
+        <button type="submit" id="forgot-submit-btn" class="button button-full">Send reset email</button>
       </form>
     </div>
 

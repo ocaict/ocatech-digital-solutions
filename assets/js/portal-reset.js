@@ -68,7 +68,7 @@
           resetEmailInput.value = email;
         }
         const msg = data.emailEnabled === false
-          ? "Automatic email reset is waiting on domain setup. Message our front desk on WhatsApp below to get a reset code right away."
+          ? "Email reset is not turned on yet. Message our front desk on WhatsApp below to get a reset code."
           : data.message;
         showBox(forgotMsg, msg, "success");
       } catch (err) {
@@ -76,7 +76,7 @@
       } finally {
         if (forgotBtn) {
           forgotBtn.disabled = false;
-          forgotBtn.textContent = "Send reset link";
+          forgotBtn.textContent = "Send reset email";
         }
       }
     });
