@@ -3,8 +3,6 @@ export const shared = {
     ["Courses", "/courses/"],
     ["Paths", "/paths/"],
     ["Tutorials", "/tutorials/"],
-    ["Blog", "/blog/"],
-    ["Projects", "/showcase/"],
     ["Services", "/services/"],
     ["About", "/about/"],
     ["Contact", "/contact/"],

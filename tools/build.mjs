@@ -1690,7 +1690,7 @@ function renderPaymentSuccess() {
   <div class="payment-success-badge" aria-hidden="true">${svgIcons.checkCircle}</div>
   <span class="eyebrow">Payment Confirmed</span>
   <h1>Welcome to OCATECH Digital Solutions</h1>
-  <p class="section-lead">Your payment has been received and verified. Your training workstation is secured.</p>
+  <p class="section-lead">Your payment is confirmed. Your seat is booked.</p>
 </section>
 
 <section class="section">
@@ -1731,7 +1731,7 @@ function renderPaymentSuccess() {
         </div>
         <div class="receipt-item">
           <span class="receipt-label">Assigned Student ID</span>
-          <strong class="receipt-val" id="rec-student-id">Provisioning...</strong>
+          <strong class="receipt-val" id="rec-student-id">Creating…</strong>
         </div>
       </div>
 
@@ -3509,7 +3509,7 @@ const guides = [
 
     <h2>Ask what you will finish with</h2>
     <p>The most important question you can ask is: "What will I be able to do when I complete this course?" A good center gives you a straight answer — a project you will build, a skill you will demonstrate, or a task you will complete on your own. Vague answers like "you will be a professional" or "industry-ready" should raise caution.</p>
-    <p>At OCATECH, every course ends with a defined final project. You can see the project briefs on our <a href="/showcase/">Projects you will build</a> page before you enrol.</p>
+    <p>At OCATECH, every course ends with a practical project. You can check our <a href="/courses/">courses</a> to see what each one builds before you enrol.</p>
 
     <h2>Class size and hands-on time</h2>
     <p>Large classes where students share one computer between three people cut your practice time. Ask exactly how many students share each machine during practical sessions. The closer to one-to-one, the more you learn.</p>
@@ -3533,53 +3533,6 @@ const guides = [
     <h2>Start with a visit to OCATECH</h2>
     <p>We are at <a href="/contact/">62 New Market Road, Onitsha</a>, beside the Glo Office and Mr. Bigg’s at Ogbommanu. You are welcome to visit any weekday or Saturday between 8AM and 6PM, see the center, and talk to us about which course fits your goal. There is no obligation.</p>
     <p>You can also <a href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">message us on WhatsApp</a> to ask a question first.</p>
-  </div>
-</section>
-</article>`,
-  },
-  {
-    slug: "cctv-installation-onitsha",
-    title: "CCTV installation in Onitsha: what to ask before you pay",
-    description: "Questions to ask any CCTV installer in Onitsha before you commit: site visit, camera types, storage, remote viewing and warranty.",
-    draft: false,
-    body: `${renderBreadcrumbs([["Home", "/"], ["Guides", "/guides/"], ["CCTV installation in Onitsha", "/guides/cctv-installation-onitsha/"]])}
-<article class="guide-page">
-<header class="page-head wrap">
-  <p class="hero-kicker">Local guide · Onitsha</p>
-  <h1>CCTV installation in Onitsha: what to ask before you pay</h1>
-  <p class="course-lead-copy">A CCTV system is a significant purchase. Before you agree to anything, here are the questions that will protect you from poor-quality work and future regret.</p>
-</header>
-<section class="section">
-  <div class="wrap guide-wrap">
-    <h2>Ask for a site visit first</h2>
-    <p>Any professional CCTV installer should visit your home or business before quoting. The layout of the building, the entry points, the available power sockets and the light conditions all affect where cameras should go and how many you need. A quote given without a visit is based on guesswork.</p>
-    <p>During the visit, ask the installer to explain which areas they plan to cover and why, where the DVR or NVR will be installed, and how cables will be routed. If they cannot give clear answers, consider another installer.</p>
-
-    <h2>Understand the camera types</h2>
-    <p>Not all cameras are the same. The key questions are:</p>
-    <ul>
-      <li>What is the resolution? Higher resolution (at least 1080p for a modern system) means clearer footage.</li>
-      <li>Is the camera rated for indoor use, outdoor use, or both? Outdoor cameras need weatherproofing.</li>
-      <li>Does it have night vision, and what range is realistic in your conditions?</li>
-      <li>Is it wired or wireless? Wired systems are generally more reliable; wireless systems depend on a stable network.</li>
-    </ul>
-
-    <h2>Storage: how long is footage kept?</h2>
-    <p>Find out exactly how footage is stored and for how long. Most systems use a DVR or NVR with a hard drive. Ask the capacity and how many days of footage it holds at the camera resolution you are installing. Ask whether it records continuously, only on motion, or both.</p>
-    <p>Also ask what happens when storage is full — does it overwrite the oldest footage automatically?</p>
-
-    <h2>Remote viewing</h2>
-    <p>A major advantage of modern CCTV is the ability to view cameras on your phone from anywhere. Ask whether remote access is included in the installation, which app is used, and what happens if your internet goes down.</p>
-
-    <h2>Get the warranty in writing</h2>
-    <p>Ask for the warranty period for both the equipment and the installation work. A reputable installer stands behind their work. Get the terms in writing — not just verbally — before you pay. Find out who you call if a camera stops working in six months.</p>
-
-    <h2>Who maintains it?</h2>
-    <p>Ask whether maintenance is available after the installation, and at what cost. Cameras, cables, connections and hard drives all need occasional attention. Knowing who to call — and what it costs — before you sign up avoids unpleasant surprises later.</p>
-
-    <h2>Contact OCATECH for CCTV in Onitsha</h2>
-    <p>Our team carries out CCTV installation for homes and businesses in Onitsha, Nkpor, Obosi and Awka. We do a site visit before quoting, and we give you a written summary of what will be installed.</p>
-    <p><a href="/services/#service-cctv-installation">See our CCTV installation service</a> or <a href="${esc(whatsapp("Hello OCATECH, I would like to discuss CCTV installation for my property."))}">message us on WhatsApp</a> to arrange a free assessment.</p>
   </div>
 </section>
 </article>`,
@@ -3708,9 +3661,9 @@ function renderTutorialsIndex() {
   <section class="page-head wrap">
     <div class="tutorials-head-row">
       <div>
-        <span class="section-tag">Free Practical Video Lessons</span>
-        <h1>Free tech & computer tutorials</h1>
-        <p class="course-lead-copy">Watch real-world lessons recorded by OCATECH instructors in Onitsha. Master practical Excel, AI application building, networking hardware and marketing workflows.</p>
+        <span class="section-tag">Free video lessons</span>
+        <h1>Free computer &amp; tech tutorials</h1>
+        <p class="course-lead-copy">Watch short step-by-step lessons on Excel, AI tools, networking, and marketing recorded by OCATECH instructors.</p>
       </div>
       <div class="tutorials-yt-subscribe">
         <a class="button button-youtube" href="${esc(tutorialData.channel.subscribeUrl)}" target="_blank" rel="noopener noreferrer">
@@ -3735,9 +3688,9 @@ function renderTutorialsIndex() {
   <section class="section tutorial-hub-cta wrap">
     <div class="paths-cta-card">
       <div class="paths-cta-text">
-        <span class="path-badge">In-Person Lab Mentorship</span>
+        <span class="path-badge">Learn in person</span>
         <h2>Ready for hands-on training with computers provided?</h2>
-        <p>Our video tutorials give you a fast foundation, but true career confidence comes from building real projects under expert guidance in our Onitsha lab with uninterrupted solar and generator power.</p>
+        <p>Videos help you get started. In class at 62 New Market Road, an instructor guides you while you build real projects with computers and steady power provided.</p>
         <div class="hero-actions">
           <a class="button" href="/courses/">Browse all 17 courses</a>
           <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH, I watched your video tutorials and would like to enroll in practical training.")}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
@@ -3804,7 +3757,7 @@ function renderTutorial(t) {
       <h2>${esc(course.title)}</h2>
       <p class="course-card-summary">${esc(course.summary)}</p>
       <div class="course-card-meta-list">
-        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} practical cohort</span></div>
+        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} · start any time</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.laptop}</span> <span>Desktop computers provided</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.award}</span> <span>Certificate of completion</span></div>
       </div>
@@ -3855,8 +3808,8 @@ function renderTutorial(t) {
 
         <div class="tutorial-trainer-help-card">
           <h3>Need help or have questions?</h3>
-          <p>Our trainers are available to help you troubleshoot questions from this tutorial, inspect code, or guide your setup.</p>
-          <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I was studying your tutorial on "${t.title}" and have a question.`)}" target="_blank" rel="noopener noreferrer">Ask a trainer on WhatsApp</a>
+          <p>Stuck on a step in this video? Message us on WhatsApp and an instructor will help you.</p>
+          <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I was studying your tutorial on "${t.title}" and have a question.`)}" target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>
         </div>
       </div>
 
@@ -4000,7 +3953,7 @@ function renderBlogPost(p) {
       <h3>${esc(course.title)}</h3>
       <p class="sidebar-card-summary">${esc(course.summary)}</p>
       <div class="course-card-meta-list">
-        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} practical cohort</span></div>
+        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} · start any time</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.laptop}</span> <span>Desktop computers provided</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.award}</span> <span>Recognized certificate</span></div>
       </div>
@@ -4138,7 +4091,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/showcase/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/cctv-installation-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4171,8 +4124,6 @@ const pages = [
   ["courses/index.html", renderCourses()],
   ["paths/index.html", renderPaths()],
   ["tutorials/index.html", renderTutorialsIndex()],
-  ["blog/index.html", renderBlogIndex()],
-  ["showcase/index.html", renderShowcase()],
   ["services/index.html", renderServices()],
   ["about/index.html", renderAbout()],
   ["apply/index.html", renderApply()],
@@ -4201,12 +4152,6 @@ const pages = [
 for (const guide of guides) {
   pages.push([`guides/${guide.slug}/index.html`, renderGuide(guide)]);
 }
-
-for (const post of posts) {
-  pages.push([`blog/${post.slug}/index.html`, renderBlogPost(post)]);
-  sitemapPaths.push(`/blog/${post.slug}/`);
-}
-sitemapPaths.push("/blog/");
 
 for (const t of tutorials) {
   pages.push([`tutorials/${t.slug}/index.html`, renderTutorial(t)]);
