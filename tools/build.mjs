@@ -966,14 +966,14 @@ function renderServices() {
     <div class="services-hero-content">
       <div class="services-kicker-badge">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>On-Site Technical &amp; Power Solutions</span>
+        <span>On-site installation</span>
       </div>
       <h1>${esc(services.h1)}</h1>
       <p class="services-lead">${esc(services.intro)}</p>
       <div class="services-trust-strip">
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg> Onitsha · Nkpor · Obosi · Awka</span>
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> Homes &amp; Businesses</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Professional On-Site Setup</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Tested before handover</span>
       </div>
     </div>
   </div>
@@ -982,9 +982,9 @@ function renderServices() {
 <section class="section" aria-labelledby="services-list-heading">
   <div class="wrap">
     <div class="section-title-wrap">
-      <p class="hero-kicker">Our Offerings</p>
+      <p class="hero-kicker">What we install</p>
       <h2 id="services-list-heading">Available installation services</h2>
-      <p class="section-subtitle">High-standard technical setup executed by our team.</p>
+      <p class="section-subtitle">Neat setup tested on site before handover.</p>
     </div>
     <div class="services-grid">${cards}</div>
   </div>
@@ -1081,9 +1081,9 @@ function renderAbout() {
 <section class="section section-pillars" aria-labelledby="pillars-heading">
   <div class="wrap">
     <div class="section-title-wrap text-center">
-      <p class="hero-kicker">Guiding Principles</p>
-      <h2 id="pillars-heading">Our Mission, Vision &amp; Goal</h2>
-      <p class="section-subtitle">The standard behind our teaching, mentorship and technology solutions in Onitsha.</p>
+      <p class="hero-kicker">How we work</p>
+      <h2 id="pillars-heading">Mission, vision &amp; results</h2>
+      <p class="section-subtitle">Practical computer training and technical setup at 62 New Market Road.</p>
     </div>
     <div class="pillars-grid">${pillars}</div>
   </div>
@@ -1120,7 +1120,7 @@ function renderAbout() {
     </div>
     <div class="about-video-wrap">
       <video class="center-video" controls playsinline preload="none" poster="/assets/img/video-poster.webp"><source src="/assets/video/ict-training.mp4" type="video/mp4"><p>Video tour of our Onitsha training center.</p></video>
-      <p class="video-transcript-note">Can't play the video? <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Message us on WhatsApp</a> for a live tour.</p>
+      <p class="video-transcript-note">Can’t play the video? <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Message us on WhatsApp</a> to visit the center.</p>
     </div>
   </div>
 </section>
