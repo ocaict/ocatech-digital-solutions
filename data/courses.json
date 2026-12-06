@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per course page. fee, originalFee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. Do not invent values. Tool names may change over time, so teach current free versions where available.",
+  "_readme": "One entry per course page. fee, originalFee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available.",
   "courses": [
     {
       "slug": "certificate-in-computer-application",
@@ -41,7 +41,8 @@
       "fee": 30000,
       "originalFee": 50000,
       "isPopular": true,
-      "image": "/assets/img/courses/certificate-in-computer-application.svg"
+      "image": "/assets/img/courses/certificate-in-computer-application.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "ai-tools-for-business-and-productivity",
@@ -52,7 +53,7 @@
       "level": "Beginner",
       "keyword": "AI training in Onitsha",
       "seoTitle": "AI Tools for Business Training in Onitsha | OCATECH",
-      "metaDescription": "Learn to use ChatGPT, Gemini and other AI tools to work faster and serve customers better. Practical training in Onitsha, in person.",
+      "metaDescription": "Learn to use ChatGPT, Gemini and other AI tools to work faster and serve customers better. Practical training in Onitsha, in person or online.",
       "summary": "Use AI assistants to write, plan, design and answer customers faster, and learn where AI gets things wrong.",
       "whoFor": "Business owners, students, professionals, freelancers and anyone who wants to save hours every week with AI.",
       "outcomes": [
@@ -82,7 +83,8 @@
       "fee": 90000,
       "originalFee": 120000,
       "isPopular": true,
-      "image": "/assets/img/courses/ai-tools-for-business-and-productivity.svg"
+      "image": "/assets/img/courses/ai-tools-for-business-and-productivity.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "digital-marketing",
@@ -93,7 +95,7 @@
       "level": "Beginner",
       "keyword": "digital marketing training in Onitsha",
       "seoTitle": "Digital Marketing Training in Onitsha | OCATECH",
-      "metaDescription": "Learn Facebook, Instagram and WhatsApp marketing, content planning and paid ads. Practical digital marketing course in Onitsha, in person.",
+      "metaDescription": "Learn Facebook, Instagram and WhatsApp marketing, content planning and paid ads. Practical digital marketing course in Onitsha, in person or online.",
       "summary": "Plan, create and run marketing that brings customers to your business through Facebook, Instagram, WhatsApp and Google.",
       "whoFor": "Business owners, shop owners, freelancers, students and anyone who wants to sell more or build an online income.",
       "outcomes": [
@@ -123,7 +125,8 @@
       "fee": 100000,
       "originalFee": 120000,
       "isPopular": true,
-      "image": "/assets/img/courses/digital-marketing.svg"
+      "image": "/assets/img/courses/digital-marketing.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "graphic-design",
@@ -134,7 +137,7 @@
       "level": "Beginner",
       "keyword": "graphic design training in Onitsha",
       "seoTitle": "Graphic Design Training in Onitsha | OCATECH",
-      "metaDescription": "Learn Photoshop, Illustrator, Canva and Figma and create logos, flyers and social media designs. Practical graphic design course in Onitsha.",
+      "metaDescription": "Learn Photoshop, Illustrator, Canva and Figma and create logos, flyers and social media designs. Graphic design training in Onitsha, in person or online.",
       "summary": "Design logos, flyers, banners and social media posts that look professional and are ready to print or post.",
       "whoFor": "Beginners, students, small business owners, print shop workers and anyone who wants to design for a living.",
       "outcomes": [
@@ -162,7 +165,8 @@
       "fee": 60000,
       "originalFee": 80000,
       "isPopular": true,
-      "image": "/assets/img/courses/graphic-design.svg"
+      "image": "/assets/img/courses/graphic-design.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "video-editing-and-content-creation",
@@ -173,7 +177,7 @@
       "level": "Beginner",
       "keyword": "video editing training in Onitsha",
       "seoTitle": "Video Editing Training in Onitsha | OCATECH",
-      "metaDescription": "Learn to film with your phone and edit videos for Reels, TikTok and YouTube. Video editing and content creation training in Onitsha.",
+      "metaDescription": "Learn to film with your phone and edit videos for Reels, TikTok and YouTube. Video editing and content creation training in Onitsha, in person or online.",
       "summary": "Shoot with your phone, edit with confidence and create videos for Reels, TikTok, YouTube and business adverts.",
       "whoFor": "Content creators, business owners, students and anyone who wants to make or sell video.",
       "outcomes": [
@@ -200,7 +204,8 @@
       "fee": 120000,
       "originalFee": 150000,
       "isPopular": false,
-      "image": "/assets/img/courses/video-editing-and-content-creation.svg"
+      "image": "/assets/img/courses/video-editing-and-content-creation.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "data-analysis",
@@ -211,7 +216,7 @@
       "level": "Beginner to intermediate",
       "keyword": "data analysis training in Onitsha",
       "seoTitle": "Data Analysis Training in Onitsha | OCATECH",
-      "metaDescription": "Learn Excel, SQL and Power BI to turn data into clear business decisions. Practical data analysis course in Onitsha, in person.",
+      "metaDescription": "Learn Excel, SQL and Power BI to turn data into clear business decisions. Practical data analysis course in Onitsha, in person or online.",
       "summary": "Turn raw figures into clear answers with Excel, SQL and dashboards.",
       "whoFor": "Graduates, office staff, business owners, job seekers and anyone who wants a skill employers need.",
       "outcomes": [
@@ -238,7 +243,8 @@
       "fee": 110000,
       "originalFee": 140000,
       "isPopular": true,
-      "image": "/assets/img/courses/data-analysis.svg"
+      "image": "/assets/img/courses/data-analysis.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "cybersecurity",
@@ -249,7 +255,7 @@
       "level": "Intermediate",
       "keyword": "cybersecurity training in Onitsha",
       "seoTitle": "Cybersecurity Training in Onitsha | OCATECH",
-      "metaDescription": "Learn to protect devices and networks and understand ethical hacking in a safe lab. Cybersecurity course in Onitsha, in person.",
+      "metaDescription": "Learn to protect devices and networks and understand ethical hacking in a safe lab. Cybersecurity course in Onitsha, in person or online.",
       "summary": "Learn how attacks happen and how to defend people, devices and networks, in a safe practice lab.",
       "whoFor": "IT students, support staff, business owners and anyone who wants to start a security career or protect their own business.",
       "outcomes": [
@@ -277,7 +283,8 @@
       "fee": 120000,
       "originalFee": 150000,
       "isPopular": true,
-      "image": "/assets/img/courses/cybersecurity.svg"
+      "image": "/assets/img/courses/cybersecurity.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "hardware-maintenance-and-wifi-networking",
@@ -317,7 +324,8 @@
       "fee": 150000,
       "originalFee": 180000,
       "isPopular": false,
-      "image": "/assets/img/courses/hardware-maintenance-and-wifi-networking.svg"
+      "image": "/assets/img/courses/hardware-maintenance-and-wifi-networking.svg",
+      "onlineAvailable": false
     },
     {
       "slug": "ccna-networking",
@@ -354,7 +362,8 @@
       "fee": 130000,
       "originalFee": 180000,
       "isPopular": false,
-      "image": "/assets/img/courses/ccna-networking.svg"
+      "image": "/assets/img/courses/ccna-networking.svg",
+      "onlineAvailable": false
     },
     {
       "slug": "frontend-development",
@@ -365,7 +374,7 @@
       "level": "Beginner to intermediate",
       "keyword": "web development training in Onitsha",
       "seoTitle": "Frontend Development Training in Onitsha | OCATECH",
-      "metaDescription": "Learn HTML, CSS and JavaScript and build responsive websites. Frontend web development training in Onitsha, in person.",
+      "metaDescription": "Learn HTML, CSS and JavaScript and build responsive websites. Frontend web development training in Onitsha, in person or online.",
       "summary": "Build responsive websites that look good on every phone and computer, using HTML, CSS and JavaScript.",
       "whoFor": "Beginners, students, graduates and career changers who want to build websites or start a developer career.",
       "outcomes": [
@@ -397,7 +406,8 @@
       "fee": 80000,
       "originalFee": 100000,
       "isPopular": false,
-      "image": "/assets/img/courses/frontend-development.svg"
+      "image": "/assets/img/courses/frontend-development.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "react-js",
@@ -408,7 +418,7 @@
       "level": "Intermediate",
       "keyword": "React training in Onitsha",
       "seoTitle": "React.js Training in Onitsha | OCATECH",
-      "metaDescription": "Learn React and build modern web apps from reusable components. React.js training in Onitsha, in person.",
+      "metaDescription": "Learn React and build modern web apps from reusable components. React.js training in Onitsha, in person or online.",
       "summary": "Build fast, modern web apps from reusable components with React, a popular JavaScript library for user interfaces.",
       "whoFor": "Learners who already know HTML, CSS and basic JavaScript and want to build real web apps.",
       "outcomes": [
@@ -438,7 +448,8 @@
       "fee": 80000,
       "originalFee": 100000,
       "isPopular": false,
-      "image": "/assets/img/courses/react-js.svg"
+      "image": "/assets/img/courses/react-js.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "backend-development",
@@ -449,7 +460,7 @@
       "level": "Intermediate to advanced",
       "keyword": "backend development training in Onitsha",
       "seoTitle": "Backend Development Training in Onitsha | OCATECH",
-      "metaDescription": "Learn Node.js, Express, SQL databases and REST APIs and build the server side of web apps. Backend training in Onitsha.",
+      "metaDescription": "Learn Node.js, Express, SQL databases and REST APIs and build the server side of web apps. Backend training in Onitsha, in person or online.",
       "summary": "Build the server side of web apps: APIs, databases and user login.",
       "whoFor": "Learners who know JavaScript and want to build the logic and data behind websites and apps.",
       "outcomes": [
@@ -476,7 +487,8 @@
       "fee": 150000,
       "originalFee": 180000,
       "isPopular": false,
-      "image": "/assets/img/courses/backend-development.svg"
+      "image": "/assets/img/courses/backend-development.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "full-stack-web-development",
@@ -487,7 +499,7 @@
       "level": "Advanced",
       "keyword": "full-stack development training in Onitsha",
       "seoTitle": "Full-Stack Development Training in Onitsha | OCATECH",
-      "metaDescription": "Design, build and launch a complete web app, front end to database. Full-stack web development training in Onitsha, in person.",
+      "metaDescription": "Design, build and launch a complete web app, front end to database. Full-stack web development training in Onitsha, in person or online.",
       "summary": "Put it all together: design, build and launch a complete web application, with front end, back end and database.",
       "whoFor": "Learners who have finished the frontend, React and backend courses, or have equal skills, and want a portfolio project.",
       "outcomes": [
@@ -516,7 +528,8 @@
       "fee": 250000,
       "originalFee": 300000,
       "isPopular": true,
-      "image": "/assets/img/courses/full-stack-web-development.svg"
+      "image": "/assets/img/courses/full-stack-web-development.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "wordpress",
@@ -527,7 +540,7 @@
       "level": "Beginner",
       "keyword": "WordPress training in Onitsha",
       "seoTitle": "WordPress Training in Onitsha | OCATECH",
-      "metaDescription": "Learn to build business websites and online shops with WordPress and WooCommerce. WordPress training in Onitsha, in person.",
+      "metaDescription": "Learn to build business websites and online shops with WordPress and WooCommerce. WordPress training in Onitsha, in person or online.",
       "summary": "Build and manage business websites and online shops without writing much code.",
       "whoFor": "Business owners, freelancers, marketers and beginners who want a website quickly.",
       "outcomes": [
@@ -557,7 +570,8 @@
       "fee": 60000,
       "originalFee": 80000,
       "isPopular": false,
-      "image": "/assets/img/courses/wordpress.svg"
+      "image": "/assets/img/courses/wordpress.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "python-programming",
@@ -568,7 +582,7 @@
       "level": "Beginner",
       "keyword": "Python training in Onitsha",
       "seoTitle": "Python Programming Training in Onitsha | OCATECH",
-      "metaDescription": "Learn Python from zero and automate tasks, work with data and start your path into AI. Python training in Onitsha, in person.",
+      "metaDescription": "Learn Python from zero and automate tasks, work with data and start your path into AI. Python training in Onitsha, in person or online.",
       "summary": "Learn to program from zero with Python, a language used for data work, automation and AI.",
       "whoFor": "Beginners, students and career changers who want a first programming language.",
       "outcomes": [
@@ -597,7 +611,8 @@
       "fee": 120000,
       "originalFee": 150000,
       "isPopular": false,
-      "image": "/assets/img/courses/python-programming.svg"
+      "image": "/assets/img/courses/python-programming.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "ai-engineering-and-automation",
@@ -608,7 +623,7 @@
       "level": "Advanced",
       "keyword": "AI engineering training in Onitsha",
       "seoTitle": "AI & Automation Training in Onitsha | OCATECH",
-      "metaDescription": "Build AI chatbots and automate business work with Python and AI model APIs. AI engineering and automation training in Onitsha.",
+      "metaDescription": "Build AI chatbots and automate business work with Python and AI model APIs. AI engineering and automation training in Onitsha, in person or online.",
       "summary": "Build AI-powered tools and automate business work, from chatbots to workflows that run on their own.",
       "whoFor": "Learners with basic Python who want to build AI products or automate work for businesses.",
       "outcomes": [
@@ -633,7 +648,8 @@
       "fee": 70000,
       "originalFee": 100000,
       "isPopular": true,
-      "image": "/assets/img/courses/ai-engineering-and-automation.svg"
+      "image": "/assets/img/courses/ai-engineering-and-automation.svg",
+      "onlineAvailable": true
     },
     {
       "slug": "ai-assisted-software-development",
@@ -644,7 +660,7 @@
       "level": "Intermediate",
       "keyword": "AI software development training in Onitsha",
       "seoTitle": "AI-Assisted Software Development in Onitsha | OCATECH",
-      "metaDescription": "Build and launch working apps faster with AI coding assistants, and learn to test and control the code they write. Training in Onitsha.",
+      "metaDescription": "Build and launch working apps faster with AI coding assistants, and learn to test and control the code they write. Training in Onitsha, in person or online.",
       "summary": "Use AI coding assistants to turn ideas into working apps faster, and learn to check, fix and control what the AI writes.",
       "whoFor": "Learners who know basic web development and entrepreneurs who want to build their own tools.",
       "outcomes": [
@@ -672,7 +688,8 @@
       "fee": 90000,
       "originalFee": 120000,
       "isPopular": false,
-      "image": "/assets/img/courses/ai-assisted-software-development.svg"
+      "image": "/assets/img/courses/ai-assisted-software-development.svg",
+      "onlineAvailable": true
     }
   ]
 }

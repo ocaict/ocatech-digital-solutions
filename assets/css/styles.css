@@ -1548,6 +1548,20 @@ button, input, select, textarea { font: inherit; }
   font-weight: 600;
 }
 
+.chip-label input[type="radio"]:focus-visible + .chip-pill {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.chip-label input[type="radio"]:disabled + .chip-pill {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.chip-label:has(input[type="radio"]:disabled) {
+  cursor: not-allowed;
+}
+
 .form-guarantee-note {
   text-align: center;
   font-size: .78rem;

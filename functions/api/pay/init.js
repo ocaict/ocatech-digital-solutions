@@ -42,8 +42,13 @@ export async function onRequestPost(context) {
   const plan = ["half", "deposit", "full"].includes(body.plan || body.payment_plan)
     ? (body.plan || body.payment_plan)
     : "half";
-  const mode = clean(body.mode, 40) || "In person";
+  const requestedMode = clean(body.mode, 40) || "In person";
+  const mode = ["In person", "Online"].includes(requestedMode) ? requestedMode : null;
   const sourcePage = clean(body.sourcePage, 120) || "/apply/";
+
+  if (!mode) {
+    return jsonResponse({ ok: false, message: "Please choose in person or live online." }, 400);
+  }
 
   if (!name || name.length < 2) {
     return jsonResponse({ ok: false, message: "Please provide a valid full name." }, 400);
@@ -76,6 +81,13 @@ export async function onRequestPost(context) {
   const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
   if (!course) {
     return jsonResponse({ ok: false, message: "Please select a valid course." }, 400);
+  }
+
+  if (mode === "Online" && course.onlineAvailable !== true) {
+    return jsonResponse({
+      ok: false,
+      message: "This course runs in person at our Onitsha center. Please choose in person, or contact us on WhatsApp.",
+    }, 400);
   }
 
   const totalFee = Number(course.fee) || 0;
@@ -123,22 +135,47 @@ export async function onRequestPost(context) {
       const leadId = leadRes?.meta?.last_row_id || null;
 
       // Record the pending intent. The webhook fulfils it; this row is the amount authority.
-      const payParams = [
-        reference, leadId, name, phone, email || null,
-        course.title, courseSlug, totalFee, amountToPay, balanceDue, plan,
-      ];
-      try {
-        await env.DB.prepare(`
-          INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status, consent_at, policy_version)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-        `).bind(...payParams, consentAt, policyVersion).run();
-      } catch (payErr) {
-        if (!/no such column/i.test(payErr?.message || "")) throw payErr;
+      // Tolerate databases that have not run the mode/consent migrations yet, so an
+      // owner who deploys before migrating never takes money without an intent row.
+      const baseColumns = ["reference", "lead_id", "name", "phone", "email", "course", "course_slug"];
+      const baseParams = [reference, leadId, name, phone, email || null, course.title, courseSlug];
+      const tailColumns = ["total_fee", "amount_paid", "balance_due", "plan", "status"];
+      const tailParams = [totalFee, amountToPay, balanceDue, plan, "pending"];
+
+      let lastPayErr = null;
+      let consentStored = false;
+      for (const withMode of [true, false]) {
+        for (const withConsent of [true, false]) {
+          const columns = [
+            ...baseColumns,
+            ...(withMode ? ["mode"] : []),
+            ...tailColumns,
+            ...(withConsent ? ["consent_at", "policy_version"] : []),
+          ];
+          const params = [
+            ...baseParams,
+            ...(withMode ? [mode] : []),
+            ...tailParams,
+            ...(withConsent ? [consentAt, policyVersion] : []),
+          ];
+          const placeholders = params.map(() => "?");
+          try {
+            await env.DB.prepare(
+              `INSERT INTO payments (${columns.join(", ")}) VALUES (${placeholders.join(", ")})`,
+            ).bind(...params).run();
+            lastPayErr = null;
+            consentStored = withConsent;
+            break;
+          } catch (payErr) {
+            if (!/no such column/i.test(payErr?.message || "")) throw payErr;
+            lastPayErr = payErr;
+          }
+        }
+        if (!lastPayErr) break;
+      }
+      if (lastPayErr) throw lastPayErr;
+      if (!consentStored) {
         console.warn("pay/init: run db/migrations/011-privacy-consent.sql to store consent_at");
-        await env.DB.prepare(`
-          INSERT INTO payments (reference, lead_id, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-        `).bind(...payParams).run();
       }
     } catch (err) {
       // Without the intent row the webhook cannot verify the amount, so do not take money.
@@ -181,6 +218,7 @@ export async function onRequestPost(context) {
           phone: rawPhone,
           course: course.title,
           courseSlug,
+          mode,
           plan,
           planLabel,
           totalFee,
@@ -190,6 +228,7 @@ export async function onRequestPost(context) {
             { display_name: "Student Name", variable_name: "student_name", value: name },
             { display_name: "Phone Number", variable_name: "phone_number", value: rawPhone },
             { display_name: "Course Enrolled", variable_name: "course_title", value: course.title },
+            { display_name: "Learning Mode", variable_name: "learning_mode", value: mode },
             { display_name: "Payment Plan", variable_name: "payment_plan", value: planLabel },
             { display_name: "Remaining Balance", variable_name: "balance_due", value: `₦${balanceDue.toLocaleString()}` },
           ],

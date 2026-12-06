@@ -334,6 +334,18 @@ function formatPlanLabel(plan) {
   return "Full Tuition Fee";
 }
 
+/** Older payment rows predate the mode column; the lead they came from still has it. */
+async function resolvePaymentMode(db, payment) {
+  if (payment?.mode) return payment.mode;
+  if (!payment?.lead_id) return null;
+  try {
+    const lead = await db.prepare("SELECT mode FROM leads WHERE id = ?").bind(payment.lead_id).first();
+    return lead?.mode || null;
+  } catch {
+    return null;
+  }
+}
+
 async function sendPaymentEmail(env, payment, channel) {
   if (!canEmailOwner(env)) return false;
 
@@ -347,12 +359,13 @@ async function sendPaymentEmail(env, payment, channel) {
     `Phone: ${payment.phone}`,
     `Email: ${payment.email || "not supplied"}`,
     `Course: ${payment.course}`,
+    payment.mode ? `Learning mode: ${payment.mode}` : null,
     `Payment plan: ${planLabel}`,
     `Amount paid today: NGN ${Number(payment.amount_paid).toLocaleString()}`,
     `Remaining course balance: NGN ${remaining.toLocaleString()}`,
     `Payment channel: ${channel || "online"}`,
     `Time: ${new Date().toISOString()}`,
-  ];
+  ].filter(Boolean);
 
   try {
     return await sendTransactionalEmail(env, {
@@ -361,7 +374,7 @@ async function sendPaymentEmail(env, payment, channel) {
       fromName: "OCATECH Payments",
       replyTo: payment.email || undefined,
       subject: `Payment confirmed: NGN ${Number(payment.amount_paid).toLocaleString()} from ${payment.name} (${payment.course})`,
-      text: lines.join("\n"),
+      text: lines.filter(Boolean).join("\n"),
       allowSandboxResend: true,
     });
   } catch (error) {
@@ -402,12 +415,13 @@ async function sendStudentReceiptEmail(env, db, payment) {
     `Reference: ${payment.reference}`,
     `Student ID: ${payment.student_id}`,
     `Course: ${payment.course}`,
+    payment.mode ? `Learning mode: ${payment.mode}` : null,
     `Payment plan: ${planLabel}`,
     `Amount paid: NGN ${Number(payment.amount_paid).toLocaleString()}`,
     `Remaining course balance: NGN ${remaining.toLocaleString()}`,
     `Receipt: ${siteUrl}/payment-success/?ref=${encodeURIComponent(payment.reference)}`,
     "",
-  ];
+  ].filter(Boolean);
 
   if (activationCode) {
     lines.push(
@@ -436,7 +450,7 @@ async function sendStudentReceiptEmail(env, db, payment) {
       from: env.RESEND_FROM ? env.RESEND_FROM.trim() : undefined,
       fromName: "OCATECH Digital Solutions",
       subject: `OCATECH Payment Receipt (${payment.reference}) — ${payment.course}`,
-      text: lines.join("\n"),
+      text: lines.filter(Boolean).join("\n"),
     });
   } catch (error) {
     console.error("Student receipt email error:", error);
@@ -651,10 +665,12 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
 
   const balance = await recomputeStudentBalance(db, studentId);
   const courseBalance = await recomputeEnrolmentBalance(db, enrolmentId);
+  const mode = await resolvePaymentMode(db, payment);
 
   const updated = {
     ...payment,
     status: "success",
+    mode,
     student_id: studentId,
     course_slug: courseSlug,
     enrolment_id: enrolmentId,

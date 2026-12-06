@@ -197,6 +197,7 @@ function courseJsonLd(course) {
         url,
         provider: { "@type": "EducationalOrganization", name: site.brand.name, url: urls.home },
         courseLevel: course.level,
+        courseMode: course.onlineAvailable ? ["Onsite", "Online"] : ["Onsite"],
         inLanguage: "en",
       },
       breadcrumbJsonLd([["Home", urls.home], ["Courses", urls.for("/courses/")], [course.title, url]]),
@@ -602,11 +603,12 @@ function renderPaths() {
 
 function renderCourse(course) {
   const track = trackById.get(course.track);
+  const online = course.onlineAvailable === true;
   const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
   const payFaq = faq.find(([q]) => q === "How can I pay?");
   const courseFaq = [
     [courseTemplate.qExperience, course.prerequisites],
-    [courseTemplate.qOnline, courseTemplate.aOnline],
+    [courseTemplate.qOnline, online ? courseTemplate.aOnline : courseTemplate.aInPerson],
     [courseTemplate.qEnd, courseTemplate.aEnd],
     ...(payFaq ? [payFaq] : []),
   ];
@@ -655,7 +657,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <span class="spec-icon" aria-hidden="true">${svgIcons.pin}</span>
     <div class="spec-info">
       <h3>Training Format</h3>
-      <p>In-person in Onitsha · Online available for select courses</p>
+      <p>${online ? "In person in Onitsha or live online" : "In person at our Onitsha center"}</p>
     </div>
   </div>
   <div class="spec-card">
@@ -1053,7 +1055,7 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
+  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
@@ -1129,7 +1131,20 @@ function renderApply() {
               </select>
             </p>
 
-            <input type="hidden" name="mode" value="In person">
+            <fieldset class="form-fieldset">
+              <legend>${esc(applyCopy.mode.legend)} <span class="req">*</span></legend>
+              <div class="mode-chips">
+                <label class="chip-label">
+                  <input type="radio" name="mode" value="In person" checked>
+                  <span class="chip-pill">${esc(applyCopy.mode.inPerson)}</span>
+                </label>
+                <label class="chip-label">
+                  <input type="radio" name="mode" value="Online">
+                  <span class="chip-pill">${esc(applyCopy.mode.online)}</span>
+                </label>
+              </div>
+              <span class="field-hint" id="mode-hint" data-default="${esc(applyCopy.mode.hint)}" data-in-person-only="${esc(applyCopy.mode.inPersonOnly)}">${esc(applyCopy.mode.hint)}</span>
+            </fieldset>
 
             <p class="form-field">
               <label for="message">${esc(applyCopy.fields.message)}</label>
@@ -1550,6 +1565,10 @@ function renderPaymentSuccess() {
           <strong class="receipt-val" id="rec-course">Loading...</strong>
         </div>
         <div class="receipt-item">
+          <span class="receipt-label">Learning Mode</span>
+          <strong class="receipt-val" id="rec-mode">Loading...</strong>
+        </div>
+        <div class="receipt-item">
           <span class="receipt-label">Payment Plan</span>
           <strong class="receipt-val" id="rec-plan">Loading...</strong>
         </div>
@@ -1570,8 +1589,8 @@ function renderPaymentSuccess() {
       <div class="receipt-instructions">
         <h3>Next Steps for Your First Class</h3>
         <ul>
-          <li><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr. Bigg’s at Ogbommanu).</li>
-          <li><strong>What to bring:</strong> Pen and notebook. Desktop computers with uninterrupted power are provided for all classes.</li>
+          <li id="rec-next-location"><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr. Bigg’s at Ogbommanu).</li>
+          <li id="rec-next-bring"><strong>What to bring:</strong> Pen and notebook. Desktop computers with uninterrupted power are provided for all classes.</li>
           <li><strong>Class hours:</strong> Monday to Saturday, 8:00 AM – 6:00 PM. Morning and afternoon batches available.</li>
         </ul>
       </div>
@@ -3053,7 +3072,7 @@ function renderProspectus() {
       </div>
       <div class="prospectus-highlight-box">
         <h4 class="prospectus-hl-title">Flexible class times</h4>
-        <p class="prospectus-hl-desc">Morning (9AM), Afternoon (1PM), Evening (4PM), and Saturday classes.</p>
+        <p class="prospectus-hl-desc">Morning (9AM), Afternoon (1PM), Evening (4PM), and Saturday classes, in person or live online for selected courses.</p>
       </div>
     </div>
 
@@ -3220,9 +3239,9 @@ function renderTutorialsIndex() {
   <section class="section tutorial-hub-cta wrap">
     <div class="paths-cta-card">
       <div class="paths-cta-text">
-        <span class="path-badge">Learn in person</span>
-        <h2>Ready for hands-on training with computers provided?</h2>
-        <p>Videos help you get started. In class at 62 New Market Road, an instructor guides you while you build real projects with computers and steady power provided.</p>
+        <span class="path-badge">Learn in person or online</span>
+        <h2>Ready for hands-on training, in person or online?</h2>
+        <p>Videos help you get started. Join a class at 62 New Market Road or live online, and an instructor guides you while you build real projects. Center computers and steady power are provided for in-person classes.</p>
         <div class="hero-actions">
           <a class="button" href="/courses/">Browse all 17 courses</a>
           <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH, I watched your video tutorials and would like to enroll in practical training.")}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
@@ -3547,13 +3566,13 @@ const facts = [
   site.contact.hours ? `- Opening hours: ${site.contact.hours}.` : null,
   site.contact.landmarkOrDirections ? `- Landmark: ${site.contact.landmarkOrDirections}` : null,
   `- Contact: WhatsApp ${site.contact.whatsapp.display}. Phones ${site.contact.phones.map((p) => p.display).join(" and ")}. Email ${site.contact.email}.`,
-  `- Learning Facilities: In-person training at our Onitsha center. Fully equipped computer lab with desktop computers provided for every student during practical sessions. Reliable uninterrupted power with solar inverters and standby generator so classes are never cut short. Online training options are also available for select courses.`,
+  `- Learning Facilities: In-person training at our Onitsha center. Fully equipped computer lab with desktop computers provided for every student during practical sessions. Reliable uninterrupted power with solar inverters and standby generator so classes are never cut short. Live online classes are also available for selected courses; ask which course the visitor wants to confirm.`,
   `- Admission & Certification: Rolling admissions throughout the year (no waiting for fixed cohorts; you can enroll and start immediately). Morning, afternoon, and flexible schedules available. Recognized, verifiable OCATECH Certificate of Completion awarded upon practical project defense.`,
   `- Tuition & Payment: Transparent course fees range from ₦30,000 to ₦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
   `- Laptop Policy: You do NOT need your own laptop to start; desktop computers are provided in the lab for all practical classes. However, having a personal laptop is recommended for practicing at home, and our instructors will install all required software for free on your laptop.`,
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
-  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
+  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");
 
@@ -3563,6 +3582,7 @@ export const config = ${json({
   siteUrl: urls.home,
   whatsappNumber: site.contact.whatsapp.number,
   courseSlugs: courseData.map((course) => course.slug),
+  onlineCourseSlugs: courseData.filter((course) => course.onlineAvailable).map((course) => course.slug),
   courseCatalog: Object.fromEntries(
     courseData.map((course) => [
       course.slug,
@@ -3571,6 +3591,7 @@ export const config = ${json({
         fee: course.fee || 0,
         duration: course.duration || "",
         level: course.level || "Beginner",
+        onlineAvailable: course.onlineAvailable === true,
         outcomes: course.outcomes || [],
         tools: course.tools || [],
         finalProject: course.finalProject || "",

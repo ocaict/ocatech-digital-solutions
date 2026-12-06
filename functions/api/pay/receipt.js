@@ -12,7 +12,7 @@ const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), 
 });
 
 const PUBLIC_FIELDS = [
-  "reference", "course", "total_fee", "amount_paid",
+  "reference", "course", "mode", "total_fee", "amount_paid",
   "balance_due", "plan", "status", "channel", "paid_at",
 ];
 
@@ -31,9 +31,8 @@ export async function onRequestGet(context) {
 
   try {
     const row = await env.DB.prepare(`
-      SELECT p.reference, p.name, p.phone, p.email, p.course, p.total_fee,
+      SELECT p.*,
              p.amount_paid AS intent_amount_paid, p.balance_due AS intent_balance_due,
-             p.plan, p.status, p.channel, p.paid_at, p.student_id, p.enrolment_id,
              COALESCE(SUM(
                CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
                     WHEN l.kind = 'refund' THEN -l.amount_kobo
@@ -49,6 +48,14 @@ export async function onRequestGet(context) {
 
     if (!row) {
       return jsonResponse({ ok: false, message: "Receipt not found." }, 404);
+    }
+
+    // Payments made before the mode column existed still have it on their lead.
+    if (!row.mode && row.lead_id) {
+      try {
+        const lead = await env.DB.prepare("SELECT mode FROM leads WHERE id = ?").bind(row.lead_id).first();
+        row.mode = lead?.mode || null;
+      } catch {}
     }
 
     // A receipt belongs to one payment. Read that exact ledger entry instead of

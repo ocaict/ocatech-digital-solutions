@@ -13,6 +13,8 @@
   const consent = form.elements.consent;
   const counter = document.querySelector("#message-count");
   const source = document.querySelector("#source-page");
+  const modeInputs = [...form.querySelectorAll("input[name='mode']")];
+  const modeHint = document.querySelector("#mode-hint");
 
   const type = () => form.elements.type?.value || "learn";
 
@@ -209,6 +211,29 @@
   form.querySelectorAll("input[name='payment_method']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
   form.querySelectorAll("input[name='payment_plan']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
   updatePaymentPreview();
+
+  // Online places exist only for courses that can run without physical lab equipment.
+  const updateMode = () => {
+    if (!course || !modeInputs.length) return;
+    const selectedOpt = course.options[course.selectedIndex];
+    const hasCourse = Boolean(selectedOpt?.value);
+    const onlineAllowed = !hasCourse || selectedOpt?.dataset?.online !== "false";
+    const onlineInput = modeInputs.find((radio) => radio.value === "Online");
+    if (!onlineInput) return;
+    onlineInput.disabled = hasCourse && !onlineAllowed;
+    if (onlineInput.disabled && onlineInput.checked) {
+      const inPersonInput = modeInputs.find((radio) => radio.value === "In person");
+      if (inPersonInput) inPersonInput.checked = true;
+    }
+    if (modeHint) {
+      modeHint.textContent = hasCourse && !onlineAllowed
+        ? (modeHint.dataset.inPersonOnly || modeHint.textContent)
+        : (modeHint.dataset.default || modeHint.textContent);
+    }
+  };
+
+  if (course) course.addEventListener("change", updateMode);
+  updateMode();
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -5,6 +5,7 @@
   const refEl = document.querySelector("#rec-ref");
   const nameEl = document.querySelector("#rec-name");
   const courseEl = document.querySelector("#rec-course");
+  const modeEl = document.querySelector("#rec-mode");
   const planEl = document.querySelector("#rec-plan");
   const amountEl = document.querySelector("#rec-amount");
   const balanceEl = document.querySelector("#rec-balance");
@@ -34,6 +35,14 @@
       const p = data.payment;
       if (nameEl) nameEl.textContent = p.name || "Enrolled Student";
       if (courseEl) courseEl.textContent = p.course;
+      const isOnline = p.mode === "Online";
+      if (modeEl) modeEl.textContent = isOnline ? "Live online" : "In person (Onitsha)";
+      if (isOnline) {
+        const locationEl = document.querySelector("#rec-next-location");
+        const bringEl = document.querySelector("#rec-next-bring");
+        if (locationEl) locationEl.innerHTML = "<strong>Location:</strong> Live online class. Message us on WhatsApp to confirm your class schedule and link.";
+        if (bringEl) bringEl.innerHTML = "<strong>What to bring:</strong> Your own computer, charger and a stable internet connection.";
+      }
       if (statusEl) {
         if (p.status && p.status !== "success") {
           statusEl.textContent = "Awaiting Confirmation";

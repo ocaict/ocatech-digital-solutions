@@ -1,6 +1,8 @@
 import { config } from "../generated/chat-facts.mjs";
 import { canEmailOwner, sendTransactionalEmail } from "../lib/email.js";
 
+const onlineCourseSlugs = Array.isArray(config.onlineCourseSlugs) ? config.onlineCourseSlugs : [];
+
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -110,6 +112,9 @@ function validate(data) {
   if (out.type === "learn" && out.course !== "not-sure-yet" && !config.courseSlugs.includes(out.course)) return { error: "course" };
   if (out.type === "service" && !config.serviceSlugs.includes(out.service) && out.service !== "custom-setup") return { error: "service" };
   if (!["In person", "Online", "Not sure", ""].includes(out.mode)) return { error: "mode" };
+  if (out.mode === "Online" && out.type === "learn" && out.course !== "not-sure-yet" && !onlineCourseSlugs.includes(out.course)) {
+    return { error: "mode" };
+  }
   if (!["As soon as possible", "Within a month", "Just exploring", ""].includes(out.start)) return { error: "start" };
   if (!out.consent) return { error: "consent" };
   return { data: out };

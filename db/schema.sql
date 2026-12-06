@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS payments (
   email TEXT,
   course TEXT NOT NULL,
   course_slug TEXT,
+  mode TEXT,
   total_fee INTEGER NOT NULL,
   amount_paid INTEGER NOT NULL,
   balance_due INTEGER NOT NULL DEFAULT 0,
