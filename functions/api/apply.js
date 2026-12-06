@@ -68,7 +68,7 @@ async function readInput(request) {
 
 function validate(data) {
   const out = {};
-  const allowedTypes = ["service", "taster", "team"];
+  const allowedTypes = ["service", "team"];
   out.type = allowedTypes.includes(data.type) ? data.type : "learn";
   out.name = clean(data.name, 80);
   out.phone = normalisePhone(data.phone);
@@ -78,10 +78,6 @@ function validate(data) {
   out.mode = clean(data.mode, 40);
   out.start = clean(data.start, 40);
 
-  const status = clean(data.current_status, 60);
-  const goal = clean(data.goal, 60);
-  const laptop = clean(data.has_laptop, 20);
-  const referral = clean(data.referral, 80);
   const propertyType = clean(data.property_type, 60);
   const location = clean(data.location, 120);
   const organisation = clean(data.organisation, 120);
@@ -93,10 +89,6 @@ function validate(data) {
   if (organisation) details.push(`Organisation: ${organisation}`);
   if (teamSize) details.push(`Team size: ${teamSize}`);
   if (topic) details.push(`Topic: ${topic}`);
-  if (status) details.push(`Status: ${status}`);
-  if (goal) details.push(`Goal: ${goal}`);
-  if (laptop) details.push(`Laptop & Internet: ${laptop}`);
-  if (referral) details.push(`Heard via: ${referral}`);
   if (propertyType) details.push(`Property: ${propertyType}`);
   if (location) details.push(`Location: ${location}`);
   if (rawMsg) details.push(`Details: ${rawMsg}`);
@@ -126,8 +118,7 @@ function validate(data) {
 async function sendEmail(env, lead) {
   if (!canEmailOwner(env)) return false;
   const subjectLabel = lead.type === "service" ? `${lead.service || "service"} quote request`
-    : lead.type === "taster" ? "free class sign-up"
-    : lead.type === "team" ? "team training enquiry"
+    : lead.type === "team" ? "corporate training enquiry"
     : lead.course || "course enquiry";
   const lines = [
     `Name: ${clean(lead.name, 80)}`,

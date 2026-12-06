@@ -95,7 +95,6 @@ export const home = {
       ["Flexible to your life.", "Start any time, learn at our center, and pay by bank transfer, POS, cash or installments."],
       ["Skills and services in one place.", "The same center that teaches CCTV, networking and software also installs them, so you learn how the work is really done."],
     ],
-    confirmThird: true,
   },
   inside: {
     heading: "Inside the center",
@@ -400,13 +399,6 @@ export const quote = {
     "Church / School / Hotel",
     "Warehouse / Industrial",
     "Other",
-  ],
-  locations: [
-    "Onitsha",
-    "Nkpor",
-    "Obosi",
-    "Awka",
-    "Other location in Anambra",
   ],
   benefits: [
     ["Trained technicians", "Our team handles CCTV, solar systems, networks, and PC setups."],

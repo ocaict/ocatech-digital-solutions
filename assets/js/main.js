@@ -95,63 +95,6 @@
     });
   });
 
-  // Blog TOC smooth scroll & scrollspy
-  const tocLinks = document.querySelectorAll(".toc-list a[href^='#']");
-  if (tocLinks.length) {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    tocLinks.forEach((link) => {
-      link.addEventListener("click", (e) => {
-        const targetId = link.getAttribute("href")?.slice(1);
-        const targetEl = targetId ? document.getElementById(targetId) : null;
-        if (!targetEl) return;
-
-        e.preventDefault();
-        targetEl.scrollIntoView({
-          behavior: prefersReducedMotion ? "auto" : "smooth",
-          block: "start",
-        });
-
-        if (history.pushState) {
-          history.pushState(null, "", `#${targetId}`);
-        } else {
-          location.hash = targetId;
-        }
-
-        targetEl.setAttribute("tabindex", "-1");
-        targetEl.focus({ preventScroll: true });
-      });
-    });
-
-    const headings = Array.from(tocLinks)
-      .map((link) => {
-        const id = link.getAttribute("href")?.slice(1);
-        return id ? document.getElementById(id) : null;
-      })
-      .filter(Boolean);
-
-    if (headings.length && "IntersectionObserver" in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              const activeId = entry.target.id;
-              tocLinks.forEach((link) => {
-                const isMatch = link.getAttribute("href") === `#${activeId}`;
-                link.classList.toggle("active", isMatch);
-                if (isMatch) link.setAttribute("aria-current", "location");
-                else link.removeAttribute("aria-current");
-              });
-            }
-          });
-        },
-        { rootMargin: "-80px 0px -65% 0px", threshold: 0 }
-      );
-
-      headings.forEach((h) => observer.observe(h));
-    }
-  }
-
   // Shared strong-password check for portal activation, reset, change-password, and staff forms.
   window.validateStrongPassword = (password, email = "") => {
     const value = String(password || "");

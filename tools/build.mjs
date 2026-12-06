@@ -1182,7 +1182,6 @@ function renderApply() {
 function renderQuote() {
   const serviceOptions = site.services.map((service) => `<option value="${esc(service.slug)}">${esc(service.name)}</option>`).join("");
   const propertyOptions = (quoteCopy.propertyTypes || []).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
-  const locationOptions = (quoteCopy.locations || []).map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (quoteCopy.benefits || []).map(([title, desc]) => `
@@ -2917,7 +2916,7 @@ function renderFees() {
     ${sections}
     <div class="fees-installments">
       <h2>Installment plans</h2>
-      <p>You can split your tuition across two or three payments. Options are available at the center. We will give you payment details directly.</p>
+      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a ₦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
       <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
       <p>Payment is accepted by ${esc(site.offer.paymentMethods.join(", "))} at the center. Read our <a class="text-link" href="/refund-policy/">refund policy</a> and <a class="text-link" href="/terms/">terms of enrolment</a>.</p>
       <div class="fees-actions-row">
