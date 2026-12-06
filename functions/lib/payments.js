@@ -414,7 +414,7 @@ async function sendStudentReceiptEmail(env, db, payment) {
       "Activate your student portal account to view materials, attendance and receipts:",
       `1. Open: ${siteUrl}/portal/activate/`,
       `2. Enter your email (${recipient}) and activation code: ${activationCode}`,
-      "3. Choose your password (at least 12 characters). This code expires in 30 days.",
+      "3. Choose a strong password (at least 8 characters with uppercase, lowercase, number, and symbol). This code expires in 30 days.",
       "",
     );
   } else {

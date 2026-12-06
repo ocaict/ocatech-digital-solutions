@@ -169,7 +169,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 ### Student Learning Portal
 
 - **Sign-in page:** https://ict.ocatech.workers.dev/portal/login/
-- **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a password of at least 12 characters. They are signed in straight away.
+- **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a strong password of at least 8 characters (uppercase, lowercase, number, and symbol). They are signed in straight away.
 - **Later visits:** email address + password.
 - **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
 - **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, see refunds and waivers on their statement, open or save a receipt for each payment, and download a graduation certificate.
@@ -353,7 +353,7 @@ Print or keep this checklist at the reception desk at **62 New Market Road, Onit
    - Scroll to **Register Walk-In Student (Cash / POS)**.
    - Enter full name, phone number, **email address** (read it back to them carefully — this is their portal sign-in), course, batch, and amount paid today.
    - Click **Register Student**. Copy the one-time **Activation Code** (`ABCDE-FGHJK`) shown on screen and hand it to the student on paper or WhatsApp.
-   - Tell them to open `/portal/activate/` on their phone, enter their email, the code, and a password of at least 12 characters.
+   - Tell them to open `/portal/activate/` on their phone, enter their email, the code, and a strong password of at least 8 characters.
 3. **Take a cash, POS, or bank-transfer payment for an existing student:**
    - Search the student by name, phone, or Student ID (`OCA-2026-...`).
    - Click **Record Cash/POS**, enter the exact Naira amount paid today, and choose the channel (`cash_at_center`, `pos_at_center`, or `bank_transfer`).

@@ -194,21 +194,33 @@ export function isValidEmail(email) {
 // Short list of the passwords people actually pick. Not a substitute for a breach
 // corpus, but it stops the worst cases without adding a network dependency.
 const WEAK_PASSWORDS = new Set([
-  "password1234", "password12345", "password123456", "qwertyuiop12", "123456789012",
-  "1234567890123", "letmein12345", "iloveyou1234", "admin1234567", "welcome12345",
-  "ocatech12345", "ocatechportal", "student12345", "school123456", "nigeria12345",
-  "computer1234", "abcd12345678", "changeme1234",
+  "password", "password1", "password12", "password123", "password1234", "password12345", "password123456",
+  "password1!", "password@1", "password@123", "p@ssword1", "p@ssw0rd",
+  "qwerty123", "qwerty@1", "qwertyuiop12", "12345678", "123456789", "123456789012", "1234567890123",
+  "letmein1!", "letmein123", "letmein12345", "iloveyou", "iloveyou1!", "iloveyou1234",
+  "admin123", "admin@123", "admin123!", "admin1234567", "welcome1", "welcome1!", "welcome@1", "welcome12345",
+  "ocatech1", "ocatech@1", "ocatech12345", "ocatechportal", "student1", "student@1", "student12345",
+  "school123", "school123456", "nigeria1!", "nigeria12345", "computer1!", "computer1234",
+  "abcd1234", "abcd12345678", "changeme1!", "changeme1234",
 ]);
 
+const PASSWORD_POLICY_MSG =
+  "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$).";
+
 /**
- * Password policy (NIST SP 800-63B): length over composition, no forced symbols,
- * reject a small blocklist. Returns an error message, or "" when acceptable.
+ * Strong password policy: minimum 8 characters, mixed case + digit + symbol,
+ * blocklist, and no email local-part or centre name. Returns "" when valid.
  */
 export function validatePassword(password, { email = "" } = {}) {
   const value = String(password ?? "");
-  if (value.length < 12) return "Use at least 12 characters. Three or four words is easy to remember.";
+  if (value.length < 8) return PASSWORD_POLICY_MSG;
   if (value.length > 128) return "Use 128 characters or fewer.";
-  if (/^\d+$/.test(value)) return "Use letters as well as numbers.";
+  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value) || !/[^A-Za-z0-9\s]/.test(value)) {
+    return PASSWORD_POLICY_MSG;
+  }
+  if (/(.)\1{3,}/.test(value)) {
+    return "Avoid repeating the same character four or more times in a row.";
+  }
 
   const lower = value.toLowerCase();
   if (WEAK_PASSWORDS.has(lower)) return "That password is too common. Choose something less predictable.";

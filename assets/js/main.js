@@ -167,6 +167,24 @@
     }
   }
 
+  // Shared strong-password check for portal activation, reset, change-password, and staff forms.
+  window.validateStrongPassword = (password, email = "") => {
+    const value = String(password || "");
+    const policyMsg = "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$).";
+    if (value.length < 8 || !/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value) || !/[^A-Za-z0-9\s]/.test(value)) {
+      return policyMsg;
+    }
+    if (value.length > 128) return "Use 128 characters or fewer.";
+    if (/(.)\1{3,}/.test(value)) return "Avoid repeating the same character four or more times in a row.";
+    const lower = value.toLowerCase();
+    const localPart = String(email || "").trim().toLowerCase().split("@")[0];
+    if (localPart && localPart.length >= 4 && lower.includes(localPart)) {
+      return "Do not include your email address in the password.";
+    }
+    if (lower.includes("ocatech")) return "Do not use the centre name in the password.";
+    return "";
+  };
+
   // Prospectus Print Handler
   const printProspectusBtn = document.querySelector("#print-prospectus-btn");
   if (printProspectusBtn) {

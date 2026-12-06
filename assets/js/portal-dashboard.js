@@ -706,8 +706,11 @@
         return;
       }
 
-      if (newPassword.length < 12) {
-        setPinMsg("Use at least 12 characters. Three or four words is fine.", "error");
+      const passwordErr = window.validateStrongPassword
+        ? window.validateStrongPassword(newPassword)
+        : (newPassword.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
+      if (passwordErr) {
+        setPinMsg(passwordErr, "error");
         if (pinNewInput) pinNewInput.focus();
         return;
       }

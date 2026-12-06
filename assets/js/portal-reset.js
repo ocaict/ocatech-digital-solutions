@@ -99,8 +99,11 @@
         showBox(resetError, "Enter your email address and reset code.", "error");
         return;
       }
-      if (password.length < 12) {
-        showBox(resetError, "Use at least 12 characters. Three or four words is fine.", "error");
+      const passwordErr = window.validateStrongPassword
+        ? window.validateStrongPassword(password, email)
+        : (password.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
+      if (passwordErr) {
+        showBox(resetError, passwordErr, "error");
         if (resetPasswordInput) resetPasswordInput.focus();
         return;
       }

@@ -54,8 +54,11 @@
       showError("Enter the email address and the activation code the centre gave you.");
       return;
     }
-    if (password.length < 12) {
-      showError("Use at least 12 characters. Three or four words is fine.");
+    const passwordErr = window.validateStrongPassword
+      ? window.validateStrongPassword(password, email)
+      : (password.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
+    if (passwordErr) {
+      showError(passwordErr);
       if (passwordInput) passwordInput.focus();
       return;
     }

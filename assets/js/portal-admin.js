@@ -1871,6 +1871,14 @@
       const password = document.querySelector("#staff-password")?.value || "";
       if (staffMsg) { staffMsg.textContent = ""; staffMsg.className = "alert-box hidden"; }
 
+      const passwordErr = window.validateStrongPassword
+        ? window.validateStrongPassword(password, email)
+        : (password.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
+      if (passwordErr) {
+        setMsg(staffMsg, passwordErr, "error");
+        return;
+      }
+
       try {
         const res = await fetch("/api/portal/admin?action=create-staff", {
           method: "POST",

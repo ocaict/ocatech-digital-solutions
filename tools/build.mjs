@@ -1867,13 +1867,13 @@ function renderPortalActivate() {
 
         <div class="form-group">
           <label for="activate-password">New password</label>
-          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="12" required>
-          <small class="form-help">At least 12 characters. Three or four words is easy to remember and hard to guess.</small>
+          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="8" required>
+          <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
         </div>
 
         <div class="form-group">
           <label for="activate-confirm">Confirm password</label>
-          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="12" required>
+          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="8" required>
         </div>
 
         <button type="submit" id="activate-submit-btn" class="button button-full">
@@ -1936,12 +1936,12 @@ function renderPortalReset() {
         </div>
         <div class="form-group">
           <label for="reset-password">New password</label>
-          <input type="password" id="reset-password" name="password" autocomplete="new-password" minlength="12" required>
-          <small class="form-help">At least 12 characters. Three or four words is easy to remember.</small>
+          <input type="password" id="reset-password" name="password" autocomplete="new-password" minlength="8" required>
+          <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
         </div>
         <div class="form-group">
           <label for="reset-confirm">Confirm new password</label>
-          <input type="password" id="reset-confirm" name="confirm" autocomplete="new-password" minlength="12" required>
+          <input type="password" id="reset-confirm" name="confirm" autocomplete="new-password" minlength="8" required>
         </div>
         <button type="submit" id="reset-submit-btn" class="button button-full">Update password and sign in</button>
       </form>
@@ -2410,11 +2410,11 @@ function renderPortalDashboard() {
             </div>
             <div class="form-group">
               <label for="pin-new">New password</label>
-              <input type="password" id="pin-new" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+              <input type="password" id="pin-new" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
             </div>
             <div class="form-group">
               <label for="pin-confirm">Confirm new password</label>
-              <input type="password" id="pin-confirm" autocomplete="new-password" minlength="12" placeholder="Type it again" required>
+              <input type="password" id="pin-confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
             </div>
             <div class="form-group-btn">
               <button type="submit" id="pin-submit-btn" class="button button-quiet">Update password</button>
@@ -2796,8 +2796,8 @@ function renderPortalAdmin() {
             </select>
           </div>
           <div class="form-group">
-            <label for="staff-password">Initial Password (12+ chars) *</label>
-            <input type="password" id="staff-password" minlength="12" autocomplete="new-password" placeholder="Three or four memorable words" required>
+            <label for="staff-password">Initial Password (8+ chars) *</label>
+            <input type="password" id="staff-password" minlength="8" autocomplete="new-password" placeholder="Upper, lower, number &amp; symbol" required>
           </div>
           <div class="form-group-btn">
             <button type="submit" id="staff-create-btn" class="button">Create Staff Account</button>

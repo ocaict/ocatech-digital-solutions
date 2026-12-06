@@ -36,45 +36,51 @@ test("email comparison is case-insensitive", () => {
 });
 
 /* ---------------------------------------------------------------- */
-/* Password policy (NIST SP 800-63B)                                 */
+/* Strong password policy (8+ chars, upper/lower/number/symbol)     */
 /* ---------------------------------------------------------------- */
 
-test("passwords shorter than 12 characters are rejected", () => {
-  assert.match(validatePassword("short"), /at least 12/);
-  assert.match(validatePassword("elevenchars"), /at least 12/);
+test("passwords shorter than 8 characters are rejected", () => {
+  assert.match(validatePassword("short"), /at least 8/);
+  assert.match(validatePassword("Ab1!xyz"), /at least 8/);
 });
 
-test("a 12-character passphrase is accepted", () => {
-  assert.equal(validatePassword("correct horse"), "");
-  assert.equal(validatePassword("PurpleCactusRain"), "");
+test("strong 8-character and longer passwords are accepted", () => {
+  assert.equal(validatePassword("Mango@26"), "");
+  assert.equal(validatePassword("Harbour!1"), "");
+  assert.equal(validatePassword("Purple#Cactus26"), "");
+});
+
+test("passwords missing uppercase, lowercase, number, symbol, or with repeated runs are rejected", () => {
+  assert.match(validatePassword("harbour!1"), /uppercase, lowercase, a number, and a symbol/);
+  assert.match(validatePassword("HARBOUR!1"), /uppercase, lowercase, a number, and a symbol/);
+  assert.match(validatePassword("Harbour!x"), /uppercase, lowercase, a number, and a symbol/);
+  assert.match(validatePassword("Harbour12"), /uppercase, lowercase, a number, and a symbol/);
+  assert.match(validatePassword("Harbour 12"), /uppercase, lowercase, a number, and a symbol/);
+  assert.match(validatePassword("AAAAbb1!"), /four or more times/);
 });
 
 test("passwords longer than 128 characters are rejected", () => {
-  assert.match(validatePassword("a".repeat(129)), /128/);
-});
-
-test("all-numeric passwords are rejected", () => {
-  assert.match(validatePassword("123456789012"), /letters as well as numbers/);
+  assert.match(validatePassword(`Aa1!${"x".repeat(125)}`), /128/);
 });
 
 test("known-weak passwords are rejected regardless of case", () => {
-  assert.match(validatePassword("Password1234"), /too common/);
-  assert.match(validatePassword("letmein12345"), /too common/);
+  assert.match(validatePassword("Password1!"), /too common/);
+  assert.match(validatePassword("Admin@123"), /too common/);
 });
 
 test("the email local part may not appear in the password", () => {
   assert.match(
-    validatePassword("ada.lovelace-2026", { email: "ada.lovelace@example.com" }),
+    validatePassword("Ada.lovelace@26", { email: "ada.lovelace@example.com" }),
     /email address/,
   );
 });
 
 test("very short local parts are not enforced, to avoid false rejections", () => {
-  assert.equal(validatePassword("quiet harbour", { email: "ad@example.com" }), "");
+  assert.equal(validatePassword("Harbour!26", { email: "ad@example.com" }), "");
 });
 
 test("the centre name may not appear in the password", () => {
-  assert.match(validatePassword("ocaTechIsGreat"), /centre name/);
+  assert.match(validatePassword("OcaTech@26"), /centre name/);
 });
 
 test("password validation never throws on odd input", () => {

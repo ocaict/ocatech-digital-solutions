@@ -1,4 +1,4 @@
-﻿// End-to-end auth flow against the real schema.
+// End-to-end auth flow against the real schema.
 //
 // These tests call the actual request handlers with a real SQLite database and a
 // stubbed environment, so query text, bindings and column names are all verified.
@@ -82,7 +82,7 @@ test("an unactivated account cannot sign in with any password", async () => {
   const env = freshEnv();
   enrol(env);
   const response = await login({
-    request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", password: "Harbour!26" }),
     env,
   });
   assert.equal(response.status, 401);
@@ -97,7 +97,7 @@ test("activation sets a password, verifies the email and signs in", async () => 
   const { code } = await issueCode(env, "OCA-2026-001");
 
   const response = await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
   assert.equal(response.status, 200, await response.clone().text());
@@ -120,13 +120,13 @@ test("the activation code can only be used once", async () => {
   const { code } = await issueCode(env, "OCA-2026-001");
 
   const first = await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
   assert.equal(first.status, 200);
 
   const second = await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "another passphrase now" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Mango#2026" }),
     env,
   });
   assert.equal(second.status, 400);
@@ -139,7 +139,7 @@ test("a code issued for one student does not activate another", async () => {
   const { code } = await issueCode(env, "OCA-2026-001");
 
   const response = await activate({
-    request: makeRequest({ email: "grace@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "grace@example.com", code, password: "Harbour!26" }),
     env,
   });
   assert.equal(response.status, 400);
@@ -156,7 +156,7 @@ test("a weak password is refused at activation", async () => {
   });
   assert.equal(response.status, 400);
   const body = await response.json();
-  assert.match(body.message, /12 characters/);
+  assert.match(body.message, /at least 8 characters/);
 });
 
 test("sign-in succeeds after activation and rejects the wrong password", async () => {
@@ -164,12 +164,12 @@ test("sign-in succeeds after activation and rejects the wrong password", async (
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
   const good = await login({
-    request: makeRequest({ email: "ADA@Example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ADA@Example.com", password: "Harbour!26" }),
     env,
   });
   assert.equal(good.status, 200);
@@ -187,16 +187,16 @@ test("an unknown email and a wrong password are indistinguishable", async () => 
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
   const unknown = await login({
-    request: makeRequest({ email: "nobody@example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "nobody@example.com", password: "Harbour!26" }),
     env,
   });
   const wrong = await login({
-    request: makeRequest({ email: "ada@example.com", password: "quiet harbour lights" }),
+    request: makeRequest({ email: "ada@example.com", password: "Harbour!26s" }),
     env,
   });
 
@@ -209,7 +209,7 @@ test("a suspended account cannot sign in even with the right password", async ()
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
@@ -217,7 +217,7 @@ test("a suspended account cannot sign in even with the right password", async ()
     .bind("OCA-2026-001").run();
 
   const response = await login({
-    request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", password: "Harbour!26" }),
     env,
   });
   assert.equal(response.status, 403);
@@ -228,7 +228,7 @@ test("repeated failures lock the account", async () => {
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
@@ -240,7 +240,7 @@ test("repeated failures lock the account", async () => {
   }
 
   const locked = await login({
-    request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", password: "Harbour!26" }),
     env,
   });
   assert.equal(locked.status, 429);
@@ -251,7 +251,7 @@ test("a reset code replaces the password and ends old sessions", async () => {
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   const first = await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
   const oldToken = sessionToken(first);
@@ -259,7 +259,7 @@ test("a reset code replaces the password and ends old sessions", async () => {
 
   const { code: resetCode } = await issueCode(env, "OCA-2026-001", "reset");
   const reset = await activate({
-    request: makeRequest({ email: "ada@example.com", code: resetCode, password: "another passphrase now" }),
+    request: makeRequest({ email: "ada@example.com", code: resetCode, password: "Mango#2026" }),
     env,
   });
   assert.equal(reset.status, 200);
@@ -270,13 +270,13 @@ test("a reset code replaces the password and ends old sessions", async () => {
   assert.equal(oldSession.n, 0, "old sessions must be revoked");
 
   const oldPassword = await login({
-    request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", password: "Harbour!26" }),
     env,
   });
   assert.equal(oldPassword.status, 401);
 
   const newPassword = await login({
-    request: makeRequest({ email: "ada@example.com", password: "another passphrase now" }),
+    request: makeRequest({ email: "ada@example.com", password: "Mango#2026" }),
     env,
   });
   assert.equal(newPassword.status, 200);
@@ -288,13 +288,13 @@ test("an unverified account keeps its activation code after a failed attempt", a
   const { code } = await issueCode(env, "OCA-2026-001");
 
   const wrongCode = await activate({
-    request: makeRequest({ email: "ada@example.com", code: "ZZZZZ-ZZZZZ", password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code: "ZZZZZ-ZZZZZ", password: "Harbour!26" }),
     env,
   });
   assert.equal(wrongCode.status, 400);
 
   const real = await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
   assert.equal(real.status, 200);
@@ -322,13 +322,13 @@ test("a signed-in student can change their password and keeps their own session"
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
   const { token, request } = await signedInRequest(env, "OCA-2026-001", {
-    currentPassword: "quiet harbour light",
-    newPassword: "another passphrase now",
+    currentPassword: "Harbour!26",
+    newPassword: "Mango#2026",
   });
 
   const response = await changePassword({ request, env });
@@ -340,7 +340,7 @@ test("a signed-in student can change their password and keeps their own session"
   assert.equal(own.n, 1, "the current session survives");
 
   const loginNew = await login({
-    request: makeRequest({ email: "ada@example.com", password: "another passphrase now" }),
+    request: makeRequest({ email: "ada@example.com", password: "Mango#2026" }),
     env,
   });
   assert.equal(loginNew.status, 200);
@@ -352,8 +352,8 @@ test("an account with no password cannot change one", async () => {
   enrol(env); // created at the desk but never activated
 
   const { request } = await signedInRequest(env, "OCA-2026-001", {
-    currentPassword: "quiet harbour light",
-    newPassword: "another passphrase now",
+    currentPassword: "Harbour!26",
+    newPassword: "Mango#2026",
   });
 
   const response = await changePassword({ request, env });
@@ -365,13 +365,13 @@ test("changing a password requires the current one", async () => {
   enrol(env);
   const { code } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code, password: "Harbour!26" }),
     env,
   });
 
   const { request } = await signedInRequest(env, "OCA-2026-001", {
     currentPassword: "not the password",
-    newPassword: "another passphrase now",
+    newPassword: "Mango#2026",
   });
 
   const response = await changePassword({ request, env });
@@ -383,7 +383,7 @@ test("changing a password without a session is refused", async () => {
   const request = new Request("https://example.test/api/portal/change-password", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ currentPassword: "x", newPassword: "another passphrase now" }),
+    body: JSON.stringify({ currentPassword: "x", newPassword: "Mango#2026" }),
   });
   const response = await changePassword({ request, env });
   assert.equal(response.status, 401);
@@ -412,7 +412,7 @@ test("self-service forgot and reset never enumerate emails, issue a single-use c
   enrol(env);
   const { code: actCode } = await issueCode(env, "OCA-2026-001");
   await activate({
-    request: makeRequest({ email: "ada@example.com", code: actCode, password: "quiet harbour light" }),
+    request: makeRequest({ email: "ada@example.com", code: actCode, password: "Harbour!26" }),
     env,
   });
 
@@ -447,18 +447,18 @@ test("self-service forgot and reset never enumerate emails, issue a single-use c
 
     // Complete password reset using /api/auth/reset.
     const complete = await resetPassword({
-      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "fresh mountain breeze" }),
+      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "Mountain@9" }),
       env,
     });
     assert.equal(complete.status, 200);
 
     // Old password fails; new password signs in.
     const oldLogin = await login({
-      request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+      request: makeRequest({ email: "ada@example.com", password: "Harbour!26" }),
       env,
     });
     const newLogin = await login({
-      request: makeRequest({ email: "ada@example.com", password: "fresh mountain breeze" }),
+      request: makeRequest({ email: "ada@example.com", password: "Mountain@9" }),
       env,
     });
     assert.equal(oldLogin.status, 401);
@@ -466,7 +466,7 @@ test("self-service forgot and reset never enumerate emails, issue a single-use c
 
     // Code is single-use.
     const replay = await resetPassword({
-      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "third password choice" }),
+      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "River$2027" }),
       env,
     });
     assert.equal(replay.status, 400);

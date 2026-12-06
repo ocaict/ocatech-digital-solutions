@@ -64,7 +64,7 @@ test("shared ADMIN_PASSWORD login works as owner and can create desk & owner sta
     name: "Adaobi Nwosu",
     email: "ada@ocatech.com.ng",
     role: "desk",
-    password: "green mango river lamp",
+    password: "MangoLamp!8",
   }, ownerCookie);
   assert.equal(deskCreate.status, 200);
   const deskData = await deskCreate.json();
@@ -86,11 +86,11 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
     name: "Adaobi Nwosu",
     email: "ada@ocatech.com.ng",
     role: "desk",
-    password: "green mango river lamp",
+    password: "MangoLamp!8",
   }, ownerCookie);
 
   // Unknown email and wrong password return the same generic error.
-  const badEmail = await post(env, "login", { email: "nobody@ocatech.com.ng", password: "green mango river lamp" });
+  const badEmail = await post(env, "login", { email: "nobody@ocatech.com.ng", password: "MangoLamp!8" });
   const badPass = await post(env, "login", { email: "ada@ocatech.com.ng", password: "wrong password value" });
   assert.equal(badEmail.status, 401);
   assert.equal(badPass.status, 401);
@@ -99,7 +99,7 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
   // Valid desk sign-in.
   const deskLogin = await post(env, "login", {
     email: "ada@ocatech.com.ng",
-    password: "green mango river lamp",
+    password: "MangoLamp!8",
   });
   assert.equal(deskLogin.status, 200);
   const deskCookie = cookieFrom(deskLogin);
@@ -122,7 +122,7 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
     ["waiver", { student_id: studentId, enrolment_id: `${studentId}-DIG`, amount: 5000, reason: "Test" }],
     ["delete-student", { student_id: studentId }],
     ["erase-student", { student_id: studentId }],
-    ["create-staff", { name: "X", email: "x@ocatech.com.ng", role: "owner", password: "blue horse paper cloud" }],
+    ["create-staff", { name: "X", email: "x@ocatech.com.ng", role: "owner", password: "PaperCloud@7" }],
   ]) {
     const blocked = await post(env, act, payload, deskCookie);
     assert.equal(blocked.status, 403, `${act} must be blocked for desk role`);
@@ -148,7 +148,7 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
 
   const relogin = await post(env, "login", {
     email: "ada@ocatech.com.ng",
-    password: "green mango river lamp",
+    password: "MangoLamp!8",
   });
   assert.equal(relogin.status, 403);
 });
