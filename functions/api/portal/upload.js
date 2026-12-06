@@ -13,6 +13,11 @@ const ALLOWED_EXTENSIONS = new Set([
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 
+// R2 storage is shared by the whole school, so one account must not fill it.
+// Students get a generous coursework allowance; staff uploads are not capped.
+const STUDENT_QUOTA_BYTES = 200 * 1024 * 1024; // 200 MB
+const STUDENT_MAX_OBJECTS = 100;
+
 // The stored content type comes from the extension, never from the browser.
 const CONTENT_TYPES = {
   pdf: "application/pdf",
@@ -31,6 +36,24 @@ const CONTENT_TYPES = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
 };
+
+// Sum one student's existing submissions so the quota follows the account,
+// not a single browser or a single 25 MB file.
+export async function studentUsage(bucket, studentId) {
+  const prefix = `submissions/${studentId}/`;
+  let cursor;
+  let bytes = 0;
+  let objects = 0;
+  do {
+    const page = await bucket.list({ prefix, cursor, limit: 1000 });
+    for (const item of page.objects || []) {
+      bytes += Number(item.size) || 0;
+      objects += 1;
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return { bytes, objects };
+}
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -98,6 +121,23 @@ export async function onRequestPost(context) {
   // Students may only submit their own work. Course materials and receipts are staff actions.
   if (uploaderType === "student" && purpose !== "submissions") {
     return jsonResponse({ ok: false, message: "Students can only upload project submissions." }, 403);
+  }
+
+  if (uploaderType === "student") {
+    try {
+      const used = await studentUsage(env.BUCKET, uploaderId);
+      if (used.objects >= STUDENT_MAX_OBJECTS || used.bytes + file.size > STUDENT_QUOTA_BYTES) {
+        const limitMb = Math.round(STUDENT_QUOTA_BYTES / (1024 * 1024));
+        return jsonResponse({
+          ok: false,
+          message: `Your upload space is full (${limitMb} MB or ${STUDENT_MAX_OBJECTS} files). Ask your instructor to clear old submissions, then try again.`,
+        }, 413);
+      }
+    } catch (error) {
+      // A listing failure should not block coursework. Log it and let the
+      // upload through; the bucket policy still protects the account broadly.
+      console.error("R2 usage check failed:", error);
+    }
   }
 
   // Private objects are namespaced by owner so reads can be authorised by prefix.

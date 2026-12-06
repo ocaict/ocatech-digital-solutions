@@ -65,7 +65,7 @@ export function header(site, shared, assets, canonicalPath) {
   return `<header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="/" aria-label="OCATECH Digital Solutions home">
-      <img src="/assets/img/logo-480.webp" alt="OCATECH Digital Solutions logo" width="96" height="96">
+      <img src="/assets/img/logo-192.webp" srcset="/assets/img/logo-96.webp 96w, /assets/img/logo-192.webp 192w, /assets/img/logo-480.webp 480w" sizes="44px" alt="OCATECH Digital Solutions logo" width="96" height="99">
       <span class="brand-text">
         <span class="brand-name"><span class="brand-oca">OCA</span><span class="brand-tech">TECH</span></span>
         <span class="brand-desc">DIGITAL SOLUTIONS</span>
@@ -129,7 +129,7 @@ export function footer(site, shared) {
 
     <section class="footer-brand-col" aria-labelledby="footer-brand">
       <div class="footer-brand-head">
-        <img src="/assets/img/logo-480.webp" alt="" width="48" height="48">
+        <img src="/assets/img/logo-192.webp" srcset="/assets/img/logo-96.webp 96w, /assets/img/logo-192.webp 192w" sizes="48px" alt="" width="48" height="48">
         <div class="brand-text">
           <h2 id="footer-brand" class="footer-brand-name"><span class="brand-oca">OCA</span><span class="brand-tech">TECH</span></h2>
           <span class="footer-brand-desc">DIGITAL SOLUTIONS</span>

@@ -311,12 +311,12 @@ function renderHome() {
         <a class="button button-quiet" href="/courses/">${esc(sharedCopy.buttons.allCourses)}</a>
       </div>
     </div>
-    <div class="hero-instructor-wrap" aria-hidden="true">
+    <div class="hero-instructor-wrap">
       <img class="hero-instructor-img"
         src="/assets/img/instructor-guide-960.webp"
         srcset="/assets/img/instructor-guide-480.webp 480w, /assets/img/instructor-guide-960.webp 960w, /assets/img/instructor-guide-1600.webp 1600w"
-        sizes="(min-width: 900px) 420px, 0px"
-        width="960" height="540"
+        sizes="(min-width: 900px) 420px, calc(100vw - 2rem)"
+        width="960" height="540" fetchpriority="high" decoding="async"
         alt="OCATECH instructor guiding students in digital skills training">
       <div class="hero-instructor-badge">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -459,7 +459,27 @@ function renderCourses() {
 <div id="course-list" class="course-grid">${cards}</div>
 <p>${esc(coursesPage.empty)} <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a> and tell us your goal.</p>
 </div></section>`;
-  return { title: coursesPage.seoTitle, description: coursesPage.seoDescription, canonical: urls.for("/courses/"), inner, jsonLd: [] };
+  const jsonLd = [
+    breadcrumbJsonLd([["Home", urls.home], ["Courses", urls.for("/courses/")]]),
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: coursesPage.seoTitle,
+      description: coursesPage.seoDescription,
+      url: urls.for("/courses/"),
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: courseData.length,
+        itemListElement: courseData.map((course, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: course.title,
+          url: urls.for(`/courses/${course.slug}/`),
+        })),
+      },
+    },
+  ];
+  return { title: coursesPage.seoTitle, description: coursesPage.seoDescription, canonical: urls.for("/courses/"), inner, jsonLd };
 }
 
 function renderPaths() {
@@ -557,7 +577,26 @@ function renderPaths() {
     description: pathsPage.seoDescription,
     canonical: urls.for("/paths/"),
     inner,
-    jsonLd: [],
+    jsonLd: [
+      breadcrumbJsonLd([["Home", urls.home], ["Paths", urls.for("/paths/")]]),
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: pathsPage.seoTitle,
+        description: pathsPage.seoDescription,
+        url: urls.for("/paths/"),
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: site.paths.length,
+          itemListElement: site.paths.map((path, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: path.name,
+            url: `${urls.for("/paths/")}#${path.id}`,
+          })),
+        },
+      },
+    ],
   };
 }
 
@@ -2743,25 +2782,8 @@ function renderPortalAdmin() {
               <input type="email" id="edit-student-email" autocomplete="email" required>
               <small class="form-help">Changing this signs the student out and needs a new activation code.</small>
             </div>
-            <div class="form-group">
-              <label for="edit-student-course">Course Program *</label>
-              <select id="edit-student-course" required>
-                ${courseOptions}
-              </select>
-              <small class="form-help">To add another course, use the Courses button on the student row.</small>
-            </div>
-            <div class="form-group">
-              <label for="edit-student-batch">Class Batch *</label>
-              <select id="edit-student-batch" required>
-                <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
-                <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
-                <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
-                <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="edit-student-fee">Agreed Total Tuition (₦) *</label>
-              <input type="number" id="edit-student-fee" min="0" step="500" required>
+            <div class="form-group form-col-full">
+              <p class="form-help"><strong>Course, batch and fee are managed separately.</strong> Use the <strong>Courses</strong> button on the student row to add a course, change its batch or edit its agreed fee. This form only changes the student’s contact details.</p>
             </div>
             <div class="form-group form-col-full modal-action-row">
               <button type="submit" id="save-edit-btn" class="button button-small">Save Changes</button>
@@ -3102,7 +3124,7 @@ function renderProspectus() {
 </div>`;
 
   return {
-    title: "Official Course Prospectus & Admission Handbill | OCATECH Digital Solutions",
+    title: "Course Prospectus & Admission Guide | OCATECH",
     description: "Download and print the complete OCATECH Digital Solutions course catalog, practical curriculum, tuition fees, and admission guidelines for Onitsha center.",
     canonical: urls.for("/prospectus/"),
     inner,
@@ -3337,7 +3359,7 @@ function renderTutorial(t) {
   </article>`;
 
   return {
-    title: `${t.title} | OCATECH Video Tutorials`,
+    title: `${t.seoTitle || t.title} | OCATECH Tutorials`,
     description: t.summary.slice(0, 155),
     canonical: url,
     inner,
@@ -3458,10 +3480,18 @@ for (const [file, meta] of pages) emitPage(file, meta);
 const headers = `# Generated by tools/build.mjs
 /*
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), microphone=(), payment=(), usb=()
+# Only the build-hashed CSS and JS can be immutable. Images, fonts, video and
+# picker-data.json keep stable names, so they get a short cache instead. The
+# broad rule comes first so the more specific rules always win.
 /assets/*
+  Cache-Control: public, max-age=604800
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.js
   Cache-Control: public, max-age=31536000, immutable
 /courses/*
   Cache-Control: public, max-age=3600

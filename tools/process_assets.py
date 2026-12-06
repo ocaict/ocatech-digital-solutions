@@ -42,7 +42,7 @@ def process_photo(name, stem, limit_kb=100):
 
 def process_logo():
     logo = clean(INCOMING / "ocatech-logo.png")
-    for width in (480, 960):
+    for width in (96, 192, 480, 960):
         out = OUT / f"logo-{width}.webp"
         save_below(resized(logo, width), out, 100, start=90)
         print(f"{out.name}: {out.stat().st_size // 1024} KB")

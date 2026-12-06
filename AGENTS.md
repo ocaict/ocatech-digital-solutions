@@ -2,6 +2,8 @@
 
 Build a $0, phone-fast, local-search-friendly site for a non-developer owner. Keep owner-facing messages short and plain. The build is scaffolded: zero-dependency Node, no framework, `package.json`, CI or `opencode.json`. The sources of truth are `data/site.json` and `data/courses.json` even though older brief text says root JSON files.
 
+> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 48 pages, including fees, prospectus, tutorials, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
+
 ## 1. Source of truth
 
 Read before writing code: `SITE-CONTENT.md` (exact copy + chat prompt), `data/site.json`, `data/courses.json`, `00-START-PROMPT.md`.
@@ -17,24 +19,24 @@ Already supplied and moved to `assets/incoming/`: `ocatech-logo.png`, `training.
 
 Ask only for what is missing, adapting this message:
 
-> I have the logo, photos and video. I still need: opening days and hours; a Google Maps link plus one or two landmarks; any social links you have; your `*.pages.dev` address if created; an inspiration website if you have one; and confirmation of founder visibility, service scope, online delivery for every course, privacy retention/analytics and certificate wording. If any key view is missing — entrance with sign, classroom, computers, hardware workbench, hands on keyboards, street frontage — please send it. If something is not ready, say “later” and I will hide that part.
+> I have the logo, photos and video. I still need: opening days and hours; a Google Maps link plus one or two landmarks; any social links you have; your `*.workers.dev` address if created; an inspiration website if you have one; and confirmation of founder visibility, service scope, online delivery for every course, privacy retention/analytics and certificate wording. If any key view is missing — entrance with sign, classroom, computers, hardware workbench, hands on keyboards, street frontage — please send it. If something is not ready, say “later” and I will hide that part.
 
 If the owner says “later”, use neutral dev-only placeholders, hide those sections in production, and keep `ASSETS-TODO.md` current. No stock photos, AI photos or other people’s logos as if they were the center.
 
-Processing: strip EXIF/GPS; WebP at 480/960/1600 px with `srcset`, `sizes`, `width`, `height` and lazy loading except the hero; hero ≤150 KB, others ≤100 KB. Favicons 32/180/192/512 px plus a 1200×630 share image. Video: H.264 MP4, 720p, `preload="none"`, poster, no autoplay with sound, well under 10 MB; check the current Pages per-file limit, and use a click-to-load YouTube/Facebook embed if too large. Alt text describes what is visible. Only use photos of people who agreed to appear.
+Processing: strip EXIF/GPS; WebP at 480/960/1600 px with `srcset`, `sizes`, `width`, `height` and lazy loading except the hero; hero ≤150 KB, others ≤100 KB. Favicons 32/180/192/512 px plus a 1200×630 share image. Video: H.264 MP4, 720p, `preload="none"`, poster, no autoplay with sound, well under 10 MB; check the current Worker static-asset per-file limit, and use a click-to-load YouTube/Facebook embed if too large. Alt text describes what is visible. Only use photos of people who agreed to appear.
 
 ## 3. Stack and exact commands
 
-- Cloudflare Pages from GitHub. Build command: `node tools/build.mjs`. Output: `dist`. Functions: `/functions/api/apply.js`, `/functions/api/chat.js`. D1 binding: `DB`.
+- Cloudflare Worker with static assets from GitHub (`wrangler.jsonc`; the older Pages setup is retired). Build command: `node tools/build.mjs`. Output: `dist`. Deploy: `npx wrangler deploy`. Routes: `/api/apply`, `/api/chat`, `/api/track`, `/api/verify`, `/api/pay/*`, `/api/auth/*`, `/api/portal/*`. D1 binding: `DB`; R2 binding: `BUCKET`.
 - Env: `GROQ_API_KEY`, `GROQ_MODEL`, `RESEND_API_KEY`, `NOTIFY_EMAIL`, `IP_SALT`, optional `TURNSTILE_SECRET`. Never put secrets in repo, HTML, JSON or front-end code; use Cloudflare variables or git-ignored `.dev.vars`.
 - Zero-dependency Node build reads data/copy/templates, writes real static HTML to `dist/` including `dist/courses/{slug}/index.html`, generates `sitemap.xml`, `robots.txt`, JSON-LD, canonical and OG tags, copies assets, then runs `node tools/check.mjs`.
 - No frameworks, paid services, paid fonts or paid plugins; check every dependency licence. No custom domain yet; `siteUrl` is a placeholder until deploy, then update and redeploy.
-- Verify current docs before relying on anything changeable: Cloudflare Pages/D1 limits and config, Groq free model IDs and limits, Resend sending rules, Pages file size limit.
+- Verify current docs before relying on anything changeable: Cloudflare Workers/D1 limits and config, Groq free model IDs and limits, Resend sending rules, static-asset file size limit.
 - If scaffolding the planned `data/` layout, move the root JSON files and update references; do not duplicate sources.
 
 ## 4. Pages and behaviour
 
-Pages: Home, Courses, 17 course pages, Services, About, Apply, Contact, Privacy, 404. All words come from `SITE-CONTENT.md`; all content is visible without JavaScript.
+Pages: Home, Courses, 17 course pages, Paths, Services, About, Apply, Quote, Contact, Fees, Prospectus, Tutorials (index + 8 pages), Verify, Privacy, Refund policy, Terms, Success, 404, and the student portal (login, activate, reset, dashboard, admin). All words come from `SITE-CONTENT.md`; all public content is visible without JavaScript.
 
 - Skill picker: vanilla JS from a small JSON object, keyboard/screen-reader accessible; no-JS fallback is links to course tracks; result links to courses plus WhatsApp preset and Apply.
 - Courses filter: plain `/courses/?track=web` links, enhanced with JS.
@@ -56,9 +58,9 @@ Pages: Home, Courses, 17 course pages, Services, About, Apply, Contact, Privacy,
 
 ## 6. Functions, data and security
 
-`POST /api/apply`: JSON or form-encoded; validate server-side. Fields: `type`, `name`, `phone`, `email`, `course`, `service`, `mode`, `start`, `message`, `consent`, `website`, `turnstileToken`, `sourcePage`. Name 2–80 chars; phone normalised to Nigerian formats (`0816…`, `+234816…`, `234816…`); message ≤600; consent true; course exists in `courses.json`; service exists in `site.json`; honeypot filled means success without saving. Rate limit >5/hour per hashed IP in D1. Insert into `leads`, email `NOTIFY_EMAIL` via Resend, return `{ ok: true, whatsappUrl }`. Email failure after insert still succeeds and logs; both failing returns a clear error. Verify Turnstile only when the flag is on. Until a domain is verified, Resend’s test sender may only deliver to the owner’s own email; tell the owner what applies.
+`POST /api/apply`: JSON or form-encoded; validate server-side. Fields: `type`, `name`, `phone`, `email`, `course`, `service`, `mode`, `start`, `message`, `consent`, `website`, `turnstileToken`, `sourcePage`. Name 2–80 chars; phone normalised to Nigerian formats (`0816…`, `+234816…`, `234816…`); message ≤600; consent true; course exists in `courses.json`; service exists in `site.json`; honeypot filled means success without saving. Rate limit 5/day per hashed IP in D1. Insert into `leads`, email `NOTIFY_EMAIL` via Resend, return `{ ok: true, whatsappUrl }`. Email failure after insert still succeeds and logs; both failing returns a clear error. Verify Turnstile only when the flag is on. Until a domain is verified, Resend’s test sender may only deliver to the owner’s own email; tell the owner what applies.
 
-`POST /api/chat`: body `{ messages: [{ role, content }] }`; keep last 6, trim user messages to 500 chars, reject empty/oversized. System prompt from `SITE-CONTENT.md` §13 plus FACTS generated at build time into a module; never read data files at runtime. Call Groq’s OpenAI-compatible endpoint with `GROQ_MODEL`; temperature ~0.2, max ~300 tokens. Daily limit ~30 per hashed IP; over limit returns limit message + WhatsApp. Replace replies containing currency, percentages or “guarantee” with handoff. Upstream errors return the friendly error + WhatsApp, never a stack trace. Never log message content; log status and timing only.
+`POST /api/chat`: body `{ messages: [{ role, content }] }`; keep the last 10 messages, trim user messages to 600 chars, reject empty/oversized. System prompt from `content/site.mjs` plus FACTS generated at build time into `functions/generated/chat-facts.mjs`; never read data files at runtime. Call Groq’s OpenAI-compatible endpoint with `GROQ_MODEL`; temperature ~0.55, max ~450 tokens. Daily limit ~30 per hashed IP; over limit returns limit message + WhatsApp. Hand off replies that promise jobs, placement or guaranteed income. Fees may be quoted only from FACTS; never invent discounts or percentages. Upstream errors return the friendly error + WhatsApp, never a stack trace. Never log message content; log status and timing only.
 
 ```sql
 CREATE TABLE IF NOT EXISTS leads (
@@ -94,11 +96,11 @@ Unique title ~60 chars and description ~155 chars on every page from data/`SITE-
 
 ## 8. Owner confirmations
 
-Maintain `OPEN-QUESTIONS.md`; never show unconfirmed claims. Outstanding: hours; maps/landmarks; social links; Pages URL; fees/durations and the 75% discount; founder visibility; what installation services include and whether the “one place” claim is true; online delivery for every course; privacy retention/analytics; certificate wording and verification. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
+Maintain `OPEN-QUESTIONS.md`; never show unconfirmed claims. Outstanding: confirmed fees/durations and whether to show the 75% discount; founder visibility; what installation services include and whether the “one place” claim is true; online delivery for every course; privacy retention/analytics; certificate wording and verification. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
 
 ## 9. Owner setup guide
 
-Write `SETUP.md` in plain click-by-click language: GitHub account/repo and upload; Cloudflare Pages project from repo with build command/output; create D1, run `db/schema.sql`, bind `DB`; create Groq and Resend keys and add encrypted variables including `.dev.vars.example` locally; deploy, test form/chat, update `siteUrl`, redeploy; add live URL to Google Business Profile and submit sitemap in Google Search Console; update courses/contact by editing the JSON source; read leads in the D1 dashboard and see where emails arrive.
+Write `SETUP.md` in plain click-by-click language: GitHub account/repo and upload; Cloudflare Worker project from repo with build command/output; connect D1 (or create one and replace `database_id`), run `db/schema.sql`, bind `DB`; create Groq and Resend keys and add encrypted variables including `.dev.vars.example` locally; deploy, test form/chat, update `siteUrl`, redeploy; add live URL to Google Business Profile and submit sitemap in Google Search Console; update courses/contact by editing the JSON source; read leads in the D1 dashboard and see where emails arrive.
 
 ## 10. Quality checks before done
 

@@ -2,7 +2,7 @@
 // Caches portal shell pages and static assets for offline and fast repeat visits.
 // Scope: / (registered from /portal-sw.js at the root)
 
-const CACHE = 'ocatech-portal-v1';
+const CACHE = 'ocatech-portal-v2';
 
 // Resources we always want cached after the first visit
 const STATIC_SHELL = [
@@ -36,10 +36,11 @@ self.addEventListener('activate', (event) => {
 });
 
 // Fetch strategy:
-// - API calls (/api/*)       → Network only (always fresh, never cache)
-// - Portal HTML shells       → Network first, fall back to cache
-// - Fingerprinted assets (/assets/*) → Cache first (they're immutable by hash)
-// - Everything else          → Network first, fall back to cache
+// - API calls (/api/*)                 → Network only (always fresh, never cache)
+// - Portal HTML shells                 → Network first, fall back to cache
+// - Build-hashed CSS/JS (/assets/*.abc123.css) → Cache first (immutable by hash)
+// - Everything else, including images  → Network first, fall back to cache
+//   (images, fonts and video keep stable names, so they must not be cache-first)
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -50,8 +51,9 @@ self.addEventListener('fetch', (event) => {
   // API: always network only
   if (url.pathname.startsWith('/api/')) return;
 
-  // Fingerprinted assets: cache first
-  if (url.pathname.startsWith('/assets/')) {
+  // Build-hashed CSS/JS only: cache first. Stable image/font/video URLs fall
+  // through to the network-first branch below so owner updates reach visitors.
+  if (/^\/assets\/[^/]+\.[0-9a-f]{12}\.(?:css|js)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

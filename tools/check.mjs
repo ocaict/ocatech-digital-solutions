@@ -264,8 +264,17 @@ for (const slug of Object.keys(serviceCopy.items)) if (!serviceSlugs.has(slug)) 
 const cssFiles = allFiles.filter((file) => file.endsWith(".css"));
 const jsFiles = allFiles.filter((file) => file.endsWith(".js"));
 for (const file of cssFiles) {
-  const size = zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;
+  const source = fs.readFileSync(file, "utf8");
+  const size = zlib.gzipSync(source, { level: 9 }).length;
   if (size > 40 * 1024) fail(`${relative(file)}: compressed CSS is ${Math.round(size / 1024)} KB (limit 40 KB).`);
+  // Catch token typos such as --brand-orange when only --orange exists. A
+  // var() with a fallback is allowed, because the fallback keeps it working.
+  const defined = new Set([...source.matchAll(/--([a-z0-9-]+)\s*:/gi)].map((match) => match[1]));
+  for (const match of source.matchAll(/var\(\s*--([a-z0-9-]+)\s*(,)?/gi)) {
+    if (!defined.has(match[1]) && !match[2]) {
+      fail(`${relative(file)}: undefined CSS variable --${match[1]} used without a fallback.`);
+    }
+  }
 }
 for (const file of jsFiles) {
   const size = zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;

@@ -100,9 +100,6 @@
   const editName = document.querySelector("#edit-student-name");
   const editPhone = document.querySelector("#edit-student-phone");
   const editEmail = document.querySelector("#edit-student-email");
-  const editCourse = document.querySelector("#edit-student-course");
-  const editBatch = document.querySelector("#edit-student-batch");
-  const editFee = document.querySelector("#edit-student-fee");
   const closeEditModalBtn = document.querySelector("#close-edit-modal-btn");
   const cancelEditBtn = document.querySelector("#cancel-edit-btn");
   const exportStudentJsonBtn = document.querySelector("#export-student-json-btn");
@@ -983,22 +980,10 @@
         const s = studentsMap.get(studentId);
         if (!s || !editModal) return;
 
-        const legacyBatches = {
-          "Morning (10:00 AM – 12:00 PM)": "Morning (9:00 AM – 12:00 PM)",
-          "Afternoon (1:00 PM – 3:00 PM)": "Afternoon (1:00 PM – 4:00 PM)",
-          "Weekend (Saturday Intensive)": "Weekend (Saturdays 9:00 AM – 4:00 PM)",
-        };
-
         if (editId) editId.value = s.student_id;
         if (editName) editName.value = s.name || "";
         if (editPhone) editPhone.value = s.phone || "";
         if (editEmail) editEmail.value = s.email || "";
-        if (editCourse) editCourse.value = s.course_slug || "";
-        if (editBatch) {
-          const normalizedBatch = legacyBatches[s.batch_schedule] || s.batch_schedule || "Morning (9:00 AM – 12:00 PM)";
-          editBatch.value = normalizedBatch;
-        }
-        if (editFee) editFee.value = s.total_fee || "";
 
         if (editMsg) {
           editMsg.classList.add("hidden");
@@ -1038,9 +1023,6 @@
       const name = editName?.value.trim();
       const phone = editPhone?.value.trim();
       const email = editEmail?.value.trim() || null;
-      const course_slug = editCourse?.value;
-      const batch_schedule = editBatch?.value;
-      const total_fee = Number(editFee?.value);
 
       if (!student_id || !name || !phone) {
         setMsg(editMsg, "Please fill in all required fields.", "error");
@@ -1052,7 +1034,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ student_id, name, phone, email, course_slug, batch_schedule, total_fee }),
+          body: JSON.stringify({ student_id, name, phone, email }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.message || "Failed to update student.");

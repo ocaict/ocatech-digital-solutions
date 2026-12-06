@@ -222,7 +222,7 @@ export const courseTemplate = {
 };
 
 export const services = {
-  seoTitle: "CCTV, Solar, Networking & Software Installation in Onitsha | OCATECH",
+  seoTitle: "CCTV, Solar & IT Installation in Onitsha | OCATECH",
   seoDescription: "OCATECH installs CCTV, solar inverter systems, office network cabling and software for homes and businesses in Onitsha, Nkpor, Obosi and Awka. Request a quote.",
   h1: "Installation services in Onitsha",
   intro: "Beyond training, OCATECH installs and sets up technology for homes and businesses in Onitsha and nearby towns, including Nkpor, Obosi and Awka.",

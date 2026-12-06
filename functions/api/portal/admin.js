@@ -919,9 +919,6 @@ export async function onRequestPost(context) {
     const name = clean(body.name, 80);
     const rawPhone = clean(body.phone, 30);
     const email = normalizeEmail(body.email);
-    const courseSlug = clean(body.course_slug, 80);
-    const batchSchedule = clean(body.batch_schedule, 80);
-    const totalFee = Number(body.total_fee);
 
     if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
@@ -934,31 +931,8 @@ export async function onRequestPost(context) {
     const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
-    const courseTitle = course ? course.title : (student.course_title || courseSlug);
-    const finalTotalFee = Number.isFinite(totalFee) && totalFee >= 0 ? totalFee : (course ? course.fee : student.total_fee);
-
-    // This form edits the person, not their course list. Changing the course here
-    // would leave the enrolments out of step, so send staff to the Courses panel.
-    if (courseSlug && courseSlug !== student.course_slug) {
-      const enrolmentCount = await env.DB.prepare(
-        "SELECT COUNT(*) AS total FROM enrolments WHERE student_id = ?",
-      ).bind(studentId).first();
-
-      if (Number(enrolmentCount?.total || 0) > 0) {
-        const target = await env.DB.prepare(
-          "SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?",
-        ).bind(studentId, courseSlug).first();
-
-        if (!target) {
-          return jsonResponse({
-            ok: false,
-            message: "Use the Courses button to add or change a course. This form only edits the student's details.",
-          }, 400);
-        }
-      }
-    }
-
+    // This form edits the person only. Course, batch and fee belong to an
+    // enrolment, so a change goes through the Courses panel, never here.
     // A changed email is a new, unverified login identifier. The old password must
     // stop working and every open session must end, otherwise whoever held the old
     // address could keep a working login.
@@ -966,18 +940,9 @@ export async function onRequestPost(context) {
 
     await env.DB.prepare(`
       UPDATE students
-      SET name = ?, phone = ?, email = ?, course_slug = ?, course_title = ?, batch_schedule = ?, total_fee = ?
+      SET name = ?, phone = ?, email = ?
       WHERE student_id = ?
-    `).bind(
-      name,
-      phone,
-      email,
-      courseSlug || student.course_slug,
-      courseTitle,
-      batchSchedule || student.batch_schedule,
-      finalTotalFee,
-      studentId
-    ).run();
+    `).bind(name, phone, email, studentId).run();
 
     let activation = null;
     if (emailChanged) {
@@ -993,31 +958,10 @@ export async function onRequestPost(context) {
       await audit(env, adminActor, "change-email", studentId, { from: student.email, to: email });
     }
 
-    // The fee lives in the ledger. Change the charge for the course being edited,
-    // then let the balance follow. Scoped by enrolment: a student can hold several
-    // courses, and an unscoped update would rewrite every one of their fees.
-    if (finalTotalFee !== student.total_fee) {
-      const target = await env.DB.prepare(`
-        SELECT enrolment_id FROM enrolments
-        WHERE student_id = ? AND course_slug = ?
-        ORDER BY enrolled_at ASC LIMIT 1
-      `).bind(studentId, courseSlug || student.course_slug).first();
-
-      if (target) {
-        await env.DB.batch([
-          env.DB.prepare("UPDATE enrolments SET total_fee_kobo = ? WHERE enrolment_id = ?")
-            .bind(finalTotalFee * 100, target.enrolment_id),
-          env.DB.prepare("UPDATE ledger_entries SET amount_kobo = ? WHERE enrolment_id = ? AND kind = 'charge'")
-            .bind(finalTotalFee * 100, target.enrolment_id),
-        ]);
-      } else {
-        await env.DB.prepare(
-          "UPDATE ledger_entries SET amount_kobo = ? WHERE student_id = ? AND kind = 'charge'",
-        ).bind(finalTotalFee * 100, studentId).run();
-      }
-    }
     const balance = await recomputeStudentBalance(env.DB, studentId);
-    await audit(env, adminActor, "update-student", studentId, { total_fee: finalTotalFee });
+    await audit(env, adminActor, "update-student", studentId, {
+      fields: ["name", "phone", "email"],
+    });
 
     return jsonResponse({
       ok: true,

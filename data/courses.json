@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per course page. fee and duration are null on purpose: fees are not decided and durations are confirmed at enrolment. Do not invent them. Tool names may change over time, so teach current free versions where available.",
+  "_readme": "One entry per course page. fee, originalFee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. Do not invent values. Tool names may change over time, so teach current free versions where available.",
   "courses": [
     {
       "slug": "certificate-in-computer-application",

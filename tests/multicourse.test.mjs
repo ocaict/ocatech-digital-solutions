@@ -500,7 +500,7 @@ test("the desk can add, edit and withdraw one course without touching the other"
   assert.equal(stillThere.status, "active", "the other course stays active");
 });
 
-test("editing a student cannot add a course behind the Courses panel", async () => {
+test("editing a student changes contact details only", async () => {
   const env = freshEnv();
   const token = await seedWalkIn(env);
 
@@ -510,44 +510,44 @@ test("editing a student cannot add a course behind the Courses panel", async () 
   });
   assert.equal(added.status, 200, JSON.stringify(added.body));
 
-  // A course they do not hold cannot be forced in through the student form.
-  const blocked = await adminPostAction(env, token, "update-student", {
+  // An older cached admin bundle may still send course, batch and fee. The
+  // server ignores them: those fields belong to the Courses panel.
+  const edited = await adminPostAction(env, token, "update-student", {
     student_id: "OCA-2026-001",
-    name: "Ada Lovelace",
-    phone: PHONE,
-    email: "ada@example.com",
+    name: "Ada King",
+    phone: "08031234567",
+    email: "ada.king@example.com",
     course_slug: COURSE_C.slug,
-    total_fee: COURSE_C.fee,
+    batch_schedule: "Evening (4:00 PM – 6:00 PM)",
+    total_fee: 5000,
   });
-  assert.equal(blocked.status, 400, JSON.stringify(blocked.body));
-  assert.match(blocked.body.message, /Courses button/i);
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
 
-  const unchanged = await env.DB.prepare(
-    "SELECT course_slug, total_fee FROM students WHERE student_id = ?",
+  const student = await env.DB.prepare(
+    "SELECT name, phone, email, course_slug, total_fee FROM students WHERE student_id = ?",
   ).bind("OCA-2026-001").first();
-  assert.equal(unchanged.course_slug, COURSE_A.slug, "the primary course is untouched");
-  assert.equal(unchanged.total_fee, COURSE_A.fee);
+  assert.equal(student.name, "Ada King");
+  assert.equal(student.phone, "08031234567");
+  assert.equal(student.email, "ada.king@example.com");
+  assert.equal(student.course_slug, COURSE_A.slug, "the primary course is untouched");
+  assert.equal(student.total_fee, COURSE_A.fee, "the student fee is untouched");
 
-  const noThirdCourse = await env.DB.prepare(
-    "SELECT COUNT(*) AS total FROM enrolments WHERE student_id = ?",
+  const enrolments = await env.DB.prepare(
+    "SELECT course_slug, total_fee_kobo FROM enrolments WHERE student_id = ? ORDER BY course_slug",
+  ).bind("OCA-2026-001").all();
+  assert.deepEqual(
+    enrolments.results.map((row) => [row.course_slug, row.total_fee_kobo]),
+    [
+      [COURSE_A.slug, COURSE_A.fee * 100],
+      [COURSE_B.slug, COURSE_B.fee * 100],
+    ],
+    "each course keeps its own fee and there is no hidden third enrolment",
+  );
+
+  const ledger = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM ledger_entries WHERE student_id = ? AND kind = 'charge'",
   ).bind("OCA-2026-001").first();
-  assert.equal(noThirdCourse.total, 2, "no hidden third enrolment");
-
-  // Switching the primary course to one they already hold is allowed.
-  const switched = await adminPostAction(env, token, "update-student", {
-    student_id: "OCA-2026-001",
-    name: "Ada Lovelace",
-    phone: PHONE,
-    email: "ada@example.com",
-    course_slug: COURSE_B.slug,
-    total_fee: COURSE_B.fee,
-  });
-  assert.equal(switched.status, 200, JSON.stringify(switched.body));
-
-  const primary = await env.DB.prepare(
-    "SELECT course_slug FROM students WHERE student_id = ?",
-  ).bind("OCA-2026-001").first();
-  assert.equal(primary.course_slug, COURSE_B.slug);
+  assert.equal(ledger.total, 2, "the charge trail is unchanged");
 });
 
 test("the desk cannot add the same course twice", async () => {

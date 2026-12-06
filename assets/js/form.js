@@ -16,11 +16,23 @@
 
   const type = () => form.elements.type?.value || "learn";
 
+  const errorId = (field) => `${field.id || field.name}-error`;
+
+  const clearFieldError = (field) => {
+    field.setCustomValidity("");
+    field.classList.remove("field-error");
+    field.removeAttribute("aria-invalid");
+    const id = errorId(field);
+    const described = (field.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter((token) => token && token !== id);
+    if (described.length) field.setAttribute("aria-describedby", described.join(" "));
+    else field.removeAttribute("aria-describedby");
+    document.getElementById(id)?.remove();
+  };
+
   const clearErrors = () => {
-    [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
-      field.setCustomValidity("");
-      field.classList.remove("field-error");
-    });
+    [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach(clearFieldError);
     if (errors) {
       errors.replaceChildren();
       errors.hidden = true;
@@ -31,6 +43,18 @@
     if (field) {
       field.setCustomValidity(text);
       field.classList.add("field-error");
+      field.setAttribute("aria-invalid", "true");
+      const id = errorId(field);
+      let note = document.getElementById(id);
+      if (!note) {
+        note = document.createElement("span");
+        note.id = id;
+        note.className = "sr-only";
+        (field.closest(".form-field") || field.parentElement || field).append(note);
+      }
+      note.textContent = text;
+      const described = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if (!described.includes(id)) field.setAttribute("aria-describedby", [...described, id].join(" "));
     }
     if (errors) {
       const line = document.createElement("p");
@@ -110,7 +134,7 @@
     });
   }
   [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
-    field.addEventListener("input", () => field.setCustomValidity(""));
+    field.addEventListener("input", () => clearFieldError(field));
   });
 
   preselect();

@@ -448,10 +448,9 @@ are attributable.
       roles (`desk` vs `owner`) enforced server-side and in `/portal/admin/`.
       Every action attributes `admin_audit.actor` to `"Name (role)"`. The shared
       `ADMIN_PASSWORD` stays active as an owner fallback until retired.
-- [ ] **5.5 — `update-student` must stop overwriting the course.** It currently
-      rewrites `course_slug`, `course_title` and `total_fee`. After Phase 1 those
-      belong to the enrolment; the endpoint should edit identity only, and a
-      course change becomes `update-enrolment` with an audit note.
+- [x] **5.5 — `update-student` edits identity only.** It now writes `name`,
+      `phone` and `email`; course, batch and fee are changed only through the
+      Courses panel (`update-enrolment`), which already audits the change.
 
 ---
 

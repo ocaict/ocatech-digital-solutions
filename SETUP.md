@@ -44,15 +44,16 @@ The chat can now answer questions. Without the key it shows a friendly WhatsApp 
 
 To change `GROQ_API_KEY` from a variable to a secret, first remove the variable, then click **Add**, choose type **Secret**, use the same name, paste the key, and click **Deploy**. Cloudflare does not allow a variable and a secret with the same name at the same time. `GROQ_MODEL` can stay a variable. `IP_SALT` can be a variable or a secret.
 
-## 4. Create the D1 database
+## 4. Check the D1 database
 
 D1 stores enquiries and limits chat use to about 30 questions per visitor per day. The chat can answer before this step, but the form needs either D1 or the Resend email below to succeed. Without both, it shows an error.
 
+**The live database already exists and is already connected.** `wrangler.jsonc` contains its `database_id`, so do not create a new database during normal setup — a new one starts empty and will not match the live data.
+
 Because this Worker is deployed from code, Cloudflare may say “Bindings cannot be added to a Worker that only has static assets.” Use the project file instead of the dashboard binding page.
 
-1. In Cloudflare, go to **Workers & Pages → D1 SQL database** and click **Create Database**.
-2. Name it `OCATECH_DB`. Choose a location near Nigeria if offered; otherwise leave the default. Click **Create**.
-3. Open `OCATECH_DB`, click **Console**, paste everything inside `db/schema.sql`, and click **Execute**. If your database was already created earlier, run this one-line migration in the Console to add campaign attribution columns:
+1. In Cloudflare, go to **Workers & Pages → D1 SQL database** and open the existing `ocatech_db`. If you are setting up a separate copy instead, click **Create Database**, name it `ocatech_db`, choose a location near Nigeria if offered, and replace the `database_id` in `wrangler.jsonc` with the new one.
+2. Open `ocatech_db`, click **Console**, paste everything inside `db/schema.sql`, and click **Execute**. If your database was already created earlier, run this one-line migration in the Console to add campaign attribution columns:
    ```sql
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
@@ -63,20 +64,20 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
    `009` ties each certificate to the course it was issued for. **Export the database first.** Run it once. It also moves any old certificate onto the matching course.
    `010` ties attendance and capstone projects to the course. **Export the database first.** Run it once. It moves old records onto the student's first course.
-4. With `OCATECH_DB` open, click **Settings** and copy the **Database ID** (a long code). Send it to whoever maintains the files. The database ID is not a password.
-5. Add this block to `wrangler.jsonc`, replacing the example ID with the copied one:
+3. With `ocatech_db` open, click **Settings** and copy the **Database ID** (a long code). Send it to whoever maintains the files. The database ID is not a password.
+4. The block below is already in `wrangler.jsonc`. On a separate copy, replace only the ID:
 
 ```jsonc
 "d1_databases": [
   {
     "binding": "DB",
-    "database_name": "OCATECH_DB",
+    "database_name": "ocatech_db",
     "database_id": "PASTE-THE-DATABASE-ID-HERE"
   }
 ]
 ```
 
-6. Commit and push. Cloudflare redeploys with the `DB` binding in place.
+5. Commit and push. Cloudflare redeploys with the `DB` binding in place.
 
 ## 5. Add email notices (free Gmail via Google Apps Script OR Resend)
 
