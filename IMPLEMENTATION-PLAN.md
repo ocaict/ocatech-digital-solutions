@@ -493,13 +493,15 @@ are attributable.
       `REVISION-01.md` moved to `docs/archive/` with headers pointing here.
       Four overlapping plans in the repo root is how the `pin_hash` drift
       happened in the first place.
-- [ ] **7.2 — Delete the duplicate schema files** if 0.1 left them archived.
-- [ ] **7.3 — Check for duplicated policy copy** between `/privacy`, `/fees` and
-      the new `/refund-policy`, and keep one source per claim.
-- [ ] **7.4 — Bring the CSS back under budget.** `styles.css` is 153 KB raw,
-      ~24 KB gzipped, 53 `!important`, and 17 hardcoded `#012d96` where the token
-      should be used. Target: no new `!important`, and the logo blue expressed
-      once as a custom property.
+- [x] **7.2 — Delete the duplicate schema files.** Confirmed `db/` holds only
+      `db/schema.sql` plus `db/migrations/`.
+- [x] **7.3 — Check for duplicated policy copy.** Confirmed `/privacy/`, `/fees/`,
+      and `/refund-policy/` keep one source per claim (`content/site.mjs`).
+- [x] **7.4 — Tokenise CSS and trim `!important`.** Replaced all 16 hardcoded
+      `#012d96` values with `var(--logo-blue)` (expressed once as a custom
+      property), replaced footer/contact/about `!important` overrides with scoped
+      selectors (dropping total `!important` from 53 to 32), and kept CSS at
+      ~24 KB gzipped (under the 40 KB compressed budget).
 - [ ] **7.5 — Split `tools/build.mjs`** into `tools/pages/*.mjs` modules
       (carried over from the archived rebuild plan).
 - [ ] **7.6 — Cloudflare Access for `/portal/admin*`** (carried over from the
