@@ -701,7 +701,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 
 <section class="section" aria-labelledby="specs-heading">
 <div class="wrap">
-<h2 id="specs-heading" class="section-title">Course Specifications</h2>
+<h2 id="specs-heading" class="section-title">Course details</h2>
 <div class="specs-grid">
   <div class="spec-card">
     <span class="spec-icon" aria-hidden="true">${svgIcons.clock}</span>
@@ -761,9 +761,9 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 </div>
 <div class="syllabus-download-banner">
   <div class="syllabus-banner-info">
-    <span class="syllabus-badge">${svgIcons.award} Course Syllabus</span>
-    <h3>Want the complete week-by-week module breakdown?</h3>
-    <p>Get the detailed class timetable, practical exercise outlines and capstone project guide delivered directly to your WhatsApp.</p>
+    <span class="syllabus-badge">${svgIcons.award} Course outline</span>
+    <h3>Want the full weekly topic list?</h3>
+    <p>Message us on WhatsApp for the weekly class schedule and topic breakdown.</p>
   </div>
   <div class="syllabus-banner-action">
     <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
@@ -3254,11 +3254,11 @@ function renderProspectus() {
       </div>
       <div class="prospectus-highlight-box">
         <h4 class="prospectus-hl-title">Verifiable Certification</h4>
-        <p class="prospectus-hl-desc">Awarded after capstone project defense with instant online QR code verification.</p>
+        <p class="prospectus-hl-desc">Given after you finish your course project, with online certificate check.</p>
       </div>
       <div class="prospectus-highlight-box">
         <h4 class="prospectus-hl-title">Flexible Class Batches</h4>
-        <p class="prospectus-hl-desc">Morning (10AM), Afternoon (1PM), Evening (4PM), and Saturday Weekend tracks.</p>
+        <p class="prospectus-hl-desc">Morning (9AM), Afternoon (1PM), Evening (4PM), and Saturday classes.</p>
       </div>
     </div>
 
@@ -3282,8 +3282,8 @@ function renderProspectus() {
         <ul class="prospectus-info-list">
           <li><strong>Rolling Admissions:</strong> No waiting for university semesters; start immediately upon registration.</li>
           <li><strong>Zero Experience Required:</strong> Programs start from computer fundamentals with hands-on trainer support.</li>
-          <li><strong>Free Software Setup:</strong> Trainers install all required industry developer tools on your laptop for free.</li>
-          <li><strong>Student Portal Access:</strong> Access downloadable lecture notes, ID cards, and class schedules online.</li>
+          <li><strong>Free Software Setup:</strong> Instructors can install required course programs on your laptop for free.</li>
+          <li><strong>Student Portal Access:</strong> Download class notes, view your student ID, and check fees online.</li>
         </ul>
       </div>
 
