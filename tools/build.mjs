@@ -1192,34 +1192,17 @@ function renderApply() {
     
     <aside class="apply-benefits-col" aria-label="Why choose OCATECH">
       <div class="apply-benefits-card">
-        <p class="hero-kicker">Why Learn with Us</p>
-        <h2 class="apply-benefits-title">Your pathway to practical digital competence</h2>
+        <p class="hero-kicker">Why OCATECH</p>
+        <h2 class="apply-benefits-title">What you get when you join</h2>
         <ul class="apply-benefits-list">
           ${benefitsList}
         </ul>
         <div class="apply-wa-direct">
-          <p class="apply-wa-direct-label">Need immediate answers or assistance?</p>
+          <p class="apply-wa-direct-label">Need quick answers?</p>
           <a class="button button-wa button-full" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">
             ${esc(sharedCopy.buttons.whatsapp)}
           </a>
         </div>
-      </div>
-
-      <div class="apply-tour-card">
-        <div class="tour-card-header">
-          <span class="tour-badge">${svgIcons.pin} Free Center Walkthrough</span>
-          <h3>Prefer to see the lab in person first?</h3>
-        </div>
-        <p class="tour-desc">You are always welcome at 62 New Market Road, Onitsha. Come see our learning space with computers provided and stable power supply, see our active classes, and speak with an instructor before making any commitment.</p>
-        <ul class="tour-perks">
-          <li><span class="check-mark">&#x2713;</span> Free course advice</li>
-          <li><span class="check-mark">&#x2713;</span> Hands-on look at our lab computers</li>
-          <li><span class="check-mark">&#x2713;</span> No pressure, zero upfront obligation</li>
-        </ul>
-        <p class="tour-note">Open ${esc(site.contact.hours || "Monday–Saturday, 8AM–6PM")}.</p>
-        <a class="button button-wa button-full" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">
-          ${esc(sharedCopy.buttons.whatsapp)}
-        </a>
       </div>
     </aside>
 
@@ -1260,7 +1243,7 @@ function renderApply() {
               <div class="mode-chips">
                 <label class="chip-label">
                   <input type="radio" name="mode" value="In person" checked>
-                  <span class="chip-pill">${svgIcons.pin} In person (Onitsha Hub)</span>
+                  <span class="chip-pill">${svgIcons.pin} In person (Onitsha)</span>
                 </label>
                 <label class="chip-label">
                   <input type="radio" name="mode" value="Online">
