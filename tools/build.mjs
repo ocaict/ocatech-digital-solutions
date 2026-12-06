@@ -785,7 +785,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 <div class="wrap">
 <h2 id="project-heading">${esc(courseTemplate.finalProject)}</h2>
 <div class="capstone-card">
-  <span class="capstone-badge">Portfolio Deliverable</span>
+  <span class="capstone-badge">Course project</span>
   <p class="capstone-desc">${esc(course.finalProject)}</p>
 </div>
 </div>
@@ -808,26 +808,26 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 <section class="section section-alt" aria-labelledby="tuition-heading">
 <div class="wrap">
   <div class="section-head text-center">
-    <span class="eyebrow">Tuition &amp; Flexible Payments</span>
-    <h2 id="tuition-heading">Transparent Fees, No Hidden Charges</h2>
-    <p class="tuition-lead">Start your practical training in Onitsha with a single payment or spread your investment with flexible installment milestones.</p>
+    <span class="eyebrow">Tuition &amp; installments</span>
+    <h2 id="tuition-heading">Fee &amp; payment options</h2>
+    <p class="tuition-lead">Pay the full fee once, or split it into two equal payments.</p>
   </div>
 
   ${site.flags.showFees && course.fee ? `
   <div class="installments-grid">
     <div class="installment-plan-card">
       <div class="plan-header">
-        <span class="plan-tier-badge">Option 1 · Full Payment</span>
-        <h3 class="plan-title">Single Tuition</h3>
-        <p class="plan-desc">Pay once at registration and focus 100% on learning with zero payment worries.</p>
+        <span class="plan-tier-badge">Option 1 · Full payment</span>
+        <h3 class="plan-title">Full tuition</h3>
+        <p class="plan-desc">Pay once when you register and settle your fees in full from day one.</p>
       </div>
       <div class="plan-price-wrap">
         <span class="plan-price">₦${formatNaira(course.fee)}</span>
       </div>
       <ul class="plan-perks-list">
         <li><span class="check-mark">&#x2713;</span> Full course access &amp; lab computer</li>
-        <li><span class="check-mark">&#x2713;</span> Dedicated instructor mentoring</li>
-        <li><span class="check-mark">&#x2713;</span> Stable power supply for practical sessions</li>
+        <li><span class="check-mark">&#x2713;</span> In-person instructor support</li>
+        <li><span class="check-mark">&#x2713;</span> Stable power supply during classes</li>
         <li><span class="check-mark">&#x2713;</span> Certificate of completion</li>
       </ul>
       <a class="button button-block" href="/apply/?course=${esc(course.slug)}">${esc(sharedCopy.buttons.applyCourse)}</a>
@@ -835,47 +835,28 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 
     <div class="installment-plan-card featured-plan">
       <div class="plan-header">
-        <span class="plan-tier-badge">Option 2 · 2-Part Split</span>
-        <h3 class="plan-title">50 / 50 Installment</h3>
-        <p class="plan-desc">Start right away with 50% deposit. Pay the balance midway through the program.</p>
+        <span class="plan-tier-badge">Option 2 · 2-part split</span>
+        <h3 class="plan-title">50 / 50 installment</h3>
+        <p class="plan-desc">Start with a 50% first payment, then pay the remaining balance halfway through.</p>
       </div>
       <div class="plan-price-wrap">
         <span class="plan-price">₦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
-        <span class="plan-split-sub">Then ₦${formatNaira(course.fee - Math.round(course.fee * 0.5))} at mid-term</span>
+        <span class="plan-split-sub">Then ₦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
       </div>
       <ul class="plan-perks-list">
-        <li><span class="check-mark">&#x2713;</span> Enrol immediately with 50% deposit</li>
-        <li><span class="check-mark">&#x2713;</span> Mid-term balance halfway through</li>
+        <li><span class="check-mark">&#x2713;</span> Start classes with 50% deposit</li>
+        <li><span class="check-mark">&#x2713;</span> Pay the rest halfway through</li>
         <li><span class="check-mark">&#x2713;</span> Full access to computers &amp; tools</li>
         <li><span class="check-mark">&#x2713;</span> Certificate upon full completion</li>
       </ul>
-      <a class="button button-block" href="/apply/?course=${esc(course.slug)}">Enrol with 2 Payments ${svgIcons.arrowRight}</a>
-    </div>
-
-    <div class="installment-plan-card">
-      <div class="plan-header">
-        <span class="plan-tier-badge">Option 3 · 3-Stage Milestone</span>
-        <h3 class="plan-title">40 / 30 / 30 Plan</h3>
-        <p class="plan-desc">Maximum flexibility across three study milestones as you hit project checkpoints.</p>
-      </div>
-      <div class="plan-price-wrap">
-        <span class="plan-price">₦${formatNaira(Math.round(course.fee * 0.4))} <span class="plan-price-period">to start</span></span>
-        <span class="plan-split-sub">₦${formatNaira(Math.round(course.fee * 0.3))} month 2 &middot; ₦${formatNaira(course.fee - Math.round(course.fee * 0.4) - Math.round(course.fee * 0.3))} final milestone</span>
-      </div>
-      <ul class="plan-perks-list">
-        <li><span class="check-mark">&#x2713;</span> 40% initial deposit at sign-up</li>
-        <li><span class="check-mark">&#x2713;</span> 30% second installment at month 2</li>
-        <li><span class="check-mark">&#x2713;</span> 30% balance before capstone project</li>
-        <li><span class="check-mark">&#x2713;</span> Certificate upon final completion</li>
-      </ul>
-      <a class="button button-outline button-block" href="/apply/?course=${esc(course.slug)}">Apply on 3-Part Plan ${svgIcons.arrowRight}</a>
+      <a class="button button-block" href="/apply/?course=${esc(course.slug)}">Apply with 2 payments ${svgIcons.arrowRight}</a>
     </div>
   </div>
   ` : `
   <div class="tuition-card">
     <div class="tuition-content">
       <h2 id="tuition-heading">Tuition &amp; Enrolment</h2>
-      <p class="tuition-lead">Gain in-demand practical skills with step-by-step instructor guidance in Onitsha.</p>
+      <p class="tuition-lead">Learn practical computer and tech skills with an instructor in Onitsha.</p>
       <p class="tuition-note">${esc(site.offer.feeNote)} Payment methods: ${site.offer.paymentMethods.join(", ")}.</p>
     </div>
     <div class="tuition-actions">
@@ -886,7 +867,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
   `}
 
   <div class="tuition-footer-note">
-    <p class="tuition-note">${svgIcons.card} Accepted payment methods: ${site.offer.paymentMethods.join(", ")}. No hidden computer usage fees or unexpected levies.</p>
+    <p class="tuition-note">${svgIcons.card} Accepted payment methods: ${site.offer.paymentMethods.join(", ")}.</p>
     <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
   </div>
 </div>
@@ -1086,17 +1067,6 @@ function renderAbout() {
       <p class="section-subtitle">Practical computer training and technical setup at 62 New Market Road.</p>
     </div>
     <div class="pillars-grid">${pillars}</div>
-  </div>
-</section>
-
-<section class="section facts-strip" aria-label="Verified center facts">
-  <div class="wrap">
-    <ul>
-      <li><strong>${courseData.length}</strong> Practical courses</li>
-      <li><strong>${site.tracks.length}</strong> Learning tracks</li>
-      <li><strong>BN 9677251</strong> Registered business</li>
-      <li><strong>Mon–Sat</strong> Open 8AM–6PM</li>
-    </ul>
   </div>
 </section>
 
@@ -3504,7 +3474,7 @@ const guides = [
 <section class="section">
   <div class="wrap guide-wrap">
     <h2>Visit before you pay</h2>
-    <p>Any center that refuses a free visit or trial session is a red flag. A genuine training center will invite you to see the classroom, meet instructors and ask questions before you commit any money.</p>
+    <p>Any center that refuses to let you visit and see their computers first is a red flag. A genuine training center will invite you to see the classroom, meet instructors and ask questions before you commit any money.</p>
     <p>When you visit, look at the computers. Are they working and reasonably current? Is the room set up for learning, with enough space per student? Talk to any students you see there.</p>
 
     <h2>Ask what you will finish with</h2>
@@ -4091,7 +4061,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/review/", "/fees/", "/prospectus/", "/free-class/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/review/", "/fees/", "/prospectus/", "/training-for-teams/", "/verify/", "/portal/login/", "/guides/", "/guides/choose-a-computer-training-center-onitsha/", "/guides/ai-tools-for-onitsha-traders/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4137,7 +4107,6 @@ const pages = [
   ["review/index.html", renderReview()],
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
-  ["free-class/index.html", renderFreeClass()],
   ["training-for-teams/index.html", renderTeams()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],

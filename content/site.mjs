@@ -45,7 +45,7 @@ export const home = {
       ["Protect systems and data", ["cybersecurity", "hardware-maintenance-and-wifi-networking"]],
     ],
   },
-  facts: ["Where: 62 New Market Road, Onitsha", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "In person at our Onitsha center", "Installments available"],
+  facts: ["Where: 62 New Market Road, Onitsha", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "Installments available"],
   leadCourses: {
     heading: "Six courses to start with",
     intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
