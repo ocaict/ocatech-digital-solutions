@@ -49,15 +49,15 @@
         if (refUrl.origin !== location.origin) {
           sessionStorage.setItem("ocatech_referrer", document.referrer);
         }
-      } catch {}
+      } catch { }
     }
-  } catch {}
+  } catch { }
 
   // Click tracking via sendBeacon
   function track(event) {
     try {
       navigator.sendBeacon("/api/track", JSON.stringify({ event, page: location.pathname }));
-    } catch {}
+    } catch { }
   }
 
   document.querySelectorAll("[data-track]").forEach((el) => {
@@ -74,21 +74,6 @@
         tutFilters.forEach((c) => c.classList.toggle("active", c === chip));
         tutCards.forEach((card) => {
           card.hidden = cat !== "all" && card.dataset.tutorialTrack !== cat;
-        });
-      });
-    });
-  }
-
-  // Blog category filtering
-  const blogFilters = document.querySelectorAll("[data-blog-filter]");
-  const blogCards = document.querySelectorAll("[data-blog-category]");
-  if (blogFilters.length && blogCards.length) {
-    blogFilters.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const cat = chip.dataset.blogFilter;
-        blogFilters.forEach((c) => c.classList.toggle("active", c === chip));
-        blogCards.forEach((card) => {
-          card.hidden = cat !== "all" && card.dataset.blogCategory !== cat;
         });
       });
     });

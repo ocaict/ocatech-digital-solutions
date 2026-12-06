@@ -215,8 +215,8 @@ export const courseTemplate = {
   nextSteps: "What to learn next",
   questions: "Questions",
   qExperience: "Do I need experience?",
-  qOnline: "Is this course available online, onsite, or hybrid?",
-  aOnline: "We offer onsite, online, and hybrid options depending on the course. While learning in person at our Onitsha center provides dedicated computers and stable power supply, remote one-on-one virtual training is offered for select courses. Message us on WhatsApp to confirm the delivery format for this course.",
+  qOnline: "Can I attend in person or online?",
+  aOnline: "Most classes run in person at our Onitsha center, where computers and steady power are provided. Live online sessions are available for select courses—message us on WhatsApp to confirm for this course.",
   qEnd: "What will I get at the end?",
   aEnd: "A certificate of completion and your final project.",
   closing: "Ready to start {course}?",
@@ -473,32 +473,19 @@ export const contact = {
 export const faq = [
   ["Do I need computer experience?", "No. If you are new to computers, start with the Certificate in Computer Application. Each course page clearly lists what you need beforehand."],
   ["When can I start?", "You can start immediately. Admission is open all year round, so you do not have to wait for a new semester or a fixed group to fill up. Once you enrol, you can begin classes on a morning, afternoon, or Saturday schedule that fits your routine."],
-  ["Is the training online, onsite, or hybrid?", "We offer onsite, online, and hybrid options depending on the course. You can train in person at our Onitsha center with dedicated computers and stable power supply, or join live remote sessions if you live outside the city or have a demanding work schedule. Message us on WhatsApp to confirm the available formats for your chosen course."],
-  ["How much do courses cost?", "Prices are shown on each course page and on the fees page. Installments are available. To make learning accessible without compromising quality, flexible installment plans (including starting with a 50% deposit) are available for all courses."],
-  ["How can I pay?", "By bank transfer, by POS at the center, or in cash at the center. Installment plans are available. We will give you payment details directly. We never ask you to pay into an account sent by anyone else."],
-  ["Do I need my own laptop before enrolling?", "No. Computers are provided for every student during practical classes at our Onitsha center, along with stable power supply. Having your own laptop is helpful for extra practice at home, but it is not required to enrol."],
-  ["What support do I get during my training?", "You receive step-by-step in-person instructor guidance, a computer to use in class, steady power, feedback on your project, and class notes you can keep."],
+  ["Can I attend in person or online?", "Most classes run in person at our Onitsha center with computers and steady power provided. Live online classes are available for select courses—message us on WhatsApp to check which ones qualify."],
+  ["How much do courses cost?", "Fees are shown on every course page and on the Course fees page. You can pay in full or split your fee into a 50% first payment and pay the rest halfway through."],
+  ["How can I pay?", "By bank transfer, POS, or cash at the center, or online via Paystack. Never pay into an account sent by anyone outside OCATECH."],
+  ["Do I need my own laptop before enrolling?", "No. Computers and steady power are provided during classes at our Onitsha center. Having your own laptop helps for extra practice at home, though."],
+  ["What support do I get during my training?", "You get step-by-step guidance from an instructor, a computer to use in class, steady power, feedback on your project, and class notes you can keep."],
   ["Will I get a job after completing my training?", "We do not promise jobs, because no training center controls hiring. We focus on teaching practical skills employers and clients ask for, plus helping you finish a project you can show."],
-  ["Will I get a certificate?", "Yes. You receive a certificate of completion and finish with a tangible final project when you complete your course."],
-  ["Can I combine classes with my work, shop, or school?", "Yes. We offer flexible morning, afternoon, and Saturday session options so traders, business owners, professionals, and students can learn without disrupting their daily commitments."],
+  ["Will I get a certificate?", "Yes. You receive a certificate of completion once you finish your classes, project, and fees."],
+  ["Can I combine classes with my work, shop, or school?", "Yes. We run morning, afternoon, evening, and Saturday classes so workers, traders, and students can fit training around their week."],
   ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market)."],
-  ["Can I take more than one course?", "Yes. Every course is separate, so you can take one course at a time or follow our structured career learning paths to master multiple connected skills."],
+  ["Can I take more than one course?", "Yes. Every course stands on its own, so you can take one course or follow one of our learning paths step by step."],
 ];
 
 export const homeFaqCount = 8;
-
-export const showcasePage = {
-  seoTitle: "Projects you will build | OCATECH Digital Solutions",
-  seoDescription: "Every course ends with a project you can show. Explore the sample project briefs you will build at OCATECH Digital Solutions in Onitsha.",
-  h1: "Projects you will build",
-  intro: "Every course ends with a project you can show. Here are the briefs you will work on.",
-  cta: {
-    heading: "Ready to build your project?",
-    text: "Enrol in a practical course at 62 New Market Road, Onitsha. We guide you step by step from basics to your finished project.",
-    applyBtn: "Apply for a Course",
-    whatsappBtn: "Chat on WhatsApp",
-  },
-};
 
 export const privacy = {
   seoTitle: "Privacy Policy (NDPA) | OCATECH Digital Solutions",

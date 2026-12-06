@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { esc, json, page, wa } from "../templates/layout.mjs";
 import { generateSvgQr } from "./qr.mjs";
 import {
-  shared, home, coursesPage, pathsPage, showcasePage, courseTemplate, services, about,
+  shared, home, coursesPage, pathsPage, courseTemplate, services, about,
   apply as applyCopy, quote as quoteCopy, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat,
 } from "../content/site.mjs";
 
@@ -22,9 +22,6 @@ const serviceBySlug = new Map(site.services.map((service) => [service.slug, serv
 const tutorialData = readJSON("data/tutorials.json");
 const tutorials = tutorialData.tutorials;
 const tutorialBySlug = new Map(tutorials.map((t) => [t.slug, t]));
-const postData = readJSON("data/posts.json");
-const posts = postData.posts;
-const postBySlug = new Map(posts.map((p) => [p.slug, p]));
 
 const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
 
@@ -142,32 +139,6 @@ function videoObjectJsonLd(t, url) {
         url: urls.for("/assets/img/logo-480.webp"),
       },
     },
-  };
-}
-
-function blogPostingJsonLd(p, url) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    headline: p.title,
-    description: p.excerpt,
-    image: urls.for("/assets/img/share-card.png"),
-    author: {
-      "@type": "Organization",
-      name: p.author || site.brand.name,
-      url: urls.home,
-    },
-    publisher: {
-      "@type": "EducationalOrganization",
-      name: site.brand.name,
-      logo: {
-        "@type": "ImageObject",
-        url: urls.for("/assets/img/logo-480.webp"),
-      },
-    },
-    datePublished: `${p.date}T08:00:00+01:00`,
-    dateModified: `${p.date}T08:00:00+01:00`,
   };
 }
 
@@ -590,75 +561,6 @@ function renderPaths() {
   };
 }
 
-function renderShowcase() {
-  const projectCards = courseData.map((course) => `
-    <article class="showcase-card" data-course-track="${esc(course.track)}">
-      <div class="showcase-body">
-        <div class="showcase-badge-row">
-          <span class="showcase-cat-badge">${esc(trackName(course.track))}</span>
-          <span class="showcase-brief-tag">Sample project brief</span>
-        </div>
-        <h3 class="showcase-title">${esc(course.title)}</h3>
-        <p class="showcase-summary">${esc(course.finalProject)}</p>
-        <div class="showcase-tools">
-          ${course.tools.map((t) => `<span class="tool-tag">${esc(t)}</span>`).join("")}
-        </div>
-        <div class="showcase-footer">
-          <a class="showcase-course-link" href="/courses/${esc(course.slug)}/">View course details ${svgIcons.arrowRight}</a>
-        </div>
-      </div>
-    </article>
-  `).join("");
-
-  let studentWorkHtml = "";
-  if (site.flags.showStudentWork) {
-    try {
-      const studentWork = readJSON("data/student-work.json");
-      const confirmed = Array.isArray(studentWork) ? studentWork.filter((item) => item.permissionConfirmed === true) : [];
-      if (confirmed.length > 0) {
-        studentWorkHtml = `<section class="section" aria-labelledby="student-work-heading">
-          <div class="wrap">
-            <h2 id="student-work-heading">Student work</h2>
-          </div>
-        </section>`;
-      }
-    } catch (e) {}
-  }
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Projects", "/showcase/"]])}<section class="page-head wrap text-center">
-<span class="eyebrow">Projects</span>
-<h1>${esc(showcasePage.h1)}</h1>
-<p class="section-lead">${esc(showcasePage.intro)}</p>
-</section>
-
-<section class="section" aria-labelledby="showcase-list-heading">
-<div class="wrap">
-  <div class="showcase-grid">
-    ${projectCards}
-  </div>
-</div>
-</section>
-${studentWorkHtml}
-<section class="section section-alt closing">
-<div class="wrap">
-  <h2>${esc(showcasePage.cta.heading)}</h2>
-  <p>${esc(showcasePage.cta.text)}</p>
-  <div class="hero-actions">
-    <a class="button" href="/apply/">${esc(showcasePage.cta.applyBtn)}</a>
-    <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(showcasePage.cta.whatsappBtn)}</a>
-  </div>
-</div>
-</section>`;
-
-  return {
-    title: showcasePage.seoTitle,
-    description: showcasePage.seoDescription,
-    canonical: urls.for("/showcase/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Projects you will build", urls.for("/showcase/")]])],
-  };
-}
-
 function renderCourse(course) {
   const track = trackById.get(course.track);
   const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
@@ -1073,7 +975,6 @@ function renderAbout() {
 <section class="section" aria-labelledby="approach-heading">
   <div class="wrap">
     <div class="section-title-wrap">
-      <p class="hero-kicker">How We Teach</p>
       <h2 id="approach-heading">${esc(about.approachHeading)}</h2>
       <p class="section-subtitle">${esc(about.approachIntro)}</p>
     </div>
@@ -1084,9 +985,8 @@ function renderAbout() {
 <section class="section section-alt" aria-labelledby="inside-about-heading">
   <div class="wrap">
     <div class="section-title-wrap text-center">
-      <p class="hero-kicker">Center Facilities</p>
       <h2 id="inside-about-heading">Inside our Onitsha center</h2>
-      <p class="section-subtitle">Practical training space with computers provided and stable power supply.</p>
+      <p class="section-subtitle">Desktop computers and steady power are ready for every class.</p>
     </div>
     <div class="about-video-wrap">
       <video class="center-video" controls playsinline preload="none" poster="/assets/img/video-poster.webp"><source src="/assets/video/ict-training.mp4" type="video/mp4"><p>Video tour of our Onitsha training center.</p></video>
@@ -1095,28 +995,14 @@ function renderAbout() {
   </div>
 </section>
 
-<section class="section" aria-labelledby="about-scope-heading">
-  <div class="wrap two-col-info">
-    <div class="info-card">
-      <h2 id="about-scope-heading">What we do</h2>
-      <p>${esc(about.what)}</p>
-    </div>
-    <div class="info-card">
-      <h2>Who we teach</h2>
-      <p>${esc(about.audiences)}</p>
-      <p class="about-reg">${esc(about.registered)}</p>
-      ${founder}
-    </div>
-  </div>
-</section>
-
-<section class="section section-alt closing" aria-labelledby="about-visit-heading">
+<section class="section closing" aria-labelledby="about-visit-heading">
   <div class="wrap about-closing">
     <div>
       <h2 id="about-visit-heading">Visit us in Onitsha</h2>
       <p>${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}.</p>
       ${site.contact.landmarkOrDirections ? `<p class="contact-muted">${esc(site.contact.landmarkOrDirections)}</p>` : ""}
       ${site.contact.hours ? `<p class="contact-hours">Open ${esc(site.contact.hours)}.</p>` : ""}
+      ${founder}
     </div>
     <div class="hero-actions">
       <a class="button" href="/apply/">${esc(sharedCopy.buttons.applyNow)}</a>
@@ -1326,22 +1212,11 @@ function renderApply() {
             </p>
 
             <button class="button button-full" type="submit">${esc(sharedCopy.buttons.send)} ${svgIcons.arrowRight}</button>
-            <p class="form-guarantee-note">We respect your privacy. No spam or unsolicited messages.</p>
           </div>
         </form>
       </div>
     </div>
 
-  </div>
-</section>
-
-<section class="section section-alt">
-  <div class="wrap">
-    <div class="section-title-wrap text-center">
-      <p class="hero-kicker">Got Questions?</p>
-      <h2>Common questions before applying</h2>
-    </div>
-    ${renderFaq(faq.slice(0, homeFaqCount))}
   </div>
 </section>`;
   return {
@@ -1349,7 +1224,7 @@ function renderApply() {
     description: applyCopy.seoDescription,
     canonical: urls.for("/apply/"),
     inner,
-    jsonLd: [faqJsonLd(faq.slice(0, homeFaqCount), urls.for("/apply/"))],
+    jsonLd: [],
     extraScripts: [assets.form],
   };
 }
@@ -1387,13 +1262,12 @@ function renderQuote() {
     
     <aside class="apply-benefits-col" aria-label="Why choose OCATECH for installations">
       <div class="apply-benefits-card">
-        <p class="hero-kicker">Why Work With Us</p>
-        <h2 class="apply-benefits-title">Reliable installation &amp; technical infrastructure</h2>
+        <h2 class="apply-benefits-title">What you get</h2>
         <ul class="apply-benefits-list">
           ${benefitsList}
         </ul>
         <div class="apply-wa-direct">
-          <p class="apply-wa-direct-label">Need immediate consultation or site booking?</p>
+          <p class="apply-wa-direct-label">Prefer WhatsApp?</p>
           <a class="button button-wa button-full" href="${esc(whatsapp(sharedCopy.whatsappPresets.service.replace("{service}", "a technical service")))}">
             Chat on WhatsApp
           </a>
@@ -1471,8 +1345,8 @@ function renderQuote() {
               </label>
             </p>
 
-            <button class="button button-full" type="submit">Submit Quote Request ${svgIcons.arrowRight}</button>
-            <p class="form-guarantee-note">Fast response. We assess your needs before giving final estimates.</p>
+            <button class="button button-full" type="submit">Send quote request ${svgIcons.arrowRight}</button>
+            <p class="form-guarantee-note">We check the job before giving a final price.</p>
           </div>
         </form>
       </div>
@@ -3192,7 +3066,7 @@ function renderProspectus() {
     </div>
     <div class="prospectus-toolbar-actions">
       <button type="button" id="print-prospectus-btn" class="button button-pay">Print / Save as PDF</button>
-      <a href="/courses/" class="button button-outline">Browse Online Catalog</a>
+      <a href="/courses/" class="button button-outline">See all courses</a>
     </div>
   </div>
 
@@ -3202,32 +3076,32 @@ function renderProspectus() {
       <div>
         <h1 class="prospectus-org-title">OCATECH DIGITAL SOLUTIONS</h1>
         <p class="prospectus-org-tagline">Choose OCATECH, Choose Excellence</p>
-        <p class="prospectus-org-sub">Practical ICT Hub &amp; Computer Training Institute · Business Reg. BN 9677251</p>
-        <p class="prospectus-org-sub"><strong>Center Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
+        <p class="prospectus-org-sub">Practical ICT Training Center · Business Reg. BN 9677251</p>
+        <p class="prospectus-org-sub"><strong>Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
       </div>
       <div class="prospectus-head-badge">
-        <span class="prospectus-badge-pill">Official Prospectus</span>
-        <div class="prospectus-head-session">Current Admissions Session</div>
+        <span class="prospectus-badge-pill">Course list &amp; fees</span>
+        <div class="prospectus-head-session">62 New Market Road, Onitsha</div>
         <div class="prospectus-head-session">Phone: 0816 532 1429</div>
       </div>
     </header>
 
-    <!-- KEY TRAINING GUARANTEES -->
+    <!-- KEY TRAINING HIGHLIGHTS -->
     <div class="prospectus-highlights-grid">
       <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">1 Student : 1 Computer</h4>
-        <p class="prospectus-hl-desc">Every student gets a dedicated desktop workstation during practical lab classes.</p>
+        <h4 class="prospectus-hl-title">One computer per student</h4>
+        <p class="prospectus-hl-desc">Every student uses a desktop computer during practical classes.</p>
       </div>
       <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Uninterrupted Power</h4>
-        <p class="prospectus-hl-desc">Solar inverter systems and backup generator ensure practical classes never stop.</p>
+        <h4 class="prospectus-hl-title">Steady power</h4>
+        <p class="prospectus-hl-desc">Solar inverters and backup power keep classes running.</p>
       </div>
       <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Verifiable Certification</h4>
+        <h4 class="prospectus-hl-title">Verifiable certificate</h4>
         <p class="prospectus-hl-desc">Given after you finish your course project, with online certificate check.</p>
       </div>
       <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Flexible Class Batches</h4>
+        <h4 class="prospectus-hl-title">Flexible class times</h4>
         <p class="prospectus-hl-desc">Morning (9AM), Afternoon (1PM), Evening (4PM), and Saturday classes.</p>
       </div>
     </div>
@@ -3248,22 +3122,22 @@ function renderProspectus() {
     <!-- ADMISSION TERMS & PAYMENT INFO -->
     <div class="prospectus-info-grid">
       <div class="prospectus-info-card">
-        <h4 class="prospectus-info-title">Admissions &amp; Practical Training Policy</h4>
+        <h4 class="prospectus-info-title">Admissions &amp; classes</h4>
         <ul class="prospectus-info-list">
-          <li><strong>Rolling Admissions:</strong> No waiting for university semesters; start immediately upon registration.</li>
-          <li><strong>Zero Experience Required:</strong> Programs start from computer fundamentals with hands-on trainer support.</li>
-          <li><strong>Free Software Setup:</strong> Instructors can install required course programs on your laptop for free.</li>
-          <li><strong>Student Portal Access:</strong> Download class notes, view your student ID, and check fees online.</li>
+          <li><strong>Start any time:</strong> No waiting for a new semester — begin when you register.</li>
+          <li><strong>Beginners welcome:</strong> Starter courses assume zero experience, with an instructor guiding you.</li>
+          <li><strong>Free software setup:</strong> Instructors can install required course programs on your laptop for free.</li>
+          <li><strong>Student portal:</strong> Download class notes, view your student ID, and check fees online.</li>
         </ul>
       </div>
 
       <div class="prospectus-info-card">
-        <h4 class="prospectus-info-title">Tuition &amp; Flexible Installment Terms</h4>
+        <h4 class="prospectus-info-title">Fees &amp; installments</h4>
         <ul class="prospectus-info-list">
-          <li><strong>Transparent Pricing:</strong> No hidden registration, practical, or examination charges.</li>
-          <li><strong>Flexible Installments:</strong> Pay a starting deposit upon enrollment with remaining balance spread over training.</li>
-          <li><strong>Payment Methods:</strong> Cash at center desk, POS terminal, or direct bank transfer.</li>
-          <li><strong>Official Receipt:</strong> Official fee statement issued for every payment installment.</li>
+          <li><strong>Clear fees:</strong> Course fees are listed above before you pay.</li>
+          <li><strong>Installments:</strong> Start with a deposit and pay the rest during the course.</li>
+          <li><strong>How to pay:</strong> Cash at the desk, POS, Paystack, or bank transfer.</li>
+          <li><strong>Receipts:</strong> Every payment is recorded with a receipt you can view online.</li>
         </ul>
       </div>
     </div>
@@ -3273,15 +3147,15 @@ function renderProspectus() {
       <div class="prospectus-qr-box">
         <div class="prospectus-qr-img">${waQrSvg}</div>
         <div class="prospectus-qr-text">
-          <h4>Scan to WhatsApp Admissions</h4>
-          <p>Instant enrollment inquiries &amp; seat booking.<br>WhatsApp: <strong>0816 532 1429</strong></p>
+          <h4>Scan for WhatsApp</h4>
+          <p>Ask about classes and fees.<br>WhatsApp: <strong>0816 532 1429</strong></p>
         </div>
       </div>
       <div class="prospectus-qr-box">
         <div class="prospectus-qr-img">${webQrSvg}</div>
         <div class="prospectus-qr-text">
-          <h4>Scan to Apply Online</h4>
-          <p>Explore full course roadmaps &amp; register online.<br>Website: <strong>${esc(urls.home.replace(/^https?:\/\//, ""))}</strong></p>
+          <h4>Scan to apply</h4>
+          <p>See all courses and apply online.<br>Website: <strong>${esc(urls.home.replace(/^https?:\/\//, ""))}</strong></p>
         </div>
       </div>
     </div>
@@ -3304,66 +3178,6 @@ function renderProspectus() {
     canonical: urls.for("/prospectus/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Course Prospectus", urls.for("/prospectus/")]])],
-  };
-}
-
-// ── Free class page ────────────────────────────────────────────────────────────
-function renderFreeClass() {
-  const tasterDate = site.taster?.date || null;
-  const tasterTime = site.taster?.time || null;
-  const tasterTopic = site.taster?.topic || null;
-  const tasterSeats = site.taster?.seats || null;
-  const hasDate = tasterDate && tasterTopic;
-  const dateLine = hasDate
-    ? `<p class="free-class-date"><strong>Date:</strong> ${esc(tasterDate)}${tasterTime ? ` at ${esc(tasterTime)}` : ""}</p>`
-    : "";
-  const topicLine = tasterTopic ? `<p><strong>Topic:</strong> ${esc(tasterTopic)}</p>` : "";
-  const seatsLine = tasterSeats ? `<p class="free-class-seats">Only ${esc(String(tasterSeats))} seats available. Reserve yours today.</p>` : "";
-  const headline = hasDate ? "Join our next free class" : "Free taster class";
-  const intro = hasDate
-    ? `Come and experience a live session at no cost. No prior knowledge required.`
-    : `Next free class: to be announced. Leave your details and we will message you as soon as it is scheduled.`;
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Free taster class", "/free-class/"]])}
-<section class="page-head wrap">
-  <h1>${esc(headline)}</h1>
-  <p class="course-lead-copy">${esc(intro)}</p>
-</section>
-<section class="section">
-  <div class="wrap two-col-info">
-    <div class="info-card">
-      <h2>Session details</h2>
-      ${dateLine}${topicLine}${seatsLine}
-      <p>Bring a pen and notebook. Comfortable clothes. No laptop needed — computers are provided at the center.</p>
-      <p>The session is free. We will show you what practical digital training looks like, and answer your questions about courses and fees.</p>
-    </div>
-    <div class="info-card">
-      <h2>Reserve your spot</h2>
-      <form id="taster-form" action="/api/apply" method="post">
-        <input type="hidden" name="type" value="taster">
-        <input type="hidden" name="course" value="free-taster">
-        <input type="hidden" name="sourcePage" value="/free-class/">
-        <input type="hidden" name="utm_source" value="">
-        <input type="hidden" name="utm_medium" value="">
-        <input type="hidden" name="utm_campaign" value="">
-        <input type="hidden" name="referrer" value="">
-        <p class="honeypot" aria-hidden="true"><label>Leave blank <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
-        <p class="form-field"><label for="taster-name">Your name *</label><input id="taster-name" name="name" type="text" required minlength="2" maxlength="80" autocomplete="name" placeholder="Enter your full name"></p>
-        <p class="form-field"><label for="taster-phone">Phone / WhatsApp *</label><input id="taster-phone" name="phone" type="tel" required autocomplete="tel" placeholder="e.g. 0816 532 1429"></p>
-        <p class="form-field"><label for="taster-email">Email (optional)</label><input id="taster-email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></p>
-        <p class="consent"><label><input type="checkbox" name="consent" value="true" required><span>I agree that OCATECH can contact me about this event and future free sessions. <a href="/privacy/">Privacy Policy</a></span></label></p>
-        <button class="button button-full" type="submit">Reserve my spot ${svgIcons.arrowRight}</button>
-      </form>
-    </div>
-  </div>
-</section>`;
-  return {
-    title: "Free taster class | OCATECH Digital Solutions",
-    description: "Join a free ICT taster class at OCATECH in Onitsha. No experience needed. See hands-on digital training before you enrol.",
-    canonical: urls.for("/free-class/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Free taster class", urls.for("/free-class/")]])],
-    extraScripts: [assets.form],
   };
 }
 
@@ -3805,219 +3619,6 @@ function renderTutorial(t) {
       videoObjectJsonLd(t, url),
       breadcrumbJsonLd([["Home", urls.home], ["Tutorials", urls.for("/tutorials/")], [t.title, url]]),
     ],
-  };
-}
-
-function renderBlogIndex() {
-  const featured = posts.find((p) => p.featured) || posts[0];
-  const regular = posts.filter((p) => p !== featured);
-
-  const heroCard = `
-  <article class="blog-hero-card">
-    <div class="blog-hero-content">
-      <div class="blog-meta-row">
-        <span class="blog-cat-tag">${esc(featured.category)}</span>
-        <span class="blog-read-tag">${esc(featured.readTime)}</span>
-        <span class="blog-date">${esc(featured.date)}</span>
-      </div>
-      <h2><a href="/blog/${esc(featured.slug)}/">${esc(featured.title)}</a></h2>
-      <p class="blog-hero-excerpt">${esc(featured.excerpt)}</p>
-      <div class="blog-hero-foot">
-        <span class="blog-author-byline">By ${esc(featured.author)}</span>
-        <a class="button button-quiet" href="/blog/${esc(featured.slug)}/">Read full article ${svgIcons.arrowRight}</a>
-      </div>
-    </div>
-  </article>`;
-
-  const cards = regular.map((p) => `
-  <article class="blog-card" data-blog-category="${esc(p.categorySlug)}">
-    <div class="blog-card-meta">
-      <span class="blog-cat-tag">${esc(p.category)}</span>
-      <span class="blog-read-tag">${esc(p.readTime)}</span>
-    </div>
-    <h2 class="blog-card-title"><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></h2>
-    <p class="blog-card-excerpt">${esc(p.excerpt)}</p>
-    <div class="blog-card-foot">
-      <span class="blog-date">${esc(p.date)}</span>
-      <a class="text-link" href="/blog/${esc(p.slug)}/">Read guide ${svgIcons.arrowRight}</a>
-    </div>
-  </article>`).join("");
-
-  const filters = postData.categories.map((c) =>
-    `<button class="filter-chip${c.id === "all" ? " active" : ""}" type="button" data-blog-filter="${esc(c.id)}">${esc(c.name)}</button>`
-  ).join("");
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Blog", "/blog/"]])}
-  <section class="page-head wrap">
-    <span class="section-tag">Insights &amp; Practical Guides</span>
-    <h1>OCATECH Tech Blog &amp; Guides</h1>
-    <p class="course-lead-copy">In-depth articles, career advice and practical tutorials on web development, data analysis, CCTV security and digital business in Nigeria.</p>
-  </section>
-
-  <section class="section blog-hub-section wrap">
-    ${heroCard}
-
-    <div class="filter-chips-wrap blog-filter-wrap" role="group" aria-label="Filter blog posts by category">
-      ${filters}
-    </div>
-
-    <div class="blog-grid">
-      ${cards}
-    </div>
-  </section>
-
-  <section class="section blog-hub-cta wrap">
-    <div class="paths-cta-card">
-      <div class="paths-cta-text">
-        <span class="path-badge">Practical Lab Training</span>
-        <h2>Turn reading into real-world career capability</h2>
-        <p>Reading our guides gives you the strategy. Practicing in our Onitsha training lab with desktop computers and uninterrupted power gives you the career confidence. Explore our diploma and certificate courses today.</p>
-        <div class="hero-actions">
-          <a class="button" href="/courses/">Browse all 17 courses</a>
-          <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH, I read your blog and would like to ask about training courses.")}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
-        </div>
-      </div>
-    </div>
-  </section>`;
-
-  return {
-    title: "Tech Blog & Practical Guides | OCATECH Digital Solutions",
-    description: "In-depth articles and career guides on digital skills, web engineering, Excel, CCTV installation and business technology in Nigeria.",
-    canonical: urls.for("/blog/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Blog", urls.for("/blog/")]])],
-  };
-}
-
-function renderBlogPost(p) {
-  const url = urls.for(`/blog/${p.slug}/`);
-  const course = p.courseSlug ? courseBySlug.get(p.courseSlug) : null;
-  const service = p.serviceSlug ? serviceBySlug.get(p.serviceSlug) : null;
-  const related = posts.filter((other) => other.slug !== p.slug && (other.track === p.track || other.categorySlug === p.categorySlug)).slice(0, 3);
-  if (related.length < 3) {
-    for (const other of posts) {
-      if (other.slug !== p.slug && !related.includes(other)) related.push(other);
-      if (related.length >= 3) break;
-    }
-  }
-
-  const tocHtml = p.toc && p.toc.length ? `
-  <nav class="blog-toc" aria-label="Table of contents">
-    <div class="toc-title">Table of contents</div>
-    <ol class="toc-list">
-      ${p.toc.map((item) => `<li><a href="#${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}
-    </ol>
-  </nav>` : "";
-
-  const faqHtml = p.faq && p.faq.length ? `
-  <section class="blog-faq-section" id="faq">
-    <h2>Frequently asked questions</h2>
-    ${renderFaq(p.faq)}
-  </section>` : "";
-
-  let promoCard = "";
-  if (course) {
-    promoCard = `
-    <aside class="blog-sidebar-card">
-      <span class="path-badge">In-Person Training</span>
-      <h3>${esc(course.title)}</h3>
-      <p class="sidebar-card-summary">${esc(course.summary)}</p>
-      <div class="course-card-meta-list">
-        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} · start any time</span></div>
-        <div class="meta-row"><span class="meta-icon">${svgIcons.laptop}</span> <span>Desktop computers provided</span></div>
-        <div class="meta-row"><span class="meta-icon">${svgIcons.award}</span> <span>Recognized certificate</span></div>
-      </div>
-      <div class="sidebar-card-cta">
-        <a class="button button-block" href="/courses/${esc(course.slug)}/">View course details</a>
-        <a class="button button-block button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I read your article "${p.title}" and would like to enroll in the ${course.title} course.`)}" target="_blank" rel="noopener noreferrer">Inquire on WhatsApp</a>
-      </div>
-    </aside>`;
-  } else if (service) {
-    promoCard = `
-    <aside class="blog-sidebar-card">
-      <span class="path-badge">Technical Service</span>
-      <h3>${esc(service.name)}</h3>
-      <p class="sidebar-card-summary">${esc(service.summary)}</p>
-      <div class="sidebar-card-cta">
-        <a class="button button-block" href="/quote/?service=${esc(service.slug)}">Request free site inspection</a>
-        <a class="button button-block button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I read your article "${p.title}" and need a quote for ${service.name}.`)}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
-      </div>
-    </aside>`;
-  }
-
-  const relatedCards = related.map((r) => `
-  <article class="blog-card" data-blog-category="${esc(r.categorySlug)}">
-    <div class="blog-card-meta">
-      <span class="blog-cat-tag">${esc(r.category)}</span>
-      <span class="blog-read-tag">${esc(r.readTime)}</span>
-    </div>
-    <h3 class="blog-card-title"><a href="/blog/${esc(r.slug)}/">${esc(r.title)}</a></h3>
-    <p class="blog-card-excerpt">${esc(r.excerpt)}</p>
-    <div class="blog-card-foot">
-      <a class="text-link" href="/blog/${esc(r.slug)}/">Read article ${svgIcons.arrowRight}</a>
-    </div>
-  </article>`).join("");
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Blog", "/blog/"], [p.title, `/blog/${p.slug}/`]])}
-  <article class="blog-post-page wrap">
-    <header class="blog-post-header">
-      <div class="blog-meta-row">
-        <span class="blog-cat-tag">${esc(p.category)}</span>
-        <span class="blog-read-tag">${esc(p.readTime)}</span>
-        <span class="blog-date">${esc(p.date)}</span>
-      </div>
-      <h1>${esc(p.title)}</h1>
-      <p class="blog-post-lead">${esc(p.excerpt)}</p>
-    </header>
-
-    <div class="blog-post-grid">
-      <div class="blog-main-content">
-        ${tocHtml}
-        <div class="blog-body-text">
-          ${p.bodyHtml}
-        </div>
-        ${faqHtml}
-
-        <div class="blog-author-card">
-          <div class="author-avatar-icon" aria-hidden="true">
-            ${svgIcons.grad}
-          </div>
-          <div class="author-info">
-            <span class="author-label">Published by</span>
-            <div class="author-name">${esc(p.author)}</div>
-            <p class="author-desc">Instructors and technical practitioners at OCATECH Digital Solutions, training students and deploying commercial tech systems in Onitsha, Anambra State.</p>
-            <a class="button button-wa" href="https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(`Hello OCATECH, I have a question about your article: "${p.title}"`)}" target="_blank" rel="noopener noreferrer">Ask the team on WhatsApp</a>
-          </div>
-        </div>
-      </div>
-
-      <div class="blog-sidebar-content">
-        ${promoCard}
-      </div>
-    </div>
-
-    <section class="related-blog-section">
-      <h2>Related guides &amp; articles</h2>
-      <div class="blog-grid">
-        ${relatedCards}
-      </div>
-    </section>
-  </article>`;
-
-  const jsonLd = [
-    blogPostingJsonLd(p, url),
-    breadcrumbJsonLd([["Home", urls.home], ["Blog", urls.for("/blog/")] , [p.title, url]]),
-  ];
-  if (p.faq && p.faq.length) {
-    jsonLd.push(faqJsonLd(p.faq, url));
-  }
-
-  return {
-    title: `${p.title} | OCATECH`,
-    description: p.excerpt.slice(0, 155),
-    canonical: url,
-    inner,
-    jsonLd,
   };
 }
 
