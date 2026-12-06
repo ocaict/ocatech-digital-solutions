@@ -7,10 +7,12 @@
   const submitBtn = document.querySelector("#activate-submit-btn");
   const errorBox = document.querySelector("#activate-error-msg");
 
-  // Prefill the email when arriving from a link that already knows it.
+  // Prefill the email and code when arriving from a link that already knows them.
   const params = new URLSearchParams(window.location.search);
   const presetEmail = params.get("email");
+  const presetCode = params.get("code");
   if (presetEmail && emailInput) emailInput.value = presetEmail;
+  if (presetCode && codeInput) codeInput.value = presetCode;
 
   if (codeInput) {
     // Codes are shown as ABCDE-FGHJK; accept typed spaces and lowercase.

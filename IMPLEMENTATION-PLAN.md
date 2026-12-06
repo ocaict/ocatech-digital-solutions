@@ -430,12 +430,13 @@ are attributable.
 
 ### Tasks
 
-- [ ] **5.1 — Self-service reset.** New `functions/api/auth/forgot.js` and
-      `functions/api/auth/reset.js`. `issueAuthToken(kind='reset')` already
-      exists and is unused for this. Always respond "if that address is
-      registered, we have sent a link" — never confirm whether an account exists.
-      Rate limit per IP and per email.
-- [ ] **5.2 — Add the link to the sign-in page** and to the receipt email.
+- [x] **5.1 — Self-service reset.** Added `functions/api/auth/forgot.js`,
+      `functions/api/auth/reset.js`, shared `functions/lib/auth-redeem.js`, and
+      `/portal/reset/`. Responds with generic confirmation (zero account
+      enumeration), rate-limits per IP and per email, and sends `kind='reset'`
+      links automatically once `RESEND_FROM` is a verified domain.
+- [x] **5.2 — Add the link to the sign-in page** (`/portal/login/` → `/portal/reset/`,
+      keeping WhatsApp beside it) and to student receipt emails.
 - [ ] **5.3 — Raise PBKDF2 iterations.** `functions/lib/auth.js` uses
       `DEFAULT_ITERATIONS = 10000`; OWASP asks for 600,000 for PBKDF2-SHA256.
       10,000 is a 2011 number. Either move to Workers Paid and set

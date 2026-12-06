@@ -57,6 +57,7 @@ const assets = {
   receipt: copyHashed("assets/js/receipt.js"),
   portalLogin: copyHashed("assets/js/portal-login.js"),
   portalActivate: copyHashed("assets/js/portal-activate.js"),
+  portalReset: copyHashed("assets/js/portal-reset.js"),
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   font: "/assets/fonts/figtree-latin.woff2",
@@ -1820,7 +1821,7 @@ function renderPortalLogin() {
 
       <div class="portal-card-footer">
         <p>First time here? <a href="/portal/activate/" class="text-link">Activate your account</a> with the code from the desk.</p>
-        <p>Forgot your password? <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></p>
+        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
         <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Center Desk &amp; Staff Login</a></p>
       </div>
     </div>
@@ -1894,6 +1895,72 @@ function renderPortalActivate() {
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Activate", urls.for("/portal/activate/")]])],
     extraScripts: [assets.portalActivate],
+    extraHead: `<meta name="robots" content="noindex">`,
+  };
+}
+
+function renderPortalReset() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Reset password", "/portal/reset/"]])}
+<section class="page-head wrap text-center portal-hero">
+  <span class="eyebrow">Student Hub</span>
+  <h1>Reset your password</h1>
+  <p class="section-lead">Request a reset code by email, or enter a reset code you already received from the desk or your inbox.</p>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-card">
+      <h2 class="portal-card-heading">1. Request a reset link</h2>
+      <div id="forgot-msg" class="alert-box hidden" role="alert"></div>
+      <form id="portal-forgot-form" class="portal-form">
+        <div class="form-group">
+          <label for="forgot-email">Email address</label>
+          <input type="email" id="forgot-email" name="email" placeholder="you@example.com" autocomplete="email" required>
+          <small class="form-help">Enter the email address on your OCATECH student record.</small>
+        </div>
+        <button type="submit" id="forgot-submit-btn" class="button button-full">Send reset link</button>
+      </form>
+    </div>
+
+    <div class="portal-card">
+      <h2 class="portal-card-heading">2. Set your new password</h2>
+      <div id="reset-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+      <form id="portal-reset-form" class="portal-form">
+        <div class="form-group">
+          <label for="reset-email">Email address</label>
+          <input type="email" id="reset-email" name="email" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label for="reset-code">Reset code</label>
+          <input type="text" id="reset-code" name="code" placeholder="ABCDE-FGHJK" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
+        </div>
+        <div class="form-group">
+          <label for="reset-password">New password</label>
+          <input type="password" id="reset-password" name="password" autocomplete="new-password" minlength="12" required>
+          <small class="form-help">At least 12 characters. Three or four words is easy to remember.</small>
+        </div>
+        <div class="form-group">
+          <label for="reset-confirm">Confirm new password</label>
+          <input type="password" id="reset-confirm" name="confirm" autocomplete="new-password" minlength="12" required>
+        </div>
+        <button type="submit" id="reset-submit-btn" class="button button-full">Update password and sign in</button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p>Need help right away? <a class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20please%20send%20me%20a%20Student%20Portal%20password%20reset%20code." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></p>
+        <p><a href="/portal/login/" class="text-link">Back to sign in</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Reset Student Password | OCATECH Digital Solutions",
+    description: "Request a reset code and choose a new password for your OCATECH Student Portal account.",
+    canonical: urls.for("/portal/reset/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Reset password", urls.for("/portal/reset/")]])],
+    extraScripts: [assets.portalReset],
     extraHead: `<meta name="robots" content="noindex">`,
   };
 }
@@ -4137,6 +4204,7 @@ const pages = [
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],
+  ["portal/reset/index.html", renderPortalReset()],
   ["portal/index.html", renderPortalDashboard()],
   ["portal/admin/index.html", renderPortalAdmin()],
   ["guides/index.html", renderGuidesIndex()],

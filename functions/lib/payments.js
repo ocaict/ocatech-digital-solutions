@@ -331,7 +331,7 @@ function formatPlanLabel(plan) {
   return "Full Tuition Fee";
 }
 
-function hasVerifiedResendSender(env) {
+export function hasVerifiedResendSender(env) {
   const from = String(env?.RESEND_FROM || "").trim();
   return Boolean(from && !from.toLowerCase().includes("resend.dev"));
 }
@@ -434,7 +434,7 @@ async function sendStudentReceiptEmail(env, db, payment) {
 
   lines.push(
     `Refund policy: ${siteUrl}/refund-policy/`,
-    "Need help or forgot your password? Message our front desk on WhatsApp: https://wa.me/2348165321429",
+    `Forgot your password? Reset it at ${siteUrl}/portal/reset/ or message our front desk on WhatsApp: https://wa.me/2348165321429`,
     "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
   );
 

@@ -8,6 +8,8 @@ import { onRequestPost as payWebhookPost } from "./api/pay/webhook.js";
 import { onRequestGet as payReceiptGet } from "./api/pay/receipt.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
+import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
+import { onRequestPost as authResetPost } from "./api/auth/reset.js";
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
 import { onRequestGet as portalMeGet } from "./api/portal/me.js";
 import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-password.js";
@@ -82,6 +84,8 @@ export default {
     // Student auth
     if (pathname === "/api/auth/login") return postOnly(request, env, ctx, authLoginPost);
     if (pathname === "/api/auth/activate") return postOnly(request, env, ctx, authActivatePost);
+    if (pathname === "/api/auth/forgot") return postOnly(request, env, ctx, authForgotPost);
+    if (pathname === "/api/auth/reset") return postOnly(request, env, ctx, authResetPost);
 
     // Portal routes
     if (pathname === "/api/portal/logout") return postOnly(request, env, ctx, portalLogoutPost);

@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { createD1 } from "./helpers/d1.mjs";
 import { onRequestPost as login } from "../functions/api/auth/login.js";
 import { onRequestPost as activate } from "../functions/api/auth/activate.js";
+import { onRequestPost as forgot } from "../functions/api/auth/forgot.js";
+import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
 import { createSession, createSessionCookie } from "../functions/lib/auth.js";
 
@@ -401,4 +403,84 @@ test("the retired PIN endpoint is no longer routed", async () => {
   const response = await worker.fetch(request, env, { waitUntil() {} });
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("set-cookie"), null);
+});
+
+test("self-service forgot and reset never enumerate emails, issue a single-use code, and rate-limit repeats", async () => {
+  const env = freshEnv();
+  env.RESEND_API_KEY = "re_test_key";
+  env.RESEND_FROM = "OCATECH <no-reply@ocatech.com.ng>";
+  enrol(env);
+  const { code: actCode } = await issueCode(env, "OCA-2026-001");
+  await activate({
+    request: makeRequest({ email: "ada@example.com", code: actCode, password: "quiet harbour light" }),
+    env,
+  });
+
+  const sent = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("api.resend.com/emails")) {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "reset-email" }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+
+  try {
+    // Unknown email and registered email return identical HTTP 200 wording.
+    const unknownRes = await forgot({
+      request: makeRequest({ email: "stranger@example.com" }),
+      env,
+    });
+    const realRes = await forgot({
+      request: makeRequest({ email: "ada@example.com" }),
+      env,
+    });
+    assert.equal(unknownRes.status, 200);
+    assert.equal(realRes.status, 200);
+    assert.equal((await unknownRes.json()).message, (await realRes.json()).message);
+    assert.equal(sent.length, 1, "only the registered student gets a reset email");
+
+    const codeMatch = sent[0].text.match(/reset code manually:\s+([A-Z0-9]{5}-[A-Z0-9]{5})/);
+    assert.ok(codeMatch, "reset email contains the 10-char code");
+    const resetCode = codeMatch[1];
+
+    // Complete password reset using /api/auth/reset.
+    const complete = await resetPassword({
+      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "fresh mountain breeze" }),
+      env,
+    });
+    assert.equal(complete.status, 200);
+
+    // Old password fails; new password signs in.
+    const oldLogin = await login({
+      request: makeRequest({ email: "ada@example.com", password: "quiet harbour light" }),
+      env,
+    });
+    const newLogin = await login({
+      request: makeRequest({ email: "ada@example.com", password: "fresh mountain breeze" }),
+      env,
+    });
+    assert.equal(oldLogin.status, 401);
+    assert.equal(newLogin.status, 200);
+
+    // Code is single-use.
+    const replay = await resetPassword({
+      request: makeRequest({ email: "ada@example.com", code: resetCode, password: "third password choice" }),
+      env,
+    });
+    assert.equal(replay.status, 400);
+
+    // Per-email limit (3 requests/hour) throttles extra sends while still returning 200 without leaking existence.
+    for (let i = 0; i < 4; i += 1) {
+      const r = await forgot({
+        request: makeRequest({ email: "ada@example.com" }),
+        env,
+      });
+      assert.equal(r.status, 200);
+    }
+    assert.equal(sent.length, 3, "email reset limit caps sends at 3 per hour");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
