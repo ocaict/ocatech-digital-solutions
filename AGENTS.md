@@ -2,7 +2,7 @@
 
 Build a $0, phone-fast, local-search-friendly site for a non-developer owner. Keep owner-facing messages short and plain. The build is scaffolded: zero-dependency Node, no framework, `package.json`, CI or `opencode.json`. The sources of truth are `data/site.json` and `data/courses.json` even though older brief text says root JSON files.
 
-> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 49 pages, including fees, prospectus, corporate training, tutorials, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
+> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 50 pages, including fees, prospectus, corporate training, tutorials, the computer skills check, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
 
 ## 1. Source of truth
 
@@ -27,7 +27,7 @@ Processing: strip EXIF/GPS; WebP at 480/960/1600 px with `srcset`, `sizes`, `wid
 
 ## 3. Stack and exact commands
 
-- Cloudflare Worker with static assets from GitHub (`wrangler.jsonc`; the older Pages setup is retired). Build command: `node tools/build.mjs`. Output: `dist`. Deploy: `npx wrangler deploy`. Routes: `/api/apply`, `/api/chat`, `/api/track`, `/api/verify`, `/api/pay/*`, `/api/auth/*`, `/api/portal/*`. D1 binding: `DB`; R2 binding: `BUCKET`.
+- Cloudflare Worker with static assets from GitHub (`wrangler.jsonc`; the older Pages setup is retired). Build command: `node tools/build.mjs`. Output: `dist`. Deploy: `npx wrangler deploy`. Routes: `/api/apply`, `/api/chat`, `/api/track`, `/api/verify`, `/api/pretest`, `/api/pay/*`, `/api/auth/*`, `/api/portal/*`. D1 binding: `DB`; R2 binding: `BUCKET`.
 - Env: `GROQ_API_KEY`, `GROQ_MODEL`, `RESEND_API_KEY`, `NOTIFY_EMAIL`, `IP_SALT`, optional `TURNSTILE_SECRET`. Never put secrets in repo, HTML, JSON or front-end code; use Cloudflare variables or git-ignored `.dev.vars`.
 - Zero-dependency Node build reads data/copy/templates, writes real static HTML to `dist/` including `dist/courses/{slug}/index.html`, generates `sitemap.xml`, `robots.txt`, JSON-LD, canonical and OG tags, copies assets, then runs `node tools/check.mjs`.
 - No frameworks, paid services, paid fonts or paid plugins; check every dependency licence. No custom domain yet; `siteUrl` is a placeholder until deploy, then update and redeploy.
@@ -36,7 +36,7 @@ Processing: strip EXIF/GPS; WebP at 480/960/1600 px with `srcset`, `sizes`, `wid
 
 ## 4. Pages and behaviour
 
-Pages: Home, Courses, 17 course pages, Paths, Services, About, Apply, Quote, Contact, Fees, Prospectus, Tutorials (index + 8 pages), Verify, Privacy, Refund policy, Terms, Success, 404, and the student portal (login, activate, reset, dashboard, admin). All words come from `SITE-CONTENT.md`; all public content is visible without JavaScript.
+Pages: Home, Courses, 17 course pages, Paths, Services, About, Apply, Quote, Contact, Fees, Prospectus, Tutorials (index + 8 pages), Computer skills check, Verify, Privacy, Refund policy, Terms, Success, 404, and the student portal (login, activate, reset, dashboard, admin). All words come from `SITE-CONTENT.md`; all public content is visible without JavaScript.
 
 - Skill picker: vanilla JS from a small JSON object, keyboard/screen-reader accessible; no-JS fallback is links to course tracks; result links to courses plus WhatsApp preset and Apply.
 - Courses filter: plain `/courses/?track=web` links, enhanced with JS.
@@ -59,6 +59,8 @@ Pages: Home, Courses, 17 course pages, Paths, Services, About, Apply, Quote, Con
 ## 6. Functions, data and security
 
 `POST /api/apply`: JSON or form-encoded; validate server-side. Fields: `type`, `name`, `phone`, `email`, `course`, `service`, `mode`, `start`, `message`, `consent`, `website`, `turnstileToken`, `sourcePage`. Name 2–80 chars; phone normalised to Nigerian formats (`0816…`, `+234816…`, `234816…`); message ≤600; consent true; course exists in `courses.json`; service exists in `site.json`; honeypot filled means success without saving. Rate limit 5/day per hashed IP in D1. Insert into `leads`, email `NOTIFY_EMAIL` via Resend, return `{ ok: true, whatsappUrl }`. Email failure after insert still succeeds and logs; both failing returns a clear error. Verify Turnstile only when the flag is on. Until a domain is verified, Resend’s test sender may only deliver to the owner’s own email; tell the owner what applies.
+
+`POST /api/pretest`: public 25-question check at `/computer-skills-check/`, graded on the server from the build-generated key. Validate ids and integer choices, allow 0–25 answers, rate limit 40/day per hashed IP (kind `pretest`), and return score, band, per-topic counts and one short instructor note. A timed-out submission skips Groq and uses the fallback note. Never log answers or scores. No name, contact detail or result is stored.
 
 `POST /api/chat`: body `{ messages: [{ role, content }] }`; keep the last 10 messages, trim user messages to 600 chars, reject empty/oversized. System prompt from `content/site.mjs` plus FACTS generated at build time into `functions/generated/chat-facts.mjs`; never read data files at runtime. Call Groq’s OpenAI-compatible endpoint with `GROQ_MODEL`; temperature ~0.55, max ~450 tokens. Daily limit ~30 per hashed IP; over limit returns limit message + WhatsApp. Hand off replies that promise jobs, placement or guaranteed income. Fees may be quoted only from FACTS; never invent discounts or percentages. Upstream errors return the friendly error + WhatsApp, never a stack trace. Never log message content; log status and timing only.
 

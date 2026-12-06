@@ -1,0 +1,701 @@
+{
+  "passMark": 80,
+  "questionCount": 25,
+  "timeLimitSeconds": 1500,
+  "blueprint": {
+    "computer-basics": 6,
+    "keyboard": 3,
+    "mouse": 2,
+    "shortcuts": 4,
+    "symbols": 4,
+    "internet-email": 4,
+    "safety": 2
+  },
+  "questions": [
+    {
+      "id": "basics-01",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "Which of these is an input device?",
+      "options": ["Monitor", "Keyboard", "Printer", "Speaker"],
+      "answer": 1,
+      "explain": "A keyboard sends what you type into the computer, so it is an input device. A monitor, printer and speaker send information out to you."
+    },
+    {
+      "id": "basics-02",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What is the desktop on a computer?",
+      "options": [
+        "The first screen you see after signing in",
+        "A page you open in a web browser",
+        "A type of printer",
+        "A folder that only holds photos"
+      ],
+      "answer": 0,
+      "explain": "The desktop is the starting screen after you sign in. Your icons, the taskbar and open windows sit on top of it."
+    },
+    {
+      "id": "basics-03",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "Where does a file go when you delete it in Windows?",
+      "options": ["The Recycle Bin", "The Documents folder", "The Control Panel", "The printer queue"],
+      "answer": 0,
+      "explain": "Deleted files wait in the Recycle Bin, so you can restore one by mistake. Empty the bin when you are sure."
+    },
+    {
+      "id": "basics-04",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "Which part keeps your files safe when the computer is switched off?",
+      "options": ["The screen", "The hard drive", "The mouse", "The keyboard"],
+      "answer": 1,
+      "explain": "The hard drive stores files permanently. Memory (RAM) is only working space and is cleared when the power goes off."
+    },
+    {
+      "id": "basics-05",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What is a folder used for?",
+      "options": [
+        "Keeping related files together",
+        "Making the computer louder",
+        "Connecting the computer to the internet",
+        "Cooling the computer down"
+      ],
+      "answer": 0,
+      "explain": "A folder groups related files, the way an envelope holds papers. Name folders clearly so you can find work again."
+    },
+    {
+      "id": "basics-06",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "Which one of these is software?",
+      "options": ["A printer", "A mouse", "Microsoft Word", "A monitor"],
+      "answer": 2,
+      "explain": "Software is the program you use. A printer, mouse and monitor are hardware you can touch."
+    },
+    {
+      "id": "basics-07",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What does saving a document do?",
+      "options": [
+        "Deletes the document",
+        "Keeps your work so you can open it again",
+        "Prints the document",
+        "Sends the document by email"
+      ],
+      "answer": 1,
+      "explain": "Saving writes your work to the computer with a name and place. Save often, so a power cut cannot take it away."
+    },
+    {
+      "id": "basics-08",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What is the correct way to switch off a Windows computer?",
+      "options": [
+        "Pull the plug out of the wall",
+        "Start menu, then Shut down",
+        "Press the button on the monitor",
+        "Close every window"
+      ],
+      "answer": 1,
+      "explain": "Start menu, then Shut down, lets the computer close properly. Pulling the plug can damage files."
+    },
+    {
+      "id": "basics-09",
+      "topic": "computer-basics",
+      "level": "medium",
+      "prompt": "What is an operating system?",
+      "options": [
+        "A game you play on the computer",
+        "The program that runs the computer and lets you use other programs",
+        "A type of keyboard",
+        "A website for buying computers"
+      ],
+      "answer": 1,
+      "explain": "Windows, Linux and Android are operating systems. They manage the screen, files and other programs for you."
+    },
+    {
+      "id": "basics-10",
+      "topic": "computer-basics",
+      "level": "medium",
+      "prompt": "Which of these is an output device?",
+      "options": ["Keyboard", "Mouse", "Scanner", "Monitor"],
+      "answer": 3,
+      "explain": "A monitor shows information coming out of the computer. A keyboard, mouse and scanner send information in."
+    },
+    {
+      "id": "basics-11",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What does the taskbar along the bottom of Windows show?",
+      "options": [
+        "All the files on the computer",
+        "Open programs, the Start button and the time",
+        "Your bank account balance",
+        "Only printer settings"
+      ],
+      "answer": 1,
+      "explain": "The taskbar shows what is open and gives you the Start button, so you can switch programs quickly."
+    },
+    {
+      "id": "basics-12",
+      "topic": "computer-basics",
+      "level": "medium",
+      "prompt": "Windows says a program is not responding. What is the safest first step?",
+      "options": [
+        "Wait a moment, then close that one program",
+        "Unplug the computer from the wall",
+        "Delete the program from the computer",
+        "Restart the whole office network"
+      ],
+      "answer": 0,
+      "explain": "Give it a moment, then close only the stuck program. Switching off at the wall can lose unsaved work."
+    },
+    {
+      "id": "basics-13",
+      "topic": "computer-basics",
+      "level": "easy",
+      "prompt": "What is a USB flash drive used for?",
+      "options": [
+        "Carrying files between computers",
+        "Making the screen brighter",
+        "Printing pages",
+        "Providing power to the building"
+      ],
+      "answer": 0,
+      "explain": "A flash drive is a small storage device for moving files from one computer to another."
+    },
+    {
+      "id": "basics-14",
+      "topic": "computer-basics",
+      "level": "medium",
+      "prompt": "How is storage different from memory (RAM)?",
+      "options": [
+        "Memory keeps files after the power goes off, and storage is working space",
+        "Storage keeps files after the power goes off, and memory is working space that clears",
+        "Storage and memory mean exactly the same thing",
+        "Storage can only hold photos"
+      ],
+      "answer": 1,
+      "explain": "Storage holds files until you delete them. Memory holds what is open right now and empties when the computer restarts."
+    },
+    {
+      "id": "keyboard-01",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "Which key puts a space between two words?",
+      "options": ["Enter", "Spacebar", "Shift", "Tab"],
+      "answer": 1,
+      "explain": "The Spacebar is the long key under the letters. Press it once between words."
+    },
+    {
+      "id": "keyboard-02",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "Which key starts a new line while you are typing?",
+      "options": ["Shift", "Ctrl", "Enter", "Backspace"],
+      "answer": 2,
+      "explain": "Enter moves to a new line and also confirms many commands."
+    },
+    {
+      "id": "keyboard-03",
+      "topic": "keyboard",
+      "level": "medium",
+      "prompt": "What does the Backspace key do?",
+      "options": [
+        "Deletes the character just before the cursor",
+        "Deletes the whole page",
+        "Moves the cursor to the end of the line",
+        "Saves the document"
+      ],
+      "answer": 0,
+      "explain": "Backspace deletes backwards, one character at a time. The Delete key removes forwards instead."
+    },
+    {
+      "id": "keyboard-04",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "Which key do you hold with a letter key to type a capital letter?",
+      "options": ["Shift", "Ctrl", "Alt", "Esc"],
+      "answer": 0,
+      "explain": "Hold Shift and press the letter for one capital. Caps Lock keeps every letter capital until you press it again."
+    },
+    {
+      "id": "keyboard-05",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "Which key deletes the character just after the cursor?",
+      "options": ["Delete", "Backspace", "Insert", "End"],
+      "answer": 0,
+      "explain": "Delete removes forwards. Backspace removes backwards, which is the one most people use by habit."
+    },
+    {
+      "id": "keyboard-06",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "Which key cancels a dialog box or closes a menu?",
+      "options": ["Esc", "Enter", "Tab", "Ctrl"],
+      "answer": 0,
+      "explain": "Esc means escape. It backs out of a box or menu without making a change."
+    },
+    {
+      "id": "keyboard-07",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "You typed a whole sentence in capitals by mistake. Which key was probably switched on?",
+      "options": ["Num Lock", "Caps Lock", "Scroll Lock", "Shift"],
+      "answer": 1,
+      "explain": "Caps Lock makes every letter capital. Press it once to switch it off."
+    },
+    {
+      "id": "keyboard-08",
+      "topic": "keyboard",
+      "level": "easy",
+      "prompt": "What is the Tab key used for?",
+      "options": [
+        "Moving to the next box or field",
+        "Deleting text",
+        "Starting a new line",
+        "Turning up the volume"
+      ],
+      "answer": 0,
+      "explain": "Tab jumps to the next field in a form and also indents text."
+    },
+    {
+      "id": "mouse-01",
+      "topic": "mouse",
+      "level": "easy",
+      "prompt": "How do you open a program or file with the mouse?",
+      "options": ["Double-click it", "Right-click it", "Scroll over it", "Hold the mouse still"],
+      "answer": 0,
+      "explain": "Double-click means two quick presses on the left button. One click only selects."
+    },
+    {
+      "id": "mouse-02",
+      "topic": "mouse",
+      "level": "easy",
+      "prompt": "What usually happens when you right-click an item?",
+      "options": [
+        "A menu of actions for that item appears",
+        "The printer dialog opens",
+        "The computer restarts",
+        "Nothing at all"
+      ],
+      "answer": 0,
+      "explain": "The right button opens a shortcut menu for that item, such as Copy, Rename or Delete."
+    },
+    {
+      "id": "mouse-03",
+      "topic": "mouse",
+      "level": "easy",
+      "prompt": "What is the scroll wheel in the middle of the mouse for?",
+      "options": [
+        "Typing capital letters",
+        "Printing the page",
+        "Moving the page up and down",
+        "Deleting a file"
+      ],
+      "answer": 2,
+      "explain": "Roll the wheel to move through a long page without touching the scrollbar."
+    },
+    {
+      "id": "mouse-04",
+      "topic": "mouse",
+      "level": "medium",
+      "prompt": "What does drag and drop mean?",
+      "options": [
+        "Hold the left button, move the item, then release",
+        "Click the item twice quickly",
+        "Press the right button and type",
+        "Turn the mouse upside down"
+      ],
+      "answer": 0,
+      "explain": "Drag and drop moves a file or window: hold, move to the new place, then let go."
+    },
+    {
+      "id": "mouse-05",
+      "topic": "mouse",
+      "level": "medium",
+      "prompt": "What does the arrow pointer on the screen show?",
+      "options": [
+        "Where your next click will land",
+        "The words you have typed",
+        "The page that will print",
+        "Whether WiFi is connected"
+      ],
+      "answer": 0,
+      "explain": "The pointer follows the mouse. The pointer also changes shape, such as a hand over a link or a beam in text."
+    },
+    {
+      "id": "shortcuts-01",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys copy the selected text?",
+      "options": ["Ctrl + X", "Ctrl + C", "Ctrl + V", "Ctrl + Z"],
+      "answer": 1,
+      "explain": "Ctrl + C copies. Ctrl + X cuts, Ctrl + V pastes, and Ctrl + Z undoes."
+    },
+    {
+      "id": "shortcuts-02",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys paste what you copied?",
+      "options": ["Ctrl + P", "Ctrl + V", "Ctrl + S", "Ctrl + A"],
+      "answer": 1,
+      "explain": "Ctrl + V puts the copied item where the cursor is."
+    },
+    {
+      "id": "shortcuts-03",
+      "topic": "shortcuts",
+      "level": "medium",
+      "prompt": "Which keys cut the selected text so it can be moved?",
+      "options": ["Ctrl + X", "Ctrl + C", "Ctrl + D", "Ctrl + M"],
+      "answer": 0,
+      "explain": "Ctrl + X removes the selection and keeps it ready to paste somewhere else."
+    },
+    {
+      "id": "shortcuts-04",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys undo your last action?",
+      "options": ["Ctrl + Y", "Ctrl + Z", "Ctrl + U", "Ctrl + R"],
+      "answer": 1,
+      "explain": "Ctrl + Z steps back one action. On most programs Ctrl + Y redoes it."
+    },
+    {
+      "id": "shortcuts-05",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys save the document you are working on?",
+      "options": ["Ctrl + S", "Ctrl + O", "Ctrl + N", "Ctrl + W"],
+      "answer": 0,
+      "explain": "Ctrl + S saves. Press it often, especially before printing or closing."
+    },
+    {
+      "id": "shortcuts-06",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys open the print dialog?",
+      "options": ["Ctrl + P", "Ctrl + F", "Ctrl + L", "Ctrl + T"],
+      "answer": 0,
+      "explain": "Ctrl + P opens printing, where you choose the printer and number of copies."
+    },
+    {
+      "id": "shortcuts-07",
+      "topic": "shortcuts",
+      "level": "easy",
+      "prompt": "Which keys select everything on the page or in the document?",
+      "options": ["Ctrl + A", "Ctrl + E", "Ctrl + Q", "Ctrl + G"],
+      "answer": 0,
+      "explain": "Ctrl + A selects all. Then you can copy, change the format or delete in one go."
+    },
+    {
+      "id": "shortcuts-08",
+      "topic": "shortcuts",
+      "level": "medium",
+      "prompt": "Which keys switch between programs that are already open?",
+      "options": ["Alt + Tab", "Ctrl + Tab", "Shift + Esc", "Ctrl + Alt"],
+      "answer": 0,
+      "explain": "Hold Alt and tap Tab to move through open windows. Release Tab on the one you want."
+    },
+    {
+      "id": "shortcuts-09",
+      "topic": "shortcuts",
+      "level": "medium",
+      "prompt": "Which keys help you find a word inside a long document?",
+      "options": ["Ctrl + F", "Ctrl + H", "Ctrl + B", "Ctrl + K"],
+      "answer": 0,
+      "explain": "Ctrl + F opens Find. Ctrl + H is Replace, which changes the word instead."
+    },
+    {
+      "id": "symbols-01",
+      "topic": "symbols",
+      "level": "easy",
+      "prompt": "On a standard Windows keyboard, which symbol does Shift + 2 type?",
+      "options": ["@", "#", "\"", "2"],
+      "answer": 0,
+      "explain": "Shift + 2 gives @, the symbol in every email address. On its own, 2 types the number."
+    },
+    {
+      "id": "symbols-02",
+      "topic": "symbols",
+      "level": "medium",
+      "prompt": "On a standard Windows keyboard, which symbol does Shift + 3 type?",
+      "options": ["#", "@", "&", "3"],
+      "answer": 0,
+      "explain": "Shift + 3 gives #, called hash, which starts a hashtag."
+    },
+    {
+      "id": "symbols-03",
+      "topic": "symbols",
+      "level": "medium",
+      "prompt": "On a standard Windows keyboard, which symbol does Shift + 7 type?",
+      "options": ["&", "7", "@", "*"],
+      "answer": 0,
+      "explain": "Shift + 7 gives &, called ampersand, which means and."
+    },
+    {
+      "id": "symbols-04",
+      "topic": "symbols",
+      "level": "medium",
+      "prompt": "On a standard Windows keyboard, which keys type a question mark?",
+      "options": ["Shift + /", "/ alone", "Shift + ;", "Shift + \u2019"],
+      "answer": 0,
+      "explain": "Shift + / gives the question mark. The slash key alone gives /."
+    },
+    {
+      "id": "symbols-05",
+      "topic": "symbols",
+      "level": "easy",
+      "prompt": "On a standard Windows keyboard, which keys type a colon?",
+      "options": ["Shift + ;", "Shift + ,", "Shift + .", "; alone"],
+      "answer": 0,
+      "explain": "Shift + ; gives the colon. The semicolon key alone gives ;."
+    },
+    {
+      "id": "symbols-06",
+      "topic": "symbols",
+      "level": "medium",
+      "prompt": "Which symbol goes between parts of a web address, as in www.ocatech.com/courses?",
+      "options": ["The forward slash /", "The backslash \\", "The colon", "The dash"],
+      "answer": 0,
+      "explain": "Web addresses use the forward slash. The backslash is used for file paths in Windows."
+    },
+    {
+      "id": "symbols-07",
+      "topic": "symbols",
+      "level": "medium",
+      "prompt": "On a standard Windows keyboard, which keys type an opening and closing round bracket, ( )?",
+      "options": [
+        "Shift + 9, then Shift + 0",
+        "9, then 0",
+        "Shift + 8, then Shift + 9",
+        "Alt + 9, then Alt + 0"
+      ],
+      "answer": 0,
+      "explain": "Shift + 9 gives the opening bracket and Shift + 0 the closing one."
+    },
+    {
+      "id": "symbols-08",
+      "topic": "symbols",
+      "level": "easy",
+      "prompt": "On a standard Windows keyboard, which symbol does Shift + 8 type?",
+      "options": ["*", "&", "#", "@"],
+      "answer": 0,
+      "explain": "Shift + 8 gives *, called asterisk, used for bullet points and wildcards."
+    },
+    {
+      "id": "symbols-09",
+      "topic": "symbols",
+      "level": "easy",
+      "prompt": "Which symbol means percent, as in 50 of every 100?",
+      "options": ["%", "&", "$", "#"],
+      "answer": 0,
+      "explain": "The percent sign % means out of one hundred. On a standard Windows keyboard it is Shift + 5."
+    },
+    {
+      "id": "internet-01",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "Which of these is a web browser?",
+      "options": ["Google Search", "Chrome", "WhatsApp", "Gmail"],
+      "answer": 1,
+      "explain": "Chrome, Edge and Firefox are browsers. You use a browser to open a search site like Google."
+    },
+    {
+      "id": "internet-02",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "What does WWW stand for in a web address?",
+      "options": ["World Wide Web", "Wireless Web Work", "Wide Web Window", "World Web Wire"],
+      "answer": 0,
+      "explain": "WWW means World Wide Web, the pages you open with a browser."
+    },
+    {
+      "id": "internet-03",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "In an email address, what does the @ sign separate?",
+      "options": [
+        "The person\u2019s name from the company or mail provider",
+        "The country from the city",
+        "The password from the username",
+        "The subject from the message"
+      ],
+      "answer": 0,
+      "explain": "In ocatechskill@gmail.com, the part before @ is the name and the part after is the mail provider."
+    },
+    {
+      "id": "internet-04",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "What is the To field of an email for?",
+      "options": [
+        "The address of the person who receives it",
+        "Your own password",
+        "The date you sent it",
+        "The name of the file attached"
+      ],
+      "answer": 0,
+      "explain": "To holds the receiver\u2019s address. Cc copies other people in."
+    },
+    {
+      "id": "internet-05",
+      "topic": "internet-email",
+      "level": "medium",
+      "prompt": "What does Reply All do?",
+      "options": [
+        "Answers the sender and everyone who was copied",
+        "Answers only the sender",
+        "Deletes the message for everyone",
+        "Forwards the message to a new person"
+      ],
+      "answer": 0,
+      "explain": "Reply All includes everyone on the message. Use Reply when only the sender needs your answer."
+    },
+    {
+      "id": "internet-06",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "What does the paper clip icon in an email do?",
+      "options": [
+        "Adds a file to the message",
+        "Deletes the message",
+        "Marks the message as important",
+        "Prints the message"
+      ],
+      "answer": 0,
+      "explain": "The paper clip attaches a document or photo. Keep attachments small so they send quickly."
+    },
+    {
+      "id": "internet-07",
+      "topic": "internet-email",
+      "level": "medium",
+      "prompt": "What happens when you click a link on a page?",
+      "options": [
+        "It opens another page or site",
+        "It saves the page as a file",
+        "It changes your password",
+        "It prints the page"
+      ],
+      "answer": 0,
+      "explain": "A link takes you to another page. Check the address before you enter details on a new site."
+    },
+    {
+      "id": "internet-08",
+      "topic": "internet-email",
+      "level": "medium",
+      "prompt": "A web address starts with https and shows a padlock. What does that mean?",
+      "options": [
+        "The connection to the site is secure",
+        "The site is free to use",
+        "The site is owned by the government",
+        "The page will load faster"
+      ],
+      "answer": 0,
+      "explain": "The padlock means traffic between you and the site is encrypted. It does not prove the site is honest."
+    },
+    {
+      "id": "internet-09",
+      "topic": "internet-email",
+      "level": "easy",
+      "prompt": "What does downloading a file mean?",
+      "options": [
+        "Copying it from the internet to your computer",
+        "Deleting it from the internet",
+        "Printing it from the internet",
+        "Sending it to another person"
+      ],
+      "answer": 0,
+      "explain": "Download brings a file to your computer. Upload sends a file the other way."
+    },
+    {
+      "id": "safety-01",
+      "topic": "safety",
+      "level": "easy",
+      "prompt": "A message says you have won a prize and must send your bank details to claim it. What should you do?",
+      "options": [
+        "Delete it and tell someone you trust",
+        "Send the details quickly before the prize expires",
+        "Reply asking for more information",
+        "Forward it to your friends"
+      ],
+      "answer": 0,
+      "explain": "Real prizes do not ask for bank details by message. Delete it and never reply."
+    },
+    {
+      "id": "safety-02",
+      "topic": "safety",
+      "level": "easy",
+      "prompt": "Which of these is the strongest password?",
+      "options": [
+        "A long mix of letters, numbers and symbols",
+        "Your first name",
+        "12345678",
+        "Your phone number"
+      ],
+      "answer": 0,
+      "explain": "Length and variety make a password hard to guess. Never use your name, birthday or phone number."
+    },
+    {
+      "id": "safety-03",
+      "topic": "safety",
+      "level": "easy",
+      "prompt": "A friend asks for your password so they can check something for you. What should you do?",
+      "options": [
+        "Keep it private and do the task yourself",
+        "Give it to them, since they are a friend",
+        "Write it on a note beside the computer",
+        "Post it in a group chat"
+      ],
+      "answer": 0,
+      "explain": "Your password protects your account and your files. Share it with nobody."
+    },
+    {
+      "id": "safety-04",
+      "topic": "safety",
+      "level": "medium",
+      "prompt": "What is a phishing message?",
+      "options": [
+        "A fake message that pretends to be a company you trust, to steal your details",
+        "A message with a large photo attached",
+        "A message sent late at night",
+        "A message from your bank about a real payment"
+      ],
+      "answer": 0,
+      "explain": "Phishing looks like a bank, school or shop and asks you to click or share details. Check the sender and never use the link."
+    },
+    {
+      "id": "safety-05",
+      "topic": "safety",
+      "level": "medium",
+      "prompt": "Where should you keep important work so it is not lost if the computer spoils?",
+      "options": [
+        "Only on the desktop",
+        "A backup copy on a flash drive or online storage",
+        "In the Recycle Bin",
+        "Only as a printed page"
+      ],
+      "answer": 1,
+      "explain": "Keep a second copy somewhere else. A backup is only useful if it is not on the same computer."
+    },
+    {
+      "id": "safety-06",
+      "topic": "safety",
+      "level": "medium",
+      "prompt": "A window asks to install a program you did not start downloading. What should you do?",
+      "options": [
+        "Cancel it and tell your instructor",
+        "Click Yes to see what happens",
+        "Click Yes, then delete the computer\u2019s files",
+        "Restart the computer without reading it"
+      ],
+      "answer": 0,
+      "explain": "Unexpected installs are a common way for harmful programs to get in. Cancel and report it."
+    }
+  ]
+}

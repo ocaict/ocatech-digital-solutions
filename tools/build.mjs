@@ -7,7 +7,7 @@ import { esc, json, page, wa } from "../templates/layout.mjs";
 import { generateSvgQr } from "./qr.mjs";
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat,
+  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,6 +22,47 @@ const serviceBySlug = new Map(site.services.map((service) => [service.slug, serv
 const tutorialData = readJSON("data/tutorials.json");
 const tutorials = tutorialData.tutorials;
 const tutorialBySlug = new Map(tutorials.map((t) => [t.slug, t]));
+const pretestData = readJSON("data/pretest.json");
+
+function validatePretest(pool) {
+  const problems = [];
+  if (!Number.isInteger(pool.passMark) || pool.passMark < 0 || pool.passMark > 100) problems.push("passMark must be a whole number from 0 to 100.");
+  if (pool.questionCount !== 25) problems.push("questionCount must be 25.");
+  if (pool.timeLimitSeconds !== 1500) problems.push("timeLimitSeconds must be 1500.");
+  const blueprint = pool.blueprint || {};
+  const blueprintTotal = Object.values(blueprint).reduce((sum, n) => sum + n, 0);
+  if (blueprintTotal !== pool.questionCount) problems.push(`blueprint sums to ${blueprintTotal}, not ${pool.questionCount}.`);
+  const ids = new Set();
+  const perTopic = {};
+  for (const question of pool.questions || []) {
+    const where = question.id || "(missing id)";
+    if (!question.id || ids.has(question.id)) problems.push(`${where}: id is missing or duplicated.`);
+    ids.add(question.id);
+    perTopic[question.topic] = (perTopic[question.topic] || 0) + 1;
+    if (!(question.topic in blueprint)) problems.push(`${where}: topic ${question.topic} is not in the blueprint.`);
+    if (!question.prompt || typeof question.prompt !== "string") problems.push(`${where}: prompt is missing.`);
+    if (!["easy", "medium"].includes(question.level)) problems.push(`${where}: level must be easy or medium.`);
+    if (!Array.isArray(question.options) || question.options.length !== 4) problems.push(`${where}: needs exactly four options.`);
+    else {
+      if (new Set(question.options).size !== 4) problems.push(`${where}: options must be different from each other.`);
+      if (question.options.some((option) => typeof option !== "string" || !option.trim())) problems.push(`${where}: options must be non-empty text.`);
+    }
+    if (!Number.isInteger(question.answer) || question.answer < 0 || question.answer > 3) problems.push(`${where}: answer must be 0 to 3.`);
+    if (!question.explain || typeof question.explain !== "string") problems.push(`${where}: explanation is missing.`);
+  }
+  for (const [topic, share] of Object.entries(blueprint)) {
+    const available = perTopic[topic] || 0;
+    if (!Number.isInteger(share) || share < 1) problems.push(`blueprint.${topic}: share must be a positive whole number.`);
+    if (available < share * 2) problems.push(`${topic}: only ${available} questions, need at least ${share * 2}.`);
+  }
+  const topics = new Set((pool.questions || []).map((question) => question.topic));
+  for (const topic of topics) if (!(topic in blueprint)) problems.push(`Topic ${topic} has questions but no blueprint share.`);
+  if (problems.length) {
+    throw new Error(`data/pretest.json has problems:\n- ${problems.join("\n- ")}`);
+  }
+}
+
+validatePretest(pretestData);
 
 const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
 
@@ -57,6 +98,7 @@ const assets = {
   portalReset: copyHashed("assets/js/portal-reset.js"),
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
+  pretest: copyHashed("assets/js/pretest.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -341,6 +383,7 @@ ${renderPickerFallback()}
 <p>${esc(home.leadCourses.intro)}</p>
 <div class="lead-grid">${lead.map((course) => courseCard(course, true)).join("")}</div>
 <p><a class="text-link" href="/courses/">${esc(sharedCopy.buttons.allCourses)}</a></p>
+<p>Not sure where to start? <a class="text-link" href="/computer-skills-check/">Take the free computer skills check</a> and get a course suggestion in 25 minutes.</p>
 </div></section>
 <section class="section section-alt" aria-labelledby="how-heading"><div class="wrap">
 <h2 id="how-heading">${esc(home.how.heading)}</h2>
@@ -444,6 +487,7 @@ function renderCourses() {
   const inner = `<section class="page-head wrap">
 <h1>${esc(coursesPage.h1)}</h1>
 <p>${esc(coursesPage.intro)}</p>
+<p>Not sure which course fits? <a class="text-link" href="/computer-skills-check/">Take the free computer skills check</a> for a suggestion.</p>
 <p>Training a whole team? <a class="text-link" href="/corporate-training/">See corporate training</a> for staff cohorts at our lab or live online.</p>
 <div class="courses-paths-banner">
   <div class="banner-text">
@@ -3419,6 +3463,67 @@ function renderProspectus() {
 }
 
 // ── Certificate verify page ────────────────────────────────────────────────────
+function renderPretest() {
+  const courseOptions = courseData.map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`).join("");
+  const topics = Object.entries(pretestData.blueprint).map(([id]) => `<li>${esc(pretest.topicLabels[id] || id)}</li>`).join("");
+  const guideWa = whatsapp("Hello OCATECH, I would like advice on which computer course to start with.");
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Computer skills check", "/computer-skills-check/"]])}
+<section class="page-head wrap">
+  <h1>${esc(pretest.h1)}</h1>
+  <p class="course-lead-copy">${esc(pretest.intro)}</p>
+</section>
+<section class="section pretest-section" data-pretest>
+  <div class="wrap pretest-wrap">
+    <div id="pretest-intro" class="pretest-intro">
+      <div class="pretest-card pretest-start-card">
+        <h2>${esc(pretest.coversHeading)}</h2>
+        <p>${esc(pretest.coversIntro)}</p>
+        <ul class="pretest-topics">${topics}</ul>
+        <div class="form-field pretest-course-field">
+          <label for="pretest-course">${esc(pretest.courseLabel)}</label>
+          <select id="pretest-course" data-pretest-course aria-describedby="pretest-course-hint">
+            <option value="">No preference</option>
+            ${courseOptions}
+          </select>
+          <p class="field-hint" id="pretest-course-hint">${esc(pretest.courseHint)}</p>
+        </div>
+        <button class="button pretest-start" type="button" data-pretest-start>${esc(pretest.start)}</button>
+        <p class="pretest-small">${esc(pretest.startNote)}</p>
+      </div>
+      <p class="pretest-guide">${esc(pretest.guideLead)} <a href="/courses/">${esc(pretest.guideCourses)}</a>, or <a href="/courses/certificate-in-computer-application/">${esc(pretest.guideBeginner)}</a>. You can also <a href="${esc(guideWa)}">${esc(pretest.guideWa)}</a>.</p>
+      <noscript><p class="pretest-small">${esc(pretest.noscript)}</p></noscript>
+    </div>
+    <div id="pretest-status" class="pretest-status" role="status"></div>
+    <div id="pretest-quiz" class="pretest-quiz" hidden></div>
+    <div id="pretest-result" class="pretest-result" tabindex="-1" hidden></div>
+    <p class="sr-only" id="pretest-announce" aria-live="polite"></p>
+  </div>
+</section>`;
+  return {
+    title: pretest.seoTitle,
+    description: pretest.seoDescription,
+    canonical: urls.for("/computer-skills-check/"),
+    inner,
+    jsonLd: [
+      breadcrumbJsonLd([["Home", urls.home], ["Computer skills check", urls.for("/computer-skills-check/")]]),
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: pretest.seoTitle,
+        description: pretest.seoDescription,
+        url: urls.for("/computer-skills-check/"),
+        inLanguage: "en-NG",
+        about: {
+          "@type": "Thing",
+          name: "Computer literacy self-check",
+          description: pretest.coversIntro,
+        },
+      },
+    ],
+    moduleScripts: [assets.pretest],
+  };
+}
+
 function renderVerify() {
   const params = ""; // server-side result shown via GET params in JS-off fallback
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Verify certificate", "/verify/"]])}
@@ -3696,7 +3801,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/verify/", "/portal/login/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/portal/login/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3742,6 +3847,7 @@ const pages = [
   ["payment-success/index.html", renderPaymentSuccess()],
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
+  ["computer-skills-check/index.html", renderPretest()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],
@@ -3828,6 +3934,15 @@ write("assets/js/picker-data.json", json({
   choices: home.picker.choices,
 }));
 
+// Public question data for the browser draw. Never contains answer or explain.
+write("assets/pretest-data.json", json({
+  passMark: pretestData.passMark,
+  questionCount: pretestData.questionCount,
+  timeLimitSeconds: pretestData.timeLimitSeconds,
+  blueprint: pretestData.blueprint,
+  questions: pretestData.questions.map(({ id, topic, level, prompt, options }) => ({ id, topic, level, prompt, options })),
+}));
+
 const facts = [
   "- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: Choose OCATECH, Choose Excellence. Registered business BN 9677251.",
   "- Address: 62 New Market Road, Onitsha, Anambra State, Nigeria.",
@@ -3882,6 +3997,20 @@ export const config = ${json({
 const generatedDir = path.join(root, "functions", "generated");
 fs.mkdirSync(generatedDir, { recursive: true });
 fs.writeFileSync(path.join(generatedDir, "chat-facts.mjs"), generated, "utf8");
+
+const pretestKey = `// Generated by tools/build.mjs. Do not edit by hand.\nexport const key = ${json(Object.fromEntries(pretestData.questions.map((question) => [question.id, question.answer])))};\nexport const questions = ${json(Object.fromEntries(pretestData.questions.map((question) => [question.id, {
+  topic: question.topic,
+  prompt: question.prompt,
+  options: question.options,
+  explain: question.explain,
+}])))};\nexport const meta = ${json({
+  passMark: pretestData.passMark,
+  questionCount: pretestData.questionCount,
+  timeLimitSeconds: pretestData.timeLimitSeconds,
+  blueprint: pretestData.blueprint,
+  topicLabels: pretest.topicLabels,
+})};\nexport const bandHeadings = ${json(pretest.bandHeadings)};\nexport const bandReasons = ${json(pretest.bandReasons)};\nexport const systemPrompt = ${json(pretest.systemPrompt)};\nexport const fallback = ${json(pretest.fallback)};\n`;
+fs.writeFileSync(path.join(generatedDir, "pretest-key.mjs"), pretestKey, "utf8");
 
 const check = spawnSync(process.execPath, ["tools/check.mjs"], { cwd: root, stdio: "inherit" });
 if (check.status !== 0) process.exit(check.status || 1);

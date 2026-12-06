@@ -2,6 +2,7 @@ import { onRequestPost as applyPost } from "./api/apply.js";
 import { onRequestPost as chatPost } from "./api/chat.js";
 import { onRequestPost as trackPost } from "./api/track.js";
 import { onRequestPost as verifyPost } from "./api/verify.js";
+import { onRequestPost as pretestPost } from "./api/pretest.js";
 import { onRequestPost as payInitPost } from "./api/pay/init.js";
 import { onRequestGet as payVerifyGet } from "./api/pay/verify.js";
 import { onRequestPost as payWebhookPost } from "./api/pay/webhook.js";
@@ -68,6 +69,7 @@ export default {
     if (pathname === "/api/chat") return postOnly(request, env, ctx, chatPost);
     if (pathname === "/api/track") return postOnly(request, env, ctx, trackPost);
     if (pathname === "/api/verify") return postOnly(request, env, ctx, verifyPost);
+    if (pathname === "/api/pretest") return postOnly(request, env, ctx, pretestPost);
     if (pathname === "/api/pay/init") return postOnly(request, env, ctx, payInitPost);
     if (pathname === "/api/pay/webhook") {
       // Authenticated by HMAC signature, not by origin, so it bypasses postOnly.

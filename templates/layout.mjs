@@ -16,7 +16,7 @@ export function markExternalLinks(html) {
   });
 }
 
-export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], chatSrc = "", extraHead = "" }) {
+export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], moduleScripts = [], chatSrc = "", extraHead = "" }) {
   const ld = jsonLd.map((item) => `<script type="application/ld+json">${json(item)}</script>`).join("\n");
   const robots = noindex ? "noindex, nofollow" : "index, follow";
   return markExternalLinks(`<!doctype html>
@@ -53,6 +53,7 @@ ${extraHead}
 <a class="skip-link" href="#main">Skip to main content</a>
 ${body}
 ${extraScripts.map((src) => `<script src="${src}" defer></script>`).join("\n")}
+${moduleScripts.map((src) => `<script src="${src}" type="module"></script>`).join("\n")}
 <script src="${assets.main}" defer></script>
 </body>
 </html>

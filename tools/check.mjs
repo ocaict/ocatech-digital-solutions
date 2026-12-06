@@ -103,6 +103,26 @@ const courseSlugs = new Set(courses.map((course) => course.slug));
 const routes = new Set(htmlFiles.map((file) => routeFor(relative(file))));
 
 if (courses.length !== 17) fail(`Expected 17 courses, found ${courses.length}.`);
+
+const pretestPublic = path.join(dist, "assets/pretest-data.json");
+if (!fs.existsSync(pretestPublic)) fail("assets/pretest-data.json is missing. Run node tools/build.mjs.");
+else {
+  let publicPool = null;
+  try { publicPool = JSON.parse(fs.readFileSync(pretestPublic, "utf8")); } catch { fail("assets/pretest-data.json is not valid JSON."); }
+  if (publicPool) {
+    if (!Array.isArray(publicPool.questions) || publicPool.questions.length !== 60) fail("pretest-data.json should hold 60 questions.");
+    else {
+      const sourcePool = JSON.parse(fs.readFileSync(path.join(root, "data/pretest.json"), "utf8"));
+      const sourceIds = sourcePool.questions.map((question) => question.id).sort().join(",");
+      const publicIds = publicPool.questions.map((question) => question.id).sort().join(",");
+      if (sourceIds !== publicIds) fail("pretest-data.json ids do not match data/pretest.json.");
+      for (const question of publicPool.questions) {
+        if (Object.hasOwn(question, "answer") || Object.hasOwn(question, "explain")) fail(`pretest-data.json leaks the key for ${question.id}.`);
+        if (!Array.isArray(question.options) || question.options.length !== 4) fail(`pretest-data.json: ${question.id} needs four options.`);
+      }
+    }
+  }
+}
 if (!headers.includes("Content-Security-Policy")) fail("_headers has no Content-Security-Policy.");
 if (!headers.includes("X-Content-Type-Options: nosniff")) fail("_headers is missing nosniff.");
 if (!headers.includes("Referrer-Policy: strict-origin-when-cross-origin")) fail("_headers is missing Referrer-Policy.");
@@ -112,7 +132,7 @@ if (!headers.includes("Cache-Control: public, max-age=31536000, immutable")) fai
 if (headers.includes("challenges.cloudflare.com") && !site.flags.enableTurnstile) fail("Turnstile is allowed in CSP but disabled in site.json.");
 if (!robots.includes("Sitemap:")) fail("robots.txt has no sitemap line.");
 
-for (const route of ["/", "/courses/", "/services/", "/about/", "/apply/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/success/", "/404.html", ...[...courseSlugs].map((slug) => `/courses/${slug}/`)]) {
+for (const route of ["/", "/courses/", "/services/", "/about/", "/apply/", "/contact/", "/computer-skills-check/", "/privacy/", "/refund-policy/", "/terms/", "/success/", "/404.html", ...[...courseSlugs].map((slug) => `/courses/${slug}/`)]) {
   if (!routes.has(route)) fail(`Missing page: ${route}`);
 }
 
