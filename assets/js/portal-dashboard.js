@@ -778,7 +778,7 @@
       if (subProjectTitle) subProjectTitle.value = "";
       if (subProjectUrl) subProjectUrl.value = "";
       if (subProjectNotes) subProjectNotes.value = "";
-      if (submitProjectBtn) submitProjectBtn.textContent = "Submit Project for Review";
+      if (submitProjectBtn) submitProjectBtn.textContent = "Submit project";
       return;
     }
 
@@ -788,20 +788,20 @@
 
     if (subStatusBadge) {
       if (sub.status === "approved") {
-        subStatusBadge.textContent = "Defense Approved (Cleared)";
+        subStatusBadge.textContent = "Approved";
         subStatusBadge.className = "sub-status-pill sub-status-approved";
       } else if (sub.status === "revision_requested") {
-        subStatusBadge.textContent = "Changes Requested by Trainer";
+        subStatusBadge.textContent = "Changes requested";
         subStatusBadge.className = "sub-status-pill sub-status-revision";
       } else {
-        subStatusBadge.textContent = "Submitted (Under Review)";
+        subStatusBadge.textContent = "Submitted (waiting review)";
         subStatusBadge.className = "sub-status-pill sub-status-pending";
       }
     }
 
     if (subFeedbackBox) {
       if (sub.trainer_feedback) {
-        subFeedbackBox.innerHTML = `<strong>Trainer Feedback:</strong> ${escapeHtml(sub.trainer_feedback)}`;
+        subFeedbackBox.innerHTML = `<strong>Instructor feedback:</strong> ${escapeHtml(sub.trainer_feedback)}`;
         subFeedbackBox.classList.remove("hidden");
       } else {
         subFeedbackBox.classList.add("hidden");
@@ -809,7 +809,7 @@
     }
 
     if (submitProjectBtn) {
-      submitProjectBtn.textContent = sub.status === "approved" ? "Update Deliverable Link" : "Resubmit Project for Review";
+      submitProjectBtn.textContent = sub.status === "approved" ? "Update project link" : "Resubmit project";
     }
   }
 
@@ -900,7 +900,7 @@
           if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting project…";
         } catch (err) {
           setProjectMsg(err.message, "error");
-          if (submitProjectBtn) { submitProjectBtn.disabled = false; submitProjectBtn.textContent = "Submit Project for Review"; }
+          if (submitProjectBtn) { submitProjectBtn.disabled = false; submitProjectBtn.textContent = "Submit project"; }
           if (subUploadProgress) subUploadProgress.classList.add("hidden");
           if (subUploadStatus) subUploadStatus.classList.add("hidden");
           return;
@@ -909,9 +909,9 @@
         // --- URL path ---
         project_url = subProjectUrl ? subProjectUrl.value.trim() : "";
         if (!project_url) {
-          setProjectMsg("Please enter your deliverable URL.", "error"); return;
+          setProjectMsg("Enter your project link.", "error"); return;
         }
-        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submitting Deliverable…"; }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submitting…"; }
       }
 
       try {
@@ -944,7 +944,7 @@
       } finally {
         if (submitProjectBtn) {
           submitProjectBtn.disabled = false;
-          submitProjectBtn.textContent = "Resubmit Project for Review";
+          submitProjectBtn.textContent = "Resubmit project";
         }
       }
     });

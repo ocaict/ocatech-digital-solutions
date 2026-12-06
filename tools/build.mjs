@@ -1976,8 +1976,8 @@ function renderPortalDashboard() {
     <div class="portal-head-actions">
       <span id="student-id-badge" class="badge-student-id">Loading ID…</span>
       <span id="student-status-badge" class="student-badge badge-active">Active</span>
-      <button type="button" id="view-id-card-btn" class="button button-small button-outline">Student ID Card</button>
-      <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign Out</button>
+      <button type="button" id="view-id-card-btn" class="button button-small button-outline">Student ID card</button>
+      <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign out</button>
     </div>
   </div>
 </section>
@@ -2041,12 +2041,12 @@ function renderPortalDashboard() {
         </div>
 
         <div id="paid-full-badge" class="alert-box alert-success hidden">
-          <strong>Tuition Fully Paid:</strong> Your account is fully cleared. You have full access to all lab facilities and practical sessions.
+          <strong>Paid in full:</strong> Your fees for this course are cleared.
         </div>
 
         <div class="portal-fee-actions">
           <button type="button" id="view-statement-btn" class="button button-quiet button-small">
-            Download / Print Official Fee Statement
+            View fee statement
           </button>
         </div>
       </div>
@@ -2152,14 +2152,14 @@ function renderPortalDashboard() {
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Course Materials &amp; Resources</h2>
-            <p class="text-muted">Download syllabus notes, practical assets, and software tools for your course.</p>
+            <h2 class="portal-card-heading">Class materials</h2>
+            <p class="text-muted">Download notes, practice files, and guides for your course.</p>
           </div>
         </div>
 
         <div id="materials-empty" class="materials-empty-box">
-          <p>Digital lecture notes, practice templates, and cheat sheets will be posted here by your trainer as classes progress.</p>
-          <p class="text-muted">Desktop computers with all required software installed are always available for your use in the lab.</p>
+          <p>Your instructor will post notes and practice files here as classes go on.</p>
+          <p class="text-muted">Computers with all needed programs are always ready for you in the training room.</p>
         </div>
 
         <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
@@ -2169,10 +2169,10 @@ function renderPortalDashboard() {
       <div class="portal-section-card" id="software-toolkit-section">
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Essential Course Software &amp; Tools</h2>
-            <p class="text-muted">Direct official download links for software, developer tools, and environments required for your practical classes.</p>
+            <h2 class="portal-card-heading">Software for class</h2>
+            <p class="text-muted">Official download links for programs used in your practical classes.</p>
           </div>
-          <span class="badge-count" id="software-count-badge">Official Clean Downloads</span>
+          <span class="badge-count" id="software-count-badge">Official links</span>
         </div>
 
         <div class="software-grid" id="software-list">
@@ -2180,8 +2180,7 @@ function renderPortalDashboard() {
         </div>
 
         <div class="software-lab-note">
-          <span class="software-lab-icon" aria-hidden="true">💡</span>
-          <p><strong>Free Center Lab Assistance:</strong> Having trouble downloading or installing at home? Desktop PCs with all tools are always provided in the center lab, and our instructors at 62 New Market Road will gladly install and configure all required software for free on your personal laptop.</p>
+          <p><strong>Need help installing?</strong> Our training computers already have these tools installed, and your instructor at 62 New Market Road can install them on your laptop for free.</p>
         </div>
       </div>
 
@@ -2189,8 +2188,8 @@ function renderPortalDashboard() {
       <div class="portal-section-card" id="syllabus-section">
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Curriculum Syllabus &amp; Learning Roadmap</h2>
-            <p class="text-muted">Master practical modules step-by-step. Mark items complete as you build skills in the lab.</p>
+            <h2 class="portal-card-heading">Course topics</h2>
+            <p class="text-muted">Tick off topics as you cover them in class.</p>
           </div>
           <div class="syllabus-progress-badge" id="syllabus-progress-pill">0 / 0 Completed (0%)</div>
         </div>
@@ -2211,7 +2210,7 @@ function renderPortalDashboard() {
         </div>
 
         <div class="syllabus-checklist-wrap">
-          <h3 class="syllabus-subhead">Practical Learning Outcomes</h3>
+          <h3 class="syllabus-subhead">Topics covered</h3>
           <ul id="syllabus-outcomes-list" class="syllabus-checklist" aria-label="Course learning milestones">
             <li class="syllabus-empty-item">Loading curriculum topics…</li>
           </ul>
@@ -2220,9 +2219,9 @@ function renderPortalDashboard() {
         <div class="capstone-defense-card" id="capstone-box">
           <div class="capstone-icon" aria-hidden="true">${svgIcons.award}</div>
           <div class="capstone-content">
-            <h4 class="capstone-title">Graduation Capstone Project Requirement</h4>
-            <p id="capstone-project-text" class="capstone-desc">Complete your course practical modules to unlock your final defense brief.</p>
-            <p class="capstone-requirement-note">Must be defended before your lead instructor at 62 New Market Road to qualify for an official certificate.</p>
+            <h4 class="capstone-title">Final class project</h4>
+            <p id="capstone-project-text" class="capstone-desc">Your practical project for this course appears below.</p>
+            <p class="capstone-requirement-note">Complete and present this project to your instructor at 62 New Market Road to earn your certificate.</p>
           </div>
         </div>
 
@@ -2230,8 +2229,8 @@ function renderPortalDashboard() {
         <div class="portal-submission-wrap" id="project-submission-wrap">
           <div class="portal-card-header-flex">
             <div>
-              <h4 class="subhead-title">Submit Capstone Deliverable for Instructor Defense</h4>
-              <p class="text-muted">Provide your live work link (GitHub repo, Figma prototype, Google Drive folder, or live URL).</p>
+              <h4 class="subhead-title">Submit your project</h4>
+              <p class="text-muted">Paste a link to your work (GitHub, Figma, Google Drive, or live website), or upload a file below.</p>
             </div>
             <div id="sub-status-badge" class="sub-status-pill sub-status-unsubmitted">Not Submitted</div>
           </div>
@@ -2245,23 +2244,23 @@ function renderPortalDashboard() {
               <select id="sub-course-select" required></select>
             </div>
             <div class="form-group">
-              <label for="sub-project-title">Capstone Project Title *</label>
-              <input type="text" id="sub-project-title" placeholder="e.g. Modern E-Commerce Web Store" required maxlength="120">
+              <label for="sub-project-title">Project title *</label>
+              <input type="text" id="sub-project-title" placeholder="e.g. Shop website or monthly sales sheet" required maxlength="120">
             </div>
             <div class="form-group">
               <div class="upload-mode-tabs" role="tablist" aria-label="Deliverable source">
-                <button type="button" class="upload-tab-btn active" id="sub-tab-url" data-tab="url" role="tab" aria-selected="true">Share Project Link</button>
-                <button type="button" class="upload-tab-btn" id="sub-tab-file" data-tab="file" role="tab" aria-selected="false">Upload Assignment File</button>
+                <button type="button" class="upload-tab-btn active" id="sub-tab-url" data-tab="url" role="tab" aria-selected="true">Share project link</button>
+                <button type="button" class="upload-tab-btn" id="sub-tab-file" data-tab="file" role="tab" aria-selected="false">Upload file</button>
               </div>
             </div>
             <!-- URL mode -->
             <div class="form-group" id="sub-url-mode">
-              <label for="sub-project-url">Deliverable Link URL (https://) *</label>
+              <label for="sub-project-url">Project link (https://) *</label>
               <input type="url" id="sub-project-url" placeholder="https://github.com/... or https://figma.com/..." maxlength="400">
             </div>
             <!-- File upload mode -->
             <div class="form-group hidden" id="sub-file-mode">
-              <label for="sub-file">Upload Assignment (PDF, DOCX, XLSX — max 25 MB)</label>
+              <label for="sub-file">Upload file (PDF, DOCX, XLSX — max 25 MB)</label>
               <div class="upload-file-area" id="sub-file-drop">
                 <input type="file" id="sub-file" accept=".pdf,.docx,.xlsx,.doc,.xls,.zip,.pptx" class="sr-only" aria-label="Choose assignment file to upload">
                 <p>Click to choose file or drag and drop here</p>
@@ -2271,11 +2270,11 @@ function renderPortalDashboard() {
               </div>
             </div>
             <div class="form-group form-col-full">
-              <label for="sub-project-notes">Notes &amp; Defense Instructions for Lead Instructor</label>
-              <textarea id="sub-project-notes" rows="2" placeholder="Briefly describe what you built, key features, and any login test credentials if needed." maxlength="500"></textarea>
+              <label for="sub-project-notes">Notes for your instructor</label>
+              <textarea id="sub-project-notes" rows="2" placeholder="Describe what you built and share any login details if needed." maxlength="500"></textarea>
             </div>
             <div class="form-group-btn">
-              <button type="submit" id="submit-project-btn" class="button button-small">Submit Project for Review</button>
+              <button type="submit" id="submit-project-btn" class="button button-small">Submit project</button>
             </div>
           </form>
         </div>
@@ -2393,8 +2392,8 @@ function renderPortalDashboard() {
         <div class="cert-card cert-card-pending">
           <div class="cert-icon" aria-hidden="true">${svgIcons.award}</div>
           <div>
-            <h3>Certification Status: In Progress</h3>
-            <p>Complete your course modules, hands-on lab practicals, and final capstone project defense to be awarded your verifiable certificate.</p>
+            <h3>Certificate progress</h3>
+            <p>Finish your class practicals and final project to receive your verifiable OCATECH certificate.</p>
           </div>
         </div>
       </div>
