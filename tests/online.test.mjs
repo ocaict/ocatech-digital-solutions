@@ -223,3 +223,32 @@ test("corporate team enquiry keeps organisation, team size and topic on the lead
   assert.match(lead.message, /Topic: Data and reporting/);
   assert.match(lead.message, /Month-end reports are retyped by hand\./);
 });
+
+test("corporate team enquiry accepts training at the client's own venue", async () => {
+  const env = freshEnv();
+  const response = await applyPost({
+    request: applyRequest({
+      type: "team",
+      name: "Chidi Nwosu",
+      organisation: "Iyi-Enu Hospital",
+      phone: "08031234568",
+      team_size: "16–30 staff",
+      topic: "Office productivity",
+      location: "Ogidi",
+      mode: "At your premises",
+      consent: "true",
+      sourcePage: "/corporate-training/",
+    }),
+    env,
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+
+  const lead = await env.DB.prepare("SELECT type, mode, message FROM leads WHERE phone = ?")
+    .bind("2348031234568")
+    .first();
+  assert.equal(lead.type, "team");
+  assert.equal(lead.mode, "At your premises");
+  assert.match(lead.message, /Organisation: Iyi-Enu Hospital/);
+});

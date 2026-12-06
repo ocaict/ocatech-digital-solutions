@@ -433,10 +433,10 @@ export const quote = {
 
 export const corporate = {
   seoTitle: "Corporate ICT Training in Onitsha, Anambra | OCATECH",
-  seoDescription: "Practical ICT and AI training for teams in Onitsha and Anambra. Train your staff at our center or live online, with verifiable certificates.",
+  seoDescription: "Practical ICT and AI training for teams in Onitsha and Anambra. We train your staff at your venue, at our center or live online, with verifiable certificates.",
   kicker: "For teams and organisations",
   h1: "Corporate ICT training for teams in Onitsha and Anambra",
-  intro: "Train your staff on the computer, data, design and security skills their work needs — at our Onitsha center or live online.",
+  intro: "Train your staff on the computer, data, design and security skills their work needs — at your own office or school, at our Onitsha center, or live online.",
   trust: ["Registered business BN 9677251", "62 New Market Road, Onitsha", "Certificates checked online"],
   buttons: {
     quote: "Request a training quote",
@@ -480,7 +480,7 @@ export const corporate = {
     intro: "Tell us how your team works and we will confirm the format before anything is booked.",
     center: ["At our center in Onitsha", "We provide the computers, the projector and backup power. Your staff arrive and start. Classes run Monday to Saturday, 8AM to 6PM."],
     online: ["Live online", "Instructor-led sessions for teams that work remotely or across branches. Most courses run online; hardware maintenance and CCNA are in person only."],
-    onsite: ["At your premises", "An instructor comes to your office or school. We agree the room and equipment before the first session."],
+    onsite: ["At your own venue", "An instructor comes to your office, school or church. We agree the room, the equipment and the travel before the first session."],
   },
   pricing: {
     heading: "Group pricing, quoted per team",
@@ -490,13 +490,13 @@ export const corporate = {
   faq: [
     ["How many staff can join one class?", "Tell us your team size and we will confirm what fits our lab. Groups of different sizes are quoted separately."],
     ["Can training run outside working hours?", "Yes. We schedule mornings, afternoons, evenings and Saturdays, subject to trainer availability."],
-    ["Do participants need their own laptops?", "At our center, computers are provided. For live online classes each participant needs their own computer and an internet connection."],
+    ["Do participants need their own laptops?", "At our center, computers are provided. At your venue we agree the equipment list before we start. For live online classes each participant needs their own computer and an internet connection."],
     ["Do participants get certificates?", "Yes. Each person receives a certificate of completion after the practical assessment, and every certificate can be checked on our verify page."],
     ["Can you work with our procurement process?", "We send a written quote before training and a receipt for every payment. Tell us at the start what your organisation needs and we will confirm what we can provide."],
     ["How much does corporate training cost?", "It is quoted per team, not per seat. The quote depends on the subject, the number of staff and the hours. Request a quote and we will put it in writing."],
     ["Where are you located?", "62 New Market Road, Onitsha, beside the Glo office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market."],
   ],
-  faqOnsite: ["Can you train our staff at our office?", "Yes, for teams in Onitsha, Nkpor, Obosi, Awka and nearby towns. We confirm the room, power and computers before the first session."],
+  faqOnsite: ["Can you train our staff at our own office?", "Yes. An instructor comes to your office, school or church. Tell us the town when you request a quote and we will confirm the room, the equipment and the travel before the first session."],
   faqSmall: ["What if only one or two staff need training?", "They can join a public class at the center, which costs less than a dedicated group. See the course list and fees, or ask us which course fits their role."],
   form: {
     heading: "Request a training quote",
@@ -514,7 +514,7 @@ export const corporate = {
     },
     teamSizes: ["2–5 staff", "6–15 staff", "16–30 staff", "30 or more staff"],
     topics: ["Office productivity", "AI at work", "Data and reporting", "Digital marketing and content", "Web and software", "Networking and security", "A mix of these"],
-    modes: [["In person", "At our center in Onitsha"], ["Online", "Live online"], ["Not sure", "Not sure yet"]],
+    modes: [["In person", "At our center in Onitsha"], ["At your premises", "Your office or school"], ["Online", "Live online"], ["Not sure", "Not sure yet"]],
     submit: "Send quote request",
     note: "Getting a quote is free. We reply on WhatsApp or by email.",
     benefits: [

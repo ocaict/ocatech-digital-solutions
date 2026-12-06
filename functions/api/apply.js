@@ -111,7 +111,7 @@ function validate(data) {
   if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return { error: "email" };
   if (out.type === "learn" && out.course !== "not-sure-yet" && !config.courseSlugs.includes(out.course)) return { error: "course" };
   if (out.type === "service" && !config.serviceSlugs.includes(out.service) && out.service !== "custom-setup") return { error: "service" };
-  if (!["In person", "Online", "Not sure", ""].includes(out.mode)) return { error: "mode" };
+  if (!["In person", "At your premises", "Online", "Not sure", ""].includes(out.mode)) return { error: "mode" };
   if (out.mode === "Online" && out.type === "learn" && out.course !== "not-sure-yet" && !onlineCourseSlugs.includes(out.course)) {
     return { error: "mode" };
   }
