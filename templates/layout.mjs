@@ -86,6 +86,7 @@ export function header(site, shared, assets, canonicalPath) {
 export function footer(site, shared) {
   const navLinks = [
     ...shared.nav,
+    ["Corporate training", "/corporate-training/"],
     ["Course fees", "/fees/"],
     ["Course prospectus", "/prospectus/"],
     ["Verify certificate", "/verify/"],

@@ -1801,6 +1801,12 @@ p.contact-wa-wrap { margin: .5rem 0 0; }
   }
 }
 
+@media (min-width: 900px) {
+  .services-grid.corp-audiences {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .service-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1998,6 +2004,39 @@ a.service-wa-link {
   color: var(--muted);
   font-size: .92rem;
   line-height: 1.5;
+}
+
+/* Corporate training page */
+.corp-note {
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  max-width: 640px;
+  line-height: 1.6;
+}
+
+.corp-pricing {
+  margin-top: 2rem;
+  padding: 1.5rem 1.75rem;
+  max-width: 720px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.corp-pricing h3 {
+  margin: 0 0 .5rem;
+  font-size: 1.15rem;
+}
+
+.corp-pricing p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.corp-form-intro {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
 }
 
 .service-closing-wrap {

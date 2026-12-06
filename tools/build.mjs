@@ -7,7 +7,7 @@ import { esc, json, page, wa } from "../templates/layout.mjs";
 import { generateSvgQr } from "./qr.mjs";
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat,
+  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -444,6 +444,7 @@ function renderCourses() {
   const inner = `<section class="page-head wrap">
 <h1>${esc(coursesPage.h1)}</h1>
 <p>${esc(coursesPage.intro)}</p>
+<p>Training a whole team? <a class="text-link" href="/corporate-training/">See corporate training</a> for staff cohorts at our lab or live online.</p>
 <div class="courses-paths-banner">
   <div class="banner-text">
     <strong>Not sure what order to take?</strong>
@@ -925,6 +926,18 @@ function renderServices() {
   </div>
 </section>
 
+<section class="section section-alt" aria-labelledby="services-team-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="services-team-heading">We can also train your staff</h2>
+      <p class="section-subtitle">The team that installs your systems also teaches them. Train a group at our Onitsha lab or live online, with a written plan and a certificate each person can verify.</p>
+      <div class="hero-actions">
+        <a class="button" href="/corporate-training/">See corporate training ${svgIcons.arrowRight}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section closing" aria-labelledby="services-closing-heading">
   <div class="wrap service-closing-wrap">
     <div>
@@ -1363,6 +1376,261 @@ function renderQuote() {
     canonical: urls.for("/quote/"),
     inner,
     jsonLd: [],
+    extraScripts: [assets.form],
+  };
+}
+
+function renderCorporateTraining() {
+  const pageUrl = urls.for("/corporate-training/");
+  const waUrl = whatsapp(sharedCopy.whatsappPresets.team);
+  const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+  const trustPills = corporate.trust.map((item) => `<span class="trust-pill"><span aria-hidden="true">${checkIcon}</span> ${esc(item)}</span>`).join("");
+
+  const audienceCards = corporate.audiences.items.map(([tag, title, text]) => `
+    <article class="service-card">
+      <span class="service-tag">${esc(tag)}</span>
+      <h3 class="service-title">${esc(title)}</h3>
+      <p class="service-text">${esc(text)}</p>
+    </article>`).join("");
+
+  const subjectCards = corporate.subjects.items.map(([title, text]) => `
+    <article class="service-card">
+      <h3 class="service-title">${esc(title)}</h3>
+      <p class="service-text">${esc(text)}</p>
+    </article>`).join("");
+
+  const steps = corporate.steps.items.map(([title, text], idx) => `
+    <div class="service-process-card">
+      <span class="process-num">0${idx + 1}</span>
+      <h3>${esc(title)}</h3>
+      <p>${esc(text)}</p>
+    </div>`).join("");
+
+  const deliveryItems = [corporate.delivery.center, corporate.delivery.online];
+  if (site.flags.showCorporateOnsite) deliveryItems.splice(1, 0, corporate.delivery.onsite);
+  const deliveryCards = deliveryItems.map(([title, text]) => `
+    <article class="service-card">
+      <h3 class="service-title">${esc(title)}</h3>
+      <p class="service-text">${esc(text)}</p>
+    </article>`).join("");
+
+  const faqs = [...corporate.faq, site.flags.showCorporateOnsite ? corporate.faqOnsite : corporate.faqSmall];
+
+  const benefitsList = corporate.form.benefits.map(([title, desc]) => `
+    <li>
+      <span class="apply-benefit-check" aria-hidden="true">${checkIcon}</span>
+      <div>
+        <strong>${esc(title)}</strong>
+        <p>${esc(desc)}</p>
+      </div>
+    </li>`).join("");
+
+  const teamSizeOptions = corporate.form.teamSizes.map((value) => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
+  const topicOptions = corporate.form.topics.map((value) => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
+  const modeOptions = corporate.form.modes.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join("");
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Corporate training", "/corporate-training/"]])}<section class="services-hero">
+  <div class="wrap">
+    <div class="services-hero-content">
+      <div class="services-kicker-badge">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>${esc(corporate.kicker)}</span>
+      </div>
+      <h1>${esc(corporate.h1)}</h1>
+      <p class="services-lead">${esc(corporate.intro)}</p>
+      <div class="hero-actions">
+        <a class="button" href="#corporate-form">${esc(corporate.buttons.quote)}</a>
+        <a class="button button-wa" href="${esc(waUrl)}">${esc(corporate.buttons.whatsapp)}</a>
+      </div>
+      <div class="services-trust-strip" aria-label="Key facts">${trustPills}</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="corp-audiences-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="corp-audiences-heading">${esc(corporate.audiences.heading)}</h2>
+      <p class="section-subtitle">${esc(corporate.audiences.intro)}</p>
+    </div>
+    <div class="services-grid corp-audiences">${audienceCards}</div>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="corp-subjects-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="corp-subjects-heading">${esc(corporate.subjects.heading)}</h2>
+      <p class="section-subtitle">${esc(corporate.subjects.intro)}</p>
+    </div>
+    <div class="services-grid">${subjectCards}</div>
+    <p class="corp-note">${esc(corporate.subjects.note)} <a class="text-link" href="/courses/">${esc(corporate.buttons.courses)}</a></p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="corp-steps-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="corp-steps-heading">${esc(corporate.steps.heading)}</h2>
+    </div>
+    <div class="service-process-grid">${steps}</div>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="corp-delivery-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="corp-delivery-heading">${esc(corporate.delivery.heading)}</h2>
+      <p class="section-subtitle">${esc(corporate.delivery.intro)}</p>
+    </div>
+    <div class="services-grid">${deliveryCards}</div>
+    <div class="corp-pricing">
+      <h3>${esc(corporate.pricing.heading)}</h3>
+      <p>${esc(corporate.pricing.text)}</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="corp-faq-heading">
+  <div class="wrap">
+    <div class="section-title-wrap">
+      <h2 id="corp-faq-heading">${esc(corporate.faqHeading)}</h2>
+    </div>
+    ${renderFaq(faqs)}
+  </div>
+</section>
+
+<section class="section apply-main-section" id="corporate-form" aria-labelledby="corp-form-heading">
+  <div class="wrap apply-layout-grid">
+
+    <aside class="apply-benefits-col" aria-label="What your organisation gets">
+      <div class="apply-benefits-card">
+        <h2 class="apply-benefits-title">What you get</h2>
+        <ul class="apply-benefits-list">${benefitsList}</ul>
+        <div class="apply-wa-direct">
+          <p class="apply-wa-direct-label">Prefer WhatsApp?</p>
+          <a class="button button-wa button-full" href="${esc(waUrl)}">${esc(corporate.buttons.whatsapp)}</a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="apply-form-col">
+      <div class="apply-card">
+        <h2 id="corp-form-heading">${esc(corporate.form.heading)}</h2>
+        <p class="corp-form-intro">${esc(corporate.form.intro)}</p>
+        <form id="apply-form" action="/api/apply" method="post" data-success="/success/" data-whatsapp="${esc(waUrl)}" data-messages="${esc(json(corporate.form.messages))}">
+          <div id="form-errors" class="form-errors" role="alert" hidden></div>
+          <input type="hidden" name="type" value="team">
+
+          <div class="form-grid">
+            <div class="form-row-2">
+              <p class="form-field">
+                <label for="name">${esc(corporate.form.fields.name)} <span class="req">*</span></label>
+                <input id="name" name="name" type="text" autocomplete="name" placeholder="e.g. Obinna Emeka" required minlength="2" maxlength="80">
+              </p>
+              <p class="form-field">
+                <label for="organisation">${esc(corporate.form.fields.organisation)} <span class="req">*</span></label>
+                <input id="organisation" name="organisation" type="text" autocomplete="organization" placeholder="e.g. Your company or school" required minlength="2" maxlength="120">
+              </p>
+            </div>
+
+            <div class="form-row-2">
+              <p class="form-field">
+                <label for="phone">${esc(corporate.form.fields.phone)} <span class="req">*</span></label>
+                <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="e.g. 0816 532 1429" required>
+              </p>
+              <p class="form-field">
+                <label for="email">${esc(corporate.form.fields.email)}</label>
+                <input id="email" name="email" type="email" autocomplete="email" placeholder="e.g. name@company.com">
+              </p>
+            </div>
+
+            <div class="form-row-2">
+              <p class="form-field">
+                <label for="team_size">${esc(corporate.form.fields.teamSize)} <span class="req">*</span></label>
+                <select id="team_size" name="team_size" required>
+                  <option value="" disabled selected>Select team size</option>
+                  ${teamSizeOptions}
+                </select>
+              </p>
+              <p class="form-field">
+                <label for="topic">${esc(corporate.form.fields.topic)} <span class="req">*</span></label>
+                <select id="topic" name="topic" required>
+                  <option value="" disabled selected>Select a subject</option>
+                  ${topicOptions}
+                </select>
+              </p>
+            </div>
+
+            <div class="form-row-2">
+              <p class="form-field">
+                <label for="mode">Preferred format</label>
+                <select id="mode" name="mode">
+                  <option value="" selected>Not sure yet</option>
+                  ${modeOptions}
+                </select>
+              </p>
+              <p class="form-field">
+                <label for="location">${esc(corporate.form.fields.location)}</label>
+                <input id="location" name="location" type="text" placeholder="e.g. Onitsha, Nkpor, Awka">
+              </p>
+            </div>
+
+            <p class="form-field">
+              <label for="message">${esc(corporate.form.fields.message)}</label>
+              <textarea id="message" name="message" rows="4" maxlength="600" placeholder="Tell us what staff should be able to do after the training."></textarea>
+              <span class="counter" id="message-count" aria-live="polite">0/600</span>
+            </p>
+
+            <p class="honeypot" aria-hidden="true">
+              <label for="website">Website</label>
+              <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </p>
+            <input type="hidden" name="sourcePage" id="source-page" value="">
+            <input type="hidden" name="utm_source" value="">
+            <input type="hidden" name="utm_medium" value="">
+            <input type="hidden" name="utm_campaign" value="">
+            <input type="hidden" name="referrer" value="">
+            <input type="hidden" name="policy_version" value="${esc(privacy.effectiveDate || "2026-12-05")}">
+
+            <p class="consent">
+              <label>
+                <input type="checkbox" name="consent" value="true" required>
+                <span>${esc(corporate.form.fields.consent)} <a href="/privacy/">Privacy policy</a></span>
+              </label>
+            </p>
+
+            <button class="button button-full" type="submit">${esc(corporate.form.submit)} ${svgIcons.arrowRight}</button>
+            <p class="form-guarantee-note">${esc(corporate.form.note)}</p>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</section>`;
+
+  return {
+    title: corporate.seoTitle,
+    description: corporate.seoDescription,
+    canonical: pageUrl,
+    inner,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "@id": `${pageUrl}#service`,
+        name: "Corporate ICT training",
+        serviceType: "Corporate ICT and AI training",
+        description: corporate.seoDescription,
+        url: pageUrl,
+        provider: { "@id": `${urls.home}/#organization` },
+        areaServed: site.areasServed,
+      },
+      faqJsonLd(faqs, pageUrl),
+      breadcrumbJsonLd([["Home", urls.home], ["Corporate training", pageUrl]]),
+    ],
     extraScripts: [assets.form],
   };
 }
@@ -3429,7 +3697,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/verify/", "/portal/login/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/verify/", "/portal/login/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3466,6 +3734,7 @@ const pages = [
   ["about/index.html", renderAbout()],
   ["apply/index.html", renderApply()],
   ["quote/index.html", renderQuote()],
+  ["corporate-training/index.html", renderCorporateTraining()],
   ["contact/index.html", renderContact()],
   ["privacy/index.html", renderPrivacy()],
   ["refund-policy/index.html", renderRefundPolicy()],
@@ -3572,6 +3841,7 @@ const facts = [
   `- Laptop Policy: You do NOT need your own laptop to start; desktop computers are provided in the lab for all practical classes. However, having a personal laptop is recommended for practicing at home, and our instructors will install all required software for free on your laptop.`,
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
+  `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");

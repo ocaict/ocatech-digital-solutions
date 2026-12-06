@@ -22,6 +22,7 @@ export const shared = {
     course: "Hello OCATECH, I would like to know more about the {course} course.",
     service: "Hello OCATECH, I would like a quote for {service}.",
     picker: "Hello OCATECH, I am interested in: {courses}",
+    team: "Hello OCATECH, I would like to discuss corporate training for my team. We are based in ______ and have about ______ staff.",
   },
 };
 
@@ -430,6 +431,116 @@ export const quote = {
   },
 };
 
+export const corporate = {
+  seoTitle: "Corporate ICT Training in Onitsha, Anambra | OCATECH",
+  seoDescription: "Practical ICT and AI training for teams in Onitsha and Anambra. Train your staff at our center or live online, with verifiable certificates.",
+  kicker: "For teams and organisations",
+  h1: "Corporate ICT training for teams in Onitsha and Anambra",
+  intro: "Train your staff on the computer, data, design and security skills their work needs — at our Onitsha center or live online.",
+  trust: ["Registered business BN 9677251", "62 New Market Road, Onitsha", "Certificates checked online"],
+  buttons: {
+    quote: "Request a training quote",
+    whatsapp: "Chat on WhatsApp",
+    courses: "See all courses",
+  },
+  audiences: {
+    heading: "Training built around the work your team already does",
+    intro: "Tell us the job your staff handle every week. We build the class around it.",
+    items: [
+      ["Businesses and shops", "Stock, prices and customer replies", "Excel for stock and price lists, WhatsApp for orders, and AI tools for quotes, product descriptions and customer replies."],
+      ["Offices and admin", "Reports that stop being retyped", "Word, Excel, email, file management and safe internet use, taught on the documents your team already handles each week."],
+      ["Schools and NGOs", "Records, results and staff lists", "Admin staff learn to keep results, fees records and staff lists in Excel. Staff who teach computer studies get a refresher."],
+      ["IT and operations", "Networks, hardware and security", "Networking, hardware maintenance, Wi-Fi troubleshooting and phishing awareness, with practical work on real equipment."],
+    ],
+  },
+  subjects: {
+    heading: "Subjects we can build a team programme from",
+    intro: "Any of these can run as a short block for one department or a longer programme across a team.",
+    items: [
+      ["Office productivity", "Word, Excel, PowerPoint, email and file management, from our Certificate in Computer Application."],
+      ["AI at work", "ChatGPT, Gemini, Copilot and Canva for writing, research, images and customer replies."],
+      ["Data and reporting", "Excel formulas, pivot tables, SQL and Power BI dashboards for supervisors and admin staff."],
+      ["Digital marketing and content", "Social media, ad campaigns, graphic design and video for in-house teams."],
+      ["Web and software", "WordPress, frontend, React, backend, Python and AI-assisted development for product and IT teams."],
+      ["Networking and security", "Phishing awareness, hardware maintenance, Wi-Fi and LAN setup, and CCNA for technical staff."],
+    ],
+    note: "Not on the list? Tell us the skill your team is missing and we will say honestly whether we can teach it.",
+  },
+  steps: {
+    heading: "From first message to certificate",
+    items: [
+      ["Tell us the gap.", "Send your team size, their roles and the tools they struggle with, using the form or WhatsApp."],
+      ["Get a written plan and quote.", "We agree the topics, the hours and a group price. Getting a quote costs nothing."],
+      ["Train hands-on.", "Sessions use your real documents, products or data wherever possible. Mornings, afternoons, evenings and Saturdays are available."],
+      ["Finish with proof.", "Each participant completes a short practical assessment and receives a certificate of completion that can be checked on our verify page."],
+    ],
+  },
+  delivery: {
+    heading: "Ways to run the training",
+    intro: "Tell us how your team works and we will confirm the format before anything is booked.",
+    center: ["At our center in Onitsha", "We provide the computers, the projector and backup power. Your staff arrive and start. Classes run Monday to Saturday, 8AM to 6PM."],
+    online: ["Live online", "Instructor-led sessions for teams that work remotely or across branches. Most courses run online; hardware maintenance and CCNA are in person only."],
+    onsite: ["At your premises", "An instructor comes to your office or school. We agree the room and equipment before the first session."],
+  },
+  pricing: {
+    heading: "Group pricing, quoted per team",
+    text: "The price depends on the subject, the number of staff and the hours you need. Send the details and we will reply with a written quote. Getting a quote costs nothing.",
+  },
+  faqHeading: "Questions organisations ask",
+  faq: [
+    ["How many staff can join one class?", "Tell us your team size and we will confirm what fits our lab. Groups of different sizes are quoted separately."],
+    ["Can training run outside working hours?", "Yes. We schedule mornings, afternoons, evenings and Saturdays, subject to trainer availability."],
+    ["Do participants need their own laptops?", "At our center, computers are provided. For live online classes each participant needs their own computer and an internet connection."],
+    ["Do participants get certificates?", "Yes. Each person receives a certificate of completion after the practical assessment, and every certificate can be checked on our verify page."],
+    ["Can you work with our procurement process?", "We send a written quote before training and a receipt for every payment. Tell us at the start what your organisation needs and we will confirm what we can provide."],
+    ["How much does corporate training cost?", "It is quoted per team, not per seat. The quote depends on the subject, the number of staff and the hours. Request a quote and we will put it in writing."],
+    ["Where are you located?", "62 New Market Road, Onitsha, beside the Glo office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market."],
+  ],
+  faqOnsite: ["Can you train our staff at our office?", "Yes, for teams in Onitsha, Nkpor, Obosi, Awka and nearby towns. We confirm the room, power and computers before the first session."],
+  faqSmall: ["What if only one or two staff need training?", "They can join a public class at the center, which costs less than a dedicated group. See the course list and fees, or ask us which course fits their role."],
+  form: {
+    heading: "Request a training quote",
+    intro: "Send your team size and what they should learn. We reply with a written plan and a price.",
+    fields: {
+      name: "Your name",
+      organisation: "Organisation",
+      phone: "Phone or WhatsApp number",
+      email: "Work email (optional)",
+      teamSize: "Team size",
+      topic: "What should they learn?",
+      location: "Where is your team? (optional)",
+      message: "What should change after the training? (optional)",
+      consent: "I agree that OCATECH may contact me about this request. See the privacy page.",
+    },
+    teamSizes: ["2–5 staff", "6–15 staff", "16–30 staff", "30 or more staff"],
+    topics: ["Office productivity", "AI at work", "Data and reporting", "Digital marketing and content", "Web and software", "Networking and security", "A mix of these"],
+    modes: [["In person", "At our center in Onitsha"], ["Online", "Live online"], ["Not sure", "Not sure yet"]],
+    submit: "Send quote request",
+    note: "Getting a quote is free. We reply on WhatsApp or by email.",
+    benefits: [
+      ["A written plan", "Topics, hours and a group price before you commit to anything."],
+      ["One person per computer", "Practical sessions at our lab, with steady power."],
+      ["Your own examples", "Sessions use your documents, products or data wherever possible."],
+      ["Proof of completion", "A short practical assessment and a certificate each person can verify online."],
+      ["No pressure", "The skills check and the quote cost nothing."],
+    ],
+    messages: {
+      sending: "Sending request…",
+      success: "Quote request received",
+      successText: "We have your details and will reply with a written plan. For a faster answer, continue on WhatsApp.",
+      name: "Enter your full name.",
+      organisation: "Enter the name of your organisation.",
+      teamSize: "Choose how many staff should join.",
+      topic: "Choose what the team should learn.",
+      phone: "Enter a phone number we can reach, for example 0816 532 1429.",
+      email: "Enter a valid work email address, or leave it empty.",
+      consent: "Tick the box to agree before sending.",
+      error: "Your request was not sent. Check your connection and try again, or message us on WhatsApp.",
+      limit: "You have sent several requests. Please wait a few minutes or message us on WhatsApp.",
+    },
+  },
+};
+
 export const contact = {
   seoTitle: "Contact OCATECH | 62 New Market Road, Onitsha",
   seoDescription: "Visit, call or WhatsApp OCATECH Digital Solutions at 62 New Market Road, Onitsha. Ask about courses, installation services and start dates.",
@@ -462,7 +573,7 @@ export const privacy = {
   effectiveDate: "2026-12-05",
   sections: [
     ["Who we are", "OCATECH Digital Solutions, 62 New Market Road, Onitsha, Anambra State, Nigeria (email: ocatechskill@gmail.com). This policy explains how we handle personal data across our website, enquiry forms, online payments, and student portal. Note: this plain-English policy is a working draft for owner review and is not formal legal advice."],
-    ["Enquiries and quotes", "When you submit an enquiry or quote form, we collect your name, phone number, email (if provided), course or service choice, message, and consent timestamp. Lawful basis: taking steps at your request before enrolment or service delivery. Only authorised OCATECH staff read these enquiries."],
+    ["Enquiries and quotes", "When you submit an enquiry or quote form, we collect your name, phone number, email (if provided), course or service choice, message, and consent timestamp. Lawful basis: taking steps at your request before enrolment or service delivery. Only authorised OCATECH staff read these enquiries. Team training enquiries are used the same way: to prepare a written plan and quote."],
     ["Student portal accounts", "When you enrol, we store your name, phone number, email address, and class schedule. Your password and any one-time activation or reset codes are stored securely in hashed form (never as plain text), and sign-in sessions use secure browser cookies. Lawful basis: performing your training contract."],
     ["Payments and fee ledger", "Online card and transfer payments are handled through our payment processor checkout directly — OCATECH never sees or stores your card numbers, CVVs, or bank PINs. We store your payment reference, course, plan, amounts paid, waivers, refunds, and consent timestamp in our fee records. Lawful basis: contract performance and Nigerian financial recordkeeping obligations."],
     ["Attendance, assignments, and certificates", "During training, we record daily attendance, project links or uploaded assignment files, and issued completion certificates (verifiable by certificate code at /verify/). Lawful basis: delivering your course and verifying genuine certificates."],

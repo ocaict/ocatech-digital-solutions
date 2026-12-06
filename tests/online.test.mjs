@@ -189,3 +189,37 @@ test("payment accepts online checkout for an online course", async () => {
     globalThis.fetch = origFetch;
   }
 });
+
+test("corporate team enquiry keeps organisation, team size and topic on the lead", async () => {
+  const env = freshEnv();
+  const response = await applyPost({
+    request: applyRequest({
+      type: "team",
+      name: "Ada Obi",
+      organisation: "Cutix Plc",
+      phone: "08031234567",
+      team_size: "6–15 staff",
+      topic: "Data and reporting",
+      location: "Nnewi",
+      mode: "In person",
+      message: "Month-end reports are retyped by hand.",
+      consent: "true",
+      sourcePage: "/corporate-training/",
+    }),
+    env,
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+
+  const lead = await env.DB.prepare("SELECT type, mode, course, message FROM leads WHERE phone = ?")
+    .bind("2348031234567")
+    .first();
+  assert.equal(lead.type, "team");
+  assert.equal(lead.mode, "In person");
+  assert.ok(!lead.course, "a team enquiry must not carry a course slug");
+  assert.match(lead.message, /Organisation: Cutix Plc/);
+  assert.match(lead.message, /Team size: 6–15 staff/);
+  assert.match(lead.message, /Topic: Data and reporting/);
+  assert.match(lead.message, /Month-end reports are retyped by hand\./);
+});

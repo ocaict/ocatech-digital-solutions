@@ -8,6 +8,9 @@
   const email = form.elements.email;
   const course = form.elements.course;
   const service = form.elements.service;
+  const organisation = form.elements.organisation;
+  const teamSize = form.elements.team_size;
+  const topic = form.elements.topic;
   const locationInput = form.elements.location;
   const message = form.elements.message;
   const consent = form.elements.consent;
@@ -34,7 +37,7 @@
   };
 
   const clearErrors = () => {
-    [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach(clearFieldError);
+    [name, phone, email, course, service, organisation, teamSize, topic, locationInput, consent].filter(Boolean).forEach(clearFieldError);
     if (errors) {
       errors.replaceChildren();
       errors.hidden = true;
@@ -100,6 +103,11 @@
     }
     if (type() === "learn" && course && !course.value) addError(course, messages.course);
     if (type() === "service" && service && !service.value) addError(service, messages.service || messages.course);
+    if (type() === "team") {
+      if (organisation && organisation.value.trim().length < 2) addError(organisation, messages.organisation);
+      if (teamSize && !teamSize.value) addError(teamSize, messages.teamSize);
+      if (topic && !topic.value) addError(topic, messages.topic);
+    }
     if (type() === "service" && locationInput && !locationInput.value.trim()) addError(locationInput, messages.location || "Enter your location or town.");
     if (consent && !consent.checked) addError(consent, messages.consent);
     if (errors && errors.childElementCount) {
@@ -135,7 +143,7 @@
       counter.textContent = `${message.value.length}/600`;
     });
   }
-  [name, phone, email, course, service, locationInput, consent].filter(Boolean).forEach((field) => {
+  [name, phone, email, course, service, organisation, teamSize, topic, locationInput, consent].filter(Boolean).forEach((field) => {
     field.addEventListener("input", () => clearFieldError(field));
   });
 

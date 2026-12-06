@@ -2,7 +2,7 @@
 
 Build a $0, phone-fast, local-search-friendly site for a non-developer owner. Keep owner-facing messages short and plain. The build is scaffolded: zero-dependency Node, no framework, `package.json`, CI or `opencode.json`. The sources of truth are `data/site.json` and `data/courses.json` even though older brief text says root JSON files.
 
-> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 48 pages, including fees, prospectus, tutorials, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
+> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 49 pages, including fees, prospectus, corporate training, tutorials, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
 
 ## 1. Source of truth
 

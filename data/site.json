@@ -96,6 +96,7 @@
     "showTestimonials": false,
     "showFounder": false,
     "showServicesClaim": false,
+    "showCorporateOnsite": false,
     "enableChatbot": true,
     "enableCloudflareAnalytics": false,
     "enableTurnstile": false
