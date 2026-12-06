@@ -184,12 +184,15 @@
 
   function showLogin() {
     if (actorBadge) actorBadge.classList.add("hidden");
+    if (logoutBtn) logoutBtn.classList.add("hidden");
     if (staffCard) staffCard.classList.add("hidden");
     if (loginSection) loginSection.classList.remove("hidden");
     if (dashboardSection) dashboardSection.classList.add("hidden");
+    if (passInput) passInput.value = "";
   }
 
   function showDashboard() {
+    if (logoutBtn) logoutBtn.classList.remove("hidden");
     if (loginSection) loginSection.classList.add("hidden");
     if (dashboardSection) dashboardSection.classList.remove("hidden");
     if (attDateInput && !attDateInput.value) {
@@ -210,7 +213,7 @@
       if (loginError) loginError.classList.add("hidden");
       if (loginBtn) {
         loginBtn.disabled = true;
-        loginBtn.textContent = "Verifying...";
+        loginBtn.textContent = "Signing in…";
       }
 
       try {
@@ -239,7 +242,7 @@
       } finally {
         if (loginBtn) {
           loginBtn.disabled = false;
-          loginBtn.textContent = "Sign In";
+          loginBtn.textContent = "Sign in";
         }
       }
     });

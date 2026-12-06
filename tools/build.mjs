@@ -2444,13 +2444,13 @@ function renderPortalAdmin() {
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">Internal Administration</span>
-      <h1>Center Desk &amp; Student Manager</h1>
-      <p class="section-lead">Manage walk-in registrations, record offline cash payments, and upload course resources.</p>
+      <span class="eyebrow">Staff only</span>
+      <h1>Front desk &amp; student records</h1>
+      <p class="section-lead">Register walk-in students, record cash or POS payments, and share class files.</p>
     </div>
     <div class="portal-head-actions">
       <span id="admin-actor-badge" class="badge-count hidden"></span>
-      <button type="button" id="admin-logout-btn" class="button button-small button-quiet">Admin Sign Out</button>
+      <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden">Sign out</button>
     </div>
   </div>
 </section>
@@ -2458,21 +2458,26 @@ function renderPortalAdmin() {
 <section class="section">
   <div class="wrap portal-wrap">
     <div id="admin-login-section" class="portal-card">
-      <h2 class="portal-card-heading text-center">Center Desk Sign In</h2>
-      <p class="text-center text-muted">Enter administrative access credentials to open back-office tools.</p>
+      <h2 class="portal-card-heading text-center">Staff sign in</h2>
+      <p class="text-center text-muted">Sign in with your staff email and password, or use the owner password.</p>
       <div id="admin-login-error" class="alert-box alert-error hidden" role="alert"></div>
 
       <form id="admin-login-form" class="portal-form">
         <div class="form-group">
-          <label for="admin-email">Staff Email</label>
-          <input type="email" id="admin-email" autocomplete="username" placeholder="you@ocatech.com (leave blank for shared owner password)">
+          <label for="admin-email">Staff email (optional)</label>
+          <input type="email" id="admin-email" autocomplete="username" placeholder="e.g. ada@example.com">
+          <small class="form-help">Leave blank if you are signing in with the owner password.</small>
         </div>
         <div class="form-group">
           <label for="admin-password">Password</label>
-          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter your password" required>
+          <input type="password" id="admin-password" autocomplete="current-password" required>
         </div>
-        <button type="submit" id="admin-login-submit" class="button button-full">Sign In</button>
+        <button type="submit" id="admin-login-submit" class="button button-full">Sign in</button>
       </form>
+
+      <div class="portal-card-footer">
+        <p>Are you a student? <a href="/portal/login/" class="text-link">Go to student sign in</a></p>
+      </div>
     </div>
 
     <div id="admin-dashboard-section" class="hidden">
@@ -3090,8 +3095,8 @@ function renderPortalAdmin() {
 </section>`;
 
   return {
-    title: "Desk Admin Portal | OCATECH Digital Solutions",
-    description: "OCATECH Center Desk administration back-office for student management and cash receipts.",
+    title: "Staff Sign In | OCATECH Digital Solutions",
+    description: "Staff sign-in for student registrations, payments, attendance, and class files at OCATECH.",
     canonical: urls.for("/portal/admin/"),
     inner,
     jsonLd: [],
