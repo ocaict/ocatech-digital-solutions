@@ -983,12 +983,21 @@
         const s = studentsMap.get(studentId);
         if (!s || !editModal) return;
 
+        const legacyBatches = {
+          "Morning (10:00 AM – 12:00 PM)": "Morning (9:00 AM – 12:00 PM)",
+          "Afternoon (1:00 PM – 3:00 PM)": "Afternoon (1:00 PM – 4:00 PM)",
+          "Weekend (Saturday Intensive)": "Weekend (Saturdays 9:00 AM – 4:00 PM)",
+        };
+
         if (editId) editId.value = s.student_id;
         if (editName) editName.value = s.name || "";
         if (editPhone) editPhone.value = s.phone || "";
         if (editEmail) editEmail.value = s.email || "";
         if (editCourse) editCourse.value = s.course_slug || "";
-        if (editBatch) editBatch.value = s.batch_schedule || "Morning (10:00 AM – 12:00 PM)";
+        if (editBatch) {
+          const normalizedBatch = legacyBatches[s.batch_schedule] || s.batch_schedule || "Morning (9:00 AM – 12:00 PM)";
+          editBatch.value = normalizedBatch;
+        }
         if (editFee) editFee.value = s.total_fee || "";
 
         if (editMsg) {

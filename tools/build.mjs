@@ -2069,7 +2069,7 @@ function renderPortalDashboard() {
               <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
             </div>
             <div class="statement-divider"></div>
-            <h3 id="stmt-title" class="statement-doc-title">OFFICIAL STUDENT FEE STATEMENT &amp; RECEIPT</h3>
+            <h3 id="stmt-title" class="statement-doc-title">STUDENT FEE STATEMENT &amp; RECEIPT</h3>
           </div>
 
           <div class="statement-meta-grid">
@@ -2119,7 +2119,7 @@ function renderPortalDashboard() {
           </div>
 
           <div class="statement-table-wrap">
-            <h4 class="statement-table-heading">Payment Installments Ledger</h4>
+            <h4 class="statement-table-heading">Payment history</h4>
             <table class="statement-table">
               <thead>
                 <tr>
@@ -2143,7 +2143,7 @@ function renderPortalDashboard() {
                 <span class="stamp-verified">OFFICIALLY VERIFIED</span>
                 <span class="stamp-loc">ONITSHA CENTER</span>
               </div>
-              <p class="statement-disclaimer">Computer generated official statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
+              <p class="statement-disclaimer">Official fee statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
             </div>
           </div>
         </div>
@@ -2503,8 +2503,8 @@ function renderPortalAdmin() {
 
       <!-- Section 1: Walk-in Quick Enrolment -->
       <div class="portal-section-card">
-        <h2 class="portal-card-heading">Register Walk-In Student (Cash / POS)</h2>
-        <p class="text-muted">Register a new student who paid at the front desk. An official Student ID and a one-time activation code are created for you.</p>
+        <h2 class="portal-card-heading">Register walk-in student</h2>
+        <p class="text-muted">Add a student who paid at the front desk. This creates their Student ID and one-time activation code.</p>
         <div id="walkin-msg" class="alert-box hidden" role="alert"></div>
 
         <form id="walkin-form" class="admin-form-grid">
@@ -2559,8 +2559,8 @@ function renderPortalAdmin() {
         <div id="auth-status-banner" class="alert-box hidden" role="status"></div>
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Student Directory &amp; Records</h2>
-            <p class="text-muted">Search enrolled students to record installment payments, issue a sign-in code, or issue graduation certificates.</p>
+            <h2 class="portal-card-heading">Students</h2>
+            <p class="text-muted">Find a student to record a payment, send a sign-in or reset code, edit details, or issue a certificate.</p>
           </div>
           <div class="admin-dir-actions">
             <span id="student-count-badge" class="badge-count">0 Students</span>
@@ -2607,27 +2607,27 @@ function renderPortalAdmin() {
 
       <!-- Section 3: Upload Course Materials -->
       <div class="portal-section-card">
-        <h2 class="portal-card-heading">Publish Course Material / Resource</h2>
-        <p class="text-muted">Add downloadable lecture notes, cheat sheets, or software installation links to students’ learning dashboards.</p>
+        <h2 class="portal-card-heading">Add class materials</h2>
+        <p class="text-muted">Share notes, slides, practice files, or software links for students to download.</p>
         <div id="mat-msg" class="alert-box hidden" role="alert"></div>
 
         <form id="mat-form" class="admin-form-grid">
           <div class="form-group">
-            <label for="mat-course">Select Course *</label>
+            <label for="mat-course">Select course *</label>
             <select id="mat-course" required>
               ${courseOptions}
             </select>
           </div>
           <div class="form-group">
-            <label for="mat-week">Curriculum Week Number *</label>
+            <label for="mat-week">Week number *</label>
             <input type="number" id="mat-week" min="1" max="52" value="1" required>
           </div>
           <div class="form-group">
-            <label for="mat-title">Resource Title *</label>
-            <input type="text" id="mat-title" placeholder="e.g. Week 1: Introduction to Web Architecture &amp; HTML5" required>
+            <label for="mat-title">Title *</label>
+            <input type="text" id="mat-title" placeholder="e.g. Week 1 notes and practice guide" required>
           </div>
           <div class="form-group">
-            <label for="mat-type">Resource Format</label>
+            <label for="mat-type">File type</label>
             <select id="mat-type">
               <option value="pdf">PDF Document / Slides</option>
               <option value="zip">ZIP Practice Project / Code</option>
@@ -2644,7 +2644,7 @@ function renderPortalAdmin() {
           </div>
           <!-- URL mode (default) -->
           <div class="form-group form-col-full" id="mat-url-mode">
-            <label for="mat-url">Resource Download URL *</label>
+            <label for="mat-url">Download link *</label>
             <input type="url" id="mat-url" placeholder="https://drive.google.com/... or https://github.com/...">
           </div>
           <!-- File upload mode -->
@@ -2660,10 +2660,10 @@ function renderPortalAdmin() {
           </div>
           <div class="form-group form-col-full">
             <label for="mat-desc">Description / Instructions</label>
-            <textarea id="mat-desc" rows="2" placeholder="Brief note on what students should practice with this material…"></textarea>
+            <textarea id="mat-desc" rows="2" placeholder="Short note on what students should practice with this file…"></textarea>
           </div>
           <div class="form-group-btn">
-            <button type="submit" id="mat-submit-btn" class="button">Publish Resource</button>
+            <button type="submit" id="mat-submit-btn" class="button">Save material</button>
           </div>
         </form>
       </div>
@@ -2672,8 +2672,8 @@ function renderPortalAdmin() {
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Daily Lab Attendance Register</h2>
-            <p class="text-muted">Take roll-call for students in the training lab at 62 New Market Road. 1-tap toggle marks present or absent.</p>
+            <h2 class="portal-card-heading">Daily attendance</h2>
+            <p class="text-muted">Mark who is in class at 62 New Market Road.</p>
           </div>
           <div class="admin-dir-actions">
             <span id="att-summary-pill" class="badge-count">0 Present · 0 Absent</span>
@@ -2722,8 +2722,8 @@ function renderPortalAdmin() {
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
-            <h2 class="portal-card-heading">Capstone Project Defense Submissions</h2>
-            <p class="text-muted">Review deliverables and practical projects submitted by students before graduation.</p>
+            <h2 class="portal-card-heading">Student projects</h2>
+            <p class="text-muted">Check finished projects submitted by students before issuing certificates.</p>
           </div>
           <button type="button" id="refresh-projects-btn" class="button button-small button-quiet">Refresh Submissions</button>
         </div>
@@ -2734,7 +2734,7 @@ function renderPortalAdmin() {
               <tr>
                 <th scope="col">Student</th>
                 <th scope="col">Course</th>
-                <th scope="col">Project Deliverable</th>
+                <th scope="col">Project file or link</th>
                 <th scope="col">Status</th>
                 <th scope="col">Actions</th>
               </tr>
@@ -2748,12 +2748,12 @@ function renderPortalAdmin() {
 
       <!-- Section 6: Bulk WhatsApp Announcement Formatter -->
       <div class="portal-section-card">
-        <h2 class="portal-card-heading">Class Announcement &amp; Bulk WhatsApp Broadcast</h2>
-        <p class="text-muted">Broadcast lab schedule updates, holiday notices, or class memos to enrolled students.</p>
+        <h2 class="portal-card-heading">Class WhatsApp notice</h2>
+        <p class="text-muted">Prepare a message and copy phone numbers for a class batch.</p>
 
         <div class="admin-form-grid">
           <div class="form-group">
-            <label for="broadcast-batch">Target Student Cohort</label>
+            <label for="broadcast-batch">Student group</label>
             <select id="broadcast-batch">
               <option value="all">All Enrolled Students</option>
               <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
@@ -2827,7 +2827,7 @@ function renderPortalAdmin() {
         </div>
 
         <div class="portal-card-header-flex">
-          <h3 class="modal-head-title">Recent Staff Audit Log</h3>
+          <h3 class="modal-head-title">Recent staff activity</h3>
           <button type="button" id="refresh-audit-btn" class="button button-small button-quiet">Refresh Log</button>
         </div>
         <div class="table-responsive">
@@ -2865,7 +2865,7 @@ function renderPortalAdmin() {
               <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
             </div>
             <div class="statement-divider"></div>
-            <h3 id="stmt-title" class="statement-doc-title">OFFICIAL STUDENT FEE STATEMENT &amp; RECEIPT</h3>
+            <h3 id="stmt-title" class="statement-doc-title">STUDENT FEE STATEMENT &amp; RECEIPT</h3>
           </div>
 
           <div class="statement-meta-grid">
@@ -2915,7 +2915,7 @@ function renderPortalAdmin() {
           </div>
 
           <div class="statement-table-wrap">
-            <h4 class="statement-table-heading">Payment Installments Ledger</h4>
+            <h4 class="statement-table-heading">Payment history</h4>
             <table class="statement-table">
               <thead>
                 <tr>
@@ -2939,7 +2939,7 @@ function renderPortalAdmin() {
                 <span class="stamp-verified">OFFICIALLY VERIFIED</span>
                 <span class="stamp-loc">ONITSHA CENTER</span>
               </div>
-              <p class="statement-disclaimer">Computer generated official statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
+              <p class="statement-disclaimer">Official fee statement. Verifiable online at https://ict.ocatech.workers.dev/verify/.</p>
             </div>
           </div>
         </div>
@@ -2978,10 +2978,10 @@ function renderPortalAdmin() {
             <div class="form-group">
               <label for="edit-student-batch">Class Batch *</label>
               <select id="edit-student-batch" required>
-                <option value="Morning (10:00 AM – 12:00 PM)">Morning (10:00 AM – 12:00 PM)</option>
-                <option value="Afternoon (1:00 PM – 3:00 PM)">Afternoon (1:00 PM – 3:00 PM)</option>
+                <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
+                <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
                 <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
-                <option value="Weekend (Saturday Intensive)">Weekend (Saturday Intensive)</option>
+                <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
               </select>
             </div>
             <div class="form-group">
