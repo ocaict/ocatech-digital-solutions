@@ -50,14 +50,14 @@ export const home = {
   facts: ["Where: 62 New Market Road, Onitsha", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "In person at our Onitsha center", "Installments available"],
   leadCourses: {
     heading: "Six courses to start with",
-    intro: "New to this? Begin here. Every course is its own course, so you pick only what you need.",
+    intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
   },
   how: {
     heading: "How it works",
     steps: [
       ["Pick a course.", "Choose from the list or ask us which one fits your goal."],
       ["Choose when to start.", "Admission is open all year, so you do not wait for a term."],
-      ["Learn by doing.", "Work on real tasks at our center."],
+      ["Learn by doing.", "Practise on real tasks with an instructor at our center."],
       ["Get your certificate.", "Finish your course and receive a certificate of completion."],
     ],
   },
@@ -66,10 +66,10 @@ export const home = {
     intro: "Follow a path, or take one course on its own.",
   },
   pathsCta: {
-    badge: "Career Roadmaps",
-    heading: "Follow a structured learning path to your dream career",
-    text: "Not sure where to begin? We have mapped out 6 step-by-step career roadmaps — from web engineering and artificial intelligence to creative design and business growth.",
-    button: "Explore all 6 Learning Paths",
+    badge: "Learning paths",
+    heading: "Not sure which course comes next?",
+    text: "Follow one of our 6 step-by-step course tracks — from basic computer skills and design to coding, AI, and networking.",
+    button: "See all 6 paths",
   },
   services: {
     heading: "We also install technology",

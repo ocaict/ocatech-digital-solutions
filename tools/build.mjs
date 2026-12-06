@@ -400,7 +400,7 @@ ${renderPickerFallback()}
     <div class="home-services-grid">
       <div class="home-services-left">
         <div class="section-title-wrap">
-          <span class="path-badge">Technical Installations</span>
+          <span class="path-badge">Our services</span>
           <h2 id="services-heading">${esc(home.services.heading)}</h2>
           <p class="section-subtitle">${esc(home.services.intro)}</p>
         </div>
