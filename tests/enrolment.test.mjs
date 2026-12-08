@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createD1 } from "./helpers/d1.mjs";
-import { fulfilPayment, recomputeEnrolmentBalance } from "../functions/lib/payments.js";
+import { fulfilPayment, recomputeEnrolmentBalance, recomputeStudentBalance } from "../functions/lib/payments.js";
 import { onRequestPost as initPayment } from "../functions/api/pay/init.js";
 import { onRequestPost as adminAction } from "../functions/api/portal/admin.js";
 import { createAdminSession, ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
@@ -111,8 +111,14 @@ test("fulfilment creates the student, one charge and one credit on a fresh schem
 
   const student = await env.DB.prepare("SELECT * FROM students WHERE phone = ?").bind(PHONE).first();
   assert.ok(student, "a student row should exist");
-  assert.equal(student.course_slug, COURSE_A.slug);
   assert.equal(student.password_hash, "", "a new account is not activated yet");
+  assert.equal("course_slug" in student, false, "the student row no longer carries a course");
+
+  const enrolment = await env.DB.prepare(
+    "SELECT course_slug, course_title, total_fee_kobo FROM enrolments WHERE student_id = ?",
+  ).bind(student.student_id).first();
+  assert.equal(enrolment.course_slug, COURSE_A.slug);
+  assert.equal(enrolment.total_fee_kobo, COURSE_A.fee * 100);
 
   const ledger = await env.DB.prepare(
     "SELECT kind, reference, enrolment_id, amount_kobo FROM ledger_entries WHERE student_id = ? ORDER BY id",
@@ -130,8 +136,10 @@ test("fulfilment creates the student, one charge and one credit on a fresh schem
   assert.equal(ledger.results[1].reference, reference);
   assert.equal(ledger.results[1].amount_kobo, amountPaid * 100);
 
-  assert.equal(student.amount_paid, amountPaid);
-  assert.equal(student.balance_due, COURSE_A.fee - amountPaid);
+  const balance = await recomputeEnrolmentBalance(env.DB, result.enrolmentId);
+  assert.equal(balance.settledKobo, amountPaid * 100);
+  assert.equal(balance.balanceKobo, (COURSE_A.fee - amountPaid) * 100);
+  assert.equal(result.balanceDue, COURSE_A.fee - amountPaid);
 });
 
 test("a replayed webhook credits the student exactly once", async () => {
@@ -159,9 +167,9 @@ test("a replayed webhook credits the student exactly once", async () => {
   assert.equal(payments.total, 1, "the reference is unique, so it credits once");
 
   const credit = await env.DB.prepare(
-    "SELECT amount_paid FROM students WHERE phone = ?",
-  ).bind(PHONE).first();
-  assert.equal(credit.amount_paid, amountPaid, "a replay must not inflate the amount paid");
+    "SELECT COALESCE(SUM(amount_kobo), 0) AS paid FROM ledger_entries WHERE kind = 'payment'",
+  ).first();
+  assert.equal(credit.paid, amountPaid * 100, "a replay must not inflate the amount paid");
 });
 
 test("an amount that does not match the intent writes nothing", async () => {
@@ -189,12 +197,23 @@ test("an amount that does not match the intent writes nothing", async () => {
 /* ------------------------------------------------------------------ */
 
 async function enrolStudent(env, { course = COURSE_A } = {}) {
-  env.DB.prepare(`
-    INSERT INTO students
-      (student_id, name, phone, email, course_slug, course_title, total_fee,
-       amount_paid, balance_due, status)
-    VALUES ('OCA-2026-001', 'Ada Lovelace', ?, 'ada@example.com', ?, ?, ?, 0, ?, 'active')
-  `).bind(PHONE, course.slug, course.title, course.fee, course.fee).run();
+  const studentId = "OCA-2026-001";
+  const enrolmentId = `${studentId}-CER`;
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO students (student_id, name, phone, email, status)
+      VALUES (?, 'Ada Lovelace', ?, 'ada@example.com', 'active')
+    `).bind(studentId, PHONE),
+    env.DB.prepare(`
+      INSERT INTO enrolments
+        (enrolment_id, student_id, course_slug, course_title, total_fee_kobo)
+      VALUES (?, ?, ?, ?, ?)
+    `).bind(enrolmentId, studentId, course.slug, course.title, course.fee * 100),
+    env.DB.prepare(`
+      INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo)
+      VALUES (?, ?, 'charge', ?, ?)
+    `).bind(studentId, enrolmentId, `enrol:${enrolmentId}`, course.fee * 100),
+  ]);
 }
 
 test("a second course opens a payment once enrolments exist", async () => {
@@ -316,7 +335,40 @@ function preMigrationEnv() {
   env.DB.exec("DROP TABLE enrolments");
   env.DB.exec("ALTER TABLE ledger_entries DROP COLUMN enrolment_id");
   env.DB.exec("ALTER TABLE payments DROP COLUMN enrolment_id");
+  useLegacyStudents(env);
   return env;
+}
+
+/**
+ * Put back the pre-015 student shape (course and money columns on the row) so a
+ * migration test can feed old data through the real SQL.
+ */
+function useLegacyStudents(env) {
+  env.DB.exec(`
+    CREATE TABLE students_legacy (
+      student_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL UNIQUE,
+      email TEXT,
+      course_slug TEXT NOT NULL,
+      course_title TEXT NOT NULL,
+      password_hash TEXT NOT NULL DEFAULT '',
+      email_verified_at TEXT,
+      email_verified_by TEXT,
+      total_fee INTEGER NOT NULL,
+      amount_paid INTEGER NOT NULL DEFAULT 0,
+      balance_due INTEGER NOT NULL DEFAULT 0,
+      batch_schedule TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+      notes TEXT
+    );
+    DROP TABLE students;
+    ALTER TABLE students_legacy RENAME TO students;
+    CREATE UNIQUE INDEX idx_students_email
+      ON students(lower(trim(email)))
+      WHERE email IS NOT NULL AND trim(email) != '';
+  `);
 }
 
 test("a second course becomes a second enrolment with its own fee and charge", async () => {
@@ -386,11 +438,12 @@ test("a second course becomes a second enrolment with its own fee and charge", a
   );
 
   const student = await env.DB.prepare(
-    "SELECT amount_paid, balance_due FROM students WHERE phone = ?",
+    "SELECT student_id FROM students WHERE phone = ?",
   ).bind(PHONE).first();
+  const totals = await recomputeStudentBalance(env.DB, student.student_id);
   const expectedPaid = Math.round(COURSE_A.fee / 2) + Math.round(COURSE_B.fee / 2);
-  assert.equal(student.amount_paid, expectedPaid);
-  assert.equal(student.balance_due, COURSE_A.fee + COURSE_B.fee - expectedPaid);
+  assert.equal(totals.settledKobo, expectedPaid * 100);
+  assert.equal(totals.balanceKobo, (COURSE_A.fee + COURSE_B.fee - expectedPaid) * 100);
 
   // Each course carries its own balance, independent of the other.
   const balanceA = await recomputeEnrolmentBalance(env.DB, first.enrolmentId);
@@ -434,10 +487,8 @@ test("buying the same course twice adds a payment but not a second charge", asyn
   ).first();
   assert.equal(payments.total, 2, "both payments are real money and are kept");
 
-  const student = await env.DB.prepare(
-    "SELECT balance_due FROM students WHERE phone = ?",
-  ).bind(PHONE).first();
-  assert.equal(student.balance_due, 0, "two halves settle a 50% + 50% plan");
+  const settled = await recomputeEnrolmentBalance(env.DB, again.enrolmentId);
+  assert.equal(settled.balanceKobo, 0, "two halves settle a 50% + 50% plan");
 });
 
 /* ------------------------------------------------------------------ */
@@ -552,8 +603,100 @@ test("a walk-in enrolment creates an enrolment and charges it, not the student",
   ).first();
   assert.equal(receipt.enrolment_id, "OCA-2026-001-CER");
 
-  const student = await env.DB.prepare(
-    "SELECT balance_due FROM students WHERE student_id = 'OCA-2026-001'",
-  ).first();
-  assert.equal(student.balance_due, COURSE_A.fee - 15000);
+  const walkinBalance = await recomputeEnrolmentBalance(env.DB, "OCA-2026-001-CER");
+  assert.equal(walkinBalance.balanceKobo, (COURSE_A.fee - 15000) * 100);
+});
+
+/* ------------------------------------------------------------------ */
+/* 7. The 015 migration makes `students` identity only                 */
+/* ------------------------------------------------------------------ */
+
+const identityMigrationSql = fs.readFileSync(
+  path.join(root, "db", "migrations", "015-students-identity.sql"),
+  "utf8",
+);
+
+async function columnsOf(env, table) {
+  const rows = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
+  return (rows.results || []).map((row) => row.name);
+}
+
+test("015 drops the course and money columns and keeps the person", async () => {
+  const env = freshEnv();
+  useLegacyStudents(env);
+
+  env.DB.prepare(`
+    INSERT INTO students
+      (student_id, name, phone, email, course_slug, course_title, total_fee,
+       amount_paid, balance_due, batch_schedule, status, notes)
+    VALUES ('OCA-2026-001', 'Ada Lovelace', ?, 'ada@example.com', ?, ?,
+            30000, 15000, 15000, 'Morning (10AM–12PM)', 'active', 'Scholarship case')
+  `).bind(PHONE, COURSE_A.slug, COURSE_A.title).run();
+  env.DB.prepare(`
+    INSERT INTO enrolments
+      (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
+    VALUES ('OCA-2026-001-CER', 'OCA-2026-001', ?, ?, 'Morning (10AM–12PM)', ?)
+  `).bind(COURSE_A.slug, COURSE_A.title, COURSE_A.fee * 100).run();
+  env.DB.prepare(`
+    INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo)
+    VALUES ('OCA-2026-001', 'OCA-2026-001-CER', 'charge', 'enrol:OCA-2026-001-CER', ?)
+  `).bind(COURSE_A.fee * 100).run();
+
+  env.DB.exec(identityMigrationSql);
+
+  const columns = await columnsOf(env, "students");
+  for (const gone of [
+    "course_slug", "course_title", "total_fee", "amount_paid",
+    "balance_due", "batch_schedule",
+  ]) {
+    assert.equal(columns.includes(gone), false, `${gone} should be gone from students`);
+  }
+  assert.ok(columns.includes("name"));
+  assert.ok(columns.includes("status"));
+
+  const student = await env.DB.prepare("SELECT * FROM students WHERE phone = ?").bind(PHONE).first();
+  assert.equal(student.name, "Ada Lovelace");
+  assert.equal(student.email, "ada@example.com");
+  assert.equal(student.notes, "Scholarship case");
+  assert.equal(student.status, "active");
+
+  const enrolment = await env.DB.prepare("SELECT * FROM enrolments").first();
+  assert.equal(enrolment.course_slug, COURSE_A.slug);
+  assert.equal(enrolment.batch_schedule, "Morning (10AM–12PM)");
+  assert.equal(enrolment.total_fee_kobo, COURSE_A.fee * 100);
+
+  const totals = await recomputeStudentBalance(env.DB, "OCA-2026-001");
+  assert.equal(totals.chargedKobo, COURSE_A.fee * 100, "the fee charge survives the rebuild");
+  assert.equal(totals.settledKobo, 0);
+});
+
+test("015 catches a student who slipped through without an enrolment", async () => {
+  const env = freshEnv();
+  useLegacyStudents(env);
+
+  env.DB.prepare(`
+    INSERT INTO students
+      (student_id, name, phone, email, course_slug, course_title, total_fee,
+       amount_paid, balance_due, batch_schedule, status)
+    VALUES ('OCA-2026-001', 'Ada Lovelace', ?, 'ada@example.com', ?, ?,
+            30000, 0, 30000, 'Evening (4PM–6PM)', 'active')
+  `).bind(PHONE, COURSE_A.slug, COURSE_A.title).run();
+
+  env.DB.exec(identityMigrationSql);
+
+  const enrolment = await env.DB.prepare("SELECT * FROM enrolments").first();
+  assert.ok(enrolment, "the safety net creates the missing enrolment");
+  assert.equal(enrolment.enrolment_id, "OCA-2026-001-CER");
+  assert.equal(enrolment.course_slug, COURSE_A.slug);
+  assert.equal(enrolment.batch_schedule, "Evening (4PM–6PM)");
+
+  const charges = await env.DB.prepare(
+    "SELECT reference, amount_kobo FROM ledger_entries WHERE kind = 'charge'",
+  ).all();
+  assert.equal(charges.results.length, 1, "the backfilled enrolment is charged once");
+  assert.equal(charges.results[0].reference, "enrol:OCA-2026-001-CER");
+  assert.equal(charges.results[0].amount_kobo, COURSE_A.fee * 100);
+
+  const totals = await recomputeStudentBalance(env.DB, "OCA-2026-001");
+  assert.equal(totals.balanceKobo, COURSE_A.fee * 100);
 });

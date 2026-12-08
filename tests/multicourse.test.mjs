@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createD1 } from "./helpers/d1.mjs";
-import { fulfilPayment, recomputeEnrolmentBalance } from "../functions/lib/payments.js";
+import { fulfilPayment, recomputeEnrolmentBalance, recomputeStudentBalance } from "../functions/lib/payments.js";
 import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
 import { onRequestGet as portalMaterials } from "../functions/api/portal/materials.js";
 import { onRequestGet as receiptHandler } from "../functions/api/pay/receipt.js";
@@ -157,11 +157,9 @@ test("paying more than the outstanding balance reports the overpayment", async (
   assert.equal(credit.amount_kobo, (owed + 5000) * 100, "the full amount received is kept on record");
   assert.match(credit.note, /refund due/i);
 
-  const student = await env.DB.prepare(
-    "SELECT amount_paid, balance_due FROM students WHERE phone = ?",
-  ).bind(PHONE).first();
-  assert.equal(student.balance_due, 0);
-  assert.equal(student.amount_paid, COURSE_A.fee + 5000, "overpayment stays visible in the total paid");
+  const totals = await recomputeStudentBalance(env.DB, second.studentId);
+  assert.equal(totals.balanceKobo, 0);
+  assert.equal(totals.settledKobo, (COURSE_A.fee + 5000) * 100, "overpayment stays visible in the total paid");
 });
 
 /* ------------------------------------------------------------------ */
@@ -382,9 +380,9 @@ test("a student cannot start a balance payment on another student's course", asy
   // Both payments used the same phone, so they are the same student. Move the
   // second course to a different student to model a course they do not hold.
   await env.DB.prepare(`
-    INSERT INTO students (student_id, name, phone, course_slug, course_title, total_fee, amount_paid, balance_due)
-    VALUES ('OCA-2026-999', 'Grace Hopper', '08030000000', ?, ?, ?, 0, ?)
-  `).bind(COURSE_B.slug, COURSE_B.title, COURSE_B.fee, COURSE_B.fee).run();
+    INSERT INTO students (student_id, name, phone, email)
+    VALUES ('OCA-2026-999', 'Grace Hopper', '08030000000', 'grace@example.com')
+  `).run();
   await env.DB.prepare("UPDATE enrolments SET student_id = 'OCA-2026-999' WHERE enrolment_id = ?")
     .bind(second.enrolmentId).run();
 
@@ -531,13 +529,11 @@ test("editing a student changes contact details only", async () => {
   assert.equal(edited.status, 200, JSON.stringify(edited.body));
 
   const student = await env.DB.prepare(
-    "SELECT name, phone, email, course_slug, total_fee FROM students WHERE student_id = ?",
+    "SELECT name, phone, email FROM students WHERE student_id = ?",
   ).bind("OCA-2026-001").first();
   assert.equal(student.name, "Ada King");
   assert.equal(student.phone, "08031234567");
   assert.equal(student.email, "ada.king@example.com");
-  assert.equal(student.course_slug, COURSE_A.slug, "the primary course is untouched");
-  assert.equal(student.total_fee, COURSE_A.fee, "the student fee is untouched");
 
   const enrolments = await env.DB.prepare(
     "SELECT course_slug, total_fee_kobo FROM enrolments WHERE student_id = ? ORDER BY course_slug",
@@ -572,6 +568,43 @@ test("the desk cannot add the same course twice", async () => {
     "SELECT COUNT(*) AS total FROM ledger_entries WHERE kind = 'charge'",
   ).first();
   assert.equal(charges.total, 1, "no second charge for the same course");
+});
+
+test("the admin directory derives course and money totals from enrolments", async () => {
+  const env = freshEnv();
+  const token = await createAdminSession(env.DB);
+
+  await payIntent(env, { reference: "OCA-DIR-1", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-DIR-2", course: COURSE_B });
+
+  const listing = await adminGetAction(env, token, "students");
+  assert.equal(listing.status, 200);
+  assert.equal(listing.body.students.length, 1, "one person is one row, however many courses");
+
+  const row = listing.body.students[0];
+  assert.equal(row.course_slug, COURSE_A.slug, "the active course is the display heading");
+  assert.equal(row.course_title, COURSE_A.title);
+  assert.equal(row.total_fee, COURSE_A.fee + COURSE_B.fee, "billed covers every course");
+  const expectedPaid = Math.round(COURSE_A.fee / 2) + Math.round(COURSE_B.fee / 2);
+  assert.equal(row.amount_paid, expectedPaid);
+  assert.equal(row.balance_due, COURSE_A.fee + COURSE_B.fee - expectedPaid);
+});
+
+test("the printed statement derives its heading and totals from the courses held", async () => {
+  const env = freshEnv();
+  const token = await createAdminSession(env.DB);
+
+  await payIntent(env, { reference: "OCA-STMT-1", course: COURSE_A });
+  await payIntent(env, { reference: "OCA-STMT-2", course: COURSE_B });
+
+  const receipt = await adminGetAction(env, token, "student-receipt", "&student_id=OCA-2026-001");
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.body.student.course_slug, COURSE_A.slug);
+  assert.equal(receipt.body.student.course_title, COURSE_A.title);
+  assert.equal(receipt.body.student.total_fee, COURSE_A.fee + COURSE_B.fee);
+  const expectedPaid = Math.round(COURSE_A.fee / 2) + Math.round(COURSE_B.fee / 2);
+  assert.equal(receipt.body.student.amount_paid, expectedPaid);
+  assert.equal(receipt.body.student.balance_due, COURSE_A.fee + COURSE_B.fee - expectedPaid);
 });
 
 /* ------------------------------------------------------------------ */
@@ -700,9 +733,9 @@ test("another student's course cannot be graduated through the wrong record", as
   const token = await createAdminSession(env.DB);
 
   env.DB.prepare(`
-    INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee)
-    VALUES ('OCA-2026-900', 'Grace Hopper', '08030000000', 'grace@example.com', ?, ?, ?)
-  `).bind(COURSE_B.slug, COURSE_B.title, COURSE_B.fee).run();
+    INSERT INTO students (student_id, name, phone, email)
+    VALUES ('OCA-2026-900', 'Grace Hopper', '08030000000', 'grace@example.com')
+  `).run();
 
   const blocked = await adminPostAction(env, token, "graduate", {
     student_id: "OCA-2026-900",
@@ -969,11 +1002,9 @@ test("a refund reduces the course balance and is capped at cash paid", async () 
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(first.body.balance_due, 20000, "₦30,000 fee − ₦15,000 paid + ₦5,000 refunded");
 
-  const student = await env.DB.prepare(
-    "SELECT amount_paid, balance_due FROM students WHERE student_id = ?",
-  ).bind(paid.studentId).first();
-  assert.equal(student.amount_paid, 10000, "cached paid follows the ledger");
-  assert.equal(student.balance_due, 20000, "cached balance follows the ledger");
+  const totals = await recomputeStudentBalance(env.DB, paid.studentId);
+  assert.equal(totals.settledKobo, 10000 * 100, "refund lowers what counts as settled");
+  assert.equal(totals.balanceKobo, 20000 * 100, "the balance follows the ledger");
 
   // The ledger grew; nothing old was rewritten.
   const ledgerAfter = await env.DB.prepare(
@@ -1058,11 +1089,9 @@ test("a waiver clears part of the balance and cannot exceed it", async () => {
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(first.body.balance_due, 5000, "₦30,000 fee − ₦15,000 paid − ₦10,000 waived");
 
-  const student = await env.DB.prepare(
-    "SELECT amount_paid, balance_due FROM students WHERE student_id = ?",
-  ).bind(paid.studentId).first();
-  assert.equal(student.amount_paid, 25000, "a waiver counts toward settled, not cash");
-  assert.equal(student.balance_due, 5000);
+  const totals = await recomputeStudentBalance(env.DB, paid.studentId);
+  assert.equal(totals.settledKobo, 25000 * 100, "a waiver counts toward settled, not cash");
+  assert.equal(totals.balanceKobo, 5000 * 100);
 
   const second = await adminPostAction(env, token, "waiver", {
     student_id: paid.studentId,

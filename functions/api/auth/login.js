@@ -85,8 +85,7 @@ export async function onRequestPost(context) {
   try {
     student = await env.DB
       .prepare(
-        `SELECT student_id, name, email, course_slug, course_title, balance_due, status,
-                email_verified_at, password_hash
+        `SELECT student_id, name, email, status, email_verified_at, password_hash
          FROM students WHERE lower(trim(email)) = ?`,
       )
       .bind(email)
@@ -142,9 +141,6 @@ export async function onRequestPost(context) {
       student: {
         student_id: student.student_id,
         name: student.name,
-        course_title: student.course_title,
-        course_slug: student.course_slug,
-        balance_due: student.balance_due,
       },
     }, 200, { "Set-Cookie": createSessionCookie(token) });
   } catch (error) {

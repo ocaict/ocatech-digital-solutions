@@ -156,20 +156,16 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_email ON staff(lower(trim(email)));
 
 -- Portal Tables
+-- A student is a person. Course, batch, fee and money live on `enrolments` and
+-- `ledger_entries` (migration 015). Never re-add course or money columns here.
 CREATE TABLE IF NOT EXISTS students (
   student_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   phone TEXT NOT NULL UNIQUE,
   email TEXT,
-  course_slug TEXT NOT NULL,
-  course_title TEXT NOT NULL,
   password_hash TEXT NOT NULL DEFAULT '',
   email_verified_at TEXT,
   email_verified_by TEXT,
-  total_fee INTEGER NOT NULL,
-  amount_paid INTEGER NOT NULL DEFAULT 0,
-  balance_due INTEGER NOT NULL DEFAULT 0,
-  batch_schedule TEXT,
   status TEXT NOT NULL DEFAULT 'active',
   enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
   notes TEXT

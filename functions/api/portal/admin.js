@@ -325,18 +325,13 @@ export async function onRequestPost(context) {
       // One atomic batch: student row, enrolment, fee charge, optional payment and receipt.
       const statements = [
         env.DB.prepare(`
-          INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'active')
+          INSERT INTO students (student_id, name, phone, email, status)
+          VALUES (?, ?, ?, ?, 'active')
         `).bind(
           studentId,
           name,
           phone,
-          email || null,
-          courseSlug,
-          courseTitle,
-          totalFee,
-          totalFee,
-          batchSchedule
+          email || null
         ),
         env.DB.prepare(`
           INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
@@ -449,11 +444,15 @@ export async function onRequestPost(context) {
     }
 
     const enrolmentId = enrolment?.enrolment_id || null;
-    const courseSlug = enrolment?.course_slug || student.course_slug;
-    const courseTitle = enrolment?.course_title || student.course_title;
-    const totalFee = enrolment
-      ? Math.round(Number(enrolment.total_fee_kobo || 0) / 100)
-      : Number(student.total_fee) || 0;
+    if (!enrolment) {
+      return jsonResponse({
+        ok: false,
+        message: "This student has no course yet. Add a course before recording a payment.",
+      }, 409);
+    }
+    const courseSlug = enrolment.course_slug;
+    const courseTitle = enrolment.course_title;
+    const totalFee = Math.round(Number(enrolment.total_fee_kobo || 0) / 100);
     const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
 
     // Ledger entry and receipt row land together, or not at all.
@@ -1038,7 +1037,6 @@ export async function onRequestPost(context) {
              password_hash = '',
              email_verified_at = NULL,
              email_verified_by = NULL,
-             batch_schedule = NULL,
              notes = NULL,
              status = 'archived'
          WHERE student_id = ?`,
@@ -1334,8 +1332,7 @@ export async function onRequestGet(context) {
 
     const student = await env.DB.prepare(
       `SELECT student_id, name, phone, email, email_verified_at, email_verified_by,
-              course_slug, course_title, total_fee, amount_paid, balance_due,
-              batch_schedule, status, enrolled_at, notes
+              status, enrolled_at, notes
        FROM students WHERE student_id = ?`,
     ).bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
@@ -1400,7 +1397,7 @@ export async function onRequestGet(context) {
 
     let query = `
       SELECT e.enrolment_id, e.course_slug, e.course_title,
-             COALESCE(e.batch_schedule, s.batch_schedule) AS batch_schedule,
+             e.batch_schedule,
              s.student_id, s.name, s.phone, s.email, s.email_verified_at
       FROM enrolments e
       JOIN students s ON s.student_id = e.student_id
@@ -1408,7 +1405,7 @@ export async function onRequestGet(context) {
     `;
     let params = [];
     if (batch) {
-      query += " AND COALESCE(e.batch_schedule, s.batch_schedule) = ?";
+      query += " AND e.batch_schedule = ?";
       params.push(batch);
     }
     query += " ORDER BY s.name ASC, e.course_title ASC";
@@ -1438,8 +1435,8 @@ export async function onRequestGet(context) {
       SELECT p.id, p.student_id, p.enrolment_id, p.project_title, p.project_url,
              p.notes, p.status, p.trainer_feedback, p.submitted_at, p.reviewed_at,
              s.name, s.phone,
-             COALESCE(e.course_title, s.course_title) AS course_title,
-             COALESCE(e.batch_schedule, s.batch_schedule) AS batch_schedule
+             e.course_title AS course_title,
+             e.batch_schedule AS batch_schedule
       FROM project_submissions p
       JOIN students s ON p.student_id = s.student_id
       LEFT JOIN enrolments e ON e.enrolment_id = p.enrolment_id
@@ -1505,8 +1502,43 @@ export async function onRequestGet(context) {
     const studentId = clean(url.searchParams.get("student_id"), 40);
     if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
 
-    const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
+    const student = await env.DB.prepare(
+      `SELECT student_id, name, phone, email, email_verified_at, email_verified_by,
+              status, enrolled_at, notes
+       FROM students WHERE student_id = ?`,
+    ).bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
+
+    // The printed statement shows the primary course by name, but the totals
+    // cover every course the student holds. Nothing is read from the student row.
+    const primary = await env.DB.prepare(`
+      SELECT course_slug, course_title, batch_schedule
+      FROM enrolments
+      WHERE student_id = ?
+      ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END,
+               enrolled_at ASC, enrolment_id ASC
+      LIMIT 1
+    `).bind(studentId).first();
+
+    const totals = await env.DB.prepare(`
+      SELECT
+        COALESCE((SELECT SUM(total_fee_kobo) FROM enrolments WHERE student_id = ?), 0) AS billed_kobo,
+        COALESCE(SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo
+                          WHEN kind = 'refund' THEN -amount_kobo ELSE 0 END), 0) AS settled_kobo
+      FROM ledger_entries WHERE student_id = ?
+    `).bind(studentId, studentId).first();
+
+    const billed = Math.round(Number(totals?.billed_kobo || 0) / 100);
+    const settled = Math.round(Number(totals?.settled_kobo || 0) / 100);
+    const statementStudent = {
+      ...student,
+      course_slug: primary?.course_slug || "",
+      course_title: primary?.course_title || "",
+      batch_schedule: primary?.batch_schedule || "Regular Class Batch",
+      total_fee: billed,
+      amount_paid: settled,
+      balance_due: Math.max(0, billed - settled),
+    };
 
     const { results } = await env.DB.prepare(`
       SELECT reference, amount_paid, balance_due, plan, channel, paid_at, status
@@ -1528,7 +1560,7 @@ export async function onRequestGet(context) {
 
     return jsonResponse({
       ok: true,
-      student,
+      student: statementStudent,
       payments: results || [],
       adjustments: adjustments || [],
     });
@@ -1565,17 +1597,47 @@ export async function onRequestGet(context) {
 
   if (action === "students" || !action) {
     const q = clean(url.searchParams.get("q"), 80);
-    let query = "SELECT student_id, name, phone, email, email_verified_at, course_title, course_slug, total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at, (SELECT c.code FROM certificates c WHERE c.student_id = students.student_id AND c.revoked = 0 ORDER BY c.issued_on DESC LIMIT 1) AS certificate_code FROM students";
+    // Course, batch and money are derived. The primary course is the active one,
+    // or the first course on record; the totals cover every course held.
+    let query = `
+      SELECT s.student_id, s.name, s.phone, s.email, s.email_verified_at,
+             s.status, s.enrolled_at,
+             e.course_title, e.course_slug, e.batch_schedule,
+             ROUND(COALESCE(fe.billed_kobo, 0) / 100.0) AS total_fee,
+             ROUND(COALESCE(fl.settled_kobo, 0) / 100.0) AS amount_paid,
+             ROUND(MAX(0, COALESCE(fe.billed_kobo, 0) - COALESCE(fl.settled_kobo, 0)) / 100.0) AS balance_due,
+             (SELECT c.code FROM certificates c
+              WHERE c.student_id = s.student_id AND c.revoked = 0
+              ORDER BY c.issued_on DESC LIMIT 1) AS certificate_code
+      FROM students s
+      LEFT JOIN enrolments e ON e.enrolment_id = (
+        SELECT e2.enrolment_id FROM enrolments e2
+        WHERE e2.student_id = s.student_id
+        ORDER BY CASE e2.status WHEN 'active' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END,
+                 e2.enrolled_at ASC, e2.enrolment_id ASC
+        LIMIT 1
+      )
+      LEFT JOIN (
+        SELECT student_id, SUM(total_fee_kobo) AS billed_kobo
+        FROM enrolments GROUP BY student_id
+      ) fe ON fe.student_id = s.student_id
+      LEFT JOIN (
+        SELECT student_id,
+               SUM(CASE WHEN kind IN ('payment', 'waiver') THEN amount_kobo
+                        WHEN kind = 'refund' THEN -amount_kobo ELSE 0 END) AS settled_kobo
+        FROM ledger_entries GROUP BY student_id
+      ) fl ON fl.student_id = s.student_id
+    `;
     let params = [];
 
     if (q) {
-      query += " WHERE status != 'archived' AND (name LIKE ? OR phone LIKE ? OR student_id LIKE ?)";
+      query += " WHERE s.status != 'archived' AND (s.name LIKE ? OR s.phone LIKE ? OR s.student_id LIKE ?)";
       const pattern = `%${q}%`;
       params = [pattern, pattern, pattern];
     } else {
-      query += " WHERE status != 'archived'";
+      query += " WHERE s.status != 'archived'";
     }
-    query += " ORDER BY enrolled_at DESC LIMIT 100";
+    query += " ORDER BY s.enrolled_at DESC LIMIT 100";
 
     const { results } = await env.DB.prepare(query).bind(...params).all();
     return jsonResponse({ ok: true, students: results || [] });

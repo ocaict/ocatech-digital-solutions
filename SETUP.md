@@ -58,7 +58,8 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`.
+   015 makes the student row a person only. Export a backup first: it drops the old course and fee columns after copying anything missing onto the course records.
    `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
    `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.

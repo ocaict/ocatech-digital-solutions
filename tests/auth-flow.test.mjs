@@ -49,9 +49,8 @@ function sessionToken(response) {
 
 function enrol(env, { id = "OCA-2026-001", email = "ada@example.com", phone = "08165321429" } = {}) {
   env.DB.prepare(`
-    INSERT INTO students (student_id, name, phone, email, course_slug, course_title,
-      password_hash, total_fee, amount_paid, balance_due, status)
-    VALUES (?, 'Ada Lovelace', ?, ?, 'web-development', 'Web Development', '', 150000, 0, 150000, 'active')
+    INSERT INTO students (student_id, name, phone, email, password_hash, status)
+    VALUES (?, 'Ada Lovelace', ?, ?, '', 'active')
   `).bind(id, phone, email).run();
   return id;
 }

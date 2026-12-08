@@ -23,8 +23,8 @@ export async function onRequestGet(context) {
   }
 
   try {
-    // Materials belong to the courses the student is actually enrolled on. The
-    // student row only keeps the primary course for older portal bundles.
+    // Materials belong to the courses the student is actually enrolled on.
+    // Course data is never read from the student row (migration 015).
     const { results: enrolmentRows } = await env.DB.prepare(`
       SELECT course_slug, course_title
       FROM enrolments
@@ -32,9 +32,7 @@ export async function onRequestGet(context) {
       ORDER BY enrolled_at ASC, enrolment_id ASC
     `).bind(student.student_id).all();
 
-    const courses = (enrolmentRows || []).length > 0
-      ? enrolmentRows
-      : [{ course_slug: student.course_slug, course_title: student.course_title }];
+    const courses = enrolmentRows || [];
 
     const slugs = [...new Set(courses.map((course) => course.course_slug).filter(Boolean))];
     const courseFilter = slugs.length > 0
@@ -50,8 +48,8 @@ export async function onRequestGet(context) {
 
     return jsonResponse({
       ok: true,
-      course_slug: student.course_slug,
-      course_title: student.course_title,
+      course_slug: courses[0]?.course_slug || "",
+      course_title: courses[0]?.course_title || "",
       courses,
       materials: results || [],
     });

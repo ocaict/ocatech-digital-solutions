@@ -357,8 +357,8 @@ test("pay-balance logs payments: no-email for a legacy student with no email", a
   try {
     env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
     await env.DB.prepare(`
-      INSERT INTO students (student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid, balance_due, status)
-      VALUES ('OCA-2026-099', 'No Email Student', '08031112222', NULL, 'digital-marketing', 'Digital Marketing', 100000, 50000, 50000, 'active')
+      INSERT INTO students (student_id, name, phone, email, status)
+      VALUES ('OCA-2026-099', 'No Email Student', '08031112222', NULL, 'active')
     `).run();
     await env.DB.prepare(`
       INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status)

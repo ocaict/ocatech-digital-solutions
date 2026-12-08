@@ -144,7 +144,7 @@ export async function recordLedgerEntry(db, { studentId, enrolmentId = null, kin
   return result?.meta?.changes === 1;
 }
 
-/** Recalculate a student's balance from the ledger and cache it on the student row. */
+/** Recalculate a student's totals from the ledger. Read-only since migration 015. */
 export async function recomputeStudentBalance(db, studentId) {
   const row = await db
     .prepare(
@@ -166,11 +166,6 @@ export async function recomputeStudentBalance(db, studentId) {
   const refunded = Number(row?.refunded || 0);
   const settled = Number(row?.settled || 0);
   const balance = Math.max(0, charged - settled);
-
-  await db
-    .prepare("UPDATE students SET amount_paid = ?, balance_due = ? WHERE student_id = ?")
-    .bind(Math.round(settled / KOBO), Math.round(balance / KOBO), studentId)
-    .run();
 
   return {
     chargedKobo: charged,
@@ -227,7 +222,7 @@ export function enrolmentIdFor(studentId, courseSlug) {
  * Find or create the student record for a paid intent.
  * New accounts have no credential at all: the portal is activated later, by the desk.
  */
-async function ensureStudent(db, payment, courseSlug) {
+async function ensureStudent(db, payment) {
   const phone = normalizePhone(payment.phone);
   if (!phone) throw new Error("payment has no usable phone number");
 
@@ -252,21 +247,10 @@ async function ensureStudent(db, payment, courseSlug) {
   try {
     await db
       .prepare(
-        `INSERT INTO students
-           (student_id, name, phone, email, course_slug, course_title,
-            total_fee, amount_paid, balance_due, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active')`,
+        `INSERT INTO students (student_id, name, phone, email, status)
+         VALUES (?, ?, ?, ?, 'active')`,
       )
-      .bind(
-        studentId,
-        payment.name,
-        phone,
-        cleanEmail,
-        courseSlug || payment.course,
-        payment.course,
-        payment.total_fee,
-        payment.total_fee,
-      )
+      .bind(studentId, payment.name, phone, cleanEmail)
       .run();
   } catch (error) {
     // Lost a race with another callback: reuse the row that won.
@@ -290,7 +274,7 @@ async function ensureEnrolment(db, payment, courseSlug) {
   const slug = courseSlug || payment.course_slug || "";
   if (!slug) throw new Error("payment has no resolvable course slug");
 
-  const studentId = payment.student_id || await ensureStudent(db, payment, courseSlug);
+  const studentId = payment.student_id || await ensureStudent(db, payment);
 
   const existing = await db
     .prepare("SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ?")

@@ -110,6 +110,9 @@ Revert the commit. No data is destroyed by Phase 0.
 
 ## Phase 1 — One student, many enrolments
 
+**Status:** complete (December 2026). Migration 015 removed the last course and
+money columns from `students`.
+
 **Goal:** a student is a person. A course they bought is an enrolment. Everything
 that is per-course (fee, batch, materials, attendance, project, certificate)
 hangs off the enrolment, not the student.
@@ -201,9 +204,14 @@ there is never a window where new rows land with a `NULL` enrolment.
 
 ### Code changes
 
-- [ ] **1.1 — `students` becomes identity only.** Stop writing `course_slug`,
-      `course_title`, `total_fee`, `balance_due`, `batch_schedule` from new code.
-      Leave the columns for one release, then drop them in `009`.
+- [x] **1.1 — `students` is identity only.** `db/migrations/015-students-identity.sql`
+      backfills any missing enrolment and fee charge, then drops `course_slug`,
+      `course_title`, `total_fee`, `amount_paid`, `balance_due` and
+      `batch_schedule`. New code writes identity columns only. Course, batch and
+      fee are read from `enrolments`; money totals are summed from
+      `ledger_entries`. The admin directory and printed statement still return
+      the same field names, derived at read time, so no screen changed.
+      `recomputeStudentBalance` is now read-only. `db/schema.sql` matches 015.
 - [x] **1.2 — `ensureEnrolment(db, payment, courseSlug)`** in `functions/lib/payments.js`:
       find-or-create the student by phone, then `INSERT OR IGNORE` the enrolment,
       then return `{ studentId, enrolmentId, created }`. Enrolment ID is

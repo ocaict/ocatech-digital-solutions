@@ -367,8 +367,8 @@ export async function getStudentFromSession(db, token) {
 
     return await db
       .prepare(
-        `SELECT student_id, name, phone, email, course_slug, course_title, total_fee, amount_paid,
-                balance_due, batch_schedule, status, enrolled_at
+        `SELECT student_id, name, phone, email, status, enrolled_at,
+                email_verified_at, email_verified_by, notes
          FROM students WHERE student_id = ?`,
       )
       .bind(session.student_id)
@@ -479,9 +479,8 @@ export async function createAdminSession(db, roleOrOptions = "admin", days = ADM
 export const hashSecret = hashPin;
 export const verifySecret = verifyPin;
 
-const STUDENT_COLUMNS = `student_id, name, phone, email, course_slug, course_title,
-  total_fee, amount_paid, balance_due, batch_schedule, status, enrolled_at,
-  email_verified_at, password_hash`;
+const STUDENT_COLUMNS = `student_id, name, phone, email, password_hash,
+  email_verified_at, email_verified_by, status, enrolled_at, notes`;
 
 export async function findStudentByEmail(db, email) {
   const normalized = normalizeEmail(email);

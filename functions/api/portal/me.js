@@ -168,12 +168,9 @@ export async function onRequestGet(context) {
 
   // Keep the old single-course fields for cached dashboard bundles. They point at
   // the active course when there is one, otherwise the first course on record.
+  // Nothing course-specific is read from the student row (migration 015).
   const primary = enrolments.find((item) => item.status === "active") || enrolments[0] || null;
-  const primaryMeta = primary
-    ? primary
-    : config.courseCatalog
-      ? config.courseCatalog[student.course_slug]
-      : null;
+  const primaryMeta = primary;
 
   const attendance = primary?.attendance || emptyAttendance();
   const projectSubmission = primary?.project_submission || null;
@@ -190,19 +187,19 @@ export async function onRequestGet(context) {
       name: student.name,
       phone: student.phone,
       email: student.email,
-      course_slug: primary?.course_slug || student.course_slug,
-      course_title: primary?.course_title || student.course_title,
-      total_fee: primary?.total_fee ?? student.total_fee,
-      amount_paid: primary?.amount_paid ?? student.amount_paid,
-      balance_due: primary?.balance_due ?? student.balance_due,
-      batch_schedule: primary?.batch_schedule || student.batch_schedule || "Schedule assigned on Day 1",
+      course_slug: primary?.course_slug || "",
+      course_title: primary?.course_title || "",
+      total_fee: primary?.total_fee ?? 0,
+      amount_paid: primary?.amount_paid ?? 0,
+      balance_due: primary?.balance_due ?? 0,
+      batch_schedule: primary?.batch_schedule || "Schedule assigned on Day 1",
       status: primary?.status || student.status,
       enrolled_at: primary?.enrolled_at || student.enrolled_at,
       duration: primaryMeta?.duration || "6 weeks",
       level: primaryMeta?.level || "Beginner",
       outcomes: primaryMeta?.outcomes || [],
       tools: primaryMeta?.tools || [],
-      final_project: primaryMeta?.final_project || primaryMeta?.finalProject || "",
+      final_project: primaryMeta?.final_project || "",
       enrolments,
       certificate,
       payments,

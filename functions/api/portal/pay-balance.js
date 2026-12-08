@@ -55,19 +55,19 @@ export async function onRequestPost(context) {
     console.error("pay-balance enrolment lookup failed:", error);
   }
 
-  const balanceKobo = enrolment
-    ? (await recomputeEnrolmentBalance(env.DB, enrolment.enrolment_id)).balanceKobo
-    : Math.round((Number(student.balance_due) || 0) * 100);
+  if (!enrolment) {
+    return jsonResponse({ ok: false, message: "You have no active course to pay for. Please speak with the center desk." }, 409);
+  }
+
+  const balanceKobo = (await recomputeEnrolmentBalance(env.DB, enrolment.enrolment_id)).balanceKobo;
   const balance = Math.round(balanceKobo / 100);
   if (balance <= 0) {
     return jsonResponse({ ok: false, message: "Your tuition is already fully settled!" }, 400);
   }
 
-  const courseSlug = enrolment?.course_slug || student.course_slug;
-  const courseTitle = enrolment?.course_title || student.course_title;
-  const totalFee = enrolment
-    ? Math.round(Number(enrolment.total_fee_kobo || 0) / 100)
-    : Number(student.total_fee) || 0;
+  const courseSlug = enrolment.course_slug;
+  const courseTitle = enrolment.course_title;
+  const totalFee = Math.round(Number(enrolment.total_fee_kobo || 0) / 100);
 
   const secretKey = (env.PAYSTACK_SECRET_KEY || "").trim();
   if (!secretKey) {
