@@ -525,9 +525,11 @@ This phase is housekeeping. Do it last, or whenever the repo gets confusing.
 
 ### Tasks
 
-- [ ] **8.1 — A backup you have restored once.** Commands documented in
-      `SETUP.md` §17 (`wrangler d1 export` + `--local` restore test); owner to
-      run once against a real export.
+- [x] **8.1 — A backup you have restored once.** Commands are in `SETUP.md`
+      §17. The drill was run on 8 December 2026: a live `wrangler d1 export`
+      restored into a throwaway local database with 19 tables, 1 student,
+      1 enrolment and 3 ledger rows, then the dump was deleted. Repeat the same
+      test every Friday with the new export; keep the file off the repo.
 - [x] **8.2 — An alert that reaches a human.** Payment anomalies (`bad-intent`,
       `amount-mismatch`, `currency-mismatch`, `stale-balance-intent`,
       `overpayment-refund-due`, and webhook/verify errors) log to `payment_alerts`

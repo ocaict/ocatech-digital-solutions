@@ -343,6 +343,10 @@ npx wrangler d1 execute ocatech_db --local --command="SELECT COUNT(*) AS student
 
 If that returns the right student count, your backup is healthy. To restore onto the live database in an emergency, run `--remote --file=ocatech-backup-YYYY-MM-DD.sql` only after exporting the current broken database first.
 
+**First drill:** done on 8 December 2026 against a real export. The file restored into a throwaway local database with 19 tables, 1 student, 1 enrolment and 3 payment rows, then the dump was deleted. Do the same check with your Friday file each week.
+
+The backup file contains real names, phone numbers and payment records. Keep it in a private folder, never in the website repo or a public link, and delete old copies you no longer need.
+
 ## 18. One-page receptionist desk script
 
 Print or keep this checklist at the reception desk at **62 New Market Road, Onitsha**:
