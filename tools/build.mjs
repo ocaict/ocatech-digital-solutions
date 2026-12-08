@@ -2310,6 +2310,20 @@ function renderPortalDashboard() {
         <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
       </div>
 
+      <div class="portal-section-card" id="learning-path-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Your learning path</h2>
+            <p class="text-muted" id="learning-path-hint">Pick a course to see its software and topics. Each course keeps its own progress.</p>
+          </div>
+          <div class="learning-picker" id="learning-picker-wrap">
+            <label for="learning-course-select">Course to view</label>
+            <select id="learning-course-select"></select>
+          </div>
+        </div>
+        <p class="learning-path-status" id="learning-path-status" aria-live="polite"></p>
+      </div>
+
       <!-- Essential Course Software & Developer Toolkit -->
       <div class="portal-section-card" id="software-toolkit-section">
         <div class="portal-card-header-flex">

@@ -11,6 +11,7 @@ import {
   tokenHash,
   isSameOrigin,
   clean,
+  pinIterations,
 } from "../functions/lib/auth.js";
 
 const fakeRequest = (url, headers = {}) => ({
@@ -138,6 +139,21 @@ test("isSameOrigin rejects cross-site requests", () => {
     isSameOrigin(fakeRequest("https://example.com/api/apply", { "Sec-Fetch-Site": "cross-site" })),
     false,
   );
+});
+
+test("hashing strength comes from PIN_ITERATIONS with a safe floor", async () => {
+  // 10,000 is the measured ceiling on Workers Free, so it is also the default and floor.
+  assert.equal(pinIterations({}), 10000);
+  assert.equal(pinIterations({ PIN_ITERATIONS: "600000" }), 600000, "a paid plan can raise it");
+  assert.equal(pinIterations({ PIN_ITERATIONS: "10" }), 10000, "nonsense values fall back, never weaken");
+  assert.equal(pinIterations({ PIN_ITERATIONS: "abc" }), 10000);
+});
+
+test("a hash made at a lower count is upgraded on the next successful check", async () => {
+  const stored = await hashPin("secret-password", 1000);
+  const result = await verifyPin("secret-password", stored, { iterations: 600000 });
+  assert.equal(result.ok, true);
+  assert.equal(result.needsRehash, true, "login must rehash the row at the new strength");
 });
 
 /* ---------------------------------------------------------------- */

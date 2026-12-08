@@ -3726,6 +3726,40 @@ p.about-reg {
   gap: 1rem;
   margin-bottom: 1rem;
 }
+.learning-picker {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.learning-picker label {
+  margin: 0;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.learning-picker select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: .55rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--navy);
+  color: var(--text);
+  font-size: .9rem;
+  cursor: pointer;
+}
+.learning-picker select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.learning-path-status {
+  margin: 0;
+  font-size: .82rem;
+  color: var(--muted);
+}
+.learning-path-status:empty {
+  display: none;
+}
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

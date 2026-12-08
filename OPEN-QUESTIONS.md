@@ -1,6 +1,6 @@
 # Open questions for the owner
 
-Nothing here is shown as a fact on the site yet. Answer with **later** and the item stays hidden.
+This file tracks owner decisions. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer with **later** and the item stays hidden.
 
 | Item | What is needed | Current site behaviour |
 |---|---|---|
@@ -15,7 +15,8 @@ Nothing here is shown as a fact on the site yet. Answer with **later** and the i
 | Founder visibility | May “Founder & Director: Oluegwu Chigozie” appear on About? | Founder line is hidden |
 | Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees |
 | “One place” claim | Does the center really teach and do the installation work itself? | The home and About claim is hidden |
-| Online delivery | Does online delivery apply to every course? | Courses are in person by default; online availability is not claimed |
+| Online delivery | Confirm the 15/2 split: 15 courses can run live online; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only. Also confirm the live-class platform, timetable, fee parity and assessment rules before broader claims | Implemented: 15 of 17 courses have `onlineAvailable: true` in `data/courses.json`; the two lab courses are in person only. `/apply/` offers “In person (Onitsha)” and “Live online”, disables online for the lab courses, and the server and payment route reject online for them. Payments record the chosen mode. The site still says “selected courses” until the owner confirms broader delivery |
+| Online class operations | Which platform hosts live classes, the weekly timetable, whether online fees match in-person fees, and how projects and assessments run online | Not published. The site only says live online classes are available for selected courses; it does not name a platform, timetable, price difference or assessment method |
 | Privacy retention | Confirmed: enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off | Approved by the owner in December 2026. Published at `/privacy/` without a draft notice; no third-party analytics |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown; each completed course gets its own certificate and a `/verify/` lookup, with no other verification claim |
 | Refund and deposit policy | Confirmed: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule; published only on `/refund-policy/` (not on `/apply/`) | Published at `/refund-policy/`, linked from footer, `/fees/`, and student receipt emails |

@@ -195,6 +195,13 @@ test("the portal returns a fee, paid and balance for every course", async () => 
   assert.equal(b.amount_paid, Math.round(COURSE_B.fee / 2));
   assert.equal(b.balance_due, COURSE_B.fee - Math.round(COURSE_B.fee / 2));
 
+  // Each course also carries its own learning content, not the primary course's.
+  assert.equal(a.duration, "6 weeks");
+  assert.equal(b.duration, "8 weeks");
+  assert.ok(a.tools.includes("Microsoft Word"));
+  assert.ok(b.tools.includes("Meta Business Suite and Ads Manager"));
+  assert.notDeepEqual(a.outcomes, b.outcomes);
+
   // The legacy single-course fields still resolve for cached dashboard bundles.
   assert.equal(data.student.total_fee, COURSE_A.fee);
   assert.equal(data.student.course_slug, COURSE_A.slug);

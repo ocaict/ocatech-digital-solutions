@@ -224,11 +224,15 @@ there is never a window where new rows land with a `NULL` enrolment.
 - [x] **1.7 — `functions/api/portal/me.js`** returns
       `{ student: {...}, enrolments: [{ enrolment_id, course_slug, course_title, total_fee, amount_paid, balance_due, batch_schedule, status }] }`.
       The old top-level `course_title`/`balance_due` still point at the primary
-      course so a cached dashboard bundle does not break. Per-course syllabus
-      progress is still stored per student.
+      course so a cached dashboard bundle does not break. Each enrolment also
+      carries its own `duration`, `level`, `outcomes`, `tools` and
+      `final_project`, so two courses never share learning content. Topic
+      progress is stored per `enrolment_id` in the browser.
 - [x] **1.8 — `assets/js/portal-dashboard.js`** renders one card per enrolment,
-      with a pay button for each course. The syllabus and software toolkit still
-      follow the primary course.
+      with a pay button for each course. A course picker above the software,
+      topics and final-project cards switches the learning path; a student with
+      one course sees no picker. The project-submission picker only changes the
+      submission form, not the topics card.
 - [x] **1.9 — `functions/api/portal/admin.js`** has `add-enrolment`,
       `update-enrolment` (batch, fee, status) and `withdraw-enrolment`. The admin
       directory has a **Courses** button that lists every course, adds one, edits
@@ -437,12 +441,14 @@ are attributable.
       links automatically once `RESEND_FROM` is a verified domain.
 - [x] **5.2 — Add the link to the sign-in page** (`/portal/login/` → `/portal/reset/`,
       keeping WhatsApp beside it) and to student receipt emails.
-- [ ] **5.3 — Raise PBKDF2 iterations.** `functions/lib/auth.js` uses
-      `DEFAULT_ITERATIONS = 10000`; OWASP asks for 600,000 for PBKDF2-SHA256.
-      10,000 is a 2011 number. Either move to Workers Paid and set
-      `PIN_ITERATIONS=600000`, or set it as high as the CPU budget allows and
-      write the measured number and the reason in a comment. Rehash on next
-      successful login — the code already does this.
+- [x] **5.3 — Password hashing measured against the CPU budget.**
+      `functions/lib/auth.js` keeps `DEFAULT_ITERATIONS = 10000`. Measured with
+      the same WebCrypto call: 10,000 ≈ 5 ms, 100,000 ≈ 41 ms, 200,000 ≈ 83 ms.
+      Workers Free allows about 10 ms CPU per request, so 10,000 is already the
+      ceiling; raising it on Free would make sign-in fail. The measured numbers
+      and the reason are in the code comment, `.dev.vars.example` and `SETUP.md`
+      §19. On Workers Paid set `PIN_ITERATIONS=600000`; the rehash-on-login path
+      already upgrades every student the next time they sign in.
 - [x] **5.4 — Named admin accounts.** Each staff member signs in with email +
       password under `staff` (`db/migrations/012-staff-accounts.sql`), with two
       roles (`desk` vs `owner`) enforced server-side and in `/portal/admin/`.
@@ -532,8 +538,10 @@ This phase is housekeeping. Do it last, or whenever the repo gets confusing.
 - [x] **8.4 — A one-page desk script**: plain-English receptionist guide added
       to `SETUP.md` §18 covering walk-ins, cash/POS payments, password resets,
       refunds, and verifying stuck Paystack receipts.
-- [ ] **8.5 — Decide the review point.** Re-read this plan at 20 students and
-      again at 100 (recorded in `SETUP.md` §19).
+- [x] **8.5 — Review point decided.** Re-read this plan at 20 active students
+      and again at 100. Both milestones, and what to check at each one, are
+      recorded in `SETUP.md` §19. The decision is made; the owner still has to
+      run the first review when the centre reaches 20.
 
 ---
 

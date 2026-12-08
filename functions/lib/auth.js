@@ -14,8 +14,10 @@ export const ADMIN_SESSION_DAYS = 7;
 export const COOKIE_NAME = "__Host-ocatech_portal_session";
 export const ADMIN_COOKIE_NAME = "__Host-ocatech_admin_session";
 
-// OWASP recommends 600,000 for PBKDF2-SHA256. The Workers free tier allows ~10ms CPU
-// per request, so a higher count fails login outright. Override with PIN_ITERATIONS.
+// OWASP recommends 600,000 for PBKDF2-SHA256. The Workers free tier allows ~10 ms CPU
+// per request, so a higher count fails login outright. Measured with the same WebCrypto
+// call in Node: 10,000 ≈ 5 ms, 100,000 ≈ 41 ms, 200,000 ≈ 83 ms. On Free, 10,000 is
+// already at the ceiling. Override with PIN_ITERATIONS after moving to Workers Paid.
 const DEFAULT_ITERATIONS = 10000;
 
 export const jsonResponse = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {

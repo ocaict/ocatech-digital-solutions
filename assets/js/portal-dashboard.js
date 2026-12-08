@@ -82,6 +82,12 @@
   const syllabusProgressPill = document.querySelector("#syllabus-progress-pill");
   const capstoneProjectText = document.querySelector("#capstone-project-text");
 
+  // Course picker shared by the software and topics cards
+  const learningPickerWrap = document.querySelector("#learning-picker-wrap");
+  const learningCourseSelect = document.querySelector("#learning-course-select");
+  const learningPathHint = document.querySelector("#learning-path-hint");
+  const learningPathStatus = document.querySelector("#learning-path-status");
+
   // Project Submission Elements
   const subStatusBadge = document.querySelector("#sub-status-badge");
   const subFeedbackBox = document.querySelector("#sub-feedback-box");
@@ -106,6 +112,7 @@
 
   let currentStudent = null;
   let currentEnrolments = [];
+  let syllabusSelection = { key: "", map: {}, total: 0 };
 
   async function init() {
     try {
@@ -125,8 +132,8 @@
       renderStudentData(data.student, data.certificate);
       renderEnrolments(currentEnrolments);
       populateCoursePickers();
-      renderSyllabus(data.student);
-      renderSoftwareToolkit(data.student.course_slug);
+      populateLearningPicker();
+      renderLearningPath();
       loadMaterials();
 
       if (loadingState) loadingState.classList.add("hidden");
@@ -298,7 +305,6 @@
     }
 
     const selected = selectedProjectEnrolment();
-    updateCapstoneText(selected);
     renderProjectSubmission(selected?.project_submission || null);
     if (submitProjectBtn) submitProjectBtn.disabled = !selected;
   }
@@ -318,12 +324,71 @@
   if (subCourseSelect) {
     subCourseSelect.addEventListener("change", () => {
       const selected = selectedProjectEnrolment();
-      updateCapstoneText(selected);
       renderProjectSubmission(selected?.project_submission || null);
       if (projectSubmitMsg) {
         projectSubmitMsg.textContent = "";
         projectSubmitMsg.className = "alert-box hidden";
       }
+    });
+  }
+
+  // ── One learning path at a time, per course ──────────────────────────────────
+  function learningStorageKey() {
+    return currentStudent ? `ocatech_learning_course_${currentStudent.student_id}` : "";
+  }
+
+  function preferredLearningEnrolment() {
+    if (!currentEnrolments.length) return null;
+    let storedId = "";
+    try {
+      storedId = learningStorageKey() ? localStorage.getItem(learningStorageKey()) || "" : "";
+    } catch {}
+    const stored = storedId
+      ? currentEnrolments.find((e) => e.enrolment_id === storedId)
+      : null;
+    return stored || currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
+  }
+
+  function populateLearningPicker() {
+    if (!learningCourseSelect) return;
+    const many = currentEnrolments.length > 1;
+    learningCourseSelect.innerHTML = currentEnrolments.map((e) => `
+      <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
+    `).join("");
+    if (learningPickerWrap) learningPickerWrap.classList.toggle("hidden", !many);
+    if (learningPathHint) {
+      learningPathHint.textContent = many
+        ? "Pick a course to see its software and topics. Each course keeps its own progress."
+        : "";
+    }
+  }
+
+  function renderLearningPath(enrolmentId = "") {
+    const selected = enrolmentId
+      ? currentEnrolments.find((e) => e.enrolment_id === enrolmentId)
+      : preferredLearningEnrolment();
+    if (!selected) {
+      renderSyllabus(null);
+      renderSoftwareToolkit("");
+      updateCapstoneText(null);
+      if (learningPathStatus) learningPathStatus.textContent = "";
+      return;
+    }
+    if (learningCourseSelect) learningCourseSelect.value = selected.enrolment_id;
+    try {
+      if (learningStorageKey()) localStorage.setItem(learningStorageKey(), selected.enrolment_id);
+    } catch {}
+    if (learningPathStatus) {
+      learningPathStatus.textContent = `Software and topics below follow ${selected.course_title}.`;
+    }
+    renderSyllabus(selected);
+    renderSoftwareToolkit(selected.course_slug);
+    updateCapstoneText(selected);
+  }
+
+  if (learningCourseSelect) {
+    learningCourseSelect.addEventListener("change", () => {
+      renderLearningPath(learningCourseSelect.value);
     });
   }
 
@@ -1140,75 +1205,91 @@
   }
 
   // ---- Course Syllabus & Learning Roadmap ----
-  function renderSyllabus(s) {
-    if (!s) return;
-    if (syllabusDuration) syllabusDuration.textContent = s.duration || "6 weeks";
-    if (syllabusLevel) syllabusLevel.textContent = s.level || "Beginner";
+  function updateSyllabusProgressBadge() {
+    if (!syllabusProgressPill) return;
+    const total = syllabusSelection.total;
+    const checkedCount = Object.values(syllabusSelection.map).filter(Boolean).length;
+    const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+    syllabusProgressPill.textContent = `${checkedCount} / ${total} Completed (${pct}%)`;
+    syllabusProgressPill.className = pct === 100 && total > 0
+      ? "syllabus-progress-badge syllabus-progress-complete"
+      : "syllabus-progress-badge";
+  }
+
+  function renderSyllabus(enrolment) {
+    if (!enrolment) {
+      if (syllabusDuration) syllabusDuration.textContent = "—";
+      if (syllabusLevel) syllabusLevel.textContent = "—";
+      if (syllabusToolsWrap) syllabusToolsWrap.innerHTML = "";
+      if (syllabusOutcomesList) {
+        syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Choose a course to see its topics.</li>`;
+      }
+      syllabusSelection = { key: "", map: {}, total: 0 };
+      updateSyllabusProgressBadge();
+      return;
+    }
+
+    if (syllabusDuration) syllabusDuration.textContent = enrolment.duration || "6 weeks";
+    if (syllabusLevel) syllabusLevel.textContent = enrolment.level || "Beginner";
 
     if (syllabusToolsWrap) {
-      const tools = Array.isArray(s.tools) ? s.tools : [];
-      if (tools.length > 0) {
-        syllabusToolsWrap.innerHTML = tools.map((t) => `<span class="tool-pill">${escapeHtml(t)}</span>`).join("");
-      } else {
-        syllabusToolsWrap.innerHTML = `<span class="text-muted">Standard lab tools</span>`;
-      }
+      const tools = Array.isArray(enrolment.tools) ? enrolment.tools : [];
+      syllabusToolsWrap.innerHTML = tools.length > 0
+        ? tools.map((t) => `<span class="tool-pill">${escapeHtml(t)}</span>`).join("")
+        : `<span class="text-muted">Standard lab tools</span>`;
     }
 
-    if (capstoneProjectText) {
-      capstoneProjectText.textContent = s.final_project || "Complete and defend your assigned course practical project before your lead instructor.";
+    if (!syllabusOutcomesList) return;
+    const outcomes = Array.isArray(enrolment.outcomes) ? enrolment.outcomes : [];
+    if (outcomes.length === 0) {
+      syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Weekly hands-on lab practicals are assigned by your trainer during class.</li>`;
+      syllabusSelection = { key: "", map: {}, total: 0 };
+      updateSyllabusProgressBadge();
+      return;
     }
 
-    if (syllabusOutcomesList) {
-      const outcomes = Array.isArray(s.outcomes) ? s.outcomes : [];
-      if (outcomes.length === 0) {
-        syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Weekly hands-on lab practicals are assigned by your trainer during class.</li>`;
-        return;
+    const studentId = currentStudent?.student_id || "";
+    const storageKey = `ocatech_progress_${enrolment.enrolment_id || enrolment.course_slug || "course"}`;
+    const legacyKey = studentId ? `ocatech_progress_${studentId}` : "";
+    let completedMap = {};
+    try {
+      const stored = localStorage.getItem(storageKey)
+        || (legacyKey && legacyKey !== storageKey ? localStorage.getItem(legacyKey) : "");
+      completedMap = JSON.parse(stored || "{}");
+      if (!completedMap || typeof completedMap !== "object" || Array.isArray(completedMap)) {
+        completedMap = {};
       }
+    } catch {
+      completedMap = {};
+    }
 
-      const storageKey = `ocatech_progress_${s.student_id}`;
-      let completedMap = {};
+    syllabusSelection = { key: storageKey, map: completedMap, total: outcomes.length };
+    syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => {
+      const isChecked = !!completedMap[idx];
+      return `
+        <li class="syllabus-checklist-item">
+          <label class="syllabus-item-label">
+            <input type="checkbox" class="syllabus-checkbox" data-index="${idx}" ${isChecked ? "checked" : ""}>
+            <span class="syllabus-item-text">${escapeHtml(item)}</span>
+          </label>
+        </li>
+      `;
+    }).join("");
+
+    updateSyllabusProgressBadge();
+  }
+
+  if (syllabusOutcomesList) {
+    syllabusOutcomesList.addEventListener("change", (e) => {
+      if (!e.target.classList.contains("syllabus-checkbox")) return;
+      if (!syllabusSelection.key) return;
+      const idx = e.target.getAttribute("data-index");
+      syllabusSelection.map[idx] = e.target.checked;
       try {
-        completedMap = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        localStorage.setItem(syllabusSelection.key, JSON.stringify(syllabusSelection.map));
       } catch {}
-
-      function updateProgressBadge() {
-        const checkedCount = Object.values(completedMap).filter(Boolean).length;
-        const total = outcomes.length;
-        const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
-        if (syllabusProgressPill) {
-          syllabusProgressPill.textContent = `${checkedCount} / ${total} Completed (${pct}%)`;
-          if (pct === 100) {
-            syllabusProgressPill.className = "syllabus-progress-badge syllabus-progress-complete";
-          } else {
-            syllabusProgressPill.className = "syllabus-progress-badge";
-          }
-        }
-      }
-
-      syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => {
-        const isChecked = !!completedMap[idx];
-        return `
-          <li class="syllabus-checklist-item">
-            <label class="syllabus-item-label">
-              <input type="checkbox" class="syllabus-checkbox" data-index="${idx}" ${isChecked ? "checked" : ""}>
-              <span class="syllabus-item-text">${escapeHtml(item)}</span>
-            </label>
-          </li>
-        `;
-      }).join("");
-
-      updateProgressBadge();
-
-      syllabusOutcomesList.addEventListener("change", (e) => {
-        if (!e.target.classList.contains("syllabus-checkbox")) return;
-        const idx = e.target.getAttribute("data-index");
-        completedMap[idx] = e.target.checked;
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(completedMap));
-        } catch {}
-        updateProgressBadge();
-      });
-    }
+      updateSyllabusProgressBadge();
+    });
   }
 
   // ---- Virtual Student ID Card Modal ----

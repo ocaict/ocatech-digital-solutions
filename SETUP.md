@@ -376,4 +376,14 @@ Print or keep this checklist at the reception desk at **62 New Market Road, Onit
   1. Switch `PAYSTACK_SECRET_KEY` temporarily to `sk_test_...`, make one ₦100 test checkout on `/apply/`, and confirm the student + ₦100 credit appear in `/portal/admin/`.
   2. Refund that ₦100 in the Paystack Test dashboard, then record the ₦100 **Refund** in `/portal/admin/` → **Courses** → verify the course balance updates cleanly, then switch `PAYSTACK_SECRET_KEY` back to `sk_live_...`.
 - **When you reach 20 active students:** review backups, daily alert emails, and whether a custom domain + verified Resend sender (`RESEND_FROM`) should be added for automated receipt & password-reset emails.
-- **When you reach 100 active students:** consider Workers Paid (`$5/month`) to raise `PIN_ITERATIONS=200000`, plus Cloudflare Access for staff SSO.
+- **When you reach 100 active students:** move to Workers Paid (`$5/month`). Paid removes the 10 ms CPU cap, so sign-in can afford stronger password hashing: set `PIN_ITERATIONS=600000` in Cloudflare, deploy, and sign in once to check it still feels instant. Existing students upgrade automatically the next time each one signs in. The same plan also lets you put Cloudflare Access in front of `/portal/admin*`.
+
+### How strong is the password hashing right now?
+
+On the free plan each request gets about 10 ms of computer time. Each password check has to fit inside that, so the site uses 10,000 rounds of PBKDF2-SHA256. That measures about 5 ms, which is the safe ceiling on Free. The same test at 100,000 rounds takes about 41 ms and would time out, so do not raise `PIN_ITERATIONS` before moving to Workers Paid. To measure on your own machine:
+
+```bash
+node -e "const{webcrypto}=require('node:crypto');const e=new TextEncoder();(async()=>{for(const n of[10000,100000,600000]){const k=await webcrypto.subtle.importKey('raw',e.encode('x'),'PBKDF2',false,['deriveBits']);const t=performance.now();await webcrypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new Uint8Array(16),iterations:n},k,256);console.log(n,(performance.now()-t).toFixed(1)+'ms')}})()"
+```
+
+Treat the result as an estimate: Cloudflare’s machines are not your laptop. After raising the number, sign in once and check the login still returns in well under a second.
