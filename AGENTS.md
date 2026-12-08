@@ -43,7 +43,7 @@ Pages: Home, Courses, 17 course pages, Paths, Services, About, Apply, Quote, Con
 - WhatsApp: use exact presets from `SITE-CONTENT.md` §1, URL-encoded, number `2348165321429`.
 - Apply form: submits to the same endpoint with JS off; JS adds inline validation, sending state and WhatsApp continue; preselect from `?course=` or `?service=`.
 - Chat: load script only after the first tap; keyboard accessible; never blocks the page.
-- `flags` in `site.json` gate fees, discount banner, testimonials, founder, chatbot, analytics and Turnstile. While `showFees` is false, show only `offer.feeNote`, never prices. Testimonials render nothing while hidden or empty. Analytics only with an owner-supplied token.
+- `flags` in `site.json` gate fees, testimonials, founder, chatbot, analytics and Turnstile. While `showFees` is false, show only `offer.feeNote`, never prices. Testimonials render nothing while hidden or empty. Analytics only with an owner-supplied token.
 
 ## 5. Design constraints
 
@@ -98,7 +98,7 @@ Unique title ~60 chars and description ~155 chars on every page from data/`SITE-
 
 ## 8. Owner confirmations
 
-Maintain `OPEN-QUESTIONS.md`; never show unconfirmed claims. Outstanding: confirmed fees/durations and whether to show the 75% discount; founder visibility; what installation services include and whether the “one place” claim is true; online delivery for every course; privacy retention/analytics; certificate wording and verification. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
+Maintain `OPEN-QUESTIONS.md`; never show unconfirmed claims. Outstanding: confirmed fees/durations; founder visibility; what installation services include and whether the "one place" claim is true; online delivery for every course; privacy retention/analytics; certificate wording and verification. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
 
 ## 9. Owner setup guide
 

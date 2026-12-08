@@ -198,7 +198,6 @@ for (const file of htmlFiles) {
   if (!site.flags.showFees && /₦|\bNGN\b/.test(html)) fail(`${rel}: fee shown while showFees is false.`);
   if (!site.flags.showTestimonials && visible.includes("What students say")) fail(`${rel}: testimonials shown while hidden.`);
   if (!site.flags.showFounder && visible.includes("Founder & Director")) fail(`${rel}: founder shown while hidden.`);
-  if (!site.flags.showDiscountBanner && visible.includes("75% discount")) fail(`${rel}: discount shown while hidden.`);
 
   for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
     const tag = match[0];

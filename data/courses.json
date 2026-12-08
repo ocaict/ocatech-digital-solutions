@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per course page. fee, originalFee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available.",
+  "_readme": "One entry per course page. fee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available.",
   "courses": [
     {
       "slug": "certificate-in-computer-application",
@@ -39,7 +39,6 @@
       ],
       "duration": "6 weeks",
       "fee": 30000,
-      "originalFee": 50000,
       "isPopular": true,
       "image": "/assets/img/courses/certificate-in-computer-application.svg",
       "onlineAvailable": true
@@ -81,7 +80,6 @@
       ],
       "duration": "4 weeks",
       "fee": 90000,
-      "originalFee": 120000,
       "isPopular": true,
       "image": "/assets/img/courses/ai-tools-for-business-and-productivity.svg",
       "onlineAvailable": true
@@ -123,7 +121,6 @@
       ],
       "duration": "8 weeks",
       "fee": 100000,
-      "originalFee": 120000,
       "isPopular": true,
       "image": "/assets/img/courses/digital-marketing.svg",
       "onlineAvailable": true
@@ -163,7 +160,6 @@
       ],
       "duration": "8 weeks",
       "fee": 60000,
-      "originalFee": 80000,
       "isPopular": true,
       "image": "/assets/img/courses/graphic-design.svg",
       "onlineAvailable": true
@@ -202,7 +198,6 @@
       ],
       "duration": "6 weeks",
       "fee": 120000,
-      "originalFee": 150000,
       "isPopular": false,
       "image": "/assets/img/courses/video-editing-and-content-creation.svg",
       "onlineAvailable": true
@@ -241,7 +236,6 @@
       ],
       "duration": "10 weeks",
       "fee": 110000,
-      "originalFee": 140000,
       "isPopular": true,
       "image": "/assets/img/courses/data-analysis.svg",
       "onlineAvailable": true
@@ -281,7 +275,6 @@
       ],
       "duration": "12 weeks",
       "fee": 120000,
-      "originalFee": 150000,
       "isPopular": true,
       "image": "/assets/img/courses/cybersecurity.svg",
       "onlineAvailable": true
@@ -322,7 +315,6 @@
       ],
       "duration": "6 weeks",
       "fee": 150000,
-      "originalFee": 180000,
       "isPopular": false,
       "image": "/assets/img/courses/hardware-maintenance-and-wifi-networking.svg",
       "onlineAvailable": false
@@ -360,7 +352,6 @@
       ],
       "duration": "10 weeks",
       "fee": 130000,
-      "originalFee": 180000,
       "isPopular": false,
       "image": "/assets/img/courses/ccna-networking.svg",
       "onlineAvailable": false
@@ -404,7 +395,6 @@
       ],
       "duration": "10 weeks",
       "fee": 80000,
-      "originalFee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/frontend-development.svg",
       "onlineAvailable": true
@@ -446,7 +436,6 @@
       ],
       "duration": "6 weeks",
       "fee": 80000,
-      "originalFee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/react-js.svg",
       "onlineAvailable": true
@@ -485,7 +474,6 @@
       ],
       "duration": "10 weeks",
       "fee": 150000,
-      "originalFee": 180000,
       "isPopular": false,
       "image": "/assets/img/courses/backend-development.svg",
       "onlineAvailable": true
@@ -526,7 +514,6 @@
       ],
       "duration": "16 weeks",
       "fee": 250000,
-      "originalFee": 300000,
       "isPopular": true,
       "image": "/assets/img/courses/full-stack-web-development.svg",
       "onlineAvailable": true
@@ -568,7 +555,6 @@
       ],
       "duration": "4 weeks",
       "fee": 60000,
-      "originalFee": 80000,
       "isPopular": false,
       "image": "/assets/img/courses/wordpress.svg",
       "onlineAvailable": true
@@ -609,7 +595,6 @@
       ],
       "duration": "8 weeks",
       "fee": 120000,
-      "originalFee": 150000,
       "isPopular": false,
       "image": "/assets/img/courses/python-programming.svg",
       "onlineAvailable": true
@@ -646,7 +631,6 @@
       "nextSteps": [],
       "duration": "12 weeks",
       "fee": 70000,
-      "originalFee": 100000,
       "isPopular": true,
       "image": "/assets/img/courses/ai-engineering-and-automation.svg",
       "onlineAvailable": true
@@ -686,7 +670,6 @@
       ],
       "duration": "8 weeks",
       "fee": 90000,
-      "originalFee": 120000,
       "isPopular": false,
       "image": "/assets/img/courses/ai-assisted-software-development.svg",
       "onlineAvailable": true

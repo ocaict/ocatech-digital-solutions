@@ -92,7 +92,6 @@
   ],
   "flags": {
     "showFees": true,
-    "showDiscountBanner": false,
     "showTestimonials": false,
     "showFounder": false,
     "showServicesClaim": false,
@@ -101,7 +100,6 @@
     "enableCloudflareAnalytics": false,
     "enableTurnstile": false
   },
-  "discountNote": "The flyer promotes a 75% discount. Do NOT show any discount until the owner confirms the original price, the discounted price and the end date.",
   "brandColors": {
     "navy": "#071125",
     "logoBlue": "#012D96",

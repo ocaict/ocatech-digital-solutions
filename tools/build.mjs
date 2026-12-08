@@ -276,10 +276,7 @@ function courseCard(course, lead = false) {
   const outcomes = (course.outcomes || []).slice(0, 3);
   const outcomesHtml = outcomes.map((o) => `<li><span class="outcome-check" aria-hidden="true">&#x2713;</span> ${esc(o)}</li>`).join("");
 
-  const hasFutureOffer = site.offer.endsOn && new Date(site.offer.endsOn) > new Date();
-  const priceHtml = (course.originalFee && hasFutureOffer)
-    ? `<span class="price-current">₦${formatNaira(course.fee)}</span><span class="price-original"><s>₦${formatNaira(course.originalFee)}</s></span>`
-    : `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
+  const priceHtml = `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
 
   return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-track="${esc(course.track)}">
 <div class="course-card-media">
@@ -334,11 +331,7 @@ function renderHome() {
   const testimonials = site.flags.showTestimonials && Array.isArray(site.testimonials) && site.testimonials.length
     ? `<section class="section" aria-labelledby="testimonials"><h2 id="testimonials">${esc(home.testimonials.heading)}</h2></section>`
     : "";
-  const discount = site.flags.showDiscountBanner && site.discountNote && site.discountConfirmed
-    ? `<div class="discount">${esc(site.discountNote)}</div>`
-    : "";
-  const inner = `${discount}
-<section class="hero">
+  const inner = `<section class="hero">
   <video class="hero-video" autoplay muted loop playsinline preload="none" poster="/assets/img/video-poster.webp" aria-hidden="true">
     <source src="/assets/video/ict-training.mp4" type="video/mp4">
     <p>Video of OCATECH training center in Onitsha.</p>
@@ -660,14 +653,7 @@ function renderCourse(course) {
   const next = course.nextSteps.map((slug) => courseBySlug.get(slug)).filter(Boolean)
     .map((item) => `<li><a href="/courses/${esc(item.slug)}/">${esc(item.title)}</a></li>`).join("");
 
-  const hasFutureOffer = site.offer.endsOn && new Date(site.offer.endsOn) > new Date();
-  const heroPricingHtml = (course.originalFee && hasFutureOffer)
-    ? `<div class="hero-pricing">
-        <span class="price-val">₦${formatNaira(course.fee)}</span>
-        <span class="price-orig"><s>₦${formatNaira(course.originalFee)}</s></span>
-        <span class="price-offer-label">${site.offer.label || "Launch price"} until ${esc(new Date(site.offer.endsOn).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" }))}</span>
-      </div>`
-    : `<div class="hero-pricing">
+  const heroPricingHtml = `<div class="hero-pricing">
         <span class="price-val">₦${formatNaira(course.fee)}</span>
       </div>`;
 
@@ -3252,8 +3238,6 @@ const headerRules = [];
 // ── Fees page ─────────────────────────────────────────────────────────────────
 function renderFees() {
   const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
-  const hasFutureOffer = site.offer.endsOn && new Date(site.offer.endsOn) > new Date();
-  const offerEnd = hasFutureOffer ? new Date(site.offer.endsOn).toLocaleDateString("en-NG", { year: "numeric", month: "long", day: "numeric" }) : null;
   const trackOrder = ["foundation", "web", "design-media", "business", "data-ai", "security-networking"];
   const byTrack = new Map(trackOrder.map((id) => [id, []]));
   for (const course of courseData) {
@@ -3262,9 +3246,7 @@ function renderFees() {
   }
   const sections = [...byTrack.entries()].filter(([, courses]) => courses.length).map(([trackId, courses]) => {
     const rows = courses.map((course) => {
-      const priceCell = (course.originalFee && hasFutureOffer)
-        ? `<span class="fees-price">₦${formatNaira(course.fee)}</span> <s class="fees-orig">₦${formatNaira(course.originalFee)}</s>`
-        : `<span class="fees-price">₦${formatNaira(course.fee)}</span>`;
+      const priceCell = `<span class="fees-price">₦${formatNaira(course.fee)}</span>`;
       return `<tr><td><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></td><td>${esc(course.level)}</td><td>${priceCell}</td><td><a class="button button-small" href="/apply/?course=${esc(course.slug)}">Apply</a></td></tr>`;
     }).join("");
     return `<section class="fees-track-section" aria-labelledby="fees-track-${esc(trackId)}"><h2 id="fees-track-${esc(trackId)}">${esc(trackName(trackId))}</h2><table class="fees-table"><thead><tr><th>Course</th><th>Level</th><th>Fee</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
@@ -3274,7 +3256,6 @@ function renderFees() {
 <section class="page-head wrap">
   <h1>Course fees</h1>
   <p class="course-lead-copy">Clear prices for every course. Installments are available.</p>
-  ${hasFutureOffer ? `<p class="fees-offer-note">Launch prices valid until ${esc(offerEnd)}. Enrol before the offer ends.</p>` : ""}
 </section>
 
 <section class="section">
