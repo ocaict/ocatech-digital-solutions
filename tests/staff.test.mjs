@@ -120,6 +120,7 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
   for (const [act, payload] of [
     ["refund", { student_id: studentId, enrolment_id: `${studentId}-DIG`, amount: 5000, reason: "Test" }],
     ["waiver", { student_id: studentId, enrolment_id: `${studentId}-DIG`, amount: 5000, reason: "Test" }],
+    ["archive-student", { student_id: studentId }],
     ["delete-student", { student_id: studentId }],
     ["erase-student", { student_id: studentId }],
     ["create-staff", { name: "X", email: "x@ocatech.com.ng", role: "owner", password: "PaperCloud@7" }],

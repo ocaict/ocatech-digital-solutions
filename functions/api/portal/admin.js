@@ -38,7 +38,7 @@ import {
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
-  "refund", "waiver", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest",
+  "refund", "waiver", "archive-student", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest",
 ]);
 const OWNER_ONLY_GET = new Set([
   "export-student", "staff-list", "audit-log",
@@ -291,7 +291,7 @@ export async function onRequestPost(context) {
     const email = normalizeEmail(body.email);
     const courseSlug = clean(body.course_slug, 80);
     const amountPaid = Number(body.amount_paid) || 0;
-    const batchSchedule = clean(body.batch_schedule, 80) || "Morning (10AM–12PM)";
+    const batchSchedule = clean(body.batch_schedule, 80) || "Morning (10AMâ€“12PM)";
     const channel = clean(body.channel, 40) || "cash_at_center";
 
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
@@ -499,7 +499,7 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       ok: true,
-      message: `Payment of ₦${amount.toLocaleString()} recorded for ${courseTitle}. Remaining balance: ₦${newBalance.toLocaleString()}`,
+      message: `Payment of â‚¦${amount.toLocaleString()} recorded for ${courseTitle}. Remaining balance: â‚¦${newBalance.toLocaleString()}`,
       receipt: {
         reference: ref,
         student_id: student.student_id,
@@ -552,7 +552,7 @@ export async function onRequestPost(context) {
       if (amountKobo > refundableKobo) {
         return jsonResponse({
           ok: false,
-          message: `Refund cannot exceed ₦${Math.round(refundableKobo / 100).toLocaleString("en-NG")} already paid for this course.`,
+          message: `Refund cannot exceed â‚¦${Math.round(refundableKobo / 100).toLocaleString("en-NG")} already paid for this course.`,
         }, 400);
       }
     } else {
@@ -560,7 +560,7 @@ export async function onRequestPost(context) {
       if (amountKobo > outstandingKobo) {
         return jsonResponse({
           ok: false,
-          message: `Waiver cannot exceed the ₦${Math.round(outstandingKobo / 100).toLocaleString("en-NG")} balance.`,
+          message: `Waiver cannot exceed the â‚¦${Math.round(outstandingKobo / 100).toLocaleString("en-NG")} balance.`,
         }, 400);
       }
     }
@@ -615,7 +615,7 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       ok: true,
-      message: `${label} of ₦${amount.toLocaleString("en-NG")} recorded for ${enrolment.course_title}. Balance now ₦${newBalance.toLocaleString("en-NG")}.`,
+      message: `${label} of â‚¦${amount.toLocaleString("en-NG")} recorded for ${enrolment.course_title}. Balance now â‚¦${newBalance.toLocaleString("en-NG")}.`,
       reference,
       amount,
       balance_due: newBalance,

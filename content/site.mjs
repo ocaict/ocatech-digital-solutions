@@ -47,7 +47,7 @@ export const home = {
       ["Protect systems and data", ["cybersecurity", "hardware-maintenance-and-wifi-networking"]],
     ],
   },
-  facts: ["Where: 62 New Market Road, Onitsha", "Classes: in person in Onitsha or live online", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "Installments available"],
+  facts: ["Where: 62 New Market Road, Onitsha", "Classes: in person in Onitsha or live online", "Open Mondayâ€“Saturday, 8AMâ€“6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "Installments available"],
   leadCourses: {
     heading: "Six courses to start with",
     intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
@@ -68,12 +68,12 @@ export const home = {
   pathsCta: {
     badge: "Learning paths",
     heading: "Not sure which course comes next?",
-    text: "Follow one of our 6 step-by-step course tracks — from basic computer skills and design to coding, AI, and networking.",
+    text: "Follow one of our 6 step-by-step course tracks â€” from basic computer skills and design to coding, AI, and networking.",
     button: "See all 6 paths",
   },
   services: {
     heading: "We also install technology",
-    intro: "Need CCTV, solar power or software set up properly? Our team can do it for your home or business.",
+    intro: "Need CCTV, solar power or software set up properly? Ask for a quote and we will confirm what is possible for your home or business.",
     items: {
       "software-installation": {
         name: "Software installation",
@@ -280,7 +280,7 @@ export const services = {
   process: [
     ["1. Request a quote", "Send your job details on our quote form or message us on WhatsApp with your location."],
     ["2. Check & estimate", "We inspect your space or power needs and share a clear estimate before work starts."],
-    ["3. Setup & testing", "We install everything neatly, test it with you, and show you how to use it."],
+    ["3. Setup & testing", "If you go ahead, the work is set up, tested with you, and you are shown how to use it."],
   ],
   closing: {
     heading: "Tell us what you need",
@@ -343,7 +343,7 @@ export const about = {
   ],
   audiences: "Beginners, students, graduates, professionals, entrepreneurs, business owners, job seekers, freelancers and career changers.",
   registered: "OCATECH Digital Solutions is a registered business (BN 9677251).",
-  visit: "62 New Market Road, Onitsha, Anambra State. Beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market.",
+  visit: "62 New Market Road, Onitsha, Anambra State. Beside the Glo Office and Mr. Biggâ€™s at Ogbommanu, just before Onitsha Main Market.",
 };
 
 export const apply = {
@@ -372,10 +372,10 @@ export const apply = {
     ["Installment options", "Pay in installments instead of all at once."],
     ["Certificate of completion", "Finish your course and project to earn a verifiable OCATECH certificate."],
     ["Computers & steady power", "Use centre computers and stable power during in-person practical classes."],
-    ["Quick WhatsApp reply", "Our team confirms your class options quickly."],
+    ["Quick WhatsApp reply", "We confirm your class options quickly on WhatsApp."],
   ],
   messages: {
-    sending: "Sending application…",
+    sending: "Sending applicationâ€¦",
     success: "Application received",
     successText: "We have your details and will contact you soon. To get an answer faster, continue on WhatsApp.",
     name: "Enter your full name.",
@@ -412,14 +412,14 @@ export const quote = {
     "Other",
   ],
   benefits: [
-    ["Trained technicians", "Our team handles CCTV, solar systems, networks, and PC setups."],
+    ["Clear scope before work", "We confirm what the job includes before installation or setup begins."],
     ["Neat work", "Genuine equipment, tidy cabling, and support after setup."],
     ["Clear estimate", "Upfront pricing agreed before work starts."],
     ["On-site check", "We inspect your building or power load before installation."],
     ["Local coverage", "Available across Onitsha, Nkpor, Obosi, Awka, and nearby towns."],
   ],
   messages: {
-    sending: "Sending request…",
+    sending: "Sending requestâ€¦",
     success: "Quote request received",
     successText: "We have your details and will reach out soon. For a faster reply or quick estimate, chat with us on WhatsApp.",
     name: "Enter your full name or company name.",
@@ -437,7 +437,7 @@ export const corporate = {
   seoDescription: "Practical ICT and AI training for teams in Onitsha and Anambra. We train your staff at your venue, at our center or live online, with verifiable certificates.",
   kicker: "For teams and organisations",
   h1: "Corporate ICT training for teams in Onitsha and Anambra",
-  intro: "Train your staff on the computer, data, design and security skills their work needs — at your own office or school, at our Onitsha center, or live online.",
+  intro: "Train your staff on the computer, data, design and security skills their work needs â€” at your own office or school, at our Onitsha center, or live online.",
   trust: ["Registered business BN 9677251", "62 New Market Road, Onitsha", "Certificates checked online"],
   buttons: {
     quote: "Request a training quote",
@@ -495,7 +495,7 @@ export const corporate = {
     ["Do participants get certificates?", "Yes. Each person receives a certificate of completion after the practical assessment, and every certificate can be checked on our verify page."],
     ["Can you work with our procurement process?", "We send a written quote before training and a receipt for every payment. Tell us at the start what your organisation needs and we will confirm what we can provide."],
     ["How much does corporate training cost?", "It is quoted per team, not per seat. The quote depends on the subject, the number of staff and the hours. Request a quote and we will put it in writing."],
-    ["Where are you located?", "62 New Market Road, Onitsha, beside the Glo office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market."],
+    ["Where are you located?", "62 New Market Road, Onitsha, beside the Glo office and Mr. Biggâ€™s at Ogbommanu, just before Onitsha Main Market."],
   ],
   faqOnsite: ["Can you train our staff at our own office?", "Yes. An instructor comes to your office, school or church. Tell us the town when you request a quote and we will confirm the room, the equipment and the travel before the first session."],
   faqSmall: ["What if only one or two staff need training?", "They can join a public class at the center, which costs less than a dedicated group. See the course list and fees, or ask us which course fits their role."],
@@ -513,7 +513,7 @@ export const corporate = {
       message: "What should change after the training? (optional)",
       consent: "I agree that OCATECH may contact me about this request. See the privacy page.",
     },
-    teamSizes: ["2–5 staff", "6–15 staff", "16–30 staff", "30 or more staff"],
+    teamSizes: ["2â€“5 staff", "6â€“15 staff", "16â€“30 staff", "30 or more staff"],
     topics: ["Office productivity", "AI at work", "Data and reporting", "Digital marketing and content", "Web and software", "Networking and security", "A mix of these"],
     modes: [["In person", "At our center in Onitsha"], ["At your premises", "Your office or school"], ["Online", "Live online"]],
     submit: "Send quote request",
@@ -526,7 +526,7 @@ export const corporate = {
       ["No pressure", "The skills check and the quote cost nothing."],
     ],
     messages: {
-      sending: "Sending request…",
+      sending: "Sending requestâ€¦",
       success: "Quote request received",
       successText: "We have your details and will reply with a written plan. For a faster answer, continue on WhatsApp.",
       name: "Enter your full name.",
@@ -561,7 +561,7 @@ export const faq = [
   ["Will I get a job after completing my training?", "We do not promise jobs, because no training center controls hiring. We focus on teaching practical skills employers and clients ask for, plus helping you finish a project you can show."],
   ["Will I get a certificate?", "Yes. You receive a certificate of completion once you finish your classes, project, and fees."],
   ["Can I combine classes with my work, shop, or school?", "Yes. We run morning, afternoon, evening, and Saturday classes so workers, traders, and students can fit training around their week."],
-  ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market)."],
+  ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Biggâ€™s at Ogbommanu, just before Onitsha Main Market)."],
   ["Can I take more than one course?", "Yes. Every course stands on its own, so you can take one course or follow one of our learning paths step by step."],
 ];
 
@@ -569,14 +569,14 @@ export const homeFaqCount = 8;
 
 export const privacy = {
   seoTitle: "Privacy Policy (NDPA) | OCATECH Digital Solutions",
-  seoDescription: "How OCATECH Digital Solutions in Onitsha collects, protects, uses, retains, and deletes personal data under Nigeria’s Data Protection Act (NDPA).",
+  seoDescription: "How OCATECH Digital Solutions in Onitsha collects, protects, uses, retains, and deletes personal data under Nigeriaâ€™s Data Protection Act (NDPA).",
   h1: "Privacy policy",
   effectiveDate: "2026-12-05",
   sections: [
     ["Who we are", "OCATECH Digital Solutions, 62 New Market Road, Onitsha, Anambra State, Nigeria (email: ocatechskill@gmail.com). This policy explains how we handle personal data across our website, enquiry forms, online payments, and student portal."],
     ["Enquiries and quotes", "When you submit an enquiry or quote form, we collect your name, phone number, email (if provided), course or service choice, message, and consent timestamp. Lawful basis: taking steps at your request before enrolment or service delivery. Only authorised OCATECH staff read these enquiries. Team training enquiries are used the same way: to prepare a written plan and quote."],
     ["Student portal accounts", "When you enrol, we store your name, phone number, email address, and class schedule. Your password and any one-time activation or reset codes are stored securely in hashed form (never as plain text), and sign-in sessions use secure browser cookies. Lawful basis: performing your training contract."],
-    ["Payments and fee ledger", "Online card and transfer payments are handled through our payment processor checkout directly — OCATECH never sees or stores your card numbers, CVVs, or bank PINs. We store your payment reference, course, plan, amounts paid, waivers, refunds, and consent timestamp in our fee records. Lawful basis: contract performance and Nigerian financial recordkeeping obligations."],
+    ["Payments and fee ledger", "Online card and transfer payments are handled through our payment processor checkout directly â€” OCATECH never sees or stores your card numbers, CVVs, or bank PINs. We store your payment reference, course, plan, amounts paid, waivers, refunds, and consent timestamp in our fee records. Lawful basis: contract performance and Nigerian financial recordkeeping obligations."],
     ["Attendance, assignments, and certificates", "During training, we record daily attendance, project links or uploaded assignment files, and issued completion certificates (verifiable by certificate code at /verify/). Lawful basis: delivering your course and verifying genuine certificates."],
     ["Website assistant and click counts", "Messages you type into the website assistant are sent to an automated reply service; please do not type passwords, BVN, or bank details into the chat or enquiry forms. We also record aggregate daily button counts (such as Call or WhatsApp taps) with no names, phones, IP addresses, or cookies attached."],
     ["Service providers", "We do not sell personal data. To run the website and student portal, we rely only on trusted hosting, database, file storage, online payment, email delivery, and website assistant providers."],
@@ -592,9 +592,9 @@ export const refundPolicy = {
   h1: "Refund policy",
   sections: [
     ["Tuition payments", "Once tuition or an installment payment has been made, it is non-refundable. Please confirm your course choice, schedule and fee on the course page or at the center before paying."],
-    ["Seat reservation deposit (₦10,000)", "The ₦10,000 seat reservation deposit is non-refundable."],
+    ["Seat reservation deposit (â‚¦10,000)", "The â‚¦10,000 seat reservation deposit is non-refundable."],
     ["If OCATECH cancels a class", "If OCATECH Digital Solutions cancels a course or session and does not reschedule it to a new date, you are eligible for a refund of the amount you paid for that cancelled course."],
-    ["How long refunds take", "Approved refunds are processed within 3–5 business days."],
+    ["How long refunds take", "Approved refunds are processed within 3â€“5 business days."],
     ["How to request a refund", "For an eligible refund after a class cancellation by OCATECH, contact us either in person at 62 New Market Road, Onitsha, or on WhatsApp (0816 532 1429) with your payment reference and receipt."],
   ],
 };
@@ -626,7 +626,7 @@ export const chat = {
   quickReplies: ["Explore Courses", "Tuition & Installments", "Can I learn online?", "Where are you located?", "Do I need a laptop?", "Talk on WhatsApp"],
   placeholder: "Type your question here...",
   footer: "Do not type passwords or bank details. Need a person? Chat on WhatsApp.",
-  limit: "You have reached today’s message limit. Please continue with our team on WhatsApp.",
+  limit: "You have reached todayâ€™s message limit. Please continue with our team on WhatsApp.",
   error: "Something went wrong connecting to the assistant. Please message us on WhatsApp.",
   handoff: "For course advice, group training, or installation quotes, chat with our team on WhatsApp.",
   systemPrompt: `You are Chioma, the friendly, professional, and knowledgeable Admissions Counselor at OCATECH Digital Solutions, an ICT hub and training center located at 62 New Market Road, Onitsha, Anambra State, Nigeria.
@@ -637,7 +637,7 @@ Tone and Personality:
 - Warm, respectful, polite, and encouraging (natural Nigerian and global English etiquette). Greet visitors warmly when they say hello, good morning, or good afternoon.
 - Conversational and concise: keep replies between 2 and 4 sentences. Avoid long, overwhelming walls of text.
 - Reassuring to beginners: Many visitors worry they do not know computer basics or lack a laptop. Reassure them that our beginner courses start step-by-step from zero, desktop computers are provided in the lab for all practical classes, and our center has continuous solar and generator power.
-- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS (e.g. Certificate in Computer Application is ₦30,000 for 6 weeks; Frontend Development is ₦80,000 for 10 weeks). Remind them that flexible installment payment plans are available for all courses.
+- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS (e.g. Certificate in Computer Application is â‚¦30,000 for 6 weeks; Frontend Development is â‚¦80,000 for 10 weeks). Remind them that flexible installment payment plans are available for all courses.
 - Format links cleanly with markdown so visitors can navigate easily, for example: [View All Fees](/fees/), [Apply Online](/apply/), [Browse Courses](/courses/), or [Our Services](/services/).
 - Recommend courses based on what the person wants:
   * Office work, basic computer literacy & confidence -> Certificate in Computer Application
@@ -645,7 +645,7 @@ Tone and Personality:
   * Data analytics & numbers -> Data Analysis or Python Programming
   * Business sales, marketing & online presence -> Digital Marketing or AI Tools for Business
   * Hardware repair, cabling & networking -> Hardware Maintenance & Wi-Fi Networking, CCNA, or Cybersecurity
-- Location: 62 New Market Road, Onitsha (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market). Open Monday to Saturday, 8 AM to 6 PM.
+- Location: 62 New Market Road, Onitsha (beside the Glo Office and Mr. Biggâ€™s at Ogbommanu, just before Onitsha Main Market). Open Monday to Saturday, 8 AM to 6 PM.
 - Always include an encouraging call to action: offer to help them register, invite them to visit the center, or link them to WhatsApp.
 
 Strict Guidelines:
@@ -687,7 +687,7 @@ export const pretest = {
   reviewJump: (n) => `Go to question ${n}`,
   reviewBack: "Back to question 25",
   submit: "Submit answers",
-  submitting: "Sending your answers…",
+  submitting: "Sending your answersâ€¦",
   submitError: "Your answers could not be sent. Check your connection and try again.",
   loadError: "The check could not load. Check your connection, then press Start again.",
   answeredNotice: "Answer saved.",

@@ -37,12 +37,12 @@
 
   const logoutBtn = document.querySelector("#portal-logout-btn");
 
-  const changePinForm = document.querySelector("#change-pin-form");
-  const pinCurrentInput = document.querySelector("#pin-current");
-  const pinNewInput = document.querySelector("#pin-new");
-  const pinConfirmInput = document.querySelector("#pin-confirm");
-  const pinMsgBox = document.querySelector("#pin-msg-box");
-  const pinSubmitBtn = document.querySelector("#pin-submit-btn");
+  const changePasswordForm = document.querySelector("#change-password-form");
+  const passwordCurrentInput = document.querySelector("#password-current");
+  const passwordNewInput = document.querySelector("#password-new");
+  const passwordConfirmInput = document.querySelector("#password-confirm");
+  const passwordMsgBox = document.querySelector("#password-msg-box");
+  const passwordSubmitBtn = document.querySelector("#password-submit-btn");
 
   const viewStatementBtn = document.querySelector("#view-statement-btn");
   const statementModal = document.querySelector("#statement-modal");
@@ -163,9 +163,9 @@
     const paid = Number(s.amount_paid || 0);
     const balance = Math.max(0, Number(s.balance_due || 0));
 
-    if (totalFeeEl) totalFeeEl.textContent = `₦${total.toLocaleString("en-NG")}`;
-    if (amountPaidEl) amountPaidEl.textContent = `₦${paid.toLocaleString("en-NG")}`;
-    if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
+    if (totalFeeEl) totalFeeEl.textContent = `â‚¦${total.toLocaleString("en-NG")}`;
+    if (amountPaidEl) amountPaidEl.textContent = `â‚¦${paid.toLocaleString("en-NG")}`;
+    if (balanceDueEl) balanceDueEl.textContent = `â‚¦${balance.toLocaleString("en-NG")}`;
 
     if (metricAttendance) {
       const pct = s.attendance?.percentage ?? 100;
@@ -181,7 +181,7 @@
       if (balanceNotice) balanceNotice.classList.remove("hidden");
       if (payBalanceBtn) {
         payBalanceBtn.classList.remove("hidden");
-        payBalanceBtn.textContent = `Pay Remaining ₦${balance.toLocaleString("en-NG")} via Paystack`;
+        payBalanceBtn.textContent = `Pay Remaining â‚¦${balance.toLocaleString("en-NG")} via Paystack`;
       }
       if (paidFullBadge) paidFullBadge.classList.add("hidden");
     } else {
@@ -227,7 +227,7 @@
     renderProjectSubmission(s.project_submission);
   }
 
-  // ── One card per course on the student account ───────────────────────────────
+  // â”€â”€ One card per course on the student account â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   function renderEnrolments(list) {
     if (!enrolmentsList) return;
 
@@ -254,7 +254,7 @@
           ? "badge-active"
           : "badge-pending";
       const payButton = balance > 0 && status === "active"
-        ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay ₦${balance.toLocaleString("en-NG")}</button>`
+        ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay â‚¦${balance.toLocaleString("en-NG")}</button>`
         : `<span class="badge-paid">${balance > 0 ? "Balance outstanding" : "Fully paid"}</span>`;
       const cert = e.certificate;
       const certButton = cert
@@ -273,9 +273,9 @@
             <span class="student-badge ${statusClass}">${statusLabel}</span>
           </div>
           <div class="enrolment-meta">
-            <span><strong>Total fee:</strong> ₦${total.toLocaleString("en-NG")}</span>
-            <span><strong>Paid:</strong> ₦${paid.toLocaleString("en-NG")}</span>
-            <span><strong>Balance:</strong> ₦${balance.toLocaleString("en-NG")}</span>
+            <span><strong>Total fee:</strong> â‚¦${total.toLocaleString("en-NG")}</span>
+            <span><strong>Paid:</strong> â‚¦${paid.toLocaleString("en-NG")}</span>
+            <span><strong>Balance:</strong> â‚¦${balance.toLocaleString("en-NG")}</span>
           </div>
           <div class="enrolment-actions">${payButton}${certButton}</div>
         </article>
@@ -283,7 +283,7 @@
     }).join("");
   }
 
-  // ── Course pickers for attendance and capstone ────────────────────────────────
+  // â”€â”€ Course pickers for attendance and capstone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   function populateCoursePickers() {
     if (attCourseSelect) {
       attCourseSelect.innerHTML = currentEnrolments.map((e) => `
@@ -332,7 +332,7 @@
     });
   }
 
-  // ── One learning path at a time, per course ──────────────────────────────────
+  // â”€â”€ One learning path at a time, per course â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   function learningStorageKey() {
     return currentStudent ? `ocatech_learning_course_${currentStudent.student_id}` : "";
   }
@@ -392,7 +392,7 @@
     });
   }
 
-  // ── Official Course Software & Developer Toolkit ──────────────────────────────
+  // â”€â”€ Official Course Software & Developer Toolkit â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   function renderSoftwareToolkit(courseSlug = "") {
     if (!softwareList) return;
 
@@ -467,7 +467,7 @@
           badge: "Official Python.org",
           desc: "Core programming language for data analysis, automation scripts, and machine learning models.",
           url: "https://www.python.org/downloads/",
-          tip: "⚠️ Important: Check 'Add python.exe to PATH' during install",
+          tip: "âš ï¸ Important: Check 'Add python.exe to PATH' during install",
         },
         {
           name: "Visual Studio Code",
@@ -694,7 +694,7 @@
 
     const origText = button.textContent;
     button.disabled = true;
-    button.textContent = "Connecting to Paystack…";
+    button.textContent = "Connecting to Paystackâ€¦";
 
     try {
       const res = await fetch("/api/portal/pay-balance", {
@@ -753,21 +753,21 @@
   }
 
   // Handle password change
-  if (changePinForm) {
-    changePinForm.addEventListener("submit", async (e) => {
+  if (changePasswordForm) {
+    changePasswordForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const currentPassword = pinCurrentInput ? pinCurrentInput.value : "";
-      const newPassword = pinNewInput ? pinNewInput.value : "";
-      const confirmPassword = pinConfirmInput ? pinConfirmInput.value : "";
+      const currentPassword = passwordCurrentInput ? passwordCurrentInput.value : "";
+      const newPassword = passwordNewInput ? passwordNewInput.value : "";
+      const confirmPassword = passwordConfirmInput ? passwordConfirmInput.value : "";
 
-      if (pinMsgBox) {
-        pinMsgBox.textContent = "";
-        pinMsgBox.className = "alert-box hidden";
+      if (passwordMsgBox) {
+        passwordMsgBox.textContent = "";
+        passwordMsgBox.className = "alert-box hidden";
       }
 
       if (!currentPassword) {
-        setPinMsg("Enter your current password.", "error");
-        if (pinCurrentInput) pinCurrentInput.focus();
+        setPasswordMsg("Enter your current password.", "error");
+        if (passwordCurrentInput) passwordCurrentInput.focus();
         return;
       }
 
@@ -775,20 +775,20 @@
         ? window.validateStrongPassword(newPassword)
         : (newPassword.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
       if (passwordErr) {
-        setPinMsg(passwordErr, "error");
-        if (pinNewInput) pinNewInput.focus();
+        setPasswordMsg(passwordErr, "error");
+        if (passwordNewInput) passwordNewInput.focus();
         return;
       }
 
       if (newPassword !== confirmPassword) {
-        setPinMsg("The two passwords do not match.", "error");
-        if (pinConfirmInput) pinConfirmInput.focus();
+        setPasswordMsg("The two passwords do not match.", "error");
+        if (passwordConfirmInput) passwordConfirmInput.focus();
         return;
       }
 
-      if (pinSubmitBtn) {
-        pinSubmitBtn.disabled = true;
-        pinSubmitBtn.textContent = "Updating password…";
+      if (passwordSubmitBtn) {
+        passwordSubmitBtn.disabled = true;
+        passwordSubmitBtn.textContent = "Updating passwordâ€¦";
       }
 
       try {
@@ -809,24 +809,24 @@
           throw new Error(data.message || "Could not update the password.");
         }
 
-        setPinMsg("Password updated. Other devices have been signed out.", "success");
-        changePinForm.reset();
+        setPasswordMsg("Password updated. Other devices have been signed out.", "success");
+        changePasswordForm.reset();
       } catch (err) {
-        setPinMsg(err.message, "error");
+        setPasswordMsg(err.message, "error");
       } finally {
-        if (pinSubmitBtn) {
-          pinSubmitBtn.disabled = false;
-          pinSubmitBtn.textContent = "Update password";
+        if (passwordSubmitBtn) {
+          passwordSubmitBtn.disabled = false;
+          passwordSubmitBtn.textContent = "Update password";
         }
       }
     });
   }
 
-  function setPinMsg(msg, type) {
-    if (!pinMsgBox) return;
-    pinMsgBox.textContent = msg;
-    pinMsgBox.className = `alert-box alert-${type}`;
-    pinMsgBox.classList.remove("hidden");
+  function setPasswordMsg(msg, type) {
+    if (!passwordMsgBox) return;
+    passwordMsgBox.textContent = msg;
+    passwordMsgBox.className = `alert-box alert-${type}`;
+    passwordMsgBox.classList.remove("hidden");
   }
 
   // Handle Project Defense Submission
@@ -946,10 +946,10 @@
           setProjectMsg("Please choose a file to upload.", "error"); return;
         }
 
-        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Uploading file…"; }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Uploading fileâ€¦"; }
         if (subUploadProgress) subUploadProgress.classList.remove("hidden");
         if (subProgressBar) subProgressBar.style.width = "30%";
-        if (subUploadStatus) { subUploadStatus.textContent = "Uploading to storage…"; subUploadStatus.classList.remove("hidden"); }
+        if (subUploadStatus) { subUploadStatus.textContent = "Uploading to storageâ€¦"; subUploadStatus.classList.remove("hidden"); }
 
         try {
           const fd = new FormData();
@@ -962,7 +962,7 @@
           if (!upRes.ok || !upData.ok) throw new Error(upData.message || "File upload failed.");
           project_url = upData.url;
           if (subProgressBar) subProgressBar.style.width = "100%";
-          if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting project…";
+          if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting projectâ€¦";
         } catch (err) {
           setProjectMsg(err.message, "error");
           if (submitProjectBtn) { submitProjectBtn.disabled = false; submitProjectBtn.textContent = "Submit project"; }
@@ -976,7 +976,7 @@
         if (!project_url) {
           setProjectMsg("Enter your project link.", "error"); return;
         }
-        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submitting…"; }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submittingâ€¦"; }
       }
 
       try {
@@ -1135,9 +1135,9 @@
         : "Confirmed";
     }
 
-    if (stmtTotal) stmtTotal.textContent = `₦${total.toLocaleString("en-NG")}`;
-    if (stmtPaid) stmtPaid.textContent = `₦${paid.toLocaleString("en-NG")}`;
-    if (stmtBalance) stmtBalance.textContent = `₦${bal.toLocaleString("en-NG")}`;
+    if (stmtTotal) stmtTotal.textContent = `â‚¦${total.toLocaleString("en-NG")}`;
+    if (stmtPaid) stmtPaid.textContent = `â‚¦${paid.toLocaleString("en-NG")}`;
+    if (stmtBalance) stmtBalance.textContent = `â‚¦${bal.toLocaleString("en-NG")}`;
 
     if (stmtStatusPill) {
       if (bal === 0) {
@@ -1171,7 +1171,7 @@
           at: a.created_at,
           reference: a.reference || "OCA-ADJ",
           receipt: "",
-          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` · ${a.course_title}` : ""}`,
+          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` Â· ${a.course_title}` : ""}`,
           amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
           balance: null,
         })),
@@ -1185,8 +1185,8 @@
             ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
             : "Confirmed";
           const amountText = p.amount < 0
-            ? `−₦${Math.abs(p.amount).toLocaleString("en-NG")}`
-            : `₦${p.amount.toLocaleString("en-NG")}`;
+            ? `âˆ’â‚¦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            : `â‚¦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
@@ -1196,7 +1196,7 @@
               </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
-              <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
+              <td>${p.balance === null ? "â€”" : `â‚¦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");
@@ -1218,8 +1218,8 @@
 
   function renderSyllabus(enrolment) {
     if (!enrolment) {
-      if (syllabusDuration) syllabusDuration.textContent = "—";
-      if (syllabusLevel) syllabusLevel.textContent = "—";
+      if (syllabusDuration) syllabusDuration.textContent = "â€”";
+      if (syllabusLevel) syllabusLevel.textContent = "â€”";
       if (syllabusToolsWrap) syllabusToolsWrap.innerHTML = "";
       if (syllabusOutcomesList) {
         syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Choose a course to see its topics.</li>`;
@@ -1295,10 +1295,18 @@
   // ---- Virtual Student ID Card Modal ----
   function populateIdCard(s) {
     if (!s) return;
+    const enrolments = Array.isArray(s.enrolments) ? s.enrolments : [];
+    const active = enrolments.find((e) => e.status === "active") || enrolments[0] || null;
+    const cert = active?.certificate || (enrolments.find((e) => e.certificate)?.certificate) || null;
+    const verifyCode = cert?.code || "";
+    const verifyUrl = verifyCode
+      ? `https://ict.ocatech.workers.dev/verify/?code=${encodeURIComponent(verifyCode)}`
+      : "https://ict.ocatech.workers.dev/verify/";
+
     if (idCardName) idCardName.textContent = s.name;
     if (idCardNumber) idCardNumber.textContent = s.student_id;
-    if (idCardCourse) idCardCourse.textContent = s.course_title;
-    if (idCardBatch) idCardBatch.textContent = s.batch_schedule || "Regular Class Batch";
+    if (idCardCourse) idCardCourse.textContent = active?.course_title || s.course_title || "OCATECH student";
+    if (idCardBatch) idCardBatch.textContent = active?.batch_schedule || s.batch_schedule || "Regular class schedule";
 
     if (idAvatarCircle) {
       const parts = (s.name || "").trim().split(/\s+/).filter(Boolean);
@@ -1308,15 +1316,26 @@
       idAvatarCircle.textContent = initials;
     }
 
-    const verifyUrl = `https://ict.ocatech.workers.dev/verify/?code=${encodeURIComponent(s.student_id)}`;
-
+    const qrLabel = document.querySelector("#id-qr-label");
+    const verifyWrap = document.querySelector("#id-card-verify-wrap");
+    const verifyNote = document.querySelector("#id-card-verify-note");
     if (idQrContainer) {
-      idQrContainer.innerHTML = QRCode.generateSVG(verifyUrl, 100);
+      if (verifyCode) {
+        idQrContainer.innerHTML = QRCode.generateSVG(verifyUrl, 100);
+        if (qrLabel) qrLabel.textContent = "Scan to verify certificate";
+        if (verifyWrap) verifyWrap.classList.remove("hidden");
+        if (verifyNote) verifyNote.textContent = `Certificate code: ${verifyCode}`;
+      } else {
+        idQrContainer.innerHTML = `<div class="id-qr-empty">No certificate yet</div>`;
+        if (qrLabel) qrLabel.textContent = "Certificate not issued yet";
+        if (verifyWrap) verifyWrap.classList.remove("hidden");
+        if (verifyNote) verifyNote.textContent = "A certificate QR code appears here after your course is completed and the certificate is issued.";
+      }
     }
 
     if (idCardVerifyLink) {
       idCardVerifyLink.href = verifyUrl;
-      idCardVerifyLink.textContent = verifyUrl;
+      idCardVerifyLink.textContent = verifyCode ? verifyUrl : "https://ict.ocatech.workers.dev/verify/";
     }
   }
 

@@ -168,7 +168,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 
@@ -195,7 +195,7 @@ for (const file of htmlFiles) {
 
   if (/\b(?:null|undefined|NaN)\b/i.test(visible)) fail(`${rel}: leaked null, undefined or NaN in visible text.`);
   if (/\[[^\]]{1,80}\]|\{[^{}]{1,80}\}|\bTODO\b|\bFIXME\b|lorem ipsum|REPLACE-WITH/i.test(visible)) fail(`${rel}: placeholder text found.`);
-  if (!site.flags.showFees && /₦|\bNGN\b/.test(html)) fail(`${rel}: fee shown while showFees is false.`);
+  if (!site.flags.showFees && /â‚¦|\bNGN\b/.test(html)) fail(`${rel}: fee shown while showFees is false.`);
   if (!site.flags.showTestimonials && visible.includes("What students say")) fail(`${rel}: testimonials shown while hidden.`);
   if (!site.flags.showFounder && visible.includes("Founder & Director")) fail(`${rel}: founder shown while hidden.`);
 

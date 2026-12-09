@@ -4,7 +4,7 @@
   const secretInput = document.querySelector("#login-secret");
   const submitBtn = document.querySelector("#login-submit-btn");
   const errorBox = document.querySelector("#login-error-msg");
-  const waResetLink = document.querySelector("#wa-reset-pin-link");
+  const waResetLink = document.querySelector("#wa-reset-link");
 
   // Already signed in? Go straight to the dashboard.
   (async () => {

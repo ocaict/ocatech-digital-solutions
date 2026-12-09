@@ -5,6 +5,13 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { esc, json, page, wa } from "../templates/layout.mjs";
 import { generateSvgQr } from "./qr.mjs";
+
+const formatPaymentMethods = (methods) => {
+  const list = (Array.isArray(methods) ? methods : []).map((m) => String(m || '').trim()).filter(Boolean);
+  if (!list.length) return 'the payment options listed by OCATECH';
+  const joined = list.join(', ');
+  return /at the center/i.test(joined) ? joined : joined + ' at the center';
+};
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
   apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest,
@@ -276,7 +283,7 @@ function courseCard(course, lead = false) {
   const outcomes = (course.outcomes || []).slice(0, 3);
   const outcomesHtml = outcomes.map((o) => `<li><span class="outcome-check" aria-hidden="true">&#x2713;</span> ${esc(o)}</li>`).join("");
 
-  const priceHtml = `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
+  const priceHtml = `<span class="price-current">â‚¦${formatNaira(course.fee)}</span>`;
 
   return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-track="${esc(course.track)}">
 <div class="course-card-media">
@@ -422,7 +429,7 @@ ${renderPickerFallback()}
                alt="OCATECH technical installations: CCTV surveillance, solar power inverters, and computer software setup in Onitsha">
           <figcaption class="home-services-badge">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>On-site setup by our team · Onitsha &amp; nearby towns</span>
+            <span>On-site setup by our team Â· Onitsha &amp; nearby towns</span>
           </figcaption>
         </figure>
       </div>
@@ -534,10 +541,10 @@ function renderPaths() {
     const steps = courses.map((course, idx) => {
       const stepName = stepLabels[idx] || `Step 0${idx + 1}`;
       const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
-      return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">₦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
+      return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">â‚¦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
     }).join("");
 
-    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header><div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">Start any time · Learn at your pace</span></footer></article>`;
+    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header><div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">Start any time Â· Learn at your pace</span></footer></article>`;
   }).join("");
 
   const howPoints = (pathsPage.howItWorks.points || []).map(([title, desc], idx) => `
@@ -654,7 +661,7 @@ function renderCourse(course) {
     .map((item) => `<li><a href="/courses/${esc(item.slug)}/">${esc(item.title)}</a></li>`).join("");
 
   const heroPricingHtml = `<div class="hero-pricing">
-        <span class="price-val">₦${formatNaira(course.fee)}</span>
+        <span class="price-val">â‚¦${formatNaira(course.fee)}</span>
       </div>`;
 
   const inner = `<article class="course-page">
@@ -681,7 +688,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <span class="spec-icon" aria-hidden="true">${svgIcons.clock}</span>
     <div class="spec-info">
       <h3>Duration &amp; Schedule</h3>
-      <p>${esc(course.duration || "Flexible pace")} · Weekdays &amp; weekends</p>
+      <p>${esc(course.duration || "Flexible pace")} Â· Weekdays &amp; weekends</p>
     </div>
   </div>
   <div class="spec-card">
@@ -695,14 +702,14 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <span class="spec-icon" aria-hidden="true">${svgIcons.grad}</span>
     <div class="spec-info">
       <h3>Skill Level</h3>
-      <p>${esc(course.level)} · Practical hands-on training</p>
+      <p>${esc(course.level)} Â· Practical hands-on training</p>
     </div>
   </div>
   <div class="spec-card">
     <span class="spec-icon" aria-hidden="true">${svgIcons.laptop}</span>
     <div class="spec-info">
       <h3>Equipment &amp; Facilities</h3>
-      <p>Computers provided for practical classes · Stable power supply</p>
+      <p>Computers provided for practical classes Â· Stable power supply</p>
     </div>
   </div>
   <div class="spec-card">
@@ -716,7 +723,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <span class="spec-icon" aria-hidden="true">${svgIcons.card}</span>
     <div class="spec-info">
       <h3>Tuition &amp; Plans</h3>
-      <p>₦${formatNaira(course.fee)} · Installment plans available</p>
+      <p>â‚¦${formatNaira(course.fee)} Â· Installment plans available</p>
     </div>
   </div>
 </div>
@@ -791,12 +798,12 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
   <div class="installments-grid">
     <div class="installment-plan-card">
       <div class="plan-header">
-        <span class="plan-tier-badge">Option 1 · Full payment</span>
+        <span class="plan-tier-badge">Option 1 Â· Full payment</span>
         <h3 class="plan-title">Full tuition</h3>
         <p class="plan-desc">Pay once when you register and settle your fees in full from day one.</p>
       </div>
       <div class="plan-price-wrap">
-        <span class="plan-price">₦${formatNaira(course.fee)}</span>
+        <span class="plan-price">â‚¦${formatNaira(course.fee)}</span>
       </div>
       <ul class="plan-perks-list">
         <li><span class="check-mark">&#x2713;</span> Full course access &amp; lab computer</li>
@@ -809,13 +816,13 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 
     <div class="installment-plan-card featured-plan">
       <div class="plan-header">
-        <span class="plan-tier-badge">Option 2 · 2-part split</span>
+        <span class="plan-tier-badge">Option 2 Â· 2-part split</span>
         <h3 class="plan-title">50 / 50 installment</h3>
         <p class="plan-desc">Start with a 50% first payment, then pay the remaining balance halfway through.</p>
       </div>
       <div class="plan-price-wrap">
-        <span class="plan-price">₦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
-        <span class="plan-split-sub">Then ₦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
+        <span class="plan-price">â‚¦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
+        <span class="plan-split-sub">Then â‚¦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
       </div>
       <ul class="plan-perks-list">
         <li><span class="check-mark">&#x2713;</span> Start classes with 50% deposit</li>
@@ -926,7 +933,7 @@ function renderServices() {
       <h1>${esc(services.h1)}</h1>
       <p class="services-lead">${esc(services.intro)}</p>
       <div class="services-trust-strip">
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg> Onitsha · Nkpor · Obosi · Awka</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg> Onitsha Â· Nkpor Â· Obosi Â· Awka</span>
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> Homes &amp; Businesses</span>
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Tested before handover</span>
       </div>
@@ -1029,7 +1036,7 @@ function renderAbout() {
       </div>
       <div class="about-hero-trust" aria-label="Key highlights">
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Registered BN 9677251</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Mon–Sat 8AM–6PM</span>
+        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Monâ€“Sat 8AMâ€“6PM</span>
         <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Stable Power Supply</span>
       </div>
     </div>
@@ -1038,7 +1045,7 @@ function renderAbout() {
         <img src="/assets/img/training-960.webp" srcset="/assets/img/training-480.webp 480w, /assets/img/training-960.webp 960w, /assets/img/training-1600.webp 1600w" sizes="(min-width: 820px) 520px, 100vw" width="960" height="540" alt="Students learning practical digital skills at OCATECH Digital Solutions in Onitsha">
         <figcaption class="hero-media-badge">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span><strong>62 New Market Road, Onitsha</strong> · Beside Glo Office &amp; Mr. Bigg’s</span>
+          <span><strong>62 New Market Road, Onitsha</strong> Â· Beside Glo Office &amp; Mr. Biggâ€™s</span>
         </figcaption>
       </figure>
     </div>
@@ -1074,7 +1081,7 @@ function renderAbout() {
     </div>
     <div class="about-video-wrap">
       <video class="center-video" controls playsinline preload="none" poster="/assets/img/video-poster.webp"><source src="/assets/video/ict-training.mp4" type="video/mp4"><p>Video tour of our Onitsha training center.</p></video>
-      <p class="video-transcript-note">Can’t play the video? <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Message us on WhatsApp</a> to visit the center.</p>
+      <p class="video-transcript-note">Canâ€™t play the video? <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Message us on WhatsApp</a> to visit the center.</p>
     </div>
   </div>
 </section>
@@ -1098,7 +1105,7 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
+  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} â€” â‚¦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
@@ -1203,7 +1210,7 @@ function renderApply() {
                   <div class="pay-option-content">
                     <div class="pay-option-header">
                       <strong>Pay Online with Paystack</strong>
-                      <span class="pay-badge-secure">Instant · Card · Transfer · USSD</span>
+                      <span class="pay-badge-secure">Instant Â· Card Â· Transfer Â· USSD</span>
                     </div>
                     <p class="pay-option-desc">Secure immediate enrolment. Choose full tuition or an installment plan below:</p>
                     <div class="installment-chips" id="installment-options">
@@ -1213,7 +1220,7 @@ function renderApply() {
                       </label>
                       <label class="inst-chip">
                         <input type="radio" name="payment_plan" value="deposit">
-                        <span>₦10,000 Seat Deposit</span>
+                        <span>â‚¦10,000 Seat Deposit</span>
                       </label>
                       <label class="inst-chip">
                         <input type="radio" name="payment_plan" value="full">
@@ -1727,7 +1734,7 @@ function renderContact() {
     </div>
 
     <div class="contact-form-card">
-      <h2>Have a question? Let’s talk</h2>
+      <h2>Have a question? Letâ€™s talk</h2>
       <p class="contact-panel-intro">Send a quick note and our team will reply on WhatsApp or call you back.</p>
       <form class="contact-quick-form" action="/api/apply" method="post">
         <input type="hidden" name="type" value="learn">
@@ -1756,7 +1763,7 @@ function renderContact() {
     <div class="map-header">
       <div>
         <h2 id="map-heading">Find us on the map</h2>
-        <p class="contact-muted">${esc(site.contact.addressLine)}, ${esc(site.contact.city)} — ${esc(site.contact.landmarkOrDirections)}</p>
+        <p class="contact-muted">${esc(site.contact.addressLine)}, ${esc(site.contact.city)} â€” ${esc(site.contact.landmarkOrDirections)}</p>
       </div>
       ${site.contact.googleMapsUrl ? `<a class="button button-quiet" href="${esc(site.contact.googleMapsUrl)}">Open in Google Maps ${svgIcons.arrowNe}</a>` : ""}
     </div>
@@ -1843,7 +1850,7 @@ function renderPaymentSuccess() {
       <div class="receipt-header">
         <div>
           <h2 class="receipt-title">Official Payment Receipt</h2>
-          <p class="receipt-subtitle">OCATECH Digital Solutions · 62 New Market Road, Onitsha</p>
+          <p class="receipt-subtitle">OCATECH Digital Solutions Â· 62 New Market Road, Onitsha</p>
         </div>
         <span class="receipt-status-pill" id="rec-status-pill">Payment Confirmed</span>
       </div>
@@ -1879,16 +1886,16 @@ function renderPaymentSuccess() {
         </div>
         <div class="receipt-item">
           <span class="receipt-label">Assigned Student ID</span>
-          <strong class="receipt-val" id="rec-student-id">Creating…</strong>
+          <strong class="receipt-val" id="rec-student-id">Creatingâ€¦</strong>
         </div>
       </div>
 
       <div class="receipt-instructions">
         <h3>Next Steps for Your First Class</h3>
         <ul>
-          <li id="rec-next-location"><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr. Bigg’s at Ogbommanu).</li>
+          <li id="rec-next-location"><strong>Location:</strong> 62 New Market Road, Onitsha (Beside Glo Office and Mr. Biggâ€™s at Ogbommanu).</li>
           <li id="rec-next-bring"><strong>What to bring:</strong> Pen and notebook. Desktop computers with uninterrupted power are provided for all classes.</li>
-          <li><strong>Class hours:</strong> Monday to Saturday, 8:00 AM – 6:00 PM. Morning and afternoon batches available.</li>
+          <li><strong>Class hours:</strong> Monday to Saturday, 8:00 AM â€“ 6:00 PM. Morning and afternoon batches available.</li>
         </ul>
       </div>
 
@@ -1952,7 +1959,7 @@ function renderPortalLogin() {
 
       <div class="portal-card-footer">
         <p>First time here? <a href="/portal/activate/" class="text-link">Activate your account</a> with the code from the desk.</p>
-        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-pin-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
+        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
         <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Staff sign in</a></p>
       </div>
     </div>
@@ -1967,6 +1974,7 @@ function renderPortalLogin() {
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")]])],
     extraScripts: [assets.portalLogin],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
+    noindex: true,
   };
 }
 
@@ -2102,10 +2110,10 @@ function renderPortalDashboard() {
     <div>
       <span class="eyebrow">OCATECH Student Portal</span>
       <h1 id="student-name">Student Dashboard</h1>
-      <p class="section-lead" id="student-course">Loading enrolled course…</p>
+      <p class="section-lead" id="student-course">Loading enrolled courseâ€¦</p>
     </div>
     <div class="portal-head-actions">
-      <span id="student-id-badge" class="badge-student-id">Loading ID…</span>
+      <span id="student-id-badge" class="badge-student-id">Loading IDâ€¦</span>
       <span id="student-status-badge" class="student-badge badge-active">Active</span>
       <button type="button" id="view-id-card-btn" class="button button-small button-outline">Student ID card</button>
       <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign out</button>
@@ -2116,7 +2124,7 @@ function renderPortalDashboard() {
 <section class="section">
   <div class="wrap portal-wrap">
     <div id="portal-loading" class="text-center py-8">
-      <p class="text-lead">Loading your dashboard details…</p>
+      <p class="text-lead">Loading your dashboard detailsâ€¦</p>
     </div>
 
     <div id="portal-dashboard-content" class="hidden">
@@ -2124,8 +2132,8 @@ function renderPortalDashboard() {
         <div class="portal-banner-icon" aria-hidden="true">${svgIcons.clock}</div>
         <div>
           <strong>Class Schedule &amp; Timetable:</strong>
-          <span id="student-batch">Loading schedule…</span>
-          <span class="portal-banner-sub">· Center lab open Mon–Sat 8:00 AM – 6:00 PM</span>
+          <span id="student-batch">Loading scheduleâ€¦</span>
+          <span class="portal-banner-sub">Â· Center lab open Monâ€“Sat 8:00 AM â€“ 6:00 PM</span>
         </div>
       </div>
 
@@ -2137,7 +2145,7 @@ function renderPortalDashboard() {
           </div>
         </div>
         <div id="enrolments-list" class="enrolment-grid">
-          <p class="text-muted">Loading your courses…</p>
+          <p class="text-muted">Loading your coursesâ€¦</p>
         </div>
       </div>
 
@@ -2146,15 +2154,15 @@ function renderPortalDashboard() {
         <div class="metrics-grid">
           <div class="metric-card">
             <span class="metric-label">Total Course Fee</span>
-            <strong class="metric-val" id="metric-total-fee">₦0</strong>
+            <strong class="metric-val" id="metric-total-fee">â‚¦0</strong>
           </div>
           <div class="metric-card">
             <span class="metric-label">Amount Paid</span>
-            <strong class="metric-val metric-val-highlight" id="metric-amount-paid">₦0</strong>
+            <strong class="metric-val metric-val-highlight" id="metric-amount-paid">â‚¦0</strong>
           </div>
           <div class="metric-card">
             <span class="metric-label">Balance Remaining</span>
-            <strong class="metric-val" id="metric-balance-due">₦0</strong>
+            <strong class="metric-val" id="metric-balance-due">â‚¦0</strong>
           </div>
           <div class="metric-card metric-interactive" id="metric-attendance-card" role="button" tabindex="0" title="Click to view detailed attendance history">
             <span class="metric-label">Lab Attendance</span>
@@ -2194,8 +2202,8 @@ function renderPortalDashboard() {
             <div class="statement-brand-row">
               <div>
                 <h2 class="statement-org-name">OCATECH DIGITAL SOLUTIONS</h2>
-                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center · Reg. BN 9677251</p>
-                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State · Phone: 0816 532 1429</p>
+                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center Â· Reg. BN 9677251</p>
+                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State Â· Phone: 0816 532 1429</p>
               </div>
               <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
             </div>
@@ -2206,46 +2214,46 @@ function renderPortalDashboard() {
           <div class="statement-meta-grid">
             <div>
               <span class="stmt-lbl">Student Name:</span>
-              <strong id="stmt-name" class="stmt-val">—</strong>
+              <strong id="stmt-name" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Student ID:</span>
-              <strong id="stmt-id" class="stmt-val">—</strong>
+              <strong id="stmt-id" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Enrolled Program:</span>
-              <strong id="stmt-course" class="stmt-val">—</strong>
+              <strong id="stmt-course" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Class Batch:</span>
-              <strong id="stmt-batch" class="stmt-val">—</strong>
+              <strong id="stmt-batch" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Phone Number:</span>
-              <strong id="stmt-phone" class="stmt-val">—</strong>
+              <strong id="stmt-phone" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Enrolment Date:</span>
-              <strong id="stmt-date" class="stmt-val">—</strong>
+              <strong id="stmt-date" class="stmt-val">â€”</strong>
             </div>
           </div>
 
           <div class="statement-summary-box">
             <div class="stmt-summary-item">
               <span>Total Course Tuition:</span>
-              <strong id="stmt-total">₦0</strong>
+              <strong id="stmt-total">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Total Paid to Date:</span>
-              <strong id="stmt-paid">₦0</strong>
+              <strong id="stmt-paid">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item stmt-highlight">
               <span>Balance Remaining:</span>
-              <strong id="stmt-balance">₦0</strong>
+              <strong id="stmt-balance">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Account Status:</span>
-              <strong id="stmt-status-pill" class="stmt-status">—</strong>
+              <strong id="stmt-status-pill" class="stmt-status">â€”</strong>
             </div>
           </div>
 
@@ -2335,6 +2343,7 @@ function renderPortalDashboard() {
           <div>
             <h2 class="portal-card-heading">Course topics</h2>
             <p class="text-muted">Tick off topics as you cover them in class.</p>
+            <p class="portal-small-note">Progress is saved on this device only.</p>
           </div>
           <div class="syllabus-progress-badge" id="syllabus-progress-pill">0 / 0 Completed (0%)</div>
         </div>
@@ -2342,11 +2351,11 @@ function renderPortalDashboard() {
         <div class="syllabus-meta-row" id="syllabus-meta-row">
           <div class="syllabus-meta-item">
             <span class="stmt-lbl">COURSE DURATION</span>
-            <span class="stmt-val" id="syllabus-duration">—</span>
+            <span class="stmt-val" id="syllabus-duration">â€”</span>
           </div>
           <div class="syllabus-meta-item">
             <span class="stmt-lbl">SKILL LEVEL</span>
-            <span class="stmt-val" id="syllabus-level">—</span>
+            <span class="stmt-val" id="syllabus-level">â€”</span>
           </div>
           <div class="syllabus-meta-item">
             <span class="stmt-lbl">PRIMARY TOOLS TAUGHT</span>
@@ -2357,7 +2366,7 @@ function renderPortalDashboard() {
         <div class="syllabus-checklist-wrap">
           <h3 class="syllabus-subhead">Topics covered</h3>
           <ul id="syllabus-outcomes-list" class="syllabus-checklist" aria-label="Course learning milestones">
-            <li class="syllabus-empty-item">Loading curriculum topics…</li>
+            <li class="syllabus-empty-item">Loading curriculum topicsâ€¦</li>
           </ul>
         </div>
 
@@ -2405,7 +2414,7 @@ function renderPortalDashboard() {
             </div>
             <!-- File upload mode -->
             <div class="form-group hidden" id="sub-file-mode">
-              <label for="sub-file">Upload file (PDF, DOCX, XLSX — max 25 MB)</label>
+              <label for="sub-file">Upload file (PDF, DOCX, XLSX â€” max 25 MB)</label>
               <div class="upload-file-area" id="sub-file-drop">
                 <input type="file" id="sub-file" accept=".pdf,.docx,.xlsx,.doc,.xls,.zip,.pptx" class="sr-only" aria-label="Choose assignment file to upload">
                 <p>Click to choose file or drag and drop here</p>
@@ -2445,7 +2454,7 @@ function renderPortalDashboard() {
             <div class="id-card-body">
               <div class="id-avatar-wrap">
                 <div class="id-avatar-circle" id="id-avatar-circle">ST</div>
-                <span class="id-verified-chip">VERIFIED ENROLMENT</span>
+                <span class="id-verified-chip">STUDENT ID</span>
               </div>
 
               <div class="id-info-col">
@@ -2474,19 +2483,20 @@ function renderPortalDashboard() {
                 <div class="id-qr-frame" id="id-qr-container">
                   <!-- SVG QR Code rendered by JS -->
                 </div>
-                <span class="id-qr-sub">Scan to Verify</span>
+                <span class="id-qr-sub" id="id-qr-label">Certificate QR</span>
               </div>
             </div>
 
             <div class="id-card-footer">
-              <span>62 New Market Road, Onitsha · Tel: 0816 532 1429</span>
+              <span>62 New Market Road, Onitsha Â· Tel: 0816 532 1429</span>
               <span class="id-footer-right">ICT Hub &amp; Training Center</span>
             </div>
           </div>
 
-          <div class="id-verify-link-wrap no-print">
-            <span class="text-muted">Public Verification Link:</span>
-            <a id="id-card-verify-link" class="id-verify-anchor" target="_blank" rel="noopener noreferrer">https://ict.ocatech.workers.dev/verify/</a>
+          <div class="id-verify-link-wrap no-print" id="id-card-verify-wrap">
+            <span class="text-muted">Certificate verification link:</span>
+            <a id="id-card-verify-link" class="id-verify-anchor" target="_blank" rel="noopener noreferrer" href="/verify/">https://ict.ocatech.workers.dev/verify/</a>
+            <p id="id-card-verify-note" class="portal-small-note">Use this page to verify a course certificate code.</p>
           </div>
         </div>
       </div>
@@ -2545,23 +2555,23 @@ function renderPortalDashboard() {
 
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Security &amp; password</h2>
-        <div class="change-pin-wrap">
-          <form id="change-pin-form" class="pin-form-grid">
-            <div id="pin-msg-box" class="alert-box hidden" role="alert"></div>
+        <div class="change-password-wrap">
+          <form id="change-password-form" class="password-form-grid">
+            <div id="password-msg-box" class="alert-box hidden" role="alert"></div>
             <div class="form-group">
-              <label for="pin-current">Current password</label>
-              <input type="password" id="pin-current" autocomplete="current-password" placeholder="Your current password or old PIN" required>
+              <label for="password-current">Current password</label>
+              <input type="password" id="password-current" autocomplete="current-password" placeholder="Your current password" required>
             </div>
             <div class="form-group">
-              <label for="pin-new">New password</label>
-              <input type="password" id="pin-new" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
+              <label for="password-new">New password</label>
+              <input type="password" id="password-new" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
             </div>
             <div class="form-group">
-              <label for="pin-confirm">Confirm new password</label>
-              <input type="password" id="pin-confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
+              <label for="password-confirm">Confirm new password</label>
+              <input type="password" id="password-confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
             </div>
             <div class="form-group-btn">
-              <button type="submit" id="pin-submit-btn" class="button button-quiet">Update password</button>
+              <button type="submit" id="password-submit-btn" class="button button-quiet">Update password</button>
             </div>
           </form>
         </div>
@@ -2583,7 +2593,7 @@ function renderPortalDashboard() {
 }
 
 function renderPortalAdmin() {
-  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
+  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (â‚¦${formatNaira(c.fee)})</option>`).join("");
 
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
@@ -2629,15 +2639,15 @@ function renderPortalAdmin() {
       <div class="metrics-grid admin-metrics-grid">
         <div class="metric-card">
           <span class="metric-label">Total Tuition Billed</span>
-          <strong class="metric-val" id="admin-metric-billed">₦0</strong>
+          <strong class="metric-val" id="admin-metric-billed">â‚¦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Total Collected to Date</span>
-          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">₦0</strong>
+          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">â‚¦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Outstanding Balances</span>
-          <strong class="metric-val text-orange" id="admin-metric-outstanding">₦0</strong>
+          <strong class="metric-val text-orange" id="admin-metric-outstanding">â‚¦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Active / Graduated</span>
@@ -2663,7 +2673,7 @@ function renderPortalAdmin() {
           <div class="form-group">
             <label for="walkin-email">Email address</label>
             <input type="email" id="walkin-email" placeholder="student@example.com" autocomplete="email" required>
-            <small class="form-help">This is the student’s sign-in name. Check it carefully.</small>
+            <small class="form-help">This is the studentâ€™s sign-in name. Check it carefully.</small>
           </div>
           <div class="form-group">
             <label for="walkin-course">Enrolled Course *</label>
@@ -2674,14 +2684,14 @@ function renderPortalAdmin() {
           <div class="form-group">
             <label for="walkin-batch">Batch Schedule</label>
             <select id="walkin-batch">
-              <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
-              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
-              <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
-              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+              <option value="Morning (9:00 AM â€“ 12:00 PM)">Morning (9:00 AM â€“ 12:00 PM)</option>
+              <option value="Afternoon (1:00 PM â€“ 4:00 PM)">Afternoon (1:00 PM â€“ 4:00 PM)</option>
+              <option value="Evening (4:00 PM â€“ 6:00 PM)">Evening (4:00 PM â€“ 6:00 PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM â€“ 4:00 PM)">Weekend (Saturdays 9:00 AM â€“ 4:00 PM)</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="walkin-paid">Amount Paid Today (₦)</label>
+            <label for="walkin-paid">Amount Paid Today (â‚¦)</label>
             <input type="number" id="walkin-paid" min="0" step="500" placeholder="e.g. 30000">
           </div>
           <div class="form-group">
@@ -2714,13 +2724,13 @@ function renderPortalAdmin() {
         </div>
 
         <div class="admin-search-bar">
-          <input type="search" id="admin-search-input" placeholder="Search by name, phone number, or Student ID…">
+          <input type="search" id="admin-search-input" placeholder="Search by name, phone number, or Student IDâ€¦">
         </div>
 
         <div id="admin-receipt-alert" class="receipt-success-banner hidden">
           <div class="receipt-success-content">
             <h3 class="receipt-success-title">Payment Recorded Successfully</h3>
-            <p id="admin-receipt-text">Details…</p>
+            <p id="admin-receipt-text">Detailsâ€¦</p>
           </div>
           <div class="receipt-btn-group">
             <button type="button" class="button button-small" id="quick-print-receipt">Print Fee Statement</button>
@@ -2743,7 +2753,7 @@ function renderPortalAdmin() {
               </tr>
             </thead>
             <tbody id="students-table-body">
-              <tr><td colspan="7" class="text-center py-4">Loading student records…</td></tr>
+              <tr><td colspan="7" class="text-center py-4">Loading student recordsâ€¦</td></tr>
             </tbody>
           </table>
         </div>
@@ -2793,7 +2803,7 @@ function renderPortalAdmin() {
           </div>
           <!-- File upload mode -->
           <div class="form-group form-col-full hidden" id="mat-file-mode">
-            <label for="mat-file">Upload File (PDF, ZIP, DOCX — max 25 MB)</label>
+            <label for="mat-file">Upload File (PDF, ZIP, DOCX â€” max 25 MB)</label>
             <div class="upload-file-area" id="mat-file-drop">
               <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.csv" class="sr-only" aria-label="Choose files to upload" multiple>
               <p>Click to choose files or drag and drop here (select multiple)</p>
@@ -2804,7 +2814,7 @@ function renderPortalAdmin() {
           </div>
           <div class="form-group form-col-full">
             <label for="mat-desc">Description / Instructions</label>
-            <textarea id="mat-desc" rows="2" placeholder="Short note on what students should practice with this file…"></textarea>
+            <textarea id="mat-desc" rows="2" placeholder="Short note on what students should practice with this fileâ€¦"></textarea>
           </div>
           <div class="form-group-btn">
             <button type="submit" id="mat-submit-btn" class="button">Save material</button>
@@ -2820,7 +2830,7 @@ function renderPortalAdmin() {
             <p class="text-muted">Mark who is in class at 62 New Market Road.</p>
           </div>
           <div class="admin-dir-actions">
-            <span id="att-summary-pill" class="badge-count">0 Present · 0 Absent</span>
+            <span id="att-summary-pill" class="badge-count">0 Present Â· 0 Absent</span>
           </div>
         </div>
 
@@ -2833,10 +2843,10 @@ function renderPortalAdmin() {
             <label for="att-batch-filter">Filter by Batch</label>
             <select id="att-batch-filter">
               <option value="">All Active Batches</option>
-              <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
-              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
-              <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
-              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+              <option value="Morning (9:00 AM â€“ 12:00 PM)">Morning (9:00 AM â€“ 12:00 PM)</option>
+              <option value="Afternoon (1:00 PM â€“ 4:00 PM)">Afternoon (1:00 PM â€“ 4:00 PM)</option>
+              <option value="Evening (4:00 PM â€“ 6:00 PM)">Evening (4:00 PM â€“ 6:00 PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM â€“ 4:00 PM)">Weekend (Saturdays 9:00 AM â€“ 4:00 PM)</option>
             </select>
           </div>
           <div class="form-group-btn">
@@ -2884,7 +2894,7 @@ function renderPortalAdmin() {
               </tr>
             </thead>
             <tbody id="projects-table-body">
-              <tr><td colspan="5" class="text-center py-4">Loading project submissions…</td></tr>
+              <tr><td colspan="5" class="text-center py-4">Loading project submissionsâ€¦</td></tr>
             </tbody>
           </table>
         </div>
@@ -2900,10 +2910,10 @@ function renderPortalAdmin() {
             <label for="broadcast-batch">Student group</label>
             <select id="broadcast-batch">
               <option value="all">All Enrolled Students</option>
-              <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
-              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon Batch (1PM–4PM)</option>
-              <option value="Evening (4:00 PM – 6:00 PM)">Evening Batch (4PM–6PM)</option>
-              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend Batch (Saturdays)</option>
+              <option value="Morning (9:00 AM â€“ 12:00 PM)">Morning Batch (9AMâ€“12PM)</option>
+              <option value="Afternoon (1:00 PM â€“ 4:00 PM)">Afternoon Batch (1PMâ€“4PM)</option>
+              <option value="Evening (4:00 PM â€“ 6:00 PM)">Evening Batch (4PMâ€“6PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM â€“ 4:00 PM)">Weekend Batch (Saturdays)</option>
             </select>
           </div>
           <div class="form-group">
@@ -2912,7 +2922,7 @@ function renderPortalAdmin() {
           </div>
           <div class="form-group form-col-full">
             <label for="broadcast-body">Announcement Message *</label>
-            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to class…"></textarea>
+            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to classâ€¦"></textarea>
           </div>
           <div class="form-group form-col-full broadcast-actions-row">
             <button type="button" id="copy-broadcast-phones-btn" class="button button-small">Copy Phone Numbers for Broadcast</button>
@@ -2965,7 +2975,7 @@ function renderPortalAdmin() {
               </tr>
             </thead>
             <tbody id="staff-table-body">
-              <tr><td colspan="5" class="text-center py-4">Loading staff accounts…</td></tr>
+              <tr><td colspan="5" class="text-center py-4">Loading staff accountsâ€¦</td></tr>
             </tbody>
           </table>
         </div>
@@ -2985,7 +2995,7 @@ function renderPortalAdmin() {
               </tr>
             </thead>
             <tbody id="audit-table-body">
-              <tr><td colspan="4" class="text-center py-4">Loading recent activity…</td></tr>
+              <tr><td colspan="4" class="text-center py-4">Loading recent activityâ€¦</td></tr>
             </tbody>
           </table>
         </div>
@@ -3003,8 +3013,8 @@ function renderPortalAdmin() {
             <div class="statement-brand-row">
               <div>
                 <h2 class="statement-org-name">OCATECH DIGITAL SOLUTIONS</h2>
-                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center · Reg. BN 9677251</p>
-                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State · Phone: 0816 532 1429</p>
+                <p class="statement-org-sub">ICT Hub &amp; Practical Computer Training Center Â· Reg. BN 9677251</p>
+                <p class="statement-org-contact">62 New Market Road, Onitsha, Anambra State Â· Phone: 0816 532 1429</p>
               </div>
               <div class="statement-badge-seal" aria-hidden="true">OFFICIAL</div>
             </div>
@@ -3015,46 +3025,46 @@ function renderPortalAdmin() {
           <div class="statement-meta-grid">
             <div>
               <span class="stmt-lbl">Student Name:</span>
-              <strong id="stmt-name" class="stmt-val">—</strong>
+              <strong id="stmt-name" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Student ID:</span>
-              <strong id="stmt-id" class="stmt-val">—</strong>
+              <strong id="stmt-id" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Enrolled Program:</span>
-              <strong id="stmt-course" class="stmt-val">—</strong>
+              <strong id="stmt-course" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Class Batch:</span>
-              <strong id="stmt-batch" class="stmt-val">—</strong>
+              <strong id="stmt-batch" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Phone Number:</span>
-              <strong id="stmt-phone" class="stmt-val">—</strong>
+              <strong id="stmt-phone" class="stmt-val">â€”</strong>
             </div>
             <div>
               <span class="stmt-lbl">Enrolment Date:</span>
-              <strong id="stmt-date" class="stmt-val">—</strong>
+              <strong id="stmt-date" class="stmt-val">â€”</strong>
             </div>
           </div>
 
           <div class="statement-summary-box">
             <div class="stmt-summary-item">
               <span>Total Course Tuition:</span>
-              <strong id="stmt-total">₦0</strong>
+              <strong id="stmt-total">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Total Paid to Date:</span>
-              <strong id="stmt-paid">₦0</strong>
+              <strong id="stmt-paid">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item stmt-highlight">
               <span>Balance Remaining:</span>
-              <strong id="stmt-balance">₦0</strong>
+              <strong id="stmt-balance">â‚¦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Account Status:</span>
-              <strong id="stmt-status-pill" class="stmt-status">—</strong>
+              <strong id="stmt-status-pill" class="stmt-status">â€”</strong>
             </div>
           </div>
 
@@ -3113,7 +3123,7 @@ function renderPortalAdmin() {
               <small class="form-help">Changing this signs the student out and needs a new activation code.</small>
             </div>
             <div class="form-group form-col-full">
-              <p class="form-help"><strong>Course, batch and fee are managed separately.</strong> Use the <strong>Courses</strong> button on the student row to add a course, change its batch or edit its agreed fee. This form only changes the student’s contact details.</p>
+              <p class="form-help"><strong>Course, batch and fee are managed separately.</strong> Use the <strong>Courses</strong> button on the student row to add a course, change its batch or edit its agreed fee. This form only changes the studentâ€™s contact details.</p>
             </div>
             <div class="form-group form-col-full modal-action-row">
               <button type="submit" id="save-edit-btn" class="button button-small">Save Changes</button>
@@ -3124,7 +3134,7 @@ function renderPortalAdmin() {
             <p class="form-help"><strong>Data Rights (NDPA):</strong> Export all stored records for this student, or permanently erase personal details while keeping legally required fee ledger entries.</p>
             <div class="modal-action-row">
               <button type="button" id="export-student-json-btn" class="button button-outline button-small">Export Student JSON</button>
-              <button type="button" id="erase-student-btn" class="button button-quiet button-small">Erase Personal Data</button>
+              <button type="button" id="erase-student-btn" class="button button-quiet button-small">Erase personal data (owner only)</button>
             </div>
           </div>
         </div>
@@ -3143,7 +3153,7 @@ function renderPortalAdmin() {
 
           <div id="courses-modal-msg" class="alert-box hidden" role="alert"></div>
           <div id="courses-modal-list" class="courses-modal-list">
-            <p class="text-muted">Loading courses…</p>
+            <p class="text-muted">Loading coursesâ€¦</p>
           </div>
 
           <form id="course-form" class="admin-form-grid">
@@ -3155,17 +3165,17 @@ function renderPortalAdmin() {
               </select>
             </div>
             <div class="form-group">
-              <label for="course-form-fee">Agreed Total Tuition (₦) *</label>
+              <label for="course-form-fee">Agreed Total Tuition (â‚¦) *</label>
               <input type="number" id="course-form-fee" min="0" step="500" required>
             </div>
             <div class="form-group">
               <label for="course-form-batch">Class Batch</label>
               <select id="course-form-batch">
                 <option value="">Assign later</option>
-                <option value="Morning (9:00 AM – 12:00 PM)">Morning (9:00 AM – 12:00 PM)</option>
-                <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon (1:00 PM – 4:00 PM)</option>
-                <option value="Evening (4:00 PM – 6:00 PM)">Evening (4:00 PM – 6:00 PM)</option>
-                <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend (Saturdays 9:00 AM – 4:00 PM)</option>
+                <option value="Morning (9:00 AM â€“ 12:00 PM)">Morning (9:00 AM â€“ 12:00 PM)</option>
+                <option value="Afternoon (1:00 PM â€“ 4:00 PM)">Afternoon (1:00 PM â€“ 4:00 PM)</option>
+                <option value="Evening (4:00 PM â€“ 6:00 PM)">Evening (4:00 PM â€“ 6:00 PM)</option>
+                <option value="Weekend (Saturdays 9:00 AM â€“ 4:00 PM)">Weekend (Saturdays 9:00 AM â€“ 4:00 PM)</option>
               </select>
             </div>
             <div class="form-group hidden" id="course-form-status-group">
@@ -3202,7 +3212,7 @@ function renderPortalAdmin() {
             <input type="hidden" id="adjustment-kind">
             <input type="hidden" id="adjustment-enrolment-id">
             <div class="form-group form-col-full">
-              <label for="adjustment-amount">Amount (₦) *</label>
+              <label for="adjustment-amount">Amount (â‚¦) *</label>
               <input type="number" id="adjustment-amount" min="1" step="1" required>
               <small class="form-help" id="adjustment-hint"></small>
             </div>
@@ -3235,7 +3245,7 @@ function renderPortalAdmin() {
 
 const headerRules = [];
 
-// ── Fees page ─────────────────────────────────────────────────────────────────
+// â”€â”€ Fees page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderFees() {
   const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
   const trackOrder = ["foundation", "web", "design-media", "business", "data-ai", "security-networking"];
@@ -3246,7 +3256,7 @@ function renderFees() {
   }
   const sections = [...byTrack.entries()].filter(([, courses]) => courses.length).map(([trackId, courses]) => {
     const rows = courses.map((course) => {
-      const priceCell = `<span class="fees-price">₦${formatNaira(course.fee)}</span>`;
+      const priceCell = `<span class="fees-price">â‚¦${formatNaira(course.fee)}</span>`;
       return `<tr><td><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></td><td>${esc(course.level)}</td><td>${priceCell}</td><td><a class="button button-small" href="/apply/?course=${esc(course.slug)}">Apply</a></td></tr>`;
     }).join("");
     return `<section class="fees-track-section" aria-labelledby="fees-track-${esc(trackId)}"><h2 id="fees-track-${esc(trackId)}">${esc(trackName(trackId))}</h2><table class="fees-table"><thead><tr><th>Course</th><th>Level</th><th>Fee</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
@@ -3263,9 +3273,9 @@ function renderFees() {
     ${sections}
     <div class="fees-installments">
       <h2>Installment plans</h2>
-      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a ₦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
+      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a â‚¦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
       <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
-      <p>Payment is accepted by ${esc(site.offer.paymentMethods.join(", "))} at the center. Read our <a class="text-link" href="/refund-policy/">refund policy</a> and <a class="text-link" href="/terms/">terms of enrolment</a>.</p>
+      <p>Payment is accepted by ${esc(formatPaymentMethods(site.offer.paymentMethods))}. Read our <a class="text-link" href="/refund-policy/">refund policy</a> and <a class="text-link" href="/terms/">terms of enrolment</a>.</p>
       <div class="fees-actions-row">
         <a class="button" href="/apply/">Apply for a course ${svgIcons.arrowRight}</a>
         <a class="button button-outline" href="/prospectus/">Download / Print Prospectus (A4 PDF)</a>
@@ -3282,7 +3292,7 @@ function renderFees() {
   };
 }
 
-// ── Official Course Prospectus & Admission Handbill (Printable A4) ────────────
+// â”€â”€ Official Course Prospectus & Admission Handbill (Printable A4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderProspectus() {
   const waUrl = `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH Admissions Desk, I would like to inquire about course enrollment.")}`;
   const applyUrl = urls.for("/apply/");
@@ -3304,7 +3314,7 @@ function renderProspectus() {
           <span class="prospectus-course-tools">${esc(c.tools?.slice(0, 3).join(", ") || c.level)}</span>
         </td>
         <td class="text-center">${esc(c.duration || "6 weeks")}</td>
-        <td class="text-right prospectus-course-fee">₦${formatNaira(c.fee)}</td>
+        <td class="text-right prospectus-course-fee">â‚¦${formatNaira(c.fee)}</td>
       </tr>
     `).join("");
 
@@ -3352,7 +3362,7 @@ function renderProspectus() {
       <div>
         <h1 class="prospectus-org-title">OCATECH DIGITAL SOLUTIONS</h1>
         <p class="prospectus-org-tagline">Choose OCATECH, Choose Excellence</p>
-        <p class="prospectus-org-sub">Practical ICT Training Center · Business Reg. BN 9677251</p>
+        <p class="prospectus-org-sub">Practical ICT Training Center Â· Business Reg. BN 9677251</p>
         <p class="prospectus-org-sub"><strong>Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
       </div>
       <div class="prospectus-head-badge">
@@ -3400,7 +3410,7 @@ function renderProspectus() {
       <div class="prospectus-info-card">
         <h4 class="prospectus-info-title">Admissions &amp; classes</h4>
         <ul class="prospectus-info-list">
-          <li><strong>Start any time:</strong> No waiting for a new semester — begin when you register.</li>
+          <li><strong>Start any time:</strong> No waiting for a new semester â€” begin when you register.</li>
           <li><strong>Beginners welcome:</strong> Starter courses assume zero experience, with an instructor guiding you.</li>
           <li><strong>Free software setup:</strong> Instructors can install required course programs on your laptop for free.</li>
           <li><strong>Student portal:</strong> Download class notes, view your student ID, and check fees online.</li>
@@ -3439,10 +3449,10 @@ function renderProspectus() {
     <!-- PROSPECTUS FOOTER -->
     <footer class="prospectus-bottom-bar">
       <div>
-        <span class="prospectus-address-text">OCATECH DIGITAL SOLUTIONS</span> · 62 New Market Road, Onitsha, Anambra State
+        <span class="prospectus-address-text">OCATECH DIGITAL SOLUTIONS</span> Â· 62 New Market Road, Onitsha, Anambra State
       </div>
       <div>
-        Mon–Sat: 8:00 AM – 6:00 PM · Verified at ${esc(urls.for("/verify/"))}
+        Monâ€“Sat: 8:00 AM â€“ 6:00 PM Â· Verified at ${esc(urls.for("/verify/"))}
       </div>
     </footer>
   </article>
@@ -3457,7 +3467,7 @@ function renderProspectus() {
   };
 }
 
-// ── Certificate verify page ────────────────────────────────────────────────────
+// â”€â”€ Certificate verify page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderPretest() {
   const courseOptions = courseData.map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`).join("");
   const topics = Object.entries(pretestData.blueprint).map(([id]) => `<li>${esc(pretest.topicLabels[id] || id)}</li>`).join("");
@@ -3675,7 +3685,7 @@ function renderTutorial(t) {
       <h2>${esc(course.title)}</h2>
       <p class="course-card-summary">${esc(course.summary)}</p>
       <div class="course-card-meta-list">
-        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} · start any time</span></div>
+        <div class="meta-row"><span class="meta-icon">${svgIcons.clock}</span> <span>${esc(course.duration)} Â· start any time</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.laptop}</span> <span>Desktop computers provided</span></div>
         <div class="meta-row"><span class="meta-icon">${svgIcons.award}</span> <span>Certificate of completion</span></div>
       </div>
@@ -3756,7 +3766,7 @@ function renderTutorial(t) {
   };
 }
 
-// ── Verify JS (inline tiny script for client-side result display) ─────────────
+// â”€â”€ Verify JS (inline tiny script for client-side result display) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const verifyJs = `(() => {
   const form = document.querySelector('#verify-form');
   const resultBox = document.querySelector('#verify-result');
@@ -3780,7 +3790,7 @@ const verifyJs = `(() => {
     e.preventDefault();
     const code = form.elements.code?.value?.trim();
     if (!code) return;
-    resultBox.innerHTML = '<p>Checking…</p>';
+    resultBox.innerHTML = '<p>Checkingâ€¦</p>';
     try {
       const res = await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ code }) });
       const data = await res.json().catch(() => ({}));
@@ -3796,7 +3806,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/portal/login/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3921,7 +3931,7 @@ write("manifest.json", json({
   lang: "en",
 }));
 
-// Service worker — not fingerprinted; must be served from a fixed path at root scope
+// Service worker â€” not fingerprinted; must be served from a fixed path at root scope
 fs.copyFileSync(path.join(root, "assets", "js", "portal-sw.js"), path.join(dist, "portal-sw.js"));
 
 write("assets/js/picker-data.json", json({
@@ -3946,12 +3956,12 @@ const facts = [
   `- Contact: WhatsApp ${site.contact.whatsapp.display}. Phones ${site.contact.phones.map((p) => p.display).join(" and ")}. Email ${site.contact.email}.`,
   `- Learning Facilities: In-person training at our Onitsha center. Fully equipped computer lab with desktop computers provided for every student during practical sessions. Reliable uninterrupted power with solar inverters and standby generator so classes are never cut short. Live online classes are also available for selected courses; ask which course the visitor wants to confirm.`,
   `- Admission & Certification: Rolling admissions throughout the year (no waiting for fixed cohorts; you can enroll and start immediately). Morning, afternoon, and flexible schedules available. Recognized, verifiable OCATECH Certificate of Completion awarded upon practical project defense.`,
-  `- Tuition & Payment: Transparent course fees range from ₦30,000 to ₦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
+  `- Tuition & Payment: Transparent course fees range from â‚¦30,000 to â‚¦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
   `- Laptop Policy: You do NOT need your own laptop to start; desktop computers are provided in the lab for all practical classes. However, having a personal laptop is recommended for practicing at home, and our instructors will install all required software for free on your laptop.`,
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
-  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
+  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: â‚¦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");
 
@@ -4010,3 +4020,4 @@ fs.writeFileSync(path.join(generatedDir, "pretest-key.mjs"), pretestKey, "utf8")
 const check = spawnSync(process.execPath, ["tools/check.mjs"], { cwd: root, stdio: "inherit" });
 if (check.status !== 0) process.exit(check.status || 1);
 console.log(`Built ${pages.length} pages.`);
+
