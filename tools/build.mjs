@@ -2610,6 +2610,7 @@ function renderPortalAdmin() {
     <div class="portal-head-actions">
       <span id="admin-actor-badge" class="badge-count hidden"></span>
       <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden">Sign out</button>
+      <a class="button button-small" href="/instructor/dashboard/" id="instructor-dashboard-btn">Instructor Dashboard</a>
     </div>
   </div>
 </section>
