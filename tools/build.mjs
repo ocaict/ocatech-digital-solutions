@@ -2121,6 +2121,7 @@ function renderPortalDashboard() {
       <span id="student-status-badge" class="student-badge badge-active">Active</span>
       <button type="button" id="view-id-card-btn" class="button button-small button-outline">Student ID card</button>
       <button type="button" id="portal-logout-btn" class="button button-small button-quiet">Sign out</button>
+      <a class="button button-small" href="/instructor/dashboard/" id="instructor-dashboard-btn">Instructor Dashboard</a>
     </div>
   </div>
 </section>
