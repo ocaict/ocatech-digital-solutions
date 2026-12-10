@@ -102,7 +102,7 @@
   },
   "jaas": {
     "enabled": true,
-    "domain": "ocatech-digital.8x8.vc",
+    "domain": "8x8.vc",
     "room": "mymeeting",
     "appId": "vpaas-magic-cookie-5682c6cc935a44ab91af77dea1f5d0b7",
     "secret": ""
