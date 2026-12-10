@@ -5923,6 +5923,14 @@ p.about-reg {
   flex-direction: column;
   gap: .75rem;
 }
+.button-start {
+  background: var(--orange);
+  color: var(--navy-text);
+}
+.button-start:hover {
+  color: var(--navy-text);
+  filter: brightness(1.05);
+}
 .join-tip {
   color: var(--muted);
   font-size: .9rem;

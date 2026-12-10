@@ -3540,6 +3540,9 @@ function renderOnlineClassroom() {
         <p class="embed-fallback-note hidden" id="embed-fallback">If the classroom does not load, use the button below to open it in a new tab.</p>
       </div>
       <div class="live-class-actions">
+        <a class="button button-full button-start" href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" id="start-meeting-btn">
+          ${svgIcons.bot} Start meeting
+        </a>
         <a class="button button-full button-wa" href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
           ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
         </a>
