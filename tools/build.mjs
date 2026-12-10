@@ -283,7 +283,7 @@ function courseCard(course, lead = false) {
   const outcomes = (course.outcomes || []).slice(0, 3);
   const outcomesHtml = outcomes.map((o) => `<li><span class="outcome-check" aria-hidden="true">&#x2713;</span> ${esc(o)}</li>`).join("");
 
-  const priceHtml = `<span class="price-current">â‚¦${formatNaira(course.fee)}</span>`;
+  const priceHtml = `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
 
   return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-track="${esc(course.track)}">
 <div class="course-card-media">
@@ -541,7 +541,7 @@ function renderPaths() {
     const steps = courses.map((course, idx) => {
       const stepName = stepLabels[idx] || `Step 0${idx + 1}`;
       const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
-      return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">â‚¦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
+      return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">₦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
     }).join("");
 
     return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header><div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">Start any time Â· Learn at your pace</span></footer></article>`;
@@ -661,7 +661,7 @@ function renderCourse(course) {
     .map((item) => `<li><a href="/courses/${esc(item.slug)}/">${esc(item.title)}</a></li>`).join("");
 
   const heroPricingHtml = `<div class="hero-pricing">
-        <span class="price-val">â‚¦${formatNaira(course.fee)}</span>
+        <span class="price-val">₦${formatNaira(course.fee)}</span>
       </div>`;
 
   const inner = `<article class="course-page">
@@ -723,7 +723,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <span class="spec-icon" aria-hidden="true">${svgIcons.card}</span>
     <div class="spec-info">
       <h3>Tuition &amp; Plans</h3>
-      <p>â‚¦${formatNaira(course.fee)} Â· Installment plans available</p>
+      <p>₦${formatNaira(course.fee)} Â· Installment plans available</p>
     </div>
   </div>
 </div>
@@ -803,7 +803,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
         <p class="plan-desc">Pay once when you register and settle your fees in full from day one.</p>
       </div>
       <div class="plan-price-wrap">
-        <span class="plan-price">â‚¦${formatNaira(course.fee)}</span>
+        <span class="plan-price">₦${formatNaira(course.fee)}</span>
       </div>
       <ul class="plan-perks-list">
         <li><span class="check-mark">&#x2713;</span> Full course access &amp; lab computer</li>
@@ -821,8 +821,8 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
         <p class="plan-desc">Start with a 50% first payment, then pay the remaining balance halfway through.</p>
       </div>
       <div class="plan-price-wrap">
-        <span class="plan-price">â‚¦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
-        <span class="plan-split-sub">Then â‚¦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
+        <span class="plan-price">₦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
+        <span class="plan-split-sub">Then ₦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
       </div>
       <ul class="plan-perks-list">
         <li><span class="check-mark">&#x2713;</span> Start classes with 50% deposit</li>
@@ -1105,7 +1105,7 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} â€” â‚¦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
+  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} â€” ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
@@ -1220,7 +1220,7 @@ function renderApply() {
                       </label>
                       <label class="inst-chip">
                         <input type="radio" name="payment_plan" value="deposit">
-                        <span>â‚¦10,000 Seat Deposit</span>
+                        <span>₦10,000 Seat Deposit</span>
                       </label>
                       <label class="inst-chip">
                         <input type="radio" name="payment_plan" value="full">
@@ -2154,15 +2154,15 @@ function renderPortalDashboard() {
         <div class="metrics-grid">
           <div class="metric-card">
             <span class="metric-label">Total Course Fee</span>
-            <strong class="metric-val" id="metric-total-fee">â‚¦0</strong>
+            <strong class="metric-val" id="metric-total-fee">₦0</strong>
           </div>
           <div class="metric-card">
             <span class="metric-label">Amount Paid</span>
-            <strong class="metric-val metric-val-highlight" id="metric-amount-paid">â‚¦0</strong>
+            <strong class="metric-val metric-val-highlight" id="metric-amount-paid">₦0</strong>
           </div>
           <div class="metric-card">
             <span class="metric-label">Balance Remaining</span>
-            <strong class="metric-val" id="metric-balance-due">â‚¦0</strong>
+            <strong class="metric-val" id="metric-balance-due">₦0</strong>
           </div>
           <div class="metric-card metric-interactive" id="metric-attendance-card" role="button" tabindex="0" title="Click to view detailed attendance history">
             <span class="metric-label">Lab Attendance</span>
@@ -2241,15 +2241,15 @@ function renderPortalDashboard() {
           <div class="statement-summary-box">
             <div class="stmt-summary-item">
               <span>Total Course Tuition:</span>
-              <strong id="stmt-total">â‚¦0</strong>
+              <strong id="stmt-total">₦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Total Paid to Date:</span>
-              <strong id="stmt-paid">â‚¦0</strong>
+              <strong id="stmt-paid">₦0</strong>
             </div>
             <div class="stmt-summary-item stmt-highlight">
               <span>Balance Remaining:</span>
-              <strong id="stmt-balance">â‚¦0</strong>
+              <strong id="stmt-balance">₦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Account Status:</span>
@@ -2593,7 +2593,7 @@ function renderPortalDashboard() {
 }
 
 function renderPortalAdmin() {
-  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (â‚¦${formatNaira(c.fee)})</option>`).join("");
+  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
 
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
@@ -2639,15 +2639,15 @@ function renderPortalAdmin() {
       <div class="metrics-grid admin-metrics-grid">
         <div class="metric-card">
           <span class="metric-label">Total Tuition Billed</span>
-          <strong class="metric-val" id="admin-metric-billed">â‚¦0</strong>
+          <strong class="metric-val" id="admin-metric-billed">₦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Total Collected to Date</span>
-          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">â‚¦0</strong>
+          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">₦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Outstanding Balances</span>
-          <strong class="metric-val text-orange" id="admin-metric-outstanding">â‚¦0</strong>
+          <strong class="metric-val text-orange" id="admin-metric-outstanding">₦0</strong>
         </div>
         <div class="metric-card">
           <span class="metric-label">Active / Graduated</span>
@@ -2691,7 +2691,7 @@ function renderPortalAdmin() {
             </select>
           </div>
           <div class="form-group">
-            <label for="walkin-paid">Amount Paid Today (â‚¦)</label>
+            <label for="walkin-paid">Amount Paid Today (₦)</label>
             <input type="number" id="walkin-paid" min="0" step="500" placeholder="e.g. 30000">
           </div>
           <div class="form-group">
@@ -3052,15 +3052,15 @@ function renderPortalAdmin() {
           <div class="statement-summary-box">
             <div class="stmt-summary-item">
               <span>Total Course Tuition:</span>
-              <strong id="stmt-total">â‚¦0</strong>
+              <strong id="stmt-total">₦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Total Paid to Date:</span>
-              <strong id="stmt-paid">â‚¦0</strong>
+              <strong id="stmt-paid">₦0</strong>
             </div>
             <div class="stmt-summary-item stmt-highlight">
               <span>Balance Remaining:</span>
-              <strong id="stmt-balance">â‚¦0</strong>
+              <strong id="stmt-balance">₦0</strong>
             </div>
             <div class="stmt-summary-item">
               <span>Account Status:</span>
@@ -3165,7 +3165,7 @@ function renderPortalAdmin() {
               </select>
             </div>
             <div class="form-group">
-              <label for="course-form-fee">Agreed Total Tuition (â‚¦) *</label>
+              <label for="course-form-fee">Agreed Total Tuition (₦) *</label>
               <input type="number" id="course-form-fee" min="0" step="500" required>
             </div>
             <div class="form-group">
@@ -3212,7 +3212,7 @@ function renderPortalAdmin() {
             <input type="hidden" id="adjustment-kind">
             <input type="hidden" id="adjustment-enrolment-id">
             <div class="form-group form-col-full">
-              <label for="adjustment-amount">Amount (â‚¦) *</label>
+              <label for="adjustment-amount">Amount (₦) *</label>
               <input type="number" id="adjustment-amount" min="1" step="1" required>
               <small class="form-help" id="adjustment-hint"></small>
             </div>
@@ -3256,7 +3256,7 @@ function renderFees() {
   }
   const sections = [...byTrack.entries()].filter(([, courses]) => courses.length).map(([trackId, courses]) => {
     const rows = courses.map((course) => {
-      const priceCell = `<span class="fees-price">â‚¦${formatNaira(course.fee)}</span>`;
+      const priceCell = `<span class="fees-price">₦${formatNaira(course.fee)}</span>`;
       return `<tr><td><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></td><td>${esc(course.level)}</td><td>${priceCell}</td><td><a class="button button-small" href="/apply/?course=${esc(course.slug)}">Apply</a></td></tr>`;
     }).join("");
     return `<section class="fees-track-section" aria-labelledby="fees-track-${esc(trackId)}"><h2 id="fees-track-${esc(trackId)}">${esc(trackName(trackId))}</h2><table class="fees-table"><thead><tr><th>Course</th><th>Level</th><th>Fee</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
@@ -3273,7 +3273,7 @@ function renderFees() {
     ${sections}
     <div class="fees-installments">
       <h2>Installment plans</h2>
-      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a â‚¦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
+      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a ₦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
       <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
       <p>Payment is accepted by ${esc(formatPaymentMethods(site.offer.paymentMethods))}. Read our <a class="text-link" href="/refund-policy/">refund policy</a> and <a class="text-link" href="/terms/">terms of enrolment</a>.</p>
       <div class="fees-actions-row">
@@ -3314,7 +3314,7 @@ function renderProspectus() {
           <span class="prospectus-course-tools">${esc(c.tools?.slice(0, 3).join(", ") || c.level)}</span>
         </td>
         <td class="text-center">${esc(c.duration || "6 weeks")}</td>
-        <td class="text-right prospectus-course-fee">â‚¦${formatNaira(c.fee)}</td>
+        <td class="text-right prospectus-course-fee">₦${formatNaira(c.fee)}</td>
       </tr>
     `).join("");
 
@@ -3956,12 +3956,12 @@ const facts = [
   `- Contact: WhatsApp ${site.contact.whatsapp.display}. Phones ${site.contact.phones.map((p) => p.display).join(" and ")}. Email ${site.contact.email}.`,
   `- Learning Facilities: In-person training at our Onitsha center. Fully equipped computer lab with desktop computers provided for every student during practical sessions. Reliable uninterrupted power with solar inverters and standby generator so classes are never cut short. Live online classes are also available for selected courses; ask which course the visitor wants to confirm.`,
   `- Admission & Certification: Rolling admissions throughout the year (no waiting for fixed cohorts; you can enroll and start immediately). Morning, afternoon, and flexible schedules available. Recognized, verifiable OCATECH Certificate of Completion awarded upon practical project defense.`,
-  `- Tuition & Payment: Transparent course fees range from â‚¦30,000 to â‚¦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
+  `- Tuition & Payment: Transparent course fees range from ₦30,000 to ₦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
   `- Laptop Policy: You do NOT need your own laptop to start; desktop computers are provided in the lab for all practical classes. However, having a personal laptop is recommended for practicing at home, and our instructors will install all required software for free on your laptop.`,
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
-  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: â‚¦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
+  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");
 

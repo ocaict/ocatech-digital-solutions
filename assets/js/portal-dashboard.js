@@ -163,9 +163,9 @@
     const paid = Number(s.amount_paid || 0);
     const balance = Math.max(0, Number(s.balance_due || 0));
 
-    if (totalFeeEl) totalFeeEl.textContent = `â‚¦${total.toLocaleString("en-NG")}`;
-    if (amountPaidEl) amountPaidEl.textContent = `â‚¦${paid.toLocaleString("en-NG")}`;
-    if (balanceDueEl) balanceDueEl.textContent = `â‚¦${balance.toLocaleString("en-NG")}`;
+    if (totalFeeEl) totalFeeEl.textContent = `₦${total.toLocaleString("en-NG")}`;
+    if (amountPaidEl) amountPaidEl.textContent = `₦${paid.toLocaleString("en-NG")}`;
+    if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
 
     if (metricAttendance) {
       const pct = s.attendance?.percentage ?? 100;
@@ -181,7 +181,7 @@
       if (balanceNotice) balanceNotice.classList.remove("hidden");
       if (payBalanceBtn) {
         payBalanceBtn.classList.remove("hidden");
-        payBalanceBtn.textContent = `Pay Remaining â‚¦${balance.toLocaleString("en-NG")} via Paystack`;
+        payBalanceBtn.textContent = `Pay Remaining ₦${balance.toLocaleString("en-NG")} via Paystack`;
       }
       if (paidFullBadge) paidFullBadge.classList.add("hidden");
     } else {
@@ -254,7 +254,7 @@
           ? "badge-active"
           : "badge-pending";
       const payButton = balance > 0 && status === "active"
-        ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay â‚¦${balance.toLocaleString("en-NG")}</button>`
+        ? `<button type="button" class="button button-small button-pay" data-pay-enrolment="${escapeHtml(e.enrolment_id)}">Pay ₦${balance.toLocaleString("en-NG")}</button>`
         : `<span class="badge-paid">${balance > 0 ? "Balance outstanding" : "Fully paid"}</span>`;
       const cert = e.certificate;
       const certButton = cert
@@ -273,9 +273,9 @@
             <span class="student-badge ${statusClass}">${statusLabel}</span>
           </div>
           <div class="enrolment-meta">
-            <span><strong>Total fee:</strong> â‚¦${total.toLocaleString("en-NG")}</span>
-            <span><strong>Paid:</strong> â‚¦${paid.toLocaleString("en-NG")}</span>
-            <span><strong>Balance:</strong> â‚¦${balance.toLocaleString("en-NG")}</span>
+            <span><strong>Total fee:</strong> ₦${total.toLocaleString("en-NG")}</span>
+            <span><strong>Paid:</strong> ₦${paid.toLocaleString("en-NG")}</span>
+            <span><strong>Balance:</strong> ₦${balance.toLocaleString("en-NG")}</span>
           </div>
           <div class="enrolment-actions">${payButton}${certButton}</div>
         </article>
@@ -1135,9 +1135,9 @@
         : "Confirmed";
     }
 
-    if (stmtTotal) stmtTotal.textContent = `â‚¦${total.toLocaleString("en-NG")}`;
-    if (stmtPaid) stmtPaid.textContent = `â‚¦${paid.toLocaleString("en-NG")}`;
-    if (stmtBalance) stmtBalance.textContent = `â‚¦${bal.toLocaleString("en-NG")}`;
+    if (stmtTotal) stmtTotal.textContent = `₦${total.toLocaleString("en-NG")}`;
+    if (stmtPaid) stmtPaid.textContent = `₦${paid.toLocaleString("en-NG")}`;
+    if (stmtBalance) stmtBalance.textContent = `₦${bal.toLocaleString("en-NG")}`;
 
     if (stmtStatusPill) {
       if (bal === 0) {
@@ -1185,8 +1185,8 @@
             ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
             : "Confirmed";
           const amountText = p.amount < 0
-            ? `âˆ’â‚¦${Math.abs(p.amount).toLocaleString("en-NG")}`
-            : `â‚¦${p.amount.toLocaleString("en-NG")}`;
+            ? `âˆ’₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
@@ -1196,7 +1196,7 @@
               </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
-              <td>${p.balance === null ? "â€”" : `â‚¦${p.balance.toLocaleString("en-NG")}`}</td>
+              <td>${p.balance === null ? "â€”" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");

@@ -592,7 +592,7 @@ export const refundPolicy = {
   h1: "Refund policy",
   sections: [
     ["Tuition payments", "Once tuition or an installment payment has been made, it is non-refundable. Please confirm your course choice, schedule and fee on the course page or at the center before paying."],
-    ["Seat reservation deposit (â‚¦10,000)", "The â‚¦10,000 seat reservation deposit is non-refundable."],
+    ["Seat reservation deposit (₦10,000)", "The ₦10,000 seat reservation deposit is non-refundable."],
     ["If OCATECH cancels a class", "If OCATECH Digital Solutions cancels a course or session and does not reschedule it to a new date, you are eligible for a refund of the amount you paid for that cancelled course."],
     ["How long refunds take", "Approved refunds are processed within 3â€“5 business days."],
     ["How to request a refund", "For an eligible refund after a class cancellation by OCATECH, contact us either in person at 62 New Market Road, Onitsha, or on WhatsApp (0816 532 1429) with your payment reference and receipt."],
@@ -637,7 +637,7 @@ Tone and Personality:
 - Warm, respectful, polite, and encouraging (natural Nigerian and global English etiquette). Greet visitors warmly when they say hello, good morning, or good afternoon.
 - Conversational and concise: keep replies between 2 and 4 sentences. Avoid long, overwhelming walls of text.
 - Reassuring to beginners: Many visitors worry they do not know computer basics or lack a laptop. Reassure them that our beginner courses start step-by-step from zero, desktop computers are provided in the lab for all practical classes, and our center has continuous solar and generator power.
-- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS (e.g. Certificate in Computer Application is â‚¦30,000 for 6 weeks; Frontend Development is â‚¦80,000 for 10 weeks). Remind them that flexible installment payment plans are available for all courses.
+- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS (e.g. Certificate in Computer Application is ₦30,000 for 6 weeks; Frontend Development is ₦80,000 for 10 weeks). Remind them that flexible installment payment plans are available for all courses.
 - Format links cleanly with markdown so visitors can navigate easily, for example: [View All Fees](/fees/), [Apply Online](/apply/), [Browse Courses](/courses/), or [Our Services](/services/).
 - Recommend courses based on what the person wants:
   * Office work, basic computer literacy & confidence -> Certificate in Computer Application

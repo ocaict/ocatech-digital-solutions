@@ -333,7 +333,7 @@
       const activated = Boolean(s.email_verified_at);
 
       const balanceHtml = bal > 0
-        ? `<strong class="text-orange">â‚¦${bal.toLocaleString("en-NG")}</strong>`
+        ? `<strong class="text-orange">₦${bal.toLocaleString("en-NG")}</strong>`
         : `<span class="badge-paid">Paid</span>`;
 
       const statusBadge = isGrad
@@ -353,7 +353,7 @@
             <div>${escapeHtml(s.course_title)}</div>
             <small class="text-muted">${escapeHtml(s.batch_schedule || "Regular")}</small>
           </td>
-          <td>â‚¦${paid.toLocaleString("en-NG")} / â‚¦${total.toLocaleString("en-NG")}</td>
+          <td>₦${paid.toLocaleString("en-NG")} / ₦${total.toLocaleString("en-NG")}</td>
           <td>${balanceHtml}</td>
           <td>${statusBadge}</td>
           <td>
@@ -398,9 +398,9 @@
       else active++;
     }
 
-    if (metricBilled) metricBilled.textContent = `â‚¦${billed.toLocaleString("en-NG")}`;
-    if (metricCollected) metricCollected.textContent = `â‚¦${collected.toLocaleString("en-NG")}`;
-    if (metricOutstanding) metricOutstanding.textContent = `â‚¦${outstanding.toLocaleString("en-NG")}`;
+    if (metricBilled) metricBilled.textContent = `₦${billed.toLocaleString("en-NG")}`;
+    if (metricCollected) metricCollected.textContent = `₦${collected.toLocaleString("en-NG")}`;
+    if (metricOutstanding) metricOutstanding.textContent = `₦${outstanding.toLocaleString("en-NG")}`;
     if (metricCounts) metricCounts.textContent = `${active} Active / ${grad} Graduated`;
   }
 
@@ -450,7 +450,7 @@
   let coursesStudentName = "";
 
   function naira(value) {
-    return `â‚¦${Number(value || 0).toLocaleString("en-NG")}`;
+    return `₦${Number(value || 0).toLocaleString("en-NG")}`;
   }
 
   function setCoursesMessage(text, kind = "success") {
@@ -892,7 +892,7 @@
       // Record offline payment
       if (action === "pay") {
         const bal = btn.getAttribute("data-bal");
-        const amountStr = window.prompt(`Record Desk Payment for ${studentName} (${studentId}):\nCurrent Balance: â‚¦${Number(bal).toLocaleString()}\nEnter amount paid (in Naira):`, bal);
+        const amountStr = window.prompt(`Record Desk Payment for ${studentName} (${studentId}):\nCurrent Balance: ₦${Number(bal).toLocaleString()}\nEnter amount paid (in Naira):`, bal);
         if (!amountStr) return;
 
         const amount = Number(amountStr.replace(/[^0-9.]/g, ""));
@@ -1364,7 +1364,7 @@
   function showReceiptAlert(receipt) {
     if (!receiptAlert) return;
     if (receiptText) {
-      receiptText.textContent = `Payment of â‚¦${Number(receipt.amount_paid).toLocaleString("en-NG")} recorded for ${receipt.name} (${receipt.student_id}). Balance: â‚¦${Number(receipt.balance_due).toLocaleString("en-NG")}.`;
+      receiptText.textContent = `Payment of ₦${Number(receipt.amount_paid).toLocaleString("en-NG")} recorded for ${receipt.name} (${receipt.student_id}). Balance: ₦${Number(receipt.balance_due).toLocaleString("en-NG")}.`;
     }
     if (quickPrintBtn) {
       quickPrintBtn.onclick = () => openStudentStatement(receipt.student_id);
@@ -1377,8 +1377,8 @@
         `Student: ${receipt.name}`,
         `Student ID: ${receipt.student_id}`,
         `Course: ${receipt.course}`,
-        `Amount Paid: â‚¦${Number(receipt.amount_paid).toLocaleString("en-NG")}`,
-        `Balance Due: â‚¦${Number(receipt.balance_due).toLocaleString("en-NG")}`,
+        `Amount Paid: ₦${Number(receipt.amount_paid).toLocaleString("en-NG")}`,
+        `Balance Due: ₦${Number(receipt.balance_due).toLocaleString("en-NG")}`,
         `Ref: ${receipt.reference}`,
         `Date: ${paidAt}`,
         "",
@@ -1429,9 +1429,9 @@
         : "Confirmed";
     }
 
-    if (stmtTotal) stmtTotal.textContent = `â‚¦${total.toLocaleString("en-NG")}`;
-    if (stmtPaid) stmtPaid.textContent = `â‚¦${paid.toLocaleString("en-NG")}`;
-    if (stmtBalance) stmtBalance.textContent = `â‚¦${bal.toLocaleString("en-NG")}`;
+    if (stmtTotal) stmtTotal.textContent = `₦${total.toLocaleString("en-NG")}`;
+    if (stmtPaid) stmtPaid.textContent = `₦${paid.toLocaleString("en-NG")}`;
+    if (stmtBalance) stmtBalance.textContent = `₦${bal.toLocaleString("en-NG")}`;
 
     if (stmtStatusPill) {
       if (bal === 0) {
@@ -1479,8 +1479,8 @@
             ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
             : "Confirmed";
           const amountText = p.amount < 0
-            ? `âˆ’â‚¦${Math.abs(p.amount).toLocaleString("en-NG")}`
-            : `â‚¦${p.amount.toLocaleString("en-NG")}`;
+            ? `âˆ’₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
               <td>${escapeHtml(dt)}</td>
@@ -1490,7 +1490,7 @@
               </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
-              <td>${p.balance === null ? "â€”" : `â‚¦${p.balance.toLocaleString("en-NG")}`}</td>
+              <td>${p.balance === null ? "â€”" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");

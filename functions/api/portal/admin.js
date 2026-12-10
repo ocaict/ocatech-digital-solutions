@@ -499,7 +499,7 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       ok: true,
-      message: `Payment of â‚¦${amount.toLocaleString()} recorded for ${courseTitle}. Remaining balance: â‚¦${newBalance.toLocaleString()}`,
+      message: `Payment of ₦${amount.toLocaleString()} recorded for ${courseTitle}. Remaining balance: ₦${newBalance.toLocaleString()}`,
       receipt: {
         reference: ref,
         student_id: student.student_id,
@@ -552,7 +552,7 @@ export async function onRequestPost(context) {
       if (amountKobo > refundableKobo) {
         return jsonResponse({
           ok: false,
-          message: `Refund cannot exceed â‚¦${Math.round(refundableKobo / 100).toLocaleString("en-NG")} already paid for this course.`,
+          message: `Refund cannot exceed ₦${Math.round(refundableKobo / 100).toLocaleString("en-NG")} already paid for this course.`,
         }, 400);
       }
     } else {
@@ -560,7 +560,7 @@ export async function onRequestPost(context) {
       if (amountKobo > outstandingKobo) {
         return jsonResponse({
           ok: false,
-          message: `Waiver cannot exceed the â‚¦${Math.round(outstandingKobo / 100).toLocaleString("en-NG")} balance.`,
+          message: `Waiver cannot exceed the ₦${Math.round(outstandingKobo / 100).toLocaleString("en-NG")} balance.`,
         }, 400);
       }
     }
@@ -615,7 +615,7 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       ok: true,
-      message: `${label} of â‚¦${amount.toLocaleString("en-NG")} recorded for ${enrolment.course_title}. Balance now â‚¦${newBalance.toLocaleString("en-NG")}.`,
+      message: `${label} of ₦${amount.toLocaleString("en-NG")} recorded for ${enrolment.course_title}. Balance now ₦${newBalance.toLocaleString("en-NG")}.`,
       reference,
       amount,
       balance_due: newBalance,
