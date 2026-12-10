@@ -6026,3 +6026,84 @@ p.about-reg {
   }
 }
 
+/* Registration form (Online Classroom) */
+.register-section {
+  margin-top: 1rem;
+}
+.register-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+}
+.register-form {
+  display: grid;
+  gap: 1rem;
+}
+.form-group {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.form-group label {
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.form-group input[type="text"],
+.form-group input[type="email"] {
+  width: 100%;
+  min-height: 48px;
+  padding: .75rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #050c1c;
+  color: var(--text);
+  font-size: .92rem;
+  box-sizing: border-box;
+}
+.form-group input:focus {
+  border-color: var(--cyan);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(70, 206, 255, 0.18);
+}
+.purpose-chips {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.purpose-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #050c1c;
+  color: var(--text);
+  cursor: pointer;
+  font-size: .92rem;
+  transition: border-color .15s ease;
+}
+.purpose-chips .chip input {
+  margin: 0;
+  width: auto;
+}
+.purpose-chips .chip:hover {
+  border-color: var(--cyan);
+}
+.purpose-chips .chip input:checked + .chip-text,
+.purpose-chips .chip:has(input:checked) {
+  border-color: var(--orange);
+  background: rgba(255, 102, 0, 0.1);
+}
+.register-note {
+  margin-top: .75rem;
+  font-size: .88rem;
+  color: var(--muted);
+}
+@media (min-width: 640px) {
+  .register-wrap {
+    max-width: 640px;
+  }
+}
+

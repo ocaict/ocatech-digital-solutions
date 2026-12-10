@@ -7,6 +7,10 @@ import { onRequestPost as payInitPost } from "./api/pay/init.js";
 import { onRequestGet as payVerifyGet } from "./api/pay/verify.js";
 import { onRequestPost as payWebhookPost } from "./api/pay/webhook.js";
 import { onRequestGet as payReceiptGet } from "./api/pay/receipt.js";
+import { onRequestPost as seminarRegisterPost } from "./api/seminar/register.js";
+import { onRequestPost as tutorialRegisterPost } from "./api/tutorial/register.js";
+import { onRequestGet as verifyEmailGet } from "./api/verify-email.js";
+import { onRequestPost as resendPost } from "./api/resend.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
@@ -82,6 +86,15 @@ export default {
     if (pathname === "/api/pay/receipt") {
       return secure(await payReceiptGet({ request, env, ctx, params: {} }));
     }
+
+    // Seminar / tutorial email verification
+    if (pathname === "/api/seminar/register") return postOnly(request, env, ctx, seminarRegisterPost);
+    if (pathname === "/api/tutorial/register") return postOnly(request, env, ctx, tutorialRegisterPost);
+    if (pathname === "/api/verify-email") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await verifyEmailGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/resend") return postOnly(request, env, ctx, resendPost);
 
     // Student auth
     if (pathname === "/api/auth/login") return postOnly(request, env, ctx, authLoginPost);

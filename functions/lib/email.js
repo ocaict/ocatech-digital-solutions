@@ -37,13 +37,14 @@ function cleanRecipients(to) {
   return list.map((addr) => normalizeEmail(addr)).filter((addr) => isValidEmail(addr));
 }
 
-async function sendViaResend(env, { toList, from, replyTo, subject, text }) {
+async function sendViaResend(env, { toList, from, replyTo, subject, text, html }) {
   const payload = {
     from,
     to: toList,
     subject,
     text,
   };
+  if (html) payload.html = html;
   if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
     payload.reply_to = normalizeEmail(replyTo);
   }
@@ -58,14 +59,15 @@ async function sendViaResend(env, { toList, from, replyTo, subject, text }) {
   return response.ok;
 }
 
-async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text }) {
+async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text, htmlBody }) {
   const payload = {
     secret: String(env.APPS_SCRIPT_SECRET).trim(),
     to: toList.join(", "),
     subject,
-    text,
+    text: text || "",
     fromName: fromName || "OCATECH Digital Solutions",
   };
+  if (htmlBody) payload.htmlBody = htmlBody;
   if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
     payload.replyTo = normalizeEmail(replyTo);
   }
@@ -94,18 +96,19 @@ async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text
   }
 }
 
-/** Send one plain-text transactional email using the highest-priority configured provider. */
+/** Send one plain-text or HTML transactional email using the highest-priority configured provider. */
 export async function sendTransactionalEmail(env, {
   to,
   subject,
   text,
+  html,
   from,
   fromName = "OCATECH Digital Solutions",
   replyTo,
   allowSandboxResend = false,
 }) {
   const toList = cleanRecipients(to);
-  if (toList.length === 0 || !subject || !text) return false;
+  if (toList.length === 0 || !subject || (!text && !html)) return false;
 
   if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) {
     return sendViaResend(env, {
@@ -114,6 +117,7 @@ export async function sendTransactionalEmail(env, {
       replyTo,
       subject,
       text,
+      html,
     });
   }
 
@@ -124,6 +128,7 @@ export async function sendTransactionalEmail(env, {
       replyTo,
       subject,
       text,
+      htmlBody: html,
     });
   }
 
@@ -134,6 +139,7 @@ export async function sendTransactionalEmail(env, {
       replyTo,
       subject,
       text,
+      html,
     });
   }
 

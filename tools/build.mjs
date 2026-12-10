@@ -106,6 +106,7 @@ const assets = {
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   pretest: copyHashed("assets/js/pretest.js"),
+  seminarRegister: copyHashed("assets/js/seminar-register.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -3554,7 +3555,36 @@ function renderOnlineClassroom() {
   </div>
 </section>
 
-<section class="section recorded-section">
+<section class="section register-section">
+  <div class="wrap">
+    <div class="register-head">
+      <h2 class="section-heading">Register for a class</h2>
+      <p class="text-muted">Enter your name and email to join a seminar or tutorial. We'll send a verification link to your email before you can attend.</p>
+    </div>
+    <div class="register-wrap">
+      <form id="seminar-register-form" class="register-form" novalidate>
+        <div id="register-msg" class="alert-box hidden" role="alert"></div>
+        <div class="form-group">
+          <label for="reg-name">Full name <span class="req">*</span></label>
+          <input type="text" id="reg-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Email address <span class="req">*</span></label>
+          <input type="email" id="reg-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label for="reg-purpose">Register for</label>
+          <div class="purpose-chips">
+            <label class="chip"><input type="radio" name="purpose" value="seminar" checked> Seminar</label>
+            <label class="chip"><input type="radio" name="purpose" value="tutorial"> Tutorial</label>
+          </div>
+        </div>
+        <button type="submit" id="reg-submit-btn" class="button button-full">Register ${svgIcons.arrowRight}</button>
+        <p class="register-note">Already verified? You'll be registered instantly without another email.</p>
+      </form>
+    </div>
+  </div>
+</section>
   <div class="wrap">
     <div class="recorded-head">
       <h2 class="section-heading">${esc(oc.recordedLessons.heading)}</h2>
@@ -3620,7 +3650,7 @@ function renderOnlineClassroom() {
         },
       },
     ],
-    extraScripts: [],
+    extraScripts: [assets.seminarRegister],
   };
 }
 

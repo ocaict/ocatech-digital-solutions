@@ -50,8 +50,9 @@ function doPost(e) {
     const to = String(data.to || "").trim();
     const subject = String(data.subject || "").trim();
     const text = String(data.text || "").trim();
-    if (!to || !subject || !text) {
-      return jsonOut({ ok: false, error: "Missing to, subject, or text" });
+    const htmlBody = String(data.htmlBody || "").trim();
+    if (!to || !subject || (!text && !htmlBody)) {
+      return jsonOut({ ok: false, error: "Missing to, subject, or text/htmlBody" });
     }
 
     const options = {
@@ -61,8 +62,11 @@ function doPost(e) {
     if (replyTo) {
       options.replyTo = replyTo;
     }
+    if (htmlBody) {
+      options.htmlBody = htmlBody;
+    }
 
-    MailApp.sendEmail(to, subject, text, options);
+    MailApp.sendEmail({ to, subject, text: text || "", ...options });
     return jsonOut({ ok: true });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
