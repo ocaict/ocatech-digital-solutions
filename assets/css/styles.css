@@ -5837,3 +5837,184 @@ p.about-reg {
   .pretest-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pretest-start { width: auto; }
 }
+
+/* Online Classroom */
+.tagline {
+  font-family: var(--font-head);
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 700;
+  color: var(--orange);
+  margin: .25rem 0 1rem;
+  letter-spacing: .02em;
+}
+.section-tag {
+  display: inline-block;
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: .5rem;
+}
+.timetable-head {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+.timetable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: .5rem;
+}
+.timetable th, .timetable td {
+  padding: .85rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.timetable th {
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.timetable td .tt-day {
+  color: var(--text);
+  font-weight: 700;
+}
+.tt-note {
+  margin-top: .75rem;
+  color: var(--muted);
+  font-size: .95rem;
+}
+.live-class-wrap {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+  margin-top: 1rem;
+}
+.live-class-embed-wrap {
+  position: relative;
+  padding-bottom: 56.25%;
+  height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--navy);
+}
+.live-class-embed-wrap iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.jitsi-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 12px;
+}
+.live-class-actions {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.join-tip {
+  color: var(--muted);
+  font-size: .9rem;
+  margin: 0;
+}
+.room-note {
+  color: var(--muted);
+  font-size: .9rem;
+  margin: 0;
+}
+.recorded-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  margin-top: 1rem;
+}
+.lesson-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lesson-card-body {
+  padding: 1rem 1.25rem;
+}
+.lesson-card-title {
+  margin: 0 0 .5rem;
+  font-size: 1.1rem;
+}
+.lesson-card-meta {
+  margin: 0 0 .5rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+.lesson-card-desc {
+  margin: 0 0 1rem;
+  color: var(--text);
+  font-size: .95rem;
+}
+.meta-label {
+  font-weight: 700;
+  color: var(--muted);
+}
+.empty-state {
+  color: var(--muted);
+  text-align: center;
+  padding: 2rem;
+}
+.student-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  margin-top: 1rem;
+}
+.student-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+}
+.student-card-title {
+  margin: 0 0 .75rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+.join-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text);
+}
+.join-steps li {
+  margin-bottom: .5rem;
+  font-size: .95rem;
+}
+.small-note {
+  font-size: .9rem;
+  color: var(--muted);
+}
+@media (min-width: 640px) {
+  .live-class-wrap {
+    grid-template-columns: 1fr 1fr;
+  }
+  .recorded-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .student-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .recorded-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+

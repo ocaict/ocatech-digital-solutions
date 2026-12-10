@@ -14,7 +14,7 @@ const formatPaymentMethods = (methods) => {
 };
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest,
+  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, onlineClassroom,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -3468,6 +3468,159 @@ function renderProspectus() {
 }
 
 // â”€â”€ Certificate verify page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function renderOnlineClassroom() {
+  const oc = onlineClassroom;
+  const jitsiUrl = esc(oc.liveClassroom.jitsiUrl);
+
+  const timetableRows = oc.timetable.days.map(([day, time, duration]) => {
+    return `
+    <tr>
+      <td class="tt-day"><strong>${esc(day)}</strong></td>
+      <td class="tt-time">${esc(time)}</td>
+      <td class="tt-duration">${esc(duration)}</td>
+    </tr>`;
+  }).join("");
+
+  const instructionsHtml = oc.studentInfo.joiningInstructions.map((step) => {
+    return `<li>${esc(step)}</li>`;
+  }).join("");
+
+  const recordedCards = (oc.recordedLessons.items || []).map((item) => {
+    return `
+    <article class="lesson-card">
+      <div class="lesson-card-body">
+        <h3 class="lesson-card-title">${esc(item.title)}</h3>
+        <p class="lesson-card-meta"><span class="meta-label">Date:</span> ${esc(item.date)}</p>
+        <p class="lesson-card-desc">${esc(item.desc)}</p>
+        <a class="button button-small" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Watch lesson ${svgIcons.arrowRight}</a>
+      </div>
+    </article>`;
+  }).join("") || `<p class="empty-state">${esc(oc.recordedLessons.empty)}</p>`;
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Online Classroom", urls.for("/online-classroom/")]])}
+<section class="page-head wrap">
+  <span class="section-tag">Live virtual classes</span>
+  <h1>${esc(oc.h1)}</h1>
+  <p class="tagline">${esc(oc.tagline)}</p>
+  <p class="course-lead-copy">${esc(oc.intro)}</p>
+</section>
+
+<section class="section timetable-section">
+  <div class="wrap">
+    <div class="timetable-head">
+      <h2 class="section-heading">${esc(oc.timetable.heading)}</h2>
+      <p class="text-muted">${esc(oc.timetable.sub)}</p>
+    </div>
+    <table class="timetable">
+      <thead>
+        <tr><th>Day</th><th>Class time</th><th>Duration</th></tr>
+      </thead>
+      <tbody>
+        ${timetableRows}
+      </tbody>
+    </table>
+    <p class="tt-note">${esc(oc.timetable.note)}</p>
+  </div>
+</section>
+
+<section class="section live-class-section section-alt">
+  <div class="wrap">
+    <div class="live-class-head">
+      <h2 class="section-heading">${esc(oc.liveClassroom.heading)}</h2>
+      <p class="text-muted">${esc(oc.liveClassroom.intro)}</p>
+    </div>
+    <div class="live-class-wrap">
+      <div class="live-class-embed-wrap">
+        <iframe
+          src="${jitsiUrl}?config.displayName=OCATECH%20Student&config.prejoinPageEnabled=false"
+          allow="camera; microphone; fullscreen; display-capture; autoplay"
+          class="jitsi-iframe"
+          loading="lazy"
+        ></iframe>
+        <p class="embed-fallback-note hidden" id="embed-fallback">If the classroom does not load, use the button below to open it in a new tab.</p>
+      </div>
+      <div class="live-class-actions">
+        <a class="button button-full button-wa" href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
+          ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
+        </a>
+        <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
+        <p class="room-note">${esc(oc.liveClassroom.roomNote)}</p>
+      </div>
+    </div>
+    <p class="text-muted small-note">${esc(oc.studentInfo.welcome)}</p>
+  </div>
+</section>
+
+<section class="section recorded-section">
+  <div class="wrap">
+    <div class="recorded-head">
+      <h2 class="section-heading">${esc(oc.recordedLessons.heading)}</h2>
+      <p class="text-muted">${esc(oc.recordedLessons.sub)}</p>
+    </div>
+    <div class="recorded-grid" id="recorded-lessons-grid">
+      ${recordedCards}
+    </div>
+  </div>
+</section>
+
+<section class="section student-section">
+  <div class="wrap">
+    <div class="student-head">
+      <h2 class="section-heading">${esc(oc.studentInfo.heading)}</h2>
+    </div>
+    <div class="student-grid">
+      <div class="student-card">
+        <h3 class="student-card-title">Weekly reminder</h3>
+        <p>${esc(oc.studentInfo.weeklyReminder)}</p>
+      </div>
+      <div class="student-card">
+        <h3 class="student-card-title">How to join</h3>
+        <ol class="join-steps">${instructionsHtml}</ol>
+      </div>
+      <div class="student-card">
+        <h3 class="student-card-title">Technical checklist</h3>
+        <p>${esc(oc.studentInfo.techNotice)}</p>
+      </div>
+      <div class="student-card">
+        <h3 class="student-card-title">${esc(oc.studentInfo.contactLabel)}</h3>
+        <p>${esc(oc.studentInfo.contactText)}</p>
+        <a class="button button-small button-wa" href="${wa("2348165321429", "Hello OCATECH, I need help joining the Online Classroom.")}" target="_blank" rel="noopener noreferrer">Message on WhatsApp ${svgIcons.arrowRight}</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: oc.seoTitle,
+    description: oc.seoDescription,
+    canonical: urls.for("/online-classroom/"),
+    inner,
+    jsonLd: [
+      breadcrumbJsonLd([["Home", urls.home], ["Online Classroom", urls.for("/online-classroom/")]]),
+      {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        name: esc(oc.h1),
+        description: esc(oc.intro),
+        startDate: "2026-12-14T19:00:00+01:00",
+        endDate: "2026-12-14T20:30:00+01:00",
+        eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+        eventStatus: "https://schema.org/EventScheduled",
+        location: {
+          "@type": "VirtualLocation",
+          url: jitsiUrl,
+        },
+        organizer: {
+          "@type": "Organization",
+          name: site.brand.name,
+          url: urls.home,
+        },
+      },
+    ],
+    extraScripts: [],
+  };
+}
+
 function renderPretest() {
   const courseOptions = courseData.map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`).join("");
   const topics = Object.entries(pretestData.blueprint).map(([id]) => `<li>${esc(pretest.topicLabels[id] || id)}</li>`).join("");
@@ -3806,7 +3959,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -3814,6 +3967,7 @@ function emitPage(file, meta) {
     site.flags.enableTurnstile ? "https://challenges.cloudflare.com" : null,
     file === "contact/index.html" ? "https://www.google.com https://maps.google.com" : null,
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
+    file === "online-classroom/index.html" ? "https://meet.jit.si" : null,
   ].filter(Boolean);
   const csp = [
     "default-src 'self'",
@@ -3853,6 +4007,7 @@ const pages = [
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
   ["computer-skills-check/index.html", renderPretest()],
+  ["online-classroom/index.html", renderOnlineClassroom()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],

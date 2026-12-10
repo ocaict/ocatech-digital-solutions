@@ -5,6 +5,7 @@ export const shared = {
     ["Tutorials", "/tutorials/"],
     ["Services", "/services/"],
     ["Corporate training", "/corporate-training/"],
+    ["Online Classroom", "/online-classroom/"],
     ["About", "/about/"],
     ["Contact", "/contact/"],
   ],
@@ -732,5 +733,51 @@ export const pretest = {
     ready: "You scored {correct} out of {total}, which is a strong result. Start your chosen course, or pick one from the list, with confidence. Keep practising {weak}, because steady practice is what turns a good start into real speed. Bring your questions to the first class and an instructor will help you fill any small gaps.",
     close: "You scored {correct} out of {total}, so most of the basics are already there. Start with {course} to firm up the gaps, then move on to the course you wanted. Practise {weak} first. You are closer than the score alone suggests.",
     "not-yet": "You scored {correct} out of {total}. That is a normal starting point, not a failure. Start with {course}, where the basics are taught slowly and in plain language. Practise {weak} first, and tell your instructor what felt hardest. You can move to your chosen course when you are ready.",
+  },
+};
+
+
+export const onlineClassroom = {
+  seoTitle: "OcaTech Digital Online Classroom | Live Virtual Computer Classes",
+  seoDescription: "Join OCATECH Digital live online computer classes. Weekly timetable, live virtual classroom and recorded lessons. Learn practical ICT skills from anywhere.",
+  h1: "OcaTech Digital Online Classroom",
+  tagline: "Learn. Practice. Grow.",
+  intro: "Welcome to OcaTech Digital Online Classroom — your virtual learning space for practical computer training. Attend live interactive lessons, ask questions, take part in practical demonstrations, and access recorded lessons.",
+  timetable: {
+    heading: "Weekly class timetable",
+    sub: "Live classes run every week. All times are West Africa Time (WAT, Africa/Lagos).",
+    note: "Please join a few minutes before each class starts.",
+    days: [
+      ["Monday", "7:00 PM – 8:30 PM", "90 minutes"],
+      ["Tuesday", "7:00 PM – 8:30 PM", "90 minutes"],
+      ["Sunday", "7:00 PM – 8:30 PM", "90 minutes"],
+    ],
+  },
+  liveClassroom: {
+    heading: "Live virtual classroom",
+    intro: "Join our live online classroom through Jitsi Meet. You can speak through your microphone, ask questions, and follow the instructor's practical demonstrations in real time.",
+    joinLabel: "Join live class",
+    joinTip: "Opens the OCATECH classroom in a new browser tab.",
+    jitsiUrl: "https://meet.jit.si/ocatech-digital",
+    roomNote: "The same classroom is used for every lesson — you do not need a new link each week.",
+  },
+  recordedLessons: {
+    heading: "Recorded lessons",
+    sub: "Missed a class? Watch the recording and catch up in your own time.",
+    empty: "No recorded lessons available yet. Check back after our live classes.",
+  },
+  studentInfo: {
+    heading: "Information for students",
+    welcome: "Welcome, enrolled students. You are part of the OCATECH online learning community. Attend your scheduled classes each week and complete the practical tasks set by your instructor.",
+    weeklyReminder: "Classes run every Monday, Tuesday and Sunday at 7:00 PM WAT. Put them in your calendar so you do not miss a session.",
+    joiningInstructions: [
+      "Click the Join live class button at the class time.",
+      "Enter your name so the instructor knows who you are.",
+      "Allow microphone access when asked so you can speak and ask questions.",
+      "Stay in the class for the full 90 minutes.",
+    ],
+    techNotice: "For the best experience, use a stable internet connection, a working microphone, and a computer ready for practical tasks.",
+    contactLabel: "Need assistance?",
+    contactText: "Message us on WhatsApp or contact us if you have trouble joining a class.",
   },
 };
