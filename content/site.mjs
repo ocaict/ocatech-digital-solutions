@@ -755,7 +755,7 @@ export const onlineClassroom = {
   },
   liveClassroom: {
     heading: "Live virtual classroom",
-    intro: "Join our live online classroom through Jitsi Meet. You can speak through your microphone, ask questions, and follow the instructor's practical demonstrations in real time.",
+    intro: "Join our live online classroom through JAAS (Jitsi as a Service). You can speak through your microphone, ask questions, and follow the instructor's practical demonstrations in real time.",
     joinLabel: "Join live class",
     joinTip: "Opens the OCATECH classroom in a new browser tab.",
     jitsiUrl: "https://meet.jit.si/ocatech-digital",

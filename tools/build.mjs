@@ -3471,7 +3471,14 @@ function renderProspectus() {
 // â”€â”€ Certificate verify page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderOnlineClassroom() {
   const oc = onlineClassroom;
-  const jitsiUrl = esc(oc.liveClassroom.jitsiUrl);
+
+  // Determine live classroom URL: JAAS (Jitsi as a Service) takes precedence when enabled.
+  const jaas = site.jaas || {};
+  const jaasEnabled = jaas.enabled === true && jaas.domain;
+  const jaasRoom = jaas.room || "ocatech-digital";
+  const liveClassroomUrl = jaasEnabled
+    ? `https://${esc(jaas.domain)}/#/conference/${esc(jaasRoom)}`
+    : esc(oc.liveClassroom.jitsiUrl);
 
   const timetableRows = oc.timetable.days.map(([day, time, duration]) => {
     return `
@@ -3533,7 +3540,7 @@ function renderOnlineClassroom() {
     <div class="live-class-wrap">
       <div class="live-class-embed-wrap">
         <iframe
-          src="${jitsiUrl}?config.displayName=OCATECH%20Student&config.prejoinPageEnabled=false"
+          src="${jaasEnabled ? liveClassroomUrl : `${liveClassroomUrl}?config.displayName=OCATECH%20Student&config.prejoinPageEnabled=false`}"
           allow="camera; microphone; fullscreen; display-capture; autoplay"
           class="jitsi-iframe"
           loading="lazy"
@@ -3541,10 +3548,10 @@ function renderOnlineClassroom() {
         <p class="embed-fallback-note hidden" id="embed-fallback">If the classroom does not load, use the button below to open it in a new tab.</p>
       </div>
       <div class="live-class-actions">
-        <a class="button button-full button-start" href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" id="start-meeting-btn">
+        <a class="button button-full button-start" href="${liveClassroomUrl}" target="_blank" rel="noopener noreferrer" id="start-meeting-btn">
           ${svgIcons.bot} Start meeting
         </a>
-        <a class="button button-full button-wa" href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
+        <a class="button button-full button-wa" href="${liveClassroomUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
           ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
         </a>
         <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
@@ -3641,7 +3648,7 @@ function renderOnlineClassroom() {
         eventStatus: "https://schema.org/EventScheduled",
         location: {
           "@type": "VirtualLocation",
-          url: jitsiUrl,
+          url: liveClassroomUrl,
         },
         organizer: {
           "@type": "Organization",
@@ -3650,6 +3657,9 @@ function renderOnlineClassroom() {
         },
       },
     ],
+    extraHead: jaasEnabled
+      ? `<meta name="jaas-domain" content="${esc(site.jaas.domain)}"><meta name="jaas-room" content="${esc(jaasRoom)}"><meta name="jaas-enabled" content="true">`
+      : `<meta name="jaas-enabled" content="false">`,
     extraScripts: [assets.seminarRegister],
   };
 }
@@ -4000,7 +4010,7 @@ function emitPage(file, meta) {
     site.flags.enableTurnstile ? "https://challenges.cloudflare.com" : null,
     file === "contact/index.html" ? "https://www.google.com https://maps.google.com" : null,
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
-    file === "online-classroom/index.html" ? "https://meet.jit.si" : null,
+    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
   ].filter(Boolean);
   const csp = [
     "default-src 'self'",

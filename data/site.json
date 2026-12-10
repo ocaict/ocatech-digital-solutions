@@ -100,6 +100,13 @@
     "enableCloudflareAnalytics": false,
     "enableTurnstile": false
   },
+  "jaas": {
+    "enabled": false,
+    "domain": "",
+    "room": "ocatech-digital",
+    "appId": "",
+    "secret": ""
+  },
   "brandColors": {
     "navy": "#071125",
     "logoBlue": "#012D96",
