@@ -1,17 +1,12 @@
 // Seminar / tutorial registration form for the Online Classroom page.
 // Submits name + email to /api/{purpose}/register, then (when JAAS is enabled)
-// mints a JAAS JWT and updates the live classroom iframe + join buttons.
+// mints a JAAS JWT and stores user details in localStorage for the join button.
 
 (() => {
   const form = document.querySelector("#seminar-register-form");
   const msg = document.querySelector("#register-msg");
   const submitBtn = document.querySelector("#reg-submit-btn");
-  const iframe = document.querySelector(".jitsi-iframe");
-  const startBtn = document.querySelector("#start-meeting-btn");
-  const joinBtn = document.querySelector("#join-live-btn");
   const jaasEnabled = document.querySelector('meta[name="jaas-enabled"]')?.getAttribute("content") === "true";
-  const jaasDomain = document.querySelector('meta[name="jaas-domain"]')?.getAttribute("content") || "";
-  const jaasRoom = document.querySelector('meta[name="jaas-room"]')?.getAttribute("content") || "ocatech-digital";
 
   if (!form || !msg || !submitBtn) return;
 
@@ -21,20 +16,12 @@
     msg.classList.remove("hidden");
   }
 
-  function buildJaasUrl(token) {
-    return `https://${jaasDomain}/#/conference/${jaasRoom}?jwt=${encodeURIComponent(token)}`;
-  }
-
-  function updateLiveClassroom(token) {
-    const url = token ? buildJaasUrl(token) : `https://${jaasDomain}/#/conference/${jaasRoom}`;
-    if (iframe) iframe.src = url;
-    if (startBtn) startBtn.href = url;
-    if (joinBtn) joinBtn.href = url;
-  }
-
-  // If JAAS is enabled but no token yet, load the room without JWT (may show lobby).
-  if (jaasEnabled && jaasDomain) {
-    updateLiveClassroom(null);
+  function storeUserDetails(email, name, purpose) {
+    try {
+      if (email) localStorage.setItem("ocatech_classroom_email", email);
+      if (name) localStorage.setItem("ocatech_classroom_name", name);
+      if (purpose) localStorage.setItem("ocatech_classroom_purpose", purpose);
+    } catch {}
   }
 
   form.addEventListener("submit", async (e) => {
@@ -56,10 +43,12 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         show(data.message || "Registration received.", "success");
-        form.reset();
+
+        // Store user details so the join button can mint a JWT later.
+        storeUserDetails(email, name, purpose);
 
         // When JAAS is enabled, mint a token for the verified user.
-        if (jaasEnabled && jaasDomain) {
+        if (jaasEnabled) {
           try {
             const tokenRes = await fetch("/api/jaas/token", {
               method: "POST",
@@ -68,13 +57,12 @@
             });
             const tokenData = await tokenRes.json().catch(() => ({}));
             if (tokenRes.ok && tokenData.ok && tokenData.token) {
-              updateLiveClassroom(tokenData.token);
               show((data.message || "Registration received.") + " Your classroom link is ready.", "success");
             } else {
-              show((data.message || "Registration received.") + " Classroom token not available; use the join button.", "info");
+              show((data.message || "Registration received.") + " Use the Join class button to enter the classroom.", "info");
             }
           } catch {
-            show((data.message || "Registration received.") + " Classroom token could not be minted.", "info");
+            show((data.message || "Registration received.") + " Use the Join class button to enter the classroom.", "info");
           }
         }
       } else {
