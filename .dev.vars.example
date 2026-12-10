@@ -18,3 +18,11 @@ ADMIN_PASSWORD=
 # so 10000 is its ceiling. On Workers Paid set 600000 (OWASP) and test one login.
 PIN_ITERATIONS=10000
 TURNSTILE_SECRET=
+# JAAS (Jitsi as a Service) - for Online Classroom live meetings
+# Set these as encrypted Secrets in Cloudflare (not Variables):
+#   JAAS_PRIVATE_KEY = contents of the RSA private key .pk file (multi-line PEM)
+#   JAAS_APP_ID = vpaas-magic-cookie-5682c6cc935a44ab91af77dea1f5d0b7
+#   JAAS_DOMAIN = ocatech-digital
+JAAS_PRIVATE_KEY=
+JAAS_APP_ID=
+JAAS_DOMAIN=

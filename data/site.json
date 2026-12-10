@@ -101,10 +101,10 @@
     "enableTurnstile": false
   },
   "jaas": {
-    "enabled": false,
-    "domain": "",
-    "room": "ocatech-digital",
-    "appId": "",
+    "enabled": true,
+    "domain": "ocatech-digital",
+    "room": "mymeeting",
+    "appId": "vpaas-magic-cookie-5682c6cc935a44ab91af77dea1f5d0b7",
     "secret": ""
   },
   "brandColors": {

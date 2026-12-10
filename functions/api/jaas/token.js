@@ -1,49 +1,63 @@
-// POST /api/jaas/token — Mint a short-lived JWT for JAAS (Jitsi as a Service) classroom access.
+// POST /api/jaas/token — Mint a short-lived RS256 JWT for JAAS (Jitsi as a Service) classroom access.
 // Body: { email, name?, purpose? }
-// Requires: JAAS_APP_ID and JAAS_SECRET configured as Cloudflare secrets.
+// Requires: JAAS_PRIVATE_KEY (RSA PKCS#8 PEM), JAAS_APP_ID, JAAS_DOMAIN configured as Cloudflare secrets.
 // Cloudflare verifies the user is registered/verified, then signs a JAAS JWT.
-// The secret never reaches the frontend.
+// The private key never reaches the frontend.
 
-import { jsonResponse } from "../../lib/seminar-verify.js";
-import { normalizeEmail, isValidEmail } from "../../lib/auth.js";
+import { jsonResponse, hashIp, overDailyLimit } from "../../lib/seminar-verify.js";
+import { isValidEmail } from "../../lib/auth.js";
 
-const ALGORITHM = "HS256";
+const ALGORITHM = "RSASSA-PKCS1-v1_5";
+const HASH = "SHA-256";
 const TOKEN_TTL_SECONDS = 30 * 60; // 30 minutes
+const JAAS_ROOM = "mymeeting";
 
-function base64UrlEncode(obj) {
-  const json = JSON.stringify(obj);
-  const bytes = new TextEncoder().encode(json);
-  const base64 = btoa(String.fromCodePoint(...bytes));
-  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function base64UrlEncode(bytes) {
+  const binary = String.fromCodePoint(...bytes);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function signJwt(header, payload, secret) {
-  const signingInput = `${base64UrlEncode(header)}.${base64UrlEncode(payload)}`;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
+function pemToArrayBuffer(pem) {
+  const header = "-----BEGIN PRIVATE KEY-----";
+  const footer = "-----END PRIVATE KEY-----";
+  const start = pem.indexOf(header);
+  const end = pem.indexOf(footer, start + header.length);
+  if (start < 0 || end < 0) throw new Error("Invalid PEM private key");
+  const b64 = pem.slice(start + header.length, end).replace(/\s/g, "");
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function importPrivateKey(pem) {
+  const keyData = pemToArrayBuffer(pem);
+  return crypto.subtle.importKey(
+    "pkcs8",
+    keyData,
+    { name: ALGORITHM, hash: { name: HASH } },
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signingInput));
+}
+
+async function signRs256Jwt(headerObj, payloadObj, privateKey) {
+  const signingInput = `${base64UrlEncode(new TextEncoder().encode(JSON.stringify(headerObj)))}.${base64UrlEncode(new TextEncoder().encode(JSON.stringify(payloadObj)))}`;
+  const signature = await crypto.subtle.sign(ALGORITHM, privateKey, new TextEncoder().encode(signingInput));
   const sigBytes = new Uint8Array(signature);
-  const sigB64 = btoa(String.fromCodePoint(...sigBytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const sigB64 = base64UrlEncode(sigBytes);
   return `${signingInput}.${sigB64}`;
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
 
+  const jaasPrivateKey = String(env.JAAS_PRIVATE_KEY || "").trim();
+  const jaasAppId = String(env.JAAS_APP_ID || env.JAAS_APP_ID_PLACEHOLDER || "").trim();
   const jaasDomain = String(env.JAAS_DOMAIN || "").trim();
-  const jaasSecret = String(env.JAAS_SECRET || "").trim();
-  const jaasAppId = String(env.JAAS_APP_ID || "").trim();
 
-  if (!jaasDomain || !jaasSecret || !jaasAppId) {
-    return jsonResponse({ ok: false, message: "JAAS is not configured on the server." }, 503);
+  if (!jaasPrivateKey || !jaasAppId || !jaasDomain) {
+    return jsonResponse({ ok: false, message: "JAAS is not fully configured on the server." }, 503);
   }
 
   if (!env.DB) {
@@ -64,7 +78,7 @@ export async function onRequestPost(context) {
   }
 
   // Rate limit per IP.
-  const ipHash = await (await import("../../lib/seminar-verify.js")).hashIp(request, env.IP_SALT || "local");
+  const ipHash = await hashIp(request, env.IP_SALT || "local");
   let limited = false;
   try {
     const day = new Date().toISOString().slice(0, 10);
@@ -102,23 +116,32 @@ export async function onRequestPost(context) {
 
     const now = Math.floor(Date.now() / 1000);
     const payload = {
+      context: {
+        user: {
+          name: displayName,
+          email: email,
+        },
+      },
+      aud: jaasAppId,
       iss: jaasAppId,
-      aud: jaasDomain,
-      sub: email,
-      name: displayName,
-      room: "ocatech-digital",
-      purpose,
+      sub: jaasAppId,
+      room: JAAS_ROOM,
       iat: now,
       exp: now + TOKEN_TTL_SECONDS,
     };
 
-    const token = await signJwt({ alg: ALGORITHM, typ: "JWT" }, payload, jaasSecret);
+    const privateKey = await importPrivateKey(jaasPrivateKey);
+    const token = await signRs256Jwt(
+      { alg: "RS256", typ: "JWT" },
+      payload,
+      privateKey,
+    );
 
     return jsonResponse({
       ok: true,
       token,
       domain: jaasDomain,
-      room: "ocatech-digital",
+      room: JAAS_ROOM,
       expiresIn: TOKEN_TTL_SECONDS,
     });
   } catch (error) {
