@@ -3,10 +3,11 @@
 (() => {
   const container = document.querySelector('#jaas-container');
   const startBtn = document.querySelector('#start-meeting-btn');
+  const joinBtn = document.querySelector('#join-live-btn');
   const loading = document.querySelector('#jaas-loading');
   const jaasEnabled = document.querySelector('meta[name="jaas-enabled"]')?.getAttribute("content") === "true";
 
-  if (!container || !startBtn || !jaasEnabled) return;
+  if (!jaasEnabled) return;
 
   const domainEl = document.querySelector('meta[name="jaas-domain"]');
   const appIdEl = document.querySelector('meta[name="jaas-appid"]');
@@ -16,6 +17,7 @@
   const appId = appIdEl?.getAttribute("content") || "";
   const room = roomEl?.getAttribute("content") || "mymeeting";
   const roomName = `${appId}/${room}`;
+  const meetUrl = "/meet/";
 
   let api = null;
 
@@ -62,5 +64,28 @@
     });
   }
 
-  startBtn.addEventListener("click", startMeeting);
+  function joinMeeting() {
+    joinBtn.disabled = true;
+    joinBtn.textContent = "Opening...";
+
+    getToken().then((token) => {
+      const url = token
+        ? `${meetUrl}?token=${encodeURIComponent(token)}`
+        : meetUrl;
+      window.open(url, "_blank", "noopener,noreferrer");
+      joinBtn.disabled = false;
+      joinBtn.textContent = "Join class";
+    }).catch(() => {
+      joinBtn.disabled = false;
+      joinBtn.textContent = "Join class";
+    });
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener("click", startMeeting);
+  }
+
+  if (joinBtn) {
+    joinBtn.addEventListener("click", joinMeeting);
+  }
 })();

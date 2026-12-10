@@ -108,6 +108,7 @@ const assets = {
   pretest: copyHashed("assets/js/pretest.js"),
   seminarRegister: copyHashed("assets/js/seminar-register.js"),
   jaasMeet: copyHashed("assets/js/jaas-meet.js"),
+  meetInit: copyHashed("assets/js/meet-init.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -3549,9 +3550,9 @@ function renderOnlineClassroom() {
         <button class="button button-full button-start" id="start-meeting-btn" type="button">
           ${svgIcons.bot} Start meeting
         </button>
-        <a class="button button-full button-wa" href="${liveClassroomUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
+        <button class="button button-full button-wa" id="join-live-btn" type="button">
           ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
-        </a>
+        </button>
         <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
         <p class="room-note">${esc(oc.liveClassroom.roomNote)}</p>
       </div>
@@ -3661,6 +3662,61 @@ function renderOnlineClassroom() {
       ? `<meta name="jaas-domain" content="${esc(site.jaas.domain)}"><meta name="jaas-appid" content="${esc(site.jaas.appId)}"><meta name="jaas-room" content="${esc(jaasRoom)}"><meta name="jaas-enabled" content="true">`
       : `<meta name="jaas-enabled" content="false">`,
     extraScripts: [assets.seminarRegister, assets.jaasMeet],
+  };
+}
+
+function renderMeet() {
+  const jaas = site.jaas || {};
+  const jaasDomain = jaas.domain || "8x8.vc";
+  const jaasAppId = jaas.appId || "";
+  const jaasRoom = jaas.room || "mymeeting";
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Online Classroom", "/online-classroom/"], ["Live meeting", "/meet/"]])}
+<section class="page-head wrap">
+  <span class="section-tag">Live virtual class</span>
+  <h1>${esc(onlineClassroom.h1)}</h1>
+  <p class="course-lead-copy">Your Jitsi Meet classroom is loading. Please allow camera and microphone access when prompted.</p>
+</section>
+
+<section class="section meet-section">
+  <div class="wrap">
+    <div class="jaas-container-wrap">
+      <div id="jaas-container"></div>
+      <p id="meet-loading" class="text-muted jaas-loading-hidden">Connecting to classroom...</p>
+    </div>
+  </div>
+</section>
+
+<script src="https://8x8.vc/${esc(jaasAppId)}/external_api.js" async></script>
+<script src="${assets.meetInit}" defer></script>
+`;
+
+  return {
+    title: "Live Meeting | OCATECH Digital Online Classroom",
+    description: "Join your OCATECH Digital live online class. Secure Jitsi Meet classroom with JWT authentication.",
+    canonical: urls.for("/meet/"),
+    inner,
+    jsonLd: [
+      breadcrumbJsonLd([["Home", urls.home], ["Online Classroom", urls.for("/online-classroom/")], ["Live meeting", urls.for("/meet/")]]),
+      {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        name: esc(onlineClassroom.h1),
+        description: "Live online class via JAAS (Jitsi as a Service)",
+        eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+        eventStatus: "https://schema.org/EventScheduled",
+        location: {
+          "@type": "VirtualLocation",
+          url: `https://${esc(jaasDomain)}`,
+        },
+        organizer: {
+          "@type": "Organization",
+          name: site.brand.name,
+          url: urls.home,
+        },
+      },
+    ],
+    extraScripts: [assets.meetInit],
   };
 }
 
@@ -4002,7 +4058,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/", "/meet/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4010,13 +4066,13 @@ function emitPage(file, meta) {
     site.flags.enableTurnstile ? "https://challenges.cloudflare.com" : null,
     file === "contact/index.html" ? "https://www.google.com https://maps.google.com" : null,
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
-    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
+    file === "online-classroom/index.html" || file === "meet/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
   ].filter(Boolean);
   const scriptSources = [
-    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
+    (file === "online-classroom/index.html" || file === "meet/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const connectSources = [
-    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
+    (file === "online-classroom/index.html" || file === "meet/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const csp = [
     "default-src 'self'",
@@ -4057,6 +4113,7 @@ const pages = [
   ["prospectus/index.html", renderProspectus()],
   ["computer-skills-check/index.html", renderPretest()],
   ["online-classroom/index.html", renderOnlineClassroom()],
+  ["meet/index.html", renderMeet()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],
