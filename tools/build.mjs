@@ -107,6 +107,7 @@ const assets = {
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   pretest: copyHashed("assets/js/pretest.js"),
   seminarRegister: copyHashed("assets/js/seminar-register.js"),
+  jaasMeet: copyHashed("assets/js/jaas-meet.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -3475,9 +3476,11 @@ function renderOnlineClassroom() {
   // Determine live classroom URL: JAAS (Jitsi as a Service) takes precedence when enabled.
   const jaas = site.jaas || {};
   const jaasEnabled = jaas.enabled === true && jaas.domain;
-  const jaasRoom = jaas.room || "ocatech-digital";
+  const jaasDomain = jaas.domain || "";
+  const jaasAppId = jaas.appId || "";
+  const jaasRoom = jaas.room || "mymeeting";
   const liveClassroomUrl = jaasEnabled
-    ? `https://${esc(jaas.domain)}/#/conference/${esc(jaasRoom)}`
+    ? `https://${esc(jaasDomain)}/#/conference/${esc(jaasRoom)}`
     : esc(oc.liveClassroom.jitsiUrl);
 
   const timetableRows = oc.timetable.days.map(([day, time, duration]) => {
@@ -3538,19 +3541,14 @@ function renderOnlineClassroom() {
       <p class="text-muted">${esc(oc.liveClassroom.intro)}</p>
     </div>
     <div class="live-class-wrap">
-      <div class="live-class-embed-wrap">
-        <iframe
-          src="${jaasEnabled ? liveClassroomUrl : `${liveClassroomUrl}?config.displayName=OCATECH%20Student&config.prejoinPageEnabled=false`}"
-          allow="camera; microphone; fullscreen; display-capture; autoplay"
-          class="jitsi-iframe"
-          loading="lazy"
-        ></iframe>
-        <p class="embed-fallback-note hidden" id="embed-fallback">If the classroom does not load, use the button below to open it in a new tab.</p>
+      <div class="jaas-container-wrap">
+        <div id="jaas-container"></div>
+        <p id="jaas-loading" class="text-muted jaas-loading-hidden">Loading classroom...</p>
       </div>
       <div class="live-class-actions">
-        <a class="button button-full button-start" href="${liveClassroomUrl}" target="_blank" rel="noopener noreferrer" id="start-meeting-btn">
+        <button class="button button-full button-start" id="start-meeting-btn" type="button">
           ${svgIcons.bot} Start meeting
-        </a>
+        </button>
         <a class="button button-full button-wa" href="${liveClassroomUrl}" target="_blank" rel="noopener noreferrer" id="join-live-btn">
           ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
         </a>
@@ -3561,6 +3559,8 @@ function renderOnlineClassroom() {
     <p class="text-muted small-note">${esc(oc.studentInfo.welcome)}</p>
   </div>
 </section>
+
+<script src="https://8x8.vc/${esc(jaasAppId)}/external_api.js" async></script>
 
 <section class="section register-section">
   <div class="wrap">
@@ -3658,9 +3658,9 @@ function renderOnlineClassroom() {
       },
     ],
     extraHead: jaasEnabled
-      ? `<meta name="jaas-domain" content="${esc(site.jaas.domain)}"><meta name="jaas-room" content="${esc(jaasRoom)}"><meta name="jaas-enabled" content="true">`
+      ? `<meta name="jaas-domain" content="${esc(site.jaas.domain)}"><meta name="jaas-appid" content="${esc(site.jaas.appId)}"><meta name="jaas-room" content="${esc(jaasRoom)}"><meta name="jaas-enabled" content="true">`
       : `<meta name="jaas-enabled" content="false">`,
-    extraScripts: [assets.seminarRegister],
+    extraScripts: [assets.seminarRegister, assets.jaasMeet],
   };
 }
 
@@ -4012,16 +4012,22 @@ function emitPage(file, meta) {
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
     file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
   ].filter(Boolean);
+  const scriptSources = [
+    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
+  ].filter(Boolean);
+  const connectSources = [
+    file === "online-classroom/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
+  ].filter(Boolean);
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    `script-src 'self' ${hashes.map((hash) => `'sha256-${hash}'`).join(" ").trim()}`.trim(),
+    `script-src 'self' ${scriptSources.length ? scriptSources.join(" ") : ""} ${hashes.map((hash) => `'sha256-${hash}'`).join(" ").trim()}`.trim(),
     "style-src 'self'",
     "img-src 'self' data: https://i.ytimg.com",
     "font-src 'self'",
-    `connect-src 'self'${site.flags.enableTurnstile ? " https://challenges.cloudflare.com" : ""}`,
+    `connect-src 'self'${connectSources.length ? " " + connectSources.join(" ") : ""}${site.flags.enableTurnstile ? " https://challenges.cloudflare.com" : ""}`,
     "form-action 'self' https://wa.me https://checkout.paystack.com",
     `frame-src ${frameSources.length ? frameSources.join(" ") : "'none'"}`,
     "upgrade-insecure-requests",

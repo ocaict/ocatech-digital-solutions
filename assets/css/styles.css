@@ -6026,6 +6026,25 @@ p.about-reg {
   }
 }
 
+/* JAAS / Jitsi Meet External API container (Online Classroom) */
+.jaas-container-wrap {
+  width: 100%;
+  height: 600px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--navy);
+  overflow: hidden;
+  margin-top: 1rem;
+}
+#jaas-container {
+  width: 100%;
+  height: 100%;
+}
+
+.jaas-loading-hidden {
+  display: none;
+}
+
 /* Registration form (Online Classroom) */
 .register-section {
   margin-top: 1rem;
