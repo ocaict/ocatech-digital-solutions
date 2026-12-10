@@ -781,3 +781,22 @@ export const onlineClassroom = {
     contactText: "Message us on WhatsApp or contact us if you have trouble joining a class.",
   },
 };
+
+export const instructorDashboard = {
+  seoTitle: "Instructor Dashboard | OCATECH Digital Online Classroom",
+  seoDescription: "Start and manage live online classes. Instructor dashboard for OCATECH Digital training.",
+  h1: "Instructor Dashboard",
+  tagline: "Manage your live virtual classroom",
+  intro: "Welcome, instructor. Start and end live classes, and monitor attendance from here.",
+  statusLabel: "Current class status:",
+  statusScheduled: "Not started — class is scheduled.",
+  statusLive: "Live — class is in progress.",
+  statusEnded: "Ended — class has concluded.",
+  startButton: "Start Class",
+  endButton: "End Class",
+  startConfirm: "Are you sure you want to start the live class? Students will be able to join.",
+  endConfirm: "Are you sure you want to end the class? All participants will be disconnected.",
+  attendanceLabel: "Attendance",
+  attendanceNone: "No attendance recorded yet.",
+  refreshButton: "Refresh",
+};

@@ -14,7 +14,7 @@ const formatPaymentMethods = (methods) => {
 };
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, onlineClassroom,
+  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, onlineClassroom, instructorDashboard,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -109,6 +109,7 @@ const assets = {
   seminarRegister: copyHashed("assets/js/seminar-register.js"),
   jaasMeet: copyHashed("assets/js/jaas-meet.js"),
   meetInit: copyHashed("assets/js/meet-init.js"),
+  instructorDashboard: copyHashed("assets/js/instructor-dashboard.js"),
   font: "/assets/fonts/figtree-latin.woff2",
 };
 
@@ -3541,21 +3542,15 @@ function renderOnlineClassroom() {
       <h2 class="section-heading">${esc(oc.liveClassroom.heading)}</h2>
       <p class="text-muted">${esc(oc.liveClassroom.intro)}</p>
     </div>
-    <div class="live-class-wrap">
-      <div class="jaas-container-wrap">
-        <div id="jaas-container"></div>
-        <p id="jaas-loading" class="text-muted jaas-loading-hidden">Loading classroom...</p>
+    <div class="live-class-actions">
+      <div id="class-status-banner" class="status-banner">
+        <span id="class-status-text">Checking class status...</span>
       </div>
-      <div class="live-class-actions">
-        <button class="button button-full button-start" id="start-meeting-btn" type="button">
-          ${svgIcons.bot} Start meeting
-        </button>
-        <button class="button button-full button-wa" id="join-live-btn" type="button">
-          ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
-        </button>
-        <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
-        <p class="room-note">${esc(oc.liveClassroom.roomNote)}</p>
-      </div>
+      <button class="button button-full button-wa" id="join-live-btn" type="button" disabled>
+        ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
+      </button>
+      <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
+      <p class="room-note">${esc(oc.liveClassroom.roomNote)}</p>
     </div>
     <p class="text-muted small-note">${esc(oc.studentInfo.welcome)}</p>
   </div>
@@ -3717,6 +3712,70 @@ function renderMeet() {
       },
     ],
     extraScripts: [assets.meetInit],
+  };
+}
+
+function renderInstructorDashboard() {
+  const id = instructorDashboard;
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Instructor Dashboard", "/instructor/dashboard/"]])}
+<section class="page-head wrap">
+  <span class="section-tag">Instructor Dashboard</span>
+  <h1>${esc(id.h1)}</h1>
+  <p class="tagline">${esc(id.tagline)}</p>
+  <p class="course-lead-copy">${esc(id.intro)}</p>
+</section>
+
+<section class="section instructor-status-section">
+  <div class="wrap">
+    <div class="instructor-status-card">
+      <div class="instructor-status-head">
+        <h2 class="section-heading">${esc(id.statusLabel)}</h2>
+        <span class="status-badge status-scheduled" id="status-badge">Scheduled</span>
+      </div>
+      <div class="instructor-status-meta">
+        <div class="meta-item">
+          <span class="meta-label">Started:</span>
+          <span class="meta-value" id="started-at">-</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Ended:</span>
+          <span class="meta-value" id="ended-at">-</span>
+        </div>
+      </div>
+      <div class="instructor-actions">
+        <button class="button button-full button-start-class" id="start-class-btn" type="button">${esc(id.startButton)}</button>
+        <button class="button button-full button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
+        <button class="button button-quiet" id="refresh-status-btn">${esc(id.refreshButton)}</button>
+      </div>
+      <div id="instructor-msg" class="alert-box hidden" role="alert"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section instructor-attendance-section">
+  <div class="wrap">
+    <div class="instructor-attendance-head">
+      <h2 class="section-heading">${esc(id.attendanceLabel)}</h2>
+    </div>
+    <div id="instructor-attendance-list" class="instructor-attendance-list">
+      <p class="text-muted">${esc(id.attendanceNone)}</p>
+    </div>
+  </div>
+</section>
+
+<script src="${assets.instructorDashboard}" defer></script>
+`;
+
+  return {
+    title: id.seoTitle,
+    description: id.seoDescription,
+    canonical: urls.for("/instructor/dashboard/"),
+    inner,
+    jsonLd: [
+      breadcrumbJsonLd([["Home", urls.home], ["Instructor Dashboard", urls.for("/instructor/dashboard/")]]),
+    ],
+    extraScripts: [assets.instructorDashboard],
   };
 }
 
@@ -4058,7 +4117,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/", "/meet/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/", "/meet/", "/instructor/dashboard/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4114,6 +4173,7 @@ const pages = [
   ["computer-skills-check/index.html", renderPretest()],
   ["online-classroom/index.html", renderOnlineClassroom()],
   ["meet/index.html", renderMeet()],
+  ["instructor/dashboard/index.html", renderInstructorDashboard()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/activate/index.html", renderPortalActivate()],

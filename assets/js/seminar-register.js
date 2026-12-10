@@ -1,12 +1,10 @@
 // Seminar / tutorial registration form for the Online Classroom page.
-// Submits name + email to /api/{purpose}/register, then (when JAAS is enabled)
-// mints a JAAS JWT and stores user details in localStorage for the join button.
-
+// Submits name + email to /api/{purpose}/register, stores user details in
+// localStorage so the Join class button can mint a JAAS JWT later.
 (() => {
   const form = document.querySelector("#seminar-register-form");
   const msg = document.querySelector("#register-msg");
   const submitBtn = document.querySelector("#reg-submit-btn");
-  const jaasEnabled = document.querySelector('meta[name="jaas-enabled"]')?.getAttribute("content") === "true";
 
   if (!form || !msg || !submitBtn) return;
 
@@ -43,28 +41,7 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         show(data.message || "Registration received.", "success");
-
-        // Store user details so the join button can mint a JWT later.
         storeUserDetails(email, name, purpose);
-
-        // When JAAS is enabled, mint a token for the verified user.
-        if (jaasEnabled) {
-          try {
-            const tokenRes = await fetch("/api/jaas/token", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, name, purpose }),
-            });
-            const tokenData = await tokenRes.json().catch(() => ({}));
-            if (tokenRes.ok && tokenData.ok && tokenData.token) {
-              show((data.message || "Registration received.") + " Your classroom link is ready.", "success");
-            } else {
-              show((data.message || "Registration received.") + " Use the Join class button to enter the classroom.", "info");
-            }
-          } catch {
-            show((data.message || "Registration received.") + " Use the Join class button to enter the classroom.", "info");
-          }
-        }
       } else {
         show(data.message || "Registration failed. Please try again.", "error");
       }

@@ -1,7 +1,8 @@
 // POST /api/jaas/token — Mint a short-lived RS256 JWT for JAAS (Jitsi as a Service) classroom access.
 // Body: { email, name?, purpose? }
-// Requires: JAAS_PRIVATE_KEY (RSA PKCS#8 PEM), JAAS_APP_ID, JAAS_DOMAIN configured as Cloudflare secrets.
+// Requires: JAAS_PRIVATE_KEY, JAAS_APP_ID, JAAS_DOMAIN configured as Cloudflare secrets.
 // Cloudflare verifies the user is registered/verified, then signs a JAAS JWT.
+// Staff/instructor accounts get role=moderator; viewers get role=participant.
 // The private key never reaches the frontend.
 
 import { jsonResponse, hashIp, overDailyLimit } from "../../lib/seminar-verify.js";
@@ -17,6 +18,8 @@ function base64UrlEncode(bytes) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+export { base64UrlEncode };
+
 function pemToArrayBuffer(pem) {
   const header = "-----BEGIN PRIVATE KEY-----";
   const footer = "-----END PRIVATE KEY-----";
@@ -30,6 +33,8 @@ function pemToArrayBuffer(pem) {
   return bytes;
 }
 
+export { pemToArrayBuffer };
+
 async function importPrivateKey(pem) {
   const keyData = pemToArrayBuffer(pem);
   return crypto.subtle.importKey(
@@ -41,6 +46,8 @@ async function importPrivateKey(pem) {
   );
 }
 
+export { importPrivateKey };
+
 async function signRs256Jwt(headerObj, payloadObj, privateKey) {
   const signingInput = `${base64UrlEncode(new TextEncoder().encode(JSON.stringify(headerObj)))}.${base64UrlEncode(new TextEncoder().encode(JSON.stringify(payloadObj)))}`;
   const signature = await crypto.subtle.sign(ALGORITHM, privateKey, new TextEncoder().encode(signingInput));
@@ -48,6 +55,8 @@ async function signRs256Jwt(headerObj, payloadObj, privateKey) {
   const sigB64 = base64UrlEncode(sigBytes);
   return `${signingInput}.${sigB64}`;
 }
+
+export { signRs256Jwt };
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -96,30 +105,46 @@ export async function onRequestPost(context) {
   }
 
   try {
-    // The user must have a verified email record (from seminar/tutorial registration).
-    const verified = await env.DB.prepare("SELECT email, name FROM verified_emails WHERE email = ?")
+    // Determine user role: staff/instructor get moderator, verified viewers get participant.
+    let role = "participant";
+    let userName = name || "";
+
+    // Check staff table first (instructors/admins).
+    const staff = await env.DB.prepare("SELECT name, role FROM staff WHERE email = ? AND active = 1")
       .bind(email).first();
 
-    if (!verified) {
-      // Also accept students who have verified email through the portal.
-      const student = await env.DB.prepare("SELECT email, name FROM students WHERE email = ? AND email_verified_at IS NOT NULL")
+    if (staff) {
+      // Staff/instructor: moderator role.
+      role = "moderator";
+      userName = staff.name || name || email;
+    } else {
+      // Viewer: must have a verified email record.
+      const verified = await env.DB.prepare("SELECT email, name FROM verified_emails WHERE email = ?")
         .bind(email).first();
-      if (!student) {
-        return jsonResponse({
-          ok: false,
-          message: "Email not verified. Please register for a seminar or tutorial first.",
-        }, 403);
+
+      if (!verified) {
+        // Also accept students who have verified email through the portal.
+        const student = await env.DB.prepare("SELECT email, name FROM students WHERE email = ? AND email_verified_at IS NOT NULL")
+          .bind(email).first();
+        if (!student) {
+          return jsonResponse({
+            ok: false,
+            message: "Email not verified. Please register for a seminar or tutorial first.",
+          }, 403);
+        }
+        userName = student.name || name || email;
+      } else {
+        userName = verified.name || name || email;
       }
     }
-
-    const displayName = name || (verified?.name || "") || "";
 
     const now = Math.floor(Date.now() / 1000);
     const payload = {
       context: {
         user: {
-          name: displayName,
+          name: userName,
           email: email,
+          role: role,
         },
       },
       aud: jaasAppId,
@@ -142,6 +167,7 @@ export async function onRequestPost(context) {
       token,
       domain: jaasDomain,
       room: JAAS_ROOM,
+      role: role,
       expiresIn: TOKEN_TTL_SECONDS,
     });
   } catch (error) {

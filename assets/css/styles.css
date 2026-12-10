@@ -6126,3 +6126,136 @@ p.about-reg {
   }
 }
 
+/* Class status banner (Online Classroom viewer page) */
+.status-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem 1rem;
+  border-radius: 6px;
+  font-size: .9rem;
+  font-weight: 600;
+  margin-bottom: .75rem;
+}
+.status-scheduled {
+  background: rgba(70, 206, 255, 0.1);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+}
+.status-live {
+  background: rgba(255, 102, 0, 0.1);
+  color: var(--orange);
+  border: 1px solid var(--orange);
+}
+.status-ended {
+  background: rgba(128, 128, 128, 0.1);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+/* Instructor Dashboard */
+.instructor-status-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  background: var(--surface);
+  margin-bottom: 1.5rem;
+}
+.instructor-status-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.instructor-status-head .section-heading {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .4rem .8rem;
+  border-radius: 6px;
+  font-size: .85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.status-scheduled {
+  background: rgba(70, 206, 255, 0.1);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+}
+.status-live {
+  background: rgba(255, 102, 0, 0.1);
+  color: var(--orange);
+  border: 1px solid var(--orange);
+}
+.status-ended {
+  background: rgba(128, 128, 128, 0.1);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.instructor-status-meta {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1rem;
+  font-size: .9rem;
+  color: var(--muted);
+}
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+.meta-label {
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+.meta-value {
+  color: var(--text);
+  font-weight: 600;
+}
+.instructor-actions {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.instructor-attendance-section {
+  margin-top: 2rem;
+}
+.instructor-attendance-list {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.attendance-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.attendance-info .attendance-name {
+  font-weight: 600;
+  color: var(--text);
+}
+.attendance-info .attendance-email {
+  font-size: .85rem;
+  color: var(--muted);
+}
+.attendance-times .attendance-joined {
+  font-size: .85rem;
+  color: var(--text);
+}
+.attendance-times .attendance-left {
+  font-size: .85rem;
+  color: var(--muted);
+  margin-top: .25rem;
+}
+

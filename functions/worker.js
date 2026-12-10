@@ -12,6 +12,9 @@ import { onRequestPost as tutorialRegisterPost } from "./api/tutorial/register.j
 import { onRequestGet as verifyEmailGet } from "./api/verify-email.js";
 import { onRequestPost as resendPost } from "./api/resend.js";
 import { onRequestPost as jaasTokenPost } from "./api/jaas/token.js";
+import { onRequestGet as classStatusGet } from "./api/instructor/class/status.js";
+import { onRequestPost as classStartPost } from "./api/instructor/class/start.js";
+import { onRequestPost as classEndPost } from "./api/instructor/class/end.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
@@ -97,6 +100,12 @@ export default {
     }
     if (pathname === "/api/resend") return postOnly(request, env, ctx, resendPost);
     if (pathname === "/api/jaas/token") return postOnly(request, env, ctx, jaasTokenPost);
+    if (pathname === "/api/instructor/class/status") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await classStatusGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/instructor/class/start") return postOnly(request, env, ctx, classStartPost);
+    if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
 
     // Student auth
     if (pathname === "/api/auth/login") return postOnly(request, env, ctx, authLoginPost);
