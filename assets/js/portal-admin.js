@@ -223,7 +223,8 @@
 
         const data = await res.json().catch(() => ({}));
 
-        if (!res.ok || !data.ok) {
+        // A successful login returns a 302 redirect with Set-Cookie header
+        if (!res.ok || (!data.ok && !res.redirected)) {
           throw new Error(data.message || "Invalid sign-in details.");
         }
 
