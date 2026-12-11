@@ -112,4 +112,22 @@
 
   // Initial load
   fetchStatus();
+
+  // Hide registration form if user is already verified
+  const params = new URLSearchParams(location.search);
+  const isVerified = params.get("verified") === "1" || localStorage.getItem("ocatech_classroom_email");
+  const registerForm = document.querySelector("#seminar-register-form");
+  const registerSection = document.querySelector(".register-section");
+  const registerWrap = document.querySelector(".register-wrap");
+
+  if (isVerified && registerForm) {
+    registerForm.style.display = "none";
+    registerWrap.style.display = "none";
+    // Show a verified message
+    const msg = document.createElement("p");
+    msg.className = "text-muted";
+    msg.innerHTML = `<strong>✓ Email verified.</strong> You're ready to join the live class when it starts.`;
+    if (registerWrap) registerWrap.parentNode.insertBefore(msg, registerWrap.nextSibling);
+    if (registerSection) registerSection.style.display = "none";
+  }
 })();

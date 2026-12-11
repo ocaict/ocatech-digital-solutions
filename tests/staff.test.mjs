@@ -51,7 +51,8 @@ test("shared ADMIN_PASSWORD login works as owner and can create desk & owner sta
   const env = freshEnv();
 
   const loginRes = await post(env, "login", { password: env.ADMIN_PASSWORD });
-  assert.equal(loginRes.status, 200);
+  assert.equal(loginRes.status, 302);
+  assert.equal(loginRes.headers.get("location"), "/instructor/dashboard/");
   const ownerCookie = cookieFrom(loginRes);
   assert.ok(ownerCookie);
 
@@ -101,7 +102,8 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
     email: "ada@ocatech.com.ng",
     password: "MangoLamp!8",
   });
-  assert.equal(deskLogin.status, 200);
+  assert.equal(deskLogin.status, 302);
+  assert.equal(deskLogin.headers.get("location"), "/instructor/dashboard/");
   const deskCookie = cookieFrom(deskLogin);
 
   // Desk CAN register a walk-in student, and audit records her name.

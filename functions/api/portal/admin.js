@@ -202,17 +202,14 @@ export async function onRequestPost(context) {
       });
       await audit(env, actorLabel, "staff-login", member.staff_id);
 
-      return jsonResponse({
-        ok: true,
-        message: `Signed in as ${member.name}.`,
-        staff: {
-          staff_id: member.staff_id,
-          name: member.name,
-          email: member.email,
-          role: member.role,
-          actor: actorLabel,
+      return new Response(null, {
+        status: 302,
+        headers: {
+          "Location": "/instructor/dashboard/",
+          "Set-Cookie": createAdminCookie(token),
+          "Cache-Control": "no-store",
         },
-      }, 200, { "Set-Cookie": createAdminCookie(token) });
+      });
     }
 
     // 1b. Shared owner password fallback (used until a named owner account is created).
@@ -248,12 +245,13 @@ export async function onRequestPost(context) {
     await logAttempt(env.DB, "admin", "admin", ipHash, "success");
     const token = await createAdminSession(env.DB, { role: "owner", actor: "owner (shared password)" });
 
-    return jsonResponse({
-      ok: true,
-      message: "Admin access granted.",
-      staff: { staff_id: null, name: "Owner", email: null, role: "owner", actor: "owner (shared password)" },
-    }, 200, {
-      "Set-Cookie": createAdminCookie(token),
+    return new Response(null, {
+      status: 302,
+      headers: {
+        "Location": "/instructor/dashboard/",
+        "Set-Cookie": createAdminCookie(token),
+        "Cache-Control": "no-store",
+      },
     });
   }
 

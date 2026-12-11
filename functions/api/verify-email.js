@@ -111,13 +111,13 @@ export async function onRequestGet(context) {
     }
 
     const purposeLabel = token.purpose === "seminar" ? "seminar" : "tutorial";
-    return htmlPage("Verified!", `
-      <h1 class="ok">✓ Email verified</h1>
-      <p>Hello ${token.name || "there"}, your email address has been verified successfully.</p>
-      <p>You're registered for the OCATECH Digital ${purposeLabel}. Visit the Online Classroom for the weekly timetable and joining instructions.</p>
-      <a href="${origin}/online-classroom/" class="btn">Visit Online Classroom</a>
-      ${confirmationSent ? "" : `<p style="font-size:13px;color:#666666;">A confirmation email could not be sent, but your verification is recorded.</p>`}
-    `);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        "Location": `${origin}/online-classroom/?verified=1`,
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (error) {
     console.error("verify-email failed:", error);
     return htmlPage("Error", `<p class="error">Verification failed. Please try again.</p>`);
