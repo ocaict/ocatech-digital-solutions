@@ -48,9 +48,6 @@
   }
 
   async function startClass() {
-    const email = prompt("Enter your staff email to start the class:");
-    if (!email) return;
-
     startBtn.disabled = true;
     startBtn.textContent = "Starting...";
 
@@ -59,7 +56,7 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, name: "" }),
+        body: JSON.stringify({}),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
@@ -82,9 +79,6 @@
   }
 
   async function endClass() {
-    const email = prompt("Enter your staff email to end the class:");
-    if (!email) return;
-
     endBtn.disabled = true;
     endBtn.textContent = "Ending...";
 
@@ -93,7 +87,7 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({}),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {

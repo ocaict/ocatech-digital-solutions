@@ -2,13 +2,19 @@
 // Requires staff authentication (existing portal session).
 // Sets class_status to 'ended'.
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { isValidEmail } from "../../../lib/auth.js";
+import { isValidEmail, verifyAdminSession, ADMIN_COOKIE_NAME } from "../../../lib/auth.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
 
   if (!env.DB) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
+  }
+
+  // Require staff authentication
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
   }
 
   let body = {};
@@ -18,19 +24,10 @@ export async function onRequestPost(context) {
 
   const email = String(body.email || "").trim().toLowerCase().slice(0, 200);
 
-  if (!email || !isValidEmail(email)) {
-    return jsonResponse({ ok: false, message: "Please enter a valid email address." }, 400);
-  }
+  const staffEmail = session.email || email;
 
-  // Verify staff authentication.
-  const staff = await env.DB.prepare("SELECT name FROM staff WHERE email = ? AND active = 1")
-    .bind(email).first();
-
-  if (!staff) {
-    return jsonResponse({
-      ok: false,
-      message: "Only instructors/admins can end the class.",
-    }, 403);
+  if (!staffEmail || !isValidEmail(staffEmail)) {
+    return jsonResponse({ ok: false, message: "Staff email not found in session." }, 401);
   }
 
   try {

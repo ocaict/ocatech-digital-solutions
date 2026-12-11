@@ -2,7 +2,7 @@
 // Requires staff authentication (existing portal session).
 // Sets class_status to 'live', mints a moderator JWT for the instructor.
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { isValidEmail } from "../../../lib/auth.js";
+import { isValidEmail, verifyAdminSession, ADMIN_COOKIE_NAME } from "../../../lib/auth.js";
 import { base64UrlEncode, pemToArrayBuffer, importPrivateKey, signRs256Jwt } from "../../../api/jaas/token.js";
 
 export async function onRequestPost(context) {
@@ -10,6 +10,12 @@ export async function onRequestPost(context) {
 
   if (!env.DB) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
+  }
+
+  // Require staff authentication
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
   }
 
   const jaasPrivateKey = String(env.JAAS_PRIVATE_KEY || "").trim();
@@ -28,19 +34,12 @@ export async function onRequestPost(context) {
   const email = String(body.email || "").trim().toLowerCase().slice(0, 200);
   const name = String(body.name || "").trim().slice(0, 80);
 
-  if (!email || !isValidEmail(email)) {
-    return jsonResponse({ ok: false, message: "Please enter a valid email address." }, 400);
-  }
+  // Use session staff info as authoritative source
+  const staffEmail = session.email || email;
+  const staffName = session.name || name || staffEmail;
 
-  // Verify staff authentication: email must be an active staff member.
-  const staff = await env.DB.prepare("SELECT name, role FROM staff WHERE email = ? AND active = 1")
-    .bind(email).first();
-
-  if (!staff) {
-    return jsonResponse({
-      ok: false,
-      message: "Only instructors/admins can start the class. Please sign in as staff.",
-    }, 403);
+  if (!staffEmail || !isValidEmail(staffEmail)) {
+    return jsonResponse({ ok: false, message: "Staff email not found in session." }, 401);
   }
 
   try {
@@ -56,8 +55,8 @@ export async function onRequestPost(context) {
     const payload = {
       context: {
         user: {
-          name: staff.name || name || email,
-          email: email,
+          name: staffName,
+          email: staffEmail,
           role: "moderator",
         },
       },
