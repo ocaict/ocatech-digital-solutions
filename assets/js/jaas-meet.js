@@ -113,21 +113,40 @@
   // Initial load
   fetchStatus();
 
-  // Hide registration form if user is already verified
+  // Check URL params for verified email (redirect from /api/verify-email)
   const params = new URLSearchParams(location.search);
-  const isVerified = params.get("verified") === "1" || localStorage.getItem("ocatech_classroom_email");
-  const registerForm = document.querySelector("#seminar-register-form");
-  const registerSection = document.querySelector(".register-section");
-  const registerWrap = document.querySelector(".register-wrap");
+  const isVerified = params.get("verified") === "1";
+  const urlEmail = params.get("email") || "";
+  const urlName = params.get("name") || "";
 
-  if (isVerified && registerForm) {
-    registerForm.style.display = "none";
-    registerWrap.style.display = "none";
-    // Show a verified message
+  if (isVerified && urlEmail) {
+    // Store verified email in localStorage so join button works immediately
+    try {
+      localStorage.setItem("ocatech_classroom_email", urlEmail);
+      localStorage.setItem("ocatech_classroom_name", urlName || "");
+      localStorage.setItem("ocatech_classroom_purpose", "seminar");
+    } catch {}
+
+    // Hide registration form, show join button enabled
+    const registerForm = document.querySelector("#seminar-register-form");
+    const registerSection = document.querySelector(".register-section");
+    const registerWrap = document.querySelector(".register-wrap");
+
+    if (registerForm) registerForm.style.display = "none";
+    if (registerWrap) registerWrap.style.display = "none";
+    if (registerSection) registerSection.style.display = "none";
+
+    // Show verified message
     const msg = document.createElement("p");
     msg.className = "text-muted";
-    msg.innerHTML = `<strong>✓ Email verified.</strong> You're ready to join the live class when it starts.`;
-    if (registerWrap) registerWrap.parentNode.insertBefore(msg, registerWrap.nextSibling);
-    if (registerSection) registerSection.style.display = "none";
+    msg.innerHTML = "<strong>✓ Email verified.</strong> You're ready to join the live class when it starts.";
+    const registerWrapParent = registerWrap ? registerWrap.parentNode : null;
+    if (registerWrapParent) registerWrapParent.insertBefore(msg, registerWrap.nextSibling);
+
+    // Enable join button immediately
+    if (joinBtn) {
+      joinBtn.disabled = false;
+      joinBtn.textContent = "Join Class";
+    }
   }
 })();

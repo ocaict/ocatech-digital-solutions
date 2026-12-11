@@ -114,7 +114,7 @@ export async function onRequestGet(context) {
     return new Response(null, {
       status: 302,
       headers: {
-        "Location": `${origin}/online-classroom/?verified=1`,
+        "Location": `${origin}/online-classroom/?verified=1&email=${encodeURIComponent(token.email)}`,
         "Cache-Control": "no-store",
       },
     });
