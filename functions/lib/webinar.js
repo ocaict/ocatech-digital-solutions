@@ -51,8 +51,11 @@ export function jaasReady(env = {}) {
 
 /**
  * Sign a JAAS JWT for a host (moderator) or a registered guest (participant).
- * `moderator`/`affiliation` are the claims 8x8 reads for room permissions;
- * `role` is kept because older self-hosted Jitsi reads it.
+ *
+ * 8x8 validates three things beyond the signature: `kid` in the header,
+ * `aud: "jitsi"` / `iss: "chat"` in the payload, and a `context.features`
+ * object (it rejects the token outright if features are missing). The room
+ * permissions read `context.user.moderator` / `affiliation`.
  */
 export async function mintWebinarJwt(env, { name = "", email = "", role = "participant" } = {}) {
   if (!jaasReady(env)) {
@@ -65,21 +68,34 @@ export async function mintWebinarJwt(env, { name = "", email = "", role = "parti
 
   const header = { alg: "RS256", typ: "JWT", kid: config.keyId };
   const payload = {
-    context: {
-      user: {
-        name,
-        email,
-        role,
-        moderator: issuer,
-        affiliation: issuer ? "owner" : "member",
-      },
-    },
-    aud: config.appId,
-    iss: config.appId,
+    aud: "jitsi",
+    iss: "chat",
     sub: config.appId,
-    room: config.room,
+    // "*" scopes the token to the whole app, which is what 8x8's reference
+    // payload uses; the room itself is still chosen by the iframe roomName.
+    room: "*",
+    nbf: issuedAt - 5,
     iat: issuedAt,
     exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
+    context: {
+      user: {
+        id: email || name,
+        name,
+        email,
+        moderator: issuer,
+        affiliation: issuer ? "owner" : "member",
+        // Older self-hosted Jitsi reads a role string; harmless for JaaS.
+        role,
+      },
+      // 8x8 requires the object. All false: nothing is recorded or streamed
+      // without a paid entitlement, so ask for nothing we have not bought.
+      features: {
+        livestreaming: false,
+        recording: false,
+        transcription: false,
+        "outbound-call": false,
+      },
+    },
   };
 
   const token = await signRs256Jwt(header, payload, await importPrivateKey(config.privateKey));

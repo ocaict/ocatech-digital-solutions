@@ -228,8 +228,14 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.equal(hostClaims.context.user.role, "moderator");
   assert.equal(hostClaims.context.user.moderator, true);
   assert.equal(jwtHeader(startData.token).kid, "test-key-id", "8x8 rejects a JWT without a kid");
+  assert.equal(hostClaims.aud, "jitsi", "8x8 requires aud=jitsi");
+  assert.equal(hostClaims.iss, "chat", "8x8 requires iss=chat");
+  assert.equal(hostClaims.sub, "vpaas-magic-cookie-test");
+  assert.equal(typeof hostClaims.context.features, "object", "8x8 requires a features object");
+  assert.equal(hostClaims.context.features.recording, false);
   assert.equal(hostClaims.context.user.email, HOST_EMAIL);
-  assert.equal(hostClaims.room, "mymeeting");
+  assert.equal(hostClaims.room, "*", "the room claim scopes the app, per 8x8's reference payload");
+  assert.equal(startData.room, "mymeeting", "the iframe still opens the configured room");
   assert.ok(startData.joinUrl.endsWith("/webinar/"));
 
   const publicLive = await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env });
