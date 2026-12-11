@@ -12,6 +12,29 @@
 
   if (!startBtn && !endBtn && !refreshBtn) return;
 
+  // Redirect to staff login if not authenticated
+  async function checkAuth() {
+    try {
+      const res = await fetch("/api/instructor/class/status", {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!res.ok) {
+        window.location.href = "/portal/admin/";
+        return false;
+      }
+      return true;
+    } catch {
+      window.location.href = "/portal/admin/";
+      return false;
+    }
+  }
+
+  // Check authentication before initializing dashboard
+  checkAuth().then((authenticated) => {
+    if (!authenticated) return;
+  });
+
   function show(msgText, type) {
     if (!msgBox) return;
     msgBox.textContent = msgText;
