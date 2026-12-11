@@ -33,6 +33,8 @@ This file tracks owner decisions. Confirmed rows are live on the site; unconfirm
 | Webinar host account | Confirm `ocatechskill@gmail.com` is the only account that may start or end a live webinar | Confirmed December 2026. Set `WEBINAR_HOST_EMAIL` to change it. The shared owner password cannot host |
 | Webinar schedule | How often should live webinars run? | No fixed timetable is published. The host can start any day from `/instructor/dashboard/`; the public page says the next session is announced by email |
 | Webinar attendance | Should joining a webinar count toward portal progress or certificates? | No. Webinar attendance is stored separately in `webinar_attendance`; portal progress is unchanged |
+| Webinar hosting verified | 8x8 room, host controls, guest seats | Verified live 2026-12-11: video, microphone and screen share all work |
+| Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
 
 ## Confirmed (no action unless changed)
 - Opening hours: Monday-Saturday, 8:00 AM-6:00 PM.

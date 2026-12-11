@@ -636,10 +636,13 @@ oindex,nofollow and removed from sitemap generation/check rules.
 - [x] **13.5 - Any-day sessions.** `/instructor/dashboard/` starts a session on any day, copies the public invitation link, and shows registrations and per-session attendance.
 - [x] **13.6 - Separate attendance.** `webinar_attendance` is separate from portal progress, attendance and certificates; joining a webinar never changes student records.
 - [x] **13.7 - Schema/tests/docs.** `db/migrations/018-webinar.sql`, `tests/webinar.test.mjs`, `SETUP.md`, `.dev.vars.example` and the privacy policy updated.
+- [x] **13.8 - Host email confirmed.** `ocatechskill@gmail.com` is the host (staff `STF-002`, role `owner`). Change with `WEBINAR_HOST_EMAIL`.
+- [x] **13.9 - Live end-to-end test (2026-12-11).** Host room and guest seat both joined a real 8x8 room; video, microphone and screen share confirmed working.
+- [x] **13.10 - 8x8 token requirements.** JaaS needs `kid` in the header, `aud: "jitsi"`, `iss: "chat"` and a `context.features` object. `JAAS_KEY_ID` is now a required secret; tokens are signed in one place (`mintWebinarJwt` in `functions/lib/webinar.js`).
 
 ### Open (owner)
-- [ ] **13.8 - Confirm host email.** `ocatechskill@gmail.com` must remain the host account (or set `WEBINAR_HOST_EMAIL`).
-- [ ] **13.9 - Publicise the invitation link.** Share `/webinar/` on WhatsApp/Facebook when a session is planned.
+- [ ] **13.11 - Publicise the invitation link.** Share `/webinar/` on WhatsApp/Facebook when a session is planned.
+- [ ] **13.12 - Recording/livestreaming.** Features are sent as `false` because they are paid 8x8 entitlements. If the account has them, say so and the host token can enable them.
 
 ## Phase gate checklist
 
