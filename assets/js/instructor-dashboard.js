@@ -35,6 +35,49 @@
     return null;
   }
 
+  async function loadAttendance() {
+    try {
+      const res = await fetch("/api/instructor/class/attendance", {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.ok && data.attendance) {
+        renderAttendance(data.attendance);
+      }
+    } catch {}
+  }
+
+  function renderAttendance(rows) {
+    if (!attendanceList) return;
+    if (!rows || rows.length === 0) {
+      attendanceList.innerHTML = '<p class="text-muted">No attendees yet.</p>';
+      return;
+    }
+    attendanceList.innerHTML = rows.map(row => {
+      const joined = row.joined_at ? new Date(row.joined_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-';
+      const left = row.left_at ? new Date(row.left_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+      return `
+        <div class="attendance-item">
+          <div class="attendance-info">
+            <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
+            <div class="attendance-email">${escapeHtml(row.email)}</div>
+          </div>
+          <div class="attendance-times">
+            <div class="attendance-joined">Joined: ${joined}</div>
+            ${row.left_at ? `<div class="attendance-left">Left: ${left}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
   function updateStatusUI(status) {
     if (!statusBadge) return;
     statusBadge.className = "status-badge status-" + status;
@@ -167,6 +210,7 @@
   }
 
   // Initial load
-  fetchStatus();
-  loadAttendance();
+  fetchStatus().then(() => {
+    loadAttendance();
+  });
 })();

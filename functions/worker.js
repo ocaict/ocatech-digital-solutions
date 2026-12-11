@@ -15,6 +15,7 @@ import { onRequestPost as jaasTokenPost } from "./api/jaas/token.js";
 import { onRequestGet as classStatusGet } from "./api/instructor/class/status.js";
 import { onRequestPost as classStartPost } from "./api/instructor/class/start.js";
 import { onRequestPost as classEndPost } from "./api/instructor/class/end.js";
+import { onRequestGet as classAttendanceGet } from "./api/instructor/class/attendance.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
@@ -106,6 +107,10 @@ export default {
     }
     if (pathname === "/api/instructor/class/start") return postOnly(request, env, ctx, classStartPost);
     if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
+    if (pathname === "/api/instructor/class/attendance") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await classAttendanceGet({ request, env, ctx, params: {} }));
+    }
 
     // Student auth
     if (pathname === "/api/auth/login") return postOnly(request, env, ctx, authLoginPost);

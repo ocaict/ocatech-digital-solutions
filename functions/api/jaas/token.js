@@ -164,6 +164,17 @@ export async function onRequestPost(context) {
       privateKey,
     );
 
+    // Record attendance for this class session.
+    try {
+      await env.DB.prepare(`
+        INSERT INTO class_attendance (class_id, email, name, joined_at)
+        VALUES ('weekly', ?, ?, datetime('now'))
+      `).bind(email, userName).run();
+    } catch (attErr) {
+      console.error("attendance record failed:", attErr);
+      // Non-fatal: attendance recording failure shouldn't block token issuance.
+    }
+
     return jsonResponse({
       ok: true,
       token,
