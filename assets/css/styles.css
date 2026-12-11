@@ -6224,6 +6224,17 @@ p.about-reg {
   gap: .75rem;
   flex-wrap: wrap;
 }
+#join-as-participant-btn {
+  background: linear-gradient(135deg, var(--cyan), #0088ff);
+  color: #071125;
+  border: 1px solid var(--cyan);
+  font-weight: 700;
+}
+#join-as-participant-btn:hover {
+  background: linear-gradient(135deg, var(--cyan), #0066cc);
+  color: #071125;
+  filter: brightness(1.05);
+}
 .instructor-attendance-section {
   margin-top: 2rem;
 }
@@ -6342,6 +6353,17 @@ p.about-reg {
   display: flex;
   gap: .75rem;
   flex-wrap: wrap;
+}
+#join-as-participant-btn {
+  background: linear-gradient(135deg, var(--cyan), #0088ff);
+  color: #071125;
+  border: 1px solid var(--cyan);
+  font-weight: 700;
+}
+#join-as-participant-btn:hover {
+  background: linear-gradient(135deg, var(--cyan), #0066cc);
+  color: #071125;
+  filter: brightness(1.05);
 }
 .instructor-attendance-section {
   margin-top: 2rem;

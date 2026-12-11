@@ -3748,6 +3748,7 @@ function renderInstructorDashboard() {
       <div class="instructor-actions">
         <button class="button button-full button-start-class" id="start-class-btn" type="button">${esc(id.startButton)}</button>
         <button class="button button-full button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
+        <button class="button button-quiet" id="join-as-participant-btn" type="button">Join as Participant</button>
         <button class="button button-quiet" id="refresh-status-btn">${esc(id.refreshButton)}</button>
       </div>
       <div id="instructor-msg" class="alert-box hidden" role="alert"></div>

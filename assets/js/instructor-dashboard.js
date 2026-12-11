@@ -4,6 +4,7 @@
 (() => {
   const startBtn = document.querySelector("#start-class-btn");
   const endBtn = document.querySelector("#end-class-btn");
+  const joinAsParticipantBtn = document.querySelector("#join-as-participant-btn");
   const refreshBtn = document.querySelector("#refresh-status-btn");
   const msgBox = document.querySelector("#instructor-msg");
   const statusBadge = document.querySelector(".status-badge");
@@ -105,6 +106,34 @@
     }
   }
 
+  async function joinAsParticipant() {
+    joinAsParticipantBtn.disabled = true;
+    joinAsParticipantBtn.textContent = "Joining...";
+
+    try {
+      const res = await fetch("/api/jaas/token", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "", name: "", purpose: "seminar", role: "participant" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.token) {
+        const url = `/meet/?token=${encodeURIComponent(data.token)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+        show("Joining class as participant...", "success");
+      } else {
+        show(data.message || "Could not join as participant.", "error");
+        joinAsParticipantBtn.disabled = false;
+        joinAsParticipantBtn.textContent = "Join as Participant";
+      }
+    } catch {
+      show("Could not connect. Please try again.", "error");
+      joinAsParticipantBtn.disabled = false;
+      joinAsParticipantBtn.textContent = "Join as Participant";
+    }
+  }
+
   async function refreshStatus() {
     refreshBtn.disabled = true;
     refreshBtn.textContent = "Refreshing...";
@@ -129,6 +158,9 @@
   }
   if (endBtn) {
     endBtn.addEventListener("click", endClass);
+  }
+  if (joinAsParticipantBtn) {
+    joinAsParticipantBtn.addEventListener("click", joinAsParticipant);
   }
   if (refreshBtn) {
     refreshBtn.addEventListener("click", refreshStatus);

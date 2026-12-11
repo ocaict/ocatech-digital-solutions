@@ -81,6 +81,7 @@ export async function onRequestPost(context) {
   const email = String(body.email || "").trim().toLowerCase().slice(0, 200);
   const name = String(body.name || "").trim().slice(0, 80);
   const purpose = String(body.purpose || "seminar").trim();
+  const requestedRole = String(body.role || "").trim().toLowerCase();
 
   if (!email || !isValidEmail(email)) {
     return jsonResponse({ ok: false, message: "Please enter a valid email address." }, 400);
@@ -105,7 +106,8 @@ export async function onRequestPost(context) {
   }
 
   try {
-    // Determine user role: staff/instructor get moderator, verified viewers get participant.
+    // Determine user role: staff/instructor get moderator by default, verified viewers get participant.
+    // Staff/instructor can request role=participant to join as a regular participant.
     let role = "participant";
     let userName = name || "";
 
@@ -114,8 +116,8 @@ export async function onRequestPost(context) {
       .bind(email).first();
 
     if (staff) {
-      // Staff/instructor: moderator role.
-      role = "moderator";
+      // Staff/instructor: moderator by default, or participant if requested.
+      role = requestedRole === "participant" ? "participant" : "moderator";
       userName = staff.name || name || email;
     } else {
       // Viewer: must have a verified email record.
