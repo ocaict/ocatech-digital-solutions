@@ -625,6 +625,22 @@ oindex,nofollow and removed from sitemap generation/check rules.
 - [ ] **12.4 - Structured cohort/batch + reports.** Deferred: requires schema changes; batch_schedule already stored per enrolment.
 - [ ] **12.5 - Certificate PDF/download polish.** Deferred: zero-dependency PDF generation not feasible; certificate code/verify link already shown.
 
+## Phase 13 - Public webinar system (2026-12-11)
+
+**Status:** implemented. Replaces the fixed Monday/Tuesday/Sunday classroom model.
+
+- [x] **13.1 - Public announcement.** `/webinar/` explains the webinar, shows live/not-started/ended status, and offers an email form. `/online-classroom/` permanently redirects here.
+- [x] **13.2 - Email registration.** `POST /api/webinar/register` stores a name/email and a SHA-256 hash of a long-lived join token, then emails a personal link. The token is never returned in the response. Rate limited to 10/day per hashed IP. No-JavaScript form posts get a readable confirmation page.
+- [x] **13.3 - Personal join link.** `/webinar/join/?t=…` strips the token from the address bar, asks `POST /api/webinar/join` whether the session is live, and only then mints a 4-hour JAAS participant JWT. Before start it shows a notice with a retry button; after the end it says so.
+- [x] **13.4 - Host-only control.** `WEBINAR_HOST_EMAIL` (default `ocatechskill@gmail.com`) is the only account that can start or end. The shared `ADMIN_PASSWORD` login is refused with a clear message.
+- [x] **13.5 - Any-day sessions.** `/instructor/dashboard/` starts a session on any day, copies the public invitation link, and shows registrations and per-session attendance.
+- [x] **13.6 - Separate attendance.** `webinar_attendance` is separate from portal progress, attendance and certificates; joining a webinar never changes student records.
+- [x] **13.7 - Schema/tests/docs.** `db/migrations/018-webinar.sql`, `tests/webinar.test.mjs`, `SETUP.md`, `.dev.vars.example` and the privacy policy updated.
+
+### Open (owner)
+- [ ] **13.8 - Confirm host email.** `ocatechskill@gmail.com` must remain the host account (or set `WEBINAR_HOST_EMAIL`).
+- [ ] **13.9 - Publicise the invitation link.** Share `/webinar/` on WhatsApp/Facebook when a session is planned.
+
 ## Phase gate checklist
 
 

@@ -18,11 +18,15 @@ ADMIN_PASSWORD=
 # so 10000 is its ceiling. On Workers Paid set 600000 (OWASP) and test one login.
 PIN_ITERATIONS=10000
 TURNSTILE_SECRET=
-# JAAS (Jitsi as a Service) - for Online Classroom live meetings
+# JAAS (Jitsi as a Service) - for live webinars at /webinar/
 # Set these as encrypted Secrets in Cloudflare (not Variables):
 #   JAAS_PRIVATE_KEY = contents of the RSA private key .pk file (multi-line PEM)
 #   JAAS_APP_ID = vpaas-magic-cookie-5682c6cc935a44ab91af77dea1f5d0b7
-#   JAAS_DOMAIN = ocatech-digital
+#   JAAS_DOMAIN = 8x8.vc
 JAAS_PRIVATE_KEY=
 JAAS_APP_ID=
-JAAS_DOMAIN=
+JAAS_DOMAIN=8x8.vc
+# Only this email can start or end a webinar from /instructor/dashboard/.
+WEBINAR_HOST_EMAIL=ocatechskill@gmail.com
+# Optional room name. Leave empty to use mymeeting.
+WEBINAR_ROOM=

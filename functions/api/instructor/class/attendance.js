@@ -1,7 +1,9 @@
-// GET /api/instructor/class/attendance — Get attendance records for current class.
-// Requires staff authentication (existing portal session).
-import { jsonResponse } from "../../../lib/seminar-verify.js";
+// GET /api/instructor/class/attendance — Registrations and current-session attendance.
+// Staff only. Webinar attendance is stored separately from student portal progress.
+
 import { verifyAdminSession } from "../../../lib/auth.js";
+import { jsonResponse } from "../../../lib/seminar-verify.js";
+import { currentWebinarSession } from "../../../lib/webinar.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -10,26 +12,44 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
   }
 
-  // Require staff authentication
   const session = await verifyAdminSession(env.DB, request);
   if (!session) {
     return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
   }
 
   try {
-    const rows = await env.DB.prepare(`
-      SELECT email, name, joined_at, left_at
-      FROM class_attendance
-      WHERE class_id = 'weekly'
-      ORDER BY joined_at ASC
-    `).all();
+    const live = await currentWebinarSession(env.DB);
+
+    const registrations = await env.DB.prepare(
+      `SELECT name, email, created_at, last_joined_at
+       FROM webinar_registrations
+       WHERE revoked_at IS NULL
+       ORDER BY created_at DESC
+       LIMIT 300`,
+    ).all();
+
+    let attendance = { results: [] };
+    if (live?.id) {
+      attendance = await env.DB.prepare(
+        `SELECT name, email, joined_at
+         FROM webinar_attendance
+         WHERE session_id = ?
+         ORDER BY joined_at ASC`,
+      )
+        .bind(live.id)
+        .all();
+    }
 
     return jsonResponse({
       ok: true,
-      attendance: rows.results || [],
+      session: live
+        ? { id: live.id, title: live.title, status: live.status, startedAt: live.started_at, endedAt: live.ended_at }
+        : null,
+      registrations: registrations.results || [],
+      attendance: attendance.results || [],
     });
   } catch (error) {
-    console.error("class attendance failed:", error);
+    console.error("webinar attendance failed:", error);
     return jsonResponse({ ok: false, message: "Failed to get attendance." }, 500);
   }
 }

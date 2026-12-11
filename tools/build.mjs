@@ -14,7 +14,7 @@ const formatPaymentMethods = (methods) => {
 };
 import {
   shared, home, coursesPage, pathsPage, courseTemplate, services, about,
-  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, onlineClassroom, instructorDashboard,
+  apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, webinar, instructorDashboard,
 } from "../content/site.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -91,7 +91,8 @@ function copyHashed(source, label) {
   return `/${target}`;
 }
 
-fs.rmSync(path.join(dist, "assets"), { recursive: true, force: true });
+fs.rmSync(dist, { recursive: true, force: true });
+fs.mkdirSync(dist, { recursive: true });
 
 const assets = {
   css: copyHashed("assets/css/styles.css"),
@@ -106,8 +107,8 @@ const assets = {
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   pretest: copyHashed("assets/js/pretest.js"),
-  seminarRegister: copyHashed("assets/js/seminar-register.js"),
-  jaasMeet: copyHashed("assets/js/jaas-meet.js"),
+  webinar: copyHashed("assets/js/webinar.js"),
+  webinarJoin: copyHashed("assets/js/webinar-join.js"),
   meetInit: copyHashed("assets/js/meet-init.js"),
   instructorDashboard: copyHashed("assets/js/instructor-dashboard.js"),
   font: "/assets/fonts/figtree-latin.woff2",
@@ -3473,191 +3474,142 @@ function renderProspectus() {
 }
 
 // â”€â”€ Certificate verify page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function renderOnlineClassroom() {
-  const oc = onlineClassroom;
+function renderWebinar() {
+  const w = webinar;
 
-  // Determine live classroom URL: JAAS (Jitsi as a Service) takes precedence when enabled.
-  const jaas = site.jaas || {};
-  const jaasEnabled = jaas.enabled === true && jaas.domain;
-  const jaasDomain = jaas.domain || "";
-  const jaasAppId = jaas.appId || "";
-  const jaasRoom = jaas.room || "mymeeting";
-  const liveClassroomUrl = jaasEnabled
-    ? `https://${esc(jaasDomain)}/#/conference/${esc(jaasRoom)}`
-    : esc(oc.liveClassroom.jitsiUrl);
+  const steps = w.how.steps.map(([title, text], index) => `
+      <li class="webinar-step">
+        <span class="webinar-step-num" aria-hidden="true">${index + 1}</span>
+        <div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+      </li>`).join("");
 
-  const timetableRows = oc.timetable.days.map(([day, time, duration]) => {
-    return `
-    <tr>
-      <td class="tt-day"><strong>${esc(day)}</strong></td>
-      <td class="tt-time">${esc(time)}</td>
-      <td class="tt-duration">${esc(duration)}</td>
-    </tr>`;
-  }).join("");
-
-  const instructionsHtml = oc.studentInfo.joiningInstructions.map((step) => {
-    return `<li>${esc(step)}</li>`;
-  }).join("");
-
-  const recordedCards = (oc.recordedLessons.items || []).map((item) => {
-    return `
-    <article class="lesson-card">
-      <div class="lesson-card-body">
-        <h3 class="lesson-card-title">${esc(item.title)}</h3>
-        <p class="lesson-card-meta"><span class="meta-label">Date:</span> ${esc(item.date)}</p>
-        <p class="lesson-card-desc">${esc(item.desc)}</p>
-        <a class="button button-small" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Watch lesson ${svgIcons.arrowRight}</a>
-      </div>
-    </article>`;
-  }).join("") || `<p class="empty-state">${esc(oc.recordedLessons.empty)}</p>`;
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Online Classroom", urls.for("/online-classroom/")]])}
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Live webinars", urls.for("/webinar/")]])}
 <section class="page-head wrap">
-  <span class="section-tag">Live virtual classes</span>
-  <h1>${esc(oc.h1)}</h1>
-  <p class="tagline">${esc(oc.tagline)}</p>
-  <p class="course-lead-copy">${esc(oc.intro)}</p>
+  <span class="section-tag">Live webinars</span>
+  <h1>${esc(w.h1)}</h1>
+  <p class="tagline">${esc(w.tagline)}</p>
+  <p class="course-lead-copy">${esc(w.intro)}</p>
 </section>
 
-<section class="section timetable-section">
+<section class="section webinar-status-section">
   <div class="wrap">
-    <div class="timetable-head">
-      <h2 class="section-heading">${esc(oc.timetable.heading)}</h2>
-      <p class="text-muted">${esc(oc.timetable.sub)}</p>
-    </div>
-    <table class="timetable">
-      <thead>
-        <tr><th>Day</th><th>Class time</th><th>Duration</th></tr>
-      </thead>
-      <tbody>
-        ${timetableRows}
-      </tbody>
-    </table>
-    <p class="tt-note">${esc(oc.timetable.note)}</p>
-  </div>
-</section>
-
-<section class="section live-class-section section-alt">
-  <div class="wrap">
-    <div class="live-class-head">
-      <h2 class="section-heading">${esc(oc.liveClassroom.heading)}</h2>
-      <p class="text-muted">${esc(oc.liveClassroom.intro)}</p>
-    </div>
-    <div class="live-class-actions">
-      <div id="class-status-banner" class="status-banner">
-        <span id="class-status-text">Checking class status...</span>
+    <div class="webinar-status-card" data-webinar
+      data-scheduled="${esc(w.announcement.scheduled)}"
+      data-live="${esc(w.announcement.live)}"
+      data-ended="${esc(w.announcement.ended)}"
+      data-unconfigured="${esc(w.announcement.unconfigured)}"
+      data-submit="${esc(w.form.submit)}">
+      <div class="webinar-status-head">
+        <h2 class="section-heading">${esc(w.announcement.heading)}</h2>
+        <span class="status-pill status-scheduled" id="webinar-status">Not started</span>
       </div>
-      <button class="button button-full button-wa" id="join-live-btn" type="button" disabled>
-        ${svgIcons.bot} ${esc(oc.liveClassroom.joinLabel)}
-      </button>
-      <p class="join-tip">${esc(oc.liveClassroom.joinTip)}</p>
-      <p class="room-note">${esc(oc.liveClassroom.roomNote)}</p>
+      <p class="webinar-status-text" id="webinar-status-text" aria-live="polite">${esc(w.announcement.scheduled)}</p>
+      <p class="webinar-status-note">Times are West Africa Time (WAT, Africa/Lagos). The host can start a session on any day.</p>
     </div>
-    <p class="text-muted small-note">${esc(oc.studentInfo.welcome)}</p>
   </div>
 </section>
 
-<script src="https://8x8.vc/${esc(jaasAppId)}/external_api.js" async></script>
-
-<section class="section register-section">
-  <div class="wrap">
-    <div class="register-head">
-      <h2 class="section-heading">Register for a class</h2>
-      <p class="text-muted">Enter your name and email to join a seminar or tutorial. We'll send a verification link to your email before you can attend.</p>
+<section class="section webinar-register-section section-alt" id="register">
+  <div class="wrap webinar-register-wrap">
+    <div class="webinar-register-copy">
+      <h2 class="section-heading">${esc(w.form.heading)}</h2>
+      <p class="text-muted">${esc(w.form.intro)}</p>
+      <ol class="webinar-steps">${steps}</ol>
     </div>
-    <div class="register-wrap">
-      <form id="seminar-register-form" class="register-form" novalidate>
-        <div id="register-msg" class="alert-box hidden" role="alert"></div>
+    <div class="webinar-register-card">
+      <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
+        <div id="webinar-msg" class="alert-box hidden" role="alert"></div>
         <div class="form-group">
-          <label for="reg-name">Full name <span class="req">*</span></label>
-          <input type="text" id="reg-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
+          <label for="webinar-name">${esc(w.form.nameLabel)} <span class="req">*</span></label>
+          <input type="text" id="webinar-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
         </div>
         <div class="form-group">
-          <label for="reg-email">Email address <span class="req">*</span></label>
-          <input type="email" id="reg-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email">
+          <label for="webinar-email">${esc(w.form.emailLabel)} <span class="req">*</span></label>
+          <input type="email" id="webinar-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email" inputmode="email">
         </div>
-        <div class="form-group">
-          <label for="reg-purpose">Register for</label>
-          <div class="purpose-chips">
-            <label class="chip"><input type="radio" name="purpose" value="seminar" checked> Seminar</label>
-            <label class="chip"><input type="radio" name="purpose" value="tutorial"> Tutorial</label>
-          </div>
-        </div>
-        <button type="submit" id="reg-submit-btn" class="button button-full">Register ${svgIcons.arrowRight}</button>
-        <p class="register-note">Already verified? You'll be registered instantly without another email.</p>
+        <button type="submit" id="webinar-submit" class="button button-full">${esc(w.form.submit)} ${svgIcons.arrowRight}</button>
+        <p class="register-note">${esc(w.form.note)}</p>
+        <noscript><p class="register-note">JavaScript is off. Send us a WhatsApp message and we will email your join link.</p></noscript>
       </form>
-    </div>
-  </div>
-</section>
-  <div class="wrap">
-    <div class="recorded-head">
-      <h2 class="section-heading">${esc(oc.recordedLessons.heading)}</h2>
-      <p class="text-muted">${esc(oc.recordedLessons.sub)}</p>
-    </div>
-    <div class="recorded-grid" id="recorded-lessons-grid">
-      ${recordedCards}
+      <p class="webinar-lost-link"><strong>${esc(w.link.heading)}</strong> ${esc(w.link.text)}</p>
     </div>
   </div>
 </section>
 
-<section class="section student-section">
-  <div class="wrap">
-    <div class="student-head">
-      <h2 class="section-heading">${esc(oc.studentInfo.heading)}</h2>
+<section class="section webinar-help-section">
+  <div class="wrap webinar-help-wrap">
+    <div>
+      <h2 class="section-heading">${esc(w.contact.heading)}</h2>
+      <p class="text-muted">${esc(w.contact.text)}</p>
     </div>
-    <div class="student-grid">
-      <div class="student-card">
-        <h3 class="student-card-title">Weekly reminder</h3>
-        <p>${esc(oc.studentInfo.weeklyReminder)}</p>
-      </div>
-      <div class="student-card">
-        <h3 class="student-card-title">How to join</h3>
-        <ol class="join-steps">${instructionsHtml}</ol>
-      </div>
-      <div class="student-card">
-        <h3 class="student-card-title">Technical checklist</h3>
-        <p>${esc(oc.studentInfo.techNotice)}</p>
-      </div>
-      <div class="student-card">
-        <h3 class="student-card-title">${esc(oc.studentInfo.contactLabel)}</h3>
-        <p>${esc(oc.studentInfo.contactText)}</p>
-        <a class="button button-small button-wa" href="${wa("2348165321429", "Hello OCATECH, I need help joining the Online Classroom.")}" target="_blank" rel="noopener noreferrer">Message on WhatsApp ${svgIcons.arrowRight}</a>
-      </div>
-    </div>
+    <a class="button button-wa" href="${wa(site.contact.whatsapp.number, w.contact.whatsapp)}" target="_blank" rel="noopener noreferrer">${esc(shared.buttons.whatsapp)} ${svgIcons.arrowRight}</a>
   </div>
 </section>`;
 
   return {
-    title: oc.seoTitle,
-    description: oc.seoDescription,
-    canonical: urls.for("/online-classroom/"),
+    title: w.seoTitle,
+    description: w.seoDescription,
+    canonical: urls.for("/webinar/"),
     inner,
     jsonLd: [
-      breadcrumbJsonLd([["Home", urls.home], ["Online Classroom", urls.for("/online-classroom/")]]),
-      {
-        "@context": "https://schema.org",
-        "@type": "Event",
-        name: esc(oc.h1),
-        description: esc(oc.intro),
-        startDate: "2026-12-14T19:00:00+01:00",
-        endDate: "2026-12-14T20:30:00+01:00",
-        eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-        eventStatus: "https://schema.org/EventScheduled",
-        location: {
-          "@type": "VirtualLocation",
-          url: liveClassroomUrl,
-        },
-        organizer: {
-          "@type": "Organization",
-          name: site.brand.name,
-          url: urls.home,
-        },
-      },
+      breadcrumbJsonLd([["Home", urls.home], ["Live webinars", urls.for("/webinar/")]]),
     ],
-    extraHead: jaasEnabled
-      ? `<meta name="jaas-domain" content="${esc(site.jaas.domain)}"><meta name="jaas-appid" content="${esc(site.jaas.appId)}"><meta name="jaas-room" content="${esc(jaasRoom)}"><meta name="jaas-enabled" content="true">`
-      : `<meta name="jaas-enabled" content="false">`,
-    extraScripts: [assets.seminarRegister, assets.jaasMeet],
+    extraScripts: [assets.webinar],
+  };
+}
+
+function renderWebinarJoin() {
+  const j = webinar.join;
+  const jaas = site.jaas || {};
+  const jaasDomain = jaas.domain || "8x8.vc";
+  const jaasAppId = jaas.appId || "";
+  const jaasRoom = jaas.room || "mymeeting";
+
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Live webinars", "/webinar/"], ["Webinar room", "/webinar/join/"]])}
+<section class="page-head wrap">
+  <h1>${esc(j.h1)}</h1>
+  <p class="course-lead-copy">${esc(j.intro)}</p>
+</section>
+
+<section class="section webinar-room-section">
+  <div class="wrap">
+    <div class="webinar-room-card" data-webinar-join
+      data-invalid-title="${esc(j.invalidTitle)}"
+      data-invalid-text="${esc(j.invalidText)}"
+      data-scheduled-title="${esc(j.scheduledTitle)}"
+      data-scheduled-text="${esc(j.scheduledText)}"
+      data-ended-title="${esc(j.endedTitle)}"
+      data-ended-text="${esc(j.endedText)}"
+      data-live-title="${esc(j.liveTitle)}"
+      data-live-text="${esc(j.liveText)}"
+      data-unavailable-title="${esc(j.unavailableTitle)}"
+      data-unavailable-text="${esc(j.unavailableText)}">
+      <p id="join-loading" class="text-muted">${esc(j.loading)}</p>
+      <h2 id="join-title" class="webinar-room-title" aria-live="polite">${esc(j.loading)}</h2>
+      <p id="join-text" class="text-muted" aria-live="polite"></p>
+      <p id="join-notice" class="join-notice" hidden><strong>${esc(j.joiningAs)}</strong> <span id="join-name"></span></p>
+      <div class="join-actions">
+        <button class="button button-quiet" id="join-retry" type="button" hidden>${esc(j.retry)}</button>
+        <a class="button button-quiet" id="join-back" href="/webinar/">${esc(j.back)}</a>
+      </div>
+    </div>
+    <div class="jaas-container-wrap webinar-room-frame" id="join-frame" hidden>
+      <div id="jaas-container"></div>
+    </div>
+    <noscript><p class="text-muted">JavaScript is off. Open your join link in a browser with JavaScript enabled.</p></noscript>
+  </div>
+</section>
+<script src="https://${esc(jaasDomain)}/${esc(jaasAppId)}/external_api.js" defer></script>`;
+
+  return {
+    title: j.seoTitle,
+    description: j.seoDescription,
+    canonical: urls.for("/webinar/join/"),
+    inner,
+    jsonLd: [],
+    noindex: true,
+    extraHead: `<meta name="jaas-domain" content="${esc(jaasDomain)}"><meta name="jaas-appid" content="${esc(jaasAppId)}"><meta name="jaas-room" content="${esc(jaasRoom)}">`,
+    extraScripts: [assets.webinarJoin],
   };
 }
 
@@ -3667,51 +3619,30 @@ function renderMeet() {
   const jaasAppId = jaas.appId || "";
   const jaasRoom = jaas.room || "mymeeting";
 
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Online Classroom", "/online-classroom/"], ["Live meeting", "/meet/"]])}
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Live webinars", "/webinar/"], ["Host room", "/meet/"]])}
 <section class="page-head wrap">
-  <span class="section-tag">Live virtual class</span>
-  <h1>${esc(onlineClassroom.h1)}</h1>
-  <p class="course-lead-copy">Your Jitsi Meet classroom is loading. Please allow camera and microphone access when prompted.</p>
+  <h1>Host room</h1>
+  <p class="course-lead-copy">Your host seat is opening. Allow camera and microphone access when your browser asks.</p>
 </section>
 
 <section class="section meet-section">
   <div class="wrap">
     <div class="jaas-container-wrap">
       <div id="jaas-container"></div>
-      <p id="meet-loading" class="text-muted jaas-loading-hidden">Connecting to classroom...</p>
+      <p id="meet-loading" class="text-muted">Connecting to the room…</p>
     </div>
   </div>
 </section>
-
-<script src="https://8x8.vc/${esc(jaasAppId)}/external_api.js" async></script>
-<script src="${assets.meetInit}" defer></script>
-`;
+<script src="https://${esc(jaasDomain)}/${esc(jaasAppId)}/external_api.js" defer></script>`;
 
   return {
-    title: "Live Meeting | OCATECH Digital Online Classroom",
-    description: "Join your OCATECH Digital live online class. Secure Jitsi Meet classroom with JWT authentication.",
+    title: "Host room | OCATECH live webinars",
+    description: "Private host room for an OCATECH live webinar.",
     canonical: urls.for("/meet/"),
     inner,
-    jsonLd: [
-      breadcrumbJsonLd([["Home", urls.home], ["Online Classroom", urls.for("/online-classroom/")], ["Live meeting", urls.for("/meet/")]]),
-      {
-        "@context": "https://schema.org",
-        "@type": "Event",
-        name: esc(onlineClassroom.h1),
-        description: "Live online class via JAAS (Jitsi as a Service)",
-        eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-        eventStatus: "https://schema.org/EventScheduled",
-        location: {
-          "@type": "VirtualLocation",
-          url: `https://${esc(jaasDomain)}`,
-        },
-        organizer: {
-          "@type": "Organization",
-          name: site.brand.name,
-          url: urls.home,
-        },
-      },
-    ],
+    jsonLd: [],
+    noindex: true,
+    extraHead: `<meta name="jaas-domain" content="${esc(jaasDomain)}"><meta name="jaas-appid" content="${esc(jaasAppId)}"><meta name="jaas-room" content="${esc(jaasRoom)}">`,
     extraScripts: [assets.meetInit],
   };
 }
@@ -3719,9 +3650,9 @@ function renderMeet() {
 function renderInstructorDashboard() {
   const id = instructorDashboard;
 
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Instructor Dashboard", "/instructor/dashboard/"]])}
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Webinar host", "/instructor/dashboard/"]])}
 <section class="page-head wrap">
-  <span class="section-tag">Instructor Dashboard</span>
+  <span class="section-tag">Host dashboard</span>
   <h1>${esc(id.h1)}</h1>
   <p class="tagline">${esc(id.tagline)}</p>
   <p class="course-lead-copy">${esc(id.intro)}</p>
@@ -3729,45 +3660,72 @@ function renderInstructorDashboard() {
 
 <section class="section instructor-status-section">
   <div class="wrap">
-    <div class="instructor-status-card">
+    <div class="instructor-status-card" data-webinar-dashboard
+      data-start="${esc(id.startButton)}"
+      data-end="${esc(id.endButton)}"
+      data-open-room="${esc(id.openRoomButton)}"
+      data-refresh="${esc(id.refreshButton)}"
+      data-confirm-end="End the webinar for everyone? People in the room will be disconnected."
+      data-msg-copy-done="${esc(id.copyDone)}"
+      data-msg-copy-failed="${esc(id.copyFailed)}"
+      data-label-scheduled="${esc(id.statusScheduled)}"
+      data-label-live="${esc(id.statusLive)}"
+      data-label-ended="${esc(id.statusEnded)}"
+      data-attendance-none="${esc(id.attendanceNone)}"
+      data-registrations-none="${esc(id.registrationsNone)}"
+      data-registered-label="${esc(id.registeredLabel)}"
+      data-joined-label="${esc(id.joinedLabel)}">
       <div class="instructor-status-head">
         <h2 class="section-heading">${esc(id.statusLabel)}</h2>
-        <span class="status-badge status-scheduled" id="status-badge">Scheduled</span>
+        <span class="status-badge status-scheduled" id="status-badge">${esc(id.statusScheduled)}</span>
       </div>
-      <div class="instructor-status-meta">
-        <div class="meta-item">
-          <span class="meta-label">Started:</span>
-          <span class="meta-value" id="started-at">-</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Ended:</span>
-          <span class="meta-value" id="ended-at">-</span>
-        </div>
+      <p id="status-text" class="text-muted" aria-live="polite"></p>
+      <div id="host-note" class="alert-box alert-error" hidden>
+        <strong>${esc(id.notHostTitle)}</strong> ${esc(id.notHostText)}
       </div>
+      <dl class="instructor-meta">
+        <div><dt>${esc(id.startedLabel)}</dt><dd id="started-at">—</dd></div>
+        <div><dt>${esc(id.endedLabel)}</dt><dd id="ended-at">—</dd></div>
+        <div><dt>${esc(id.signedInLabel)}</dt><dd id="signed-in-as">—</dd></div>
+        <div><dt>${esc(id.hostLabel)}</dt><dd id="host-email">—</dd></div>
+        <div><dt>${esc(id.registrationsLabel)}</dt><dd id="registered-count">0</dd></div>
+        <div><dt>${esc(id.attendanceLabel)}</dt><dd id="attendance-count">0</dd></div>
+      </dl>
       <div class="instructor-actions">
-        <button class="button button-full button-start-class" id="start-class-btn" type="button">${esc(id.startButton)}</button>
+        <button class="button button-full button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>
         <button class="button button-full button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
-        <button class="button button-quiet" id="join-as-participant-btn" type="button">Join as Participant</button>
-        <button class="button button-quiet" id="refresh-status-btn">${esc(id.refreshButton)}</button>
+        <button class="button button-quiet" id="open-room-btn" type="button" disabled>${esc(id.openRoomButton)}</button>
+        <button class="button button-quiet" id="refresh-status-btn" type="button">${esc(id.refreshButton)}</button>
       </div>
       <div id="instructor-msg" class="alert-box hidden" role="alert"></div>
     </div>
   </div>
 </section>
 
-<section class="section instructor-attendance-section">
+<section class="section">
   <div class="wrap">
-    <div class="instructor-attendance-head">
-      <h2 class="section-heading">${esc(id.attendanceLabel)}</h2>
-    </div>
-    <div id="instructor-attendance-list" class="instructor-attendance-list">
-      <p class="text-muted">${esc(id.attendanceNone)}</p>
+    <h2 class="section-heading">${esc(id.invitationLabel)}</h2>
+    <p class="text-muted">${esc(id.invitationHint)}</p>
+    <div class="invite-row">
+      <label class="sr-only" for="invite-link">${esc(id.invitationLabel)}</label>
+      <input id="invite-link" type="text" readonly value="">
+      <button class="button button-small" id="copy-invite-btn" type="button" disabled>${esc(id.copyInviteButton)}</button>
     </div>
   </div>
 </section>
 
-<script src="${assets.instructorDashboard}" defer></script>
-`;
+<section class="section section-alt">
+  <div class="wrap webinar-lists">
+    <div>
+      <h2 class="section-heading">${esc(id.registrationsLabel)}</h2>
+      <div id="registrations-list" class="instructor-attendance-list"><p class="text-muted">Loading…</p></div>
+    </div>
+    <div>
+      <h2 class="section-heading">${esc(id.attendanceLabel)}</h2>
+      <div id="attendance-list" class="instructor-attendance-list"><p class="text-muted">Loading…</p></div>
+    </div>
+  </div>
+</section>`;
 
   return {
     title: id.seoTitle,
@@ -3775,8 +3733,9 @@ function renderInstructorDashboard() {
     canonical: urls.for("/instructor/dashboard/"),
     inner,
     jsonLd: [
-      breadcrumbJsonLd([["Home", urls.home], ["Instructor Dashboard", urls.for("/instructor/dashboard/")]]),
+      breadcrumbJsonLd([["Home", urls.home], ["Webinar host", urls.for("/instructor/dashboard/")]]),
     ],
+    noindex: true,
     extraScripts: [assets.instructorDashboard],
   };
 }
@@ -4119,7 +4078,7 @@ const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");
 assets.verify = copyHashed(verifyJsPath);
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/online-classroom/", "/meet/", "/instructor/dashboard/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/webinar/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4127,13 +4086,13 @@ function emitPage(file, meta) {
     site.flags.enableTurnstile ? "https://challenges.cloudflare.com" : null,
     file === "contact/index.html" ? "https://www.google.com https://maps.google.com" : null,
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
-    file === "online-classroom/index.html" || file === "meet/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
+    file === "meet/index.html" || file === "webinar/join/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
   ].filter(Boolean);
   const scriptSources = [
-    (file === "online-classroom/index.html" || file === "meet/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
+    (file === "meet/index.html" || file === "webinar/join/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const connectSources = [
-    (file === "online-classroom/index.html" || file === "meet/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
+    (file === "meet/index.html" || file === "webinar/join/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const csp = [
     "default-src 'self'",
@@ -4173,7 +4132,8 @@ const pages = [
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
   ["computer-skills-check/index.html", renderPretest()],
-  ["online-classroom/index.html", renderOnlineClassroom()],
+  ["webinar/index.html", renderWebinar()],
+  ["webinar/join/index.html", renderWebinarJoin()],
   ["meet/index.html", renderMeet()],
   ["instructor/dashboard/index.html", renderInstructorDashboard()],
   ["verify/index.html", renderVerify()],
@@ -4221,6 +4181,15 @@ const headers = `# Generated by tools/build.mjs
   Service-Worker-Allowed: /
 /manifest.json
   Cache-Control: public, max-age=3600
+# Private pages: keep them out of search results even if a link is shared.
+/webinar/join/*
+  X-Robots-Tag: noindex, nofollow
+/meet/*
+  X-Robots-Tag: noindex, nofollow
+/instructor/*
+  X-Robots-Tag: noindex, nofollow
+/portal/*
+  X-Robots-Tag: noindex, nofollow
 ${headerRules.join("\n")}
 `;
 write("_headers", headers);
@@ -4284,6 +4253,7 @@ const facts = [
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
+  `- Live webinars: anyone can register a name and email at [Live webinars](/webinar/) and receives a personal join link by email. Sessions are not fixed to a day or time; the host starts each one. The same link works for every OCATECH webinar. Webinar attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");

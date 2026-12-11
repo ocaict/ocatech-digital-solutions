@@ -1,0 +1,439 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { createD1 } from "./helpers/d1.mjs";
+import { onRequestGet as publicStatusGet } from "../functions/api/webinar/status.js";
+import { onRequestPost as registerPost } from "../functions/api/webinar/register.js";
+import { onRequestPost as joinPost } from "../functions/api/webinar/join.js";
+import { onRequestPost as startPost } from "../functions/api/instructor/class/start.js";
+import { onRequestPost as endPost } from "../functions/api/instructor/class/end.js";
+import { onRequestGet as staffStatusGet } from "../functions/api/instructor/class/status.js";
+import { onRequestGet as attendanceGet } from "../functions/api/instructor/class/attendance.js";
+import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
+import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
+import { DEFAULT_HOST_EMAIL } from "../functions/lib/webinar.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
+
+const HOST_EMAIL = "ocatechskill@gmail.com";
+const HOST_PASSWORD = "MangoLamp!8";
+
+const PRIVATE_KEY = crypto.generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+}).privateKey;
+
+function freshEnv(overrides = {}) {
+  const DB = createD1();
+  DB.exec(schemaSql);
+  return {
+    DB,
+    IP_SALT: "test-salt",
+    ADMIN_PASSWORD: "owner-secret-password",
+    APPS_SCRIPT_URL: "https://script.google.com/macros/s/test/exec",
+    APPS_SCRIPT_SECRET: "relay-secret-123",
+    JAAS_PRIVATE_KEY: PRIVATE_KEY,
+    JAAS_APP_ID: "vpaas-magic-cookie-test",
+    JAAS_DOMAIN: "8x8.vc",
+    WEBINAR_HOST_EMAIL: HOST_EMAIL,
+    ...overrides,
+  };
+}
+
+function makeRequest(pathname, { method = "POST", body, cookie } = {}) {
+  const headers = { Origin: "https://ict.ocatech.workers.dev" };
+  if (body) headers["Content-Type"] = "application/json";
+  if (cookie) headers.Cookie = cookie;
+  return new Request(`https://ict.ocatech.workers.dev${pathname}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+function cookieFrom(response) {
+  const raw = response.headers.get("Set-Cookie") || "";
+  const match = raw.match(new RegExp(`${ADMIN_COOKIE_NAME}=([^;]+)`));
+  return match ? `${ADMIN_COOKIE_NAME}=${match[1]}` : "";
+}
+
+function jwtPayload(token) {
+  return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+}
+
+async function login(env, body) {
+  const res = await adminPost({
+    request: makeRequest("/api/portal/admin?action=login", { body }),
+    env,
+  });
+  return { res, cookie: cookieFrom(res) };
+}
+
+async function captureEmail(fn) {
+  const original = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url: String(url), init });
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const result = await fn();
+    return { result, sent };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+function joinTokenFromEmail(entry) {
+  const payload = JSON.parse(entry.init.body);
+  const match = String(payload.text).match(/\/webinar\/join\/\?t=([A-Za-z0-9-]+)/);
+  return match ? match[1] : "";
+}
+
+async function register(env, name = "Ada Obi", email = "ada@example.com") {
+  const { result, sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name, email } }),
+      env,
+    }),
+  );
+  return { res: result, token: joinTokenFromEmail(sent[0]) };
+}
+
+test("the default host email is the owner account", () => {
+  assert.equal(DEFAULT_HOST_EMAIL, HOST_EMAIL);
+});
+
+test("registration stores only a hash and emails the personal join link", async () => {
+  const env = freshEnv();
+
+  const { result, sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "Ada@Example.com" } }),
+      env,
+    }),
+  );
+
+  assert.equal(result.status, 200);
+  const data = await result.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.emailSent, true);
+  assert.equal("token" in data, false, "the response must never expose the join token");
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, env.APPS_SCRIPT_URL);
+  const payload = JSON.parse(sent[0].init.body);
+  assert.equal(payload.to, "ada@example.com");
+
+  const token = joinTokenFromEmail(sent[0]);
+  assert.ok(token, "the email must contain the join link token");
+  assert.ok(payload.text.includes("/webinar/join/?t="));
+  assert.ok(payload.htmlBody.includes("/webinar/join/?t="));
+
+  const row = await env.DB.prepare(
+    "SELECT email, name, token_hash FROM webinar_registrations WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .first();
+  assert.equal(row.name, "Ada Obi");
+  assert.notEqual(row.token_hash, token, "only the hash is stored");
+  assert.match(row.token_hash, /^[a-f0-9]{64}$/);
+
+  // The public status never includes personal data.
+  const statusRes = await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env });
+  const status = await statusRes.json();
+  assert.equal(status.ok, true);
+  assert.equal(status.status, "scheduled");
+  assert.equal("email" in status, false);
+  assert.equal("registrations" in status, false);
+});
+
+test("a visitor joins only when live, and a new session can start after one ends", async () => {
+  const env = freshEnv();
+
+  const { sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const visitorToken = joinTokenFromEmail(sent[0]);
+
+  // Before the host starts, the join page shows a notice, not a meeting token.
+  const early = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    env,
+  });
+  const earlyData = await early.json();
+  assert.equal(earlyData.ok, true);
+  assert.equal(earlyData.status, "scheduled");
+  assert.equal("token" in earlyData, false);
+
+  // The shared owner password has no email, so it cannot host.
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  assert.ok(sharedLogin.cookie);
+  const blocked = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: sharedLogin.cookie }),
+    env,
+  });
+  assert.equal(blocked.status, 403);
+
+  // Create and sign in the named host account.
+  const created = await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Chigozie Oluegwu", email: HOST_EMAIL, role: "owner", password: HOST_PASSWORD },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(created.status, 200);
+
+  const hostLogin = await login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
+  assert.ok(hostLogin.cookie);
+
+  // Host status says this account can host.
+  const statusRes = await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  const status = await statusRes.json();
+  assert.equal(status.isHost, true);
+  assert.equal(status.status, "scheduled");
+  assert.equal(status.registrationCount, 1);
+
+  // Start the webinar on any day.
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(started.status, 200);
+  const startData = await started.json();
+  assert.equal(startData.ok, true);
+  assert.equal(startData.status, "live");
+  assert.ok(startData.token);
+  const hostClaims = jwtPayload(startData.token);
+  assert.equal(hostClaims.context.user.role, "moderator");
+  assert.equal(hostClaims.context.user.email, HOST_EMAIL);
+  assert.equal(hostClaims.room, "mymeeting");
+  assert.ok(startData.joinUrl.endsWith("/webinar/"));
+
+  const publicLive = await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env });
+  assert.equal((await publicLive.json()).status, "live");
+
+  // The emailed link now returns a participant seat.
+  const joinRes = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    env,
+  });
+  assert.equal(joinRes.status, 200);
+  const joinData = await joinRes.json();
+  assert.equal(joinData.status, "live");
+  assert.ok(joinData.token);
+  const visitorClaims = jwtPayload(joinData.token);
+  assert.equal(visitorClaims.context.user.role, "participant");
+  assert.equal(visitorClaims.context.user.email, "ada@example.com");
+
+  const attendance = await env.DB.prepare("SELECT email FROM webinar_attendance WHERE session_id = ?")
+    .bind(startData.sessionId)
+    .all();
+  assert.equal(attendance.results.length, 1);
+  assert.equal(attendance.results[0].email, "ada@example.com");
+
+  // Staff can see the registration and the session attendance.
+  const listRes = await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  const list = await listRes.json();
+  assert.equal(list.registrations.length, 1);
+  assert.equal(list.attendance.length, 1);
+
+  // A second join in the same session does not duplicate attendance.
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }), env });
+  const after = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_attendance WHERE session_id = ?")
+    .bind(startData.sessionId)
+    .first();
+  assert.equal(Number(after.total), 1);
+
+  // End the webinar.
+  const ended = await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(ended.status, 200);
+  assert.equal((await ended.json()).status, "ended");
+
+  const afterEnd = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    env,
+  });
+  const afterEndData = await afterEnd.json();
+  assert.equal(afterEndData.status, "ended");
+  assert.equal("token" in afterEndData, false);
+
+  // Starting again creates a fresh session instead of reopening the old one.
+  const restarted = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  const restartData = await restarted.json();
+  assert.equal(restartData.status, "live");
+  assert.ok(restartData.sessionId > startData.sessionId);
+});
+
+test("revoked or unknown join links are refused", async () => {
+  const env = freshEnv();
+
+  const { sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const token = joinTokenFromEmail(sent[0]);
+
+  await env.DB.prepare("UPDATE webinar_registrations SET revoked_at = datetime('now') WHERE email = ?")
+    .bind("ada@example.com")
+    .run();
+
+  const revoked = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token } }),
+    env,
+  });
+  assert.equal(revoked.status, 400);
+
+  const unknown = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token: "not-a-real-token" } }),
+    env,
+  });
+  assert.equal(unknown.status, 400);
+});
+
+test("registration fails cleanly when email delivery is not configured", async () => {
+  const env = freshEnv({ APPS_SCRIPT_URL: "", APPS_SCRIPT_SECRET: "", RESEND_API_KEY: "" });
+
+  const res = await registerPost({
+    request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+    env,
+  });
+  assert.equal(res.status, 503);
+  const data = await res.json();
+  assert.equal(data.ok, false);
+  assert.match(data.message, /WhatsApp/i);
+
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations").first();
+  assert.equal(Number(count.total), 0, "no orphan registration is stored");
+});
+
+test("a different staff email cannot host the webinar", async () => {
+  const env = freshEnv();
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+
+  await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Desk Person", email: "desk@ocatech.com.ng", role: "desk", password: HOST_PASSWORD },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+  });
+
+  const deskLogin = await login(env, { email: "desk@ocatech.com.ng", password: HOST_PASSWORD });
+  const res = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: deskLogin.cookie }),
+    env,
+  });
+  assert.equal(res.status, 403);
+
+  const statusRes = await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: deskLogin.cookie }),
+    env,
+  });
+  const status = await statusRes.json();
+  assert.equal(status.isHost, false);
+});
+
+test("a form post with JavaScript off gets a readable page, not JSON", async () => {
+  const env = freshEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  try {
+    const form = new URLSearchParams({ name: "Ada Obi", email: "ada@example.com" });
+    const res = await registerPost({
+      request: new Request("https://ict.ocatech.workers.dev/api/webinar/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
+      }),
+      env,
+    });
+
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("Content-Type") || "", /text\/html/);
+    const html = await res.text();
+    assert.match(html, /Check your inbox/);
+    assert.match(html, /ada@example\.com/);
+    assert.match(html, /\/webinar\/#register/);
+
+    const bad = await registerPost({
+      request: new Request("https://ict.ocatech.workers.dev/api/webinar/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ name: "Ada Obi", email: "not-an-email" }).toString(),
+      }),
+      env,
+    });
+    assert.equal(bad.status, 400);
+    assert.match(await bad.text(), /valid email address/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a failed resend keeps the visitor's previous join link working", async () => {
+  const env = freshEnv();
+
+  const first = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const oldToken = joinTokenFromEmail(first.sent[0]);
+  assert.ok(oldToken);
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response("relay down", { status: 500 });
+  try {
+    const retry = await registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    });
+    assert.equal(retry.status, 502);
+  } finally {
+    globalThis.fetch = original;
+  }
+
+  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations").first();
+  assert.equal(Number(count.total), 1);
+
+  const oldLink = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: { token: oldToken } }),
+    env,
+  });
+  const oldData = await oldLink.json();
+  assert.equal(oldData.ok, true);
+  assert.equal(oldData.status, "scheduled");
+});

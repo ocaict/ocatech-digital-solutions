@@ -1,239 +1,275 @@
-// Instructor Dashboard JS for OCATECH Online Classroom.
-// Handles start/end class, status refresh, and attendance polling.
-// Requires staff authentication via existing portal session cookie.
+// Webinar host dashboard.
+// Loads the current session, lets the host start or end it, copies the public
+// invitation link, and shows registrations and session attendance.
 (() => {
+  const root = document.querySelector("[data-webinar-dashboard]");
+  if (!root) return;
+
   const startBtn = document.querySelector("#start-class-btn");
   const endBtn = document.querySelector("#end-class-btn");
-  const joinAsParticipantBtn = document.querySelector("#join-as-participant-btn");
+  const openBtn = document.querySelector("#open-room-btn");
+  const copyBtn = document.querySelector("#copy-invite-btn");
   const refreshBtn = document.querySelector("#refresh-status-btn");
   const msgBox = document.querySelector("#instructor-msg");
-  const statusBadge = document.querySelector(".status-badge");
-  const attendanceList = document.querySelector("#instructor-attendance-list");
+  const statusBadge = document.querySelector("#status-badge");
+  const statusText = document.querySelector("#status-text");
+  const startedEl = document.querySelector("#started-at");
+  const endedEl = document.querySelector("#ended-at");
+  const inviteInput = document.querySelector("#invite-link");
+  const hostNote = document.querySelector("#host-note");
+  const signedInEl = document.querySelector("#signed-in-as");
+  const hostEmailEl = document.querySelector("#host-email");
+  const registeredCount = document.querySelector("#registered-count");
+  const attendanceCount = document.querySelector("#attendance-count");
+  const registrationsList = document.querySelector("#registrations-list");
+  const attendanceList = document.querySelector("#attendance-list");
 
-  if (!startBtn && !endBtn && !refreshBtn) return;
+  let state = { status: "scheduled", isHost: false, joinUrl: "" };
 
-  // Redirect to staff login if not authenticated
-  async function checkAuth() {
-    try {
-      const res = await fetch("/api/instructor/class/status", {
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-      });
-      if (!res.ok) {
-        window.location.href = "/portal/admin/";
-        return false;
-      }
-      return true;
-    } catch {
-      window.location.href = "/portal/admin/";
-      return false;
+  const labels = {
+    scheduled: root.dataset.labelScheduled || "Not started",
+    live: root.dataset.labelLive || "Live now",
+    ended: root.dataset.labelEnded || "Ended",
+  };
+
+  function escapeHtml(value) {
+    return String(value || "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[character]));
+  }
+
+  function formatWhen(value) {
+    if (!value) return "—";
+    const iso = String(value).includes("T") ? value : `${String(value).replace(" ", "T")}Z`;
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(undefined, {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function show(text, type) {
+    if (!msgBox) return;
+    msgBox.textContent = text;
+    msgBox.className = `alert-box ${type === "error" ? "alert-error" : "alert-success"}`;
+    msgBox.classList.remove("hidden");
+    if (type !== "error") {
+      setTimeout(() => msgBox.classList.add("hidden"), 5000);
     }
   }
 
-  // Check authentication before initializing dashboard
-  checkAuth().then((authenticated) => {
-    if (!authenticated) return;
-  });
-
-  function show(msgText, type) {
-    if (!msgBox) return;
-    msgBox.textContent = msgText;
-    msgBox.className = "alert-box " + (type === "error" ? "alert-error" : "alert-success");
-    msgBox.classList.remove("hidden");
-    setTimeout(() => { msgBox.classList.add("hidden"); }, 5000);
+  async function request(path, options = {}) {
+    const headers = { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}) };
+    const res = await fetch(path, { credentials: "same-origin", ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
   }
 
-  async function fetchStatus() {
-    try {
-      const res = await fetch("/api/instructor/class/status", {
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (data.ok && data.status) {
-        updateStatusUI(data.status);
-        return data.status;
-      }
-    } catch {}
-    return null;
+  function renderStatus(data) {
+    state = {
+      status: data.status || "scheduled",
+      isHost: data.isHost === true,
+      joinUrl: data.joinUrl || "",
+    };
+
+    if (statusBadge) {
+      statusBadge.textContent = labels[state.status] || labels.scheduled;
+      statusBadge.className = `status-badge status-${state.status}`;
+    }
+    if (statusText) {
+      statusText.textContent = state.status === "live"
+        ? "The room is open. Anyone with a join link can enter."
+        : state.status === "ended"
+          ? "The last session has ended. Start again when you are ready."
+          : "The room is closed. Start the webinar when you are ready.";
+    }
+    if (startedEl) startedEl.textContent = formatWhen(data.startedAt);
+    if (endedEl) endedEl.textContent = formatWhen(data.endedAt);
+    if (inviteInput && state.joinUrl) inviteInput.value = state.joinUrl;
+    if (signedInEl) signedInEl.textContent = data.signedInAs || "—";
+    if (hostEmailEl) hostEmailEl.textContent = data.hostEmail || "—";
+    if (hostNote) hostNote.hidden = state.isHost;
+    if (registeredCount) registeredCount.textContent = String(data.registrationCount ?? 0);
+    if (attendanceCount) attendanceCount.textContent = String(data.attendanceCount ?? 0);
+
+    const canHost = state.isHost;
+    if (startBtn) startBtn.disabled = !canHost || state.status === "live";
+    if (endBtn) endBtn.disabled = !canHost || state.status !== "live";
+    if (openBtn) openBtn.disabled = !canHost || state.status !== "live";
+    if (copyBtn) copyBtn.disabled = !state.joinUrl;
   }
 
-  async function loadAttendance() {
-    try {
-      const res = await fetch("/api/instructor/class/attendance", {
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (data.ok && data.attendance) {
-        renderAttendance(data.attendance);
-      }
-    } catch {}
+  function renderRegistrations(rows) {
+    if (!registrationsList) return;
+    if (!rows || rows.length === 0) {
+      registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.registrationsNone)}</p>`;
+      return;
+    }
+    registrationsList.innerHTML = rows.map((row) => `
+      <div class="attendance-item">
+        <div class="attendance-info">
+          <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
+          <div class="attendance-email">${escapeHtml(row.email)}</div>
+        </div>
+        <div class="attendance-times">
+          <div class="attendance-joined">${escapeHtml(root.dataset.registeredLabel)}: ${escapeHtml(formatWhen(row.created_at))}</div>
+          ${row.last_joined_at ? `<div class="attendance-left">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.last_joined_at))}</div>` : ""}
+        </div>
+      </div>
+    `).join("");
   }
 
   function renderAttendance(rows) {
     if (!attendanceList) return;
     if (!rows || rows.length === 0) {
-      attendanceList.innerHTML = '<p class="text-muted">No attendees yet.</p>';
+      attendanceList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.attendanceNone)}</p>`;
       return;
     }
-    attendanceList.innerHTML = rows.map(row => {
-      const joined = row.joined_at ? new Date(row.joined_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-';
-      const left = row.left_at ? new Date(row.left_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
-      return `
-        <div class="attendance-item">
-          <div class="attendance-info">
-            <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
-            <div class="attendance-email">${escapeHtml(row.email)}</div>
-          </div>
-          <div class="attendance-times">
-            <div class="attendance-joined">Joined: ${joined}</div>
-            ${row.left_at ? `<div class="attendance-left">Left: ${left}</div>` : ''}
-          </div>
+    attendanceList.innerHTML = rows.map((row) => `
+      <div class="attendance-item">
+        <div class="attendance-info">
+          <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
+          <div class="attendance-email">${escapeHtml(row.email)}</div>
         </div>
-      `;
-    }).join('');
+        <div class="attendance-times">
+          <div class="attendance-joined">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.joined_at))}</div>
+        </div>
+      </div>
+    `).join("");
   }
 
-  function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+  async function loadLists() {
+    try {
+      const { res, data } = await request("/api/instructor/class/attendance");
+      if (res.status === 401) {
+        window.location.href = "/portal/admin/";
+        return;
+      }
+      if (!res.ok || !data.ok) return;
+      renderRegistrations(data.registrations || []);
+      renderAttendance(data.attendance || []);
+      if (registeredCount) registeredCount.textContent = String((data.registrations || []).length);
+      if (attendanceCount) attendanceCount.textContent = String((data.attendance || []).length);
+    } catch {}
   }
 
-  function updateStatusUI(status) {
-    if (!statusBadge) return;
-    statusBadge.className = "status-badge status-" + status;
-    statusBadge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
-
-    if (startBtn) {
-      startBtn.disabled = status !== "scheduled";
-    }
-    if (endBtn) {
-      endBtn.disabled = status !== "live";
+  async function loadStatus() {
+    try {
+      const { res, data } = await request("/api/instructor/class/status");
+      if (res.status === 401) {
+        window.location.href = "/portal/admin/";
+        return;
+      }
+      if (!res.ok || !data.ok) {
+        show(data.message || "Could not load the webinar status.", "error");
+        return;
+      }
+      renderStatus(data);
+    } catch {
+      show("Could not connect. Please try again.", "error");
     }
   }
 
   async function startClass() {
-    startBtn.disabled = true;
-    startBtn.textContent = "Starting...";
-
+    if (startBtn) {
+      startBtn.disabled = true;
+      startBtn.textContent = "Starting…";
+    }
     try {
-      const res = await fetch("/api/instructor/class/start", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok) {
-        show("Class started successfully. You can now join the meeting.", "success");
-        await fetchStatus();
-        // Redirect instructor to the meeting page with their token
-        if (data.token) {
-          window.location.href = `/instructor/meet/?token=${encodeURIComponent(data.token)}`;
-        }
-      } else {
-        show(data.message || "Failed to start class.", "error");
-        startBtn.disabled = false;
-        startBtn.textContent = "Start Class";
+      const { res, data } = await request("/api/instructor/class/start", { method: "POST", body: "{}" });
+      if (res.ok && data.ok && data.token) {
+        window.location.href = `/meet/?token=${encodeURIComponent(data.token)}`;
+        return;
       }
+      show(data.message || "Could not start the webinar.", "error");
     } catch {
       show("Could not connect. Please try again.", "error");
-      startBtn.disabled = false;
-      startBtn.textContent = "Start Class";
+    }
+    if (startBtn) {
+      startBtn.textContent = root.dataset.start || "Start webinar";
+      await loadStatus();
+    }
+  }
+
+  async function openRoom() {
+    if (openBtn) {
+      openBtn.disabled = true;
+      openBtn.textContent = "Opening…";
+    }
+    try {
+      const { res, data } = await request("/api/instructor/class/start", { method: "POST", body: "{}" });
+      if (res.ok && data.ok && data.token) {
+        window.location.href = `/meet/?token=${encodeURIComponent(data.token)}`;
+        return;
+      }
+      show(data.message || "Could not open the room.", "error");
+    } catch {
+      show("Could not connect. Please try again.", "error");
+    }
+    if (openBtn) {
+      openBtn.textContent = root.dataset.openRoom || "Open host room";
+      await loadStatus();
     }
   }
 
   async function endClass() {
-    endBtn.disabled = true;
-    endBtn.textContent = "Ending...";
-
+    if (!window.confirm(root.dataset.confirmEnd || "End the webinar for everyone?")) return;
+    if (endBtn) {
+      endBtn.disabled = true;
+      endBtn.textContent = "Ending…";
+    }
     try {
-      const res = await fetch("/api/instructor/class/end", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json().catch(() => ({}));
+      const { res, data } = await request("/api/instructor/class/end", { method: "POST", body: "{}" });
       if (res.ok && data.ok) {
-        show("Class ended successfully.", "success");
-        await fetchStatus();
+        show(data.message || "Webinar ended.", "success");
       } else {
-        show(data.message || "Failed to end class.", "error");
-        endBtn.disabled = false;
-        endBtn.textContent = "End Class";
+        show(data.message || "Could not end the webinar.", "error");
       }
     } catch {
       show("Could not connect. Please try again.", "error");
-      endBtn.disabled = false;
-      endBtn.textContent = "End Class";
     }
+    if (endBtn) endBtn.textContent = root.dataset.end || "End webinar";
+    await loadStatus();
+    await loadLists();
   }
 
-  async function joinAsParticipant() {
-    joinAsParticipantBtn.disabled = true;
-    joinAsParticipantBtn.textContent = "Joining...";
-
+  async function copyInvite() {
+    const url = inviteInput?.value || state.joinUrl;
+    if (!url) return;
     try {
-      const res = await fetch("/api/jaas/token", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "", name: "", purpose: "seminar", role: "participant" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && data.token) {
-        const url = `/meet/?token=${encodeURIComponent(data.token)}`;
-        window.open(url, "_blank", "noopener,noreferrer");
-        show("Joining class as participant...", "success");
-      } else {
-        show(data.message || "Could not join as participant.", "error");
-        joinAsParticipantBtn.disabled = false;
-        joinAsParticipantBtn.textContent = "Join as Participant";
-      }
+      await navigator.clipboard.writeText(url);
+      show(root.dataset.msgCopyDone || "Invitation link copied.", "success");
     } catch {
-      show("Could not connect. Please try again.", "error");
-      joinAsParticipantBtn.disabled = false;
-      joinAsParticipantBtn.textContent = "Join as Participant";
+      inviteInput?.select();
+      show(root.dataset.msgCopyFailed || "Select the link and copy it manually.", "error");
     }
   }
 
-  async function refreshStatus() {
-    refreshBtn.disabled = true;
-    refreshBtn.textContent = "Refreshing...";
-    await fetchStatus();
-    refreshBtn.disabled = false;
-    refreshBtn.textContent = "Refresh";
+  async function refresh() {
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Refreshing…";
+    }
+    await loadStatus();
+    await loadLists();
+    if (refreshBtn) {
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = root.dataset.refresh || "Refresh";
+    }
   }
 
-  async function loadAttendance() {
-    try {
-      const res = await fetch("/api/instructor/class/status", {
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-      });
-      // Attendance is fetched separately via a dedicated endpoint in future.
-      // For now, just show a placeholder.
-    } catch {}
-  }
+  startBtn?.addEventListener("click", startClass);
+  openBtn?.addEventListener("click", openRoom);
+  endBtn?.addEventListener("click", endClass);
+  copyBtn?.addEventListener("click", copyInvite);
+  refreshBtn?.addEventListener("click", refresh);
 
-  if (startBtn) {
-    startBtn.addEventListener("click", startClass);
-  }
-  if (endBtn) {
-    endBtn.addEventListener("click", endClass);
-  }
-  if (joinAsParticipantBtn) {
-    joinAsParticipantBtn.addEventListener("click", joinAsParticipant);
-  }
-  if (refreshBtn) {
-    refreshBtn.addEventListener("click", refreshStatus);
-  }
-
-  // Initial load
-  fetchStatus().then(() => {
-    loadAttendance();
-  });
+  loadStatus().then(loadLists);
 })();

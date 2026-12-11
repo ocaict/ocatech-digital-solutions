@@ -1,7 +1,15 @@
-// GET /api/instructor/class/status — Get current class status.
-// Requires staff authentication (existing portal session).
+// GET /api/instructor/class/status — Staff view of the current webinar.
+// Reports whether the signed-in account is the host and how many people registered.
+
+import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { verifyAdminSession, ADMIN_COOKIE_NAME } from "../../../lib/auth.js";
+import {
+  currentWebinarSession,
+  isWebinarHost,
+  jaasConfig,
+  publicSessionStatus,
+  webinarHostEmail,
+} from "../../../lib/webinar.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -10,29 +18,47 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
   }
 
-  // Require staff authentication
   const session = await verifyAdminSession(env.DB, request);
   if (!session) {
     return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
   }
 
   try {
-    const row = await env.DB.prepare("SELECT status, started_at, ended_at, updated_at FROM class_status WHERE id = 1")
-      .first();
+    const live = await currentWebinarSession(env.DB);
+    const status = publicSessionStatus(live);
+    const config = jaasConfig(env);
 
-    if (!row) {
-      return jsonResponse({ ok: false, message: "Class status not initialized." }, 500);
-    }
+    let registrationCount = 0;
+    let attendanceCount = 0;
+    try {
+      const registrations = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL").first();
+      registrationCount = Number(registrations?.total || 0);
+      if (live?.id) {
+        const attendance = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_attendance WHERE session_id = ?")
+          .bind(live.id)
+          .first();
+        attendanceCount = Number(attendance?.total || 0);
+      }
+    } catch {}
 
     return jsonResponse({
       ok: true,
-      status: row.status,
-      started_at: row.started_at,
-      ended_at: row.ended_at,
-      updated_at: row.updated_at,
+      status,
+      title: live?.title || "",
+      startedAt: live?.started_at || null,
+      endedAt: live?.ended_at || null,
+      isHost: isWebinarHost(env, session),
+      hostEmail: webinarHostEmail(env),
+      signedInAs: session.email || session.actor || "shared password",
+      joinUrl: `${new URL(request.url).origin}/webinar/`,
+      room: config.room,
+      domain: config.domain,
+      registrationCount,
+      attendanceCount,
+      sessionId: live?.id || null,
     });
   } catch (error) {
-    console.error("class status failed:", error);
-    return jsonResponse({ ok: false, message: "Failed to get class status." }, 500);
+    console.error("webinar status failed:", error);
+    return jsonResponse({ ok: false, message: "Failed to get webinar status." }, 500);
   }
 }

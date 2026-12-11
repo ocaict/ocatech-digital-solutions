@@ -17,8 +17,13 @@
   const params = new URLSearchParams(location.search);
   const token = params.get('token') || '';
 
+  if (token) {
+    try { history.replaceState(null, '', location.pathname); } catch {}
+  }
+
   if (!token) {
-    container.innerHTML = '<p class="text-muted">No meeting token provided. Please go back and join from the Online Classroom page.</p>';
+    container.innerHTML = '<p class="text-muted">No host token provided. Open the room from your <a href="/instructor/dashboard/">host dashboard</a>.</p>';
+    if (loading) loading.style.display = 'none';
     return;
   }
 

@@ -11,6 +11,9 @@ import { onRequestPost as seminarRegisterPost } from "./api/seminar/register.js"
 import { onRequestPost as tutorialRegisterPost } from "./api/tutorial/register.js";
 import { onRequestGet as verifyEmailGet } from "./api/verify-email.js";
 import { onRequestPost as resendPost } from "./api/resend.js";
+import { onRequestGet as webinarStatusGet } from "./api/webinar/status.js";
+import { onRequestPost as webinarRegisterPost } from "./api/webinar/register.js";
+import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
 import { onRequestPost as jaasTokenPost } from "./api/jaas/token.js";
 import { onRequestGet as classStatusGet } from "./api/instructor/class/status.js";
 import { onRequestPost as classStartPost } from "./api/instructor/class/start.js";
@@ -101,6 +104,14 @@ export default {
     }
     if (pathname === "/api/resend") return postOnly(request, env, ctx, resendPost);
     if (pathname === "/api/jaas/token") return postOnly(request, env, ctx, jaasTokenPost);
+
+    // Public webinar: announcement status, email registration, emailed join link
+    if (pathname === "/api/webinar/status") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await webinarStatusGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/webinar/register") return postOnly(request, env, ctx, webinarRegisterPost);
+    if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
     if (pathname === "/api/instructor/class/status") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await classStatusGet({ request, env, ctx, params: {} }));
@@ -139,6 +150,21 @@ export default {
     }
 
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
+
+    // The old classroom page is now the public webinar page.
+    if (pathname === "/online-classroom") {
+      return secure(new Response(null, {
+        status: 301,
+        headers: { Location: new URL("/webinar/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+      }));
+    }
+    // The old dashboard linked to a page that was never built.
+    if (pathname === "/instructor/meet") {
+      return secure(new Response(null, {
+        status: 301,
+        headers: { Location: new URL("/instructor/dashboard/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+      }));
+    }
 
     return env.ASSETS.fetch(request);
   },

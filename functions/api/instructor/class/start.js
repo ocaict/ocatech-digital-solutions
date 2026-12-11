@@ -1,9 +1,17 @@
-// POST /api/instructor/class/start — Start the live class.
-// Requires staff authentication (existing portal session).
-// Sets class_status to 'live', mints a moderator JWT for the instructor.
+// POST /api/instructor/class/start — The webinar host starts a live session.
+// Only the signed-in host email may start the class. Works on any day.
+
+import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { isValidEmail, verifyAdminSession, ADMIN_COOKIE_NAME } from "../../../lib/auth.js";
-import { base64UrlEncode, pemToArrayBuffer, importPrivateKey, signRs256Jwt } from "../../../api/jaas/token.js";
+import { importPrivateKey, signRs256Jwt } from "../../jaas/token.js";
+import {
+  WEBINAR_TOKEN_TTL_SECONDS,
+  isWebinarHost,
+  jaasConfig,
+  jaasReady,
+  startWebinarSession,
+  webinarHostEmail,
+} from "../../../lib/webinar.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -12,18 +20,23 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
   }
 
-  // Require staff authentication
   const session = await verifyAdminSession(env.DB, request);
   if (!session) {
-    return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
+    return jsonResponse({ ok: false, message: "Sign in as the webinar host to start the class." }, 401);
   }
 
-  const jaasPrivateKey = String(env.JAAS_PRIVATE_KEY || "").trim();
-  const jaasAppId = String(env.JAAS_APP_ID || env.JAAS_APP_ID_PLACEHOLDER || "").trim();
-  const jaasDomain = String(env.JAAS_DOMAIN || "").trim();
+  if (!isWebinarHost(env, session)) {
+    const message = session.email
+      ? "Only the configured webinar host can start the class."
+      : `Sign in with ${webinarHostEmail(env)} to start the class. The shared password cannot host a webinar.`;
+    return jsonResponse({ ok: false, message }, 403);
+  }
 
-  if (!jaasPrivateKey || !jaasAppId || !jaasDomain) {
-    return jsonResponse({ ok: false, message: "JAAS is not fully configured on the server." }, 503);
+  if (!jaasReady(env)) {
+    return jsonResponse(
+      { ok: false, message: "The live room is not configured yet. Add the JAAS secrets first." },
+      503,
+    );
   }
 
   let body = {};
@@ -31,62 +44,58 @@ export async function onRequestPost(context) {
     body = await request.json().catch(() => ({}));
   } catch {}
 
-  const email = String(body.email || "").trim().toLowerCase().slice(0, 200);
-  const name = String(body.name || "").trim().slice(0, 80);
-
-  // Use session staff info as authoritative source
-  const staffEmail = session.email || email;
-  const staffName = session.name || name || staffEmail;
-
-  if (!staffEmail || !isValidEmail(staffEmail)) {
-    return jsonResponse({ ok: false, message: "Staff email not found in session." }, 401);
-  }
+  const title = String(body.title || "").trim().slice(0, 120);
 
   try {
-    // Set class status to 'live'.
-    const now = new Date().toISOString();
-    await env.DB.prepare(`
-      UPDATE class_status SET status = 'live', started_at = ?, updated_at = ?
-      WHERE id = 1
-    `).bind(now, now).run();
-
-    // Mint moderator JWT for the instructor.
+    const config = jaasConfig(env);
     const issuedAt = Math.floor(Date.now() / 1000);
     const payload = {
       context: {
         user: {
-          name: staffName,
-          email: staffEmail,
+          name: session.name || session.email,
+          email: session.email,
           role: "moderator",
         },
       },
-      aud: jaasAppId,
-      iss: jaasAppId,
-      sub: jaasAppId,
-      room: "mymeeting",
+      aud: config.appId,
+      iss: config.appId,
+      sub: config.appId,
+      room: config.room,
       iat: issuedAt,
-      exp: issuedAt + 30 * 60,
+      exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
     };
 
-    const privateKey = await importPrivateKey(jaasPrivateKey);
+    // Sign first: if the private key is unusable, do not mark the webinar live
+    // and leave the public page showing a session nobody can host.
     const token = await signRs256Jwt(
       { alg: "RS256", typ: "JWT" },
       payload,
-      privateKey,
+      await importPrivateKey(config.privateKey),
     );
+
+    const live = await startWebinarSession(env.DB, {
+      hostEmail: webinarHostEmail(env),
+      title,
+    });
+
+    const origin = new URL(request.url).origin;
 
     return jsonResponse({
       ok: true,
-      message: "Class started.",
+      message: "Webinar is live.",
       status: "live",
       token,
-      domain: jaasDomain,
-      room: "mymeeting",
+      domain: config.domain,
+      room: config.room,
       role: "moderator",
-      expiresIn: 30 * 60,
+      title: live?.title || title || "OCATECH live webinar",
+      sessionId: live?.id || null,
+      startedAt: live?.started_at || null,
+      expiresIn: WEBINAR_TOKEN_TTL_SECONDS,
+      joinUrl: `${origin}/webinar/`,
     });
   } catch (error) {
-    console.error("class start failed:", error);
-    return jsonResponse({ ok: false, message: "Failed to start class." }, 500);
+    console.error("webinar start failed:", error);
+    return jsonResponse({ ok: false, message: "Failed to start the webinar." }, 500);
   }
 }

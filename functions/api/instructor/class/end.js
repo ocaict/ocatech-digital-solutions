@@ -1,8 +1,9 @@
-// POST /api/instructor/class/end — End the live class.
-// Requires staff authentication (existing portal session).
-// Sets class_status to 'ended'.
+// POST /api/instructor/class/end — The webinar host ends the live session.
+// Only the signed-in host email may end the class.
+
+import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { isValidEmail, verifyAdminSession, ADMIN_COOKIE_NAME } from "../../../lib/auth.js";
+import { endWebinarSession, isWebinarHost, webinarHostEmail } from "../../../lib/webinar.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -11,39 +12,37 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
   }
 
-  // Require staff authentication
   const session = await verifyAdminSession(env.DB, request);
   if (!session) {
-    return jsonResponse({ ok: false, message: "Staff sign-in required." }, 401);
+    return jsonResponse({ ok: false, message: "Sign in as the webinar host to end the class." }, 401);
   }
 
-  let body = {};
-  try {
-    body = await request.json().catch(() => ({}));
-  } catch {}
-
-  const email = String(body.email || "").trim().toLowerCase().slice(0, 200);
-
-  const staffEmail = session.email || email;
-
-  if (!staffEmail || !isValidEmail(staffEmail)) {
-    return jsonResponse({ ok: false, message: "Staff email not found in session." }, 401);
+  if (!isWebinarHost(env, session)) {
+    const message = session.email
+      ? "Only the configured webinar host can end the class."
+      : `Sign in with ${webinarHostEmail(env)} to end the class.`;
+    return jsonResponse({ ok: false, message }, 403);
   }
 
   try {
-    const now = new Date().toISOString();
-    await env.DB.prepare(`
-      UPDATE class_status SET status = 'ended', ended_at = ?, updated_at = ?
-      WHERE id = 1
-    `).bind(now, now).run();
+    const ended = await endWebinarSession(env.DB);
+
+    // Keep the legacy single-row status in step for older pages and links.
+    try {
+      await env.DB.prepare(
+        `UPDATE class_status SET status = 'ended', ended_at = datetime('now'), updated_at = datetime('now') WHERE id = 1`,
+      ).run();
+    } catch {}
 
     return jsonResponse({
       ok: true,
-      message: "Class ended.",
+      message: "Webinar ended.",
       status: "ended",
+      sessionId: ended?.id || null,
+      endedAt: ended?.ended_at || null,
     });
   } catch (error) {
-    console.error("class end failed:", error);
-    return jsonResponse({ ok: false, message: "Failed to end class." }, 500);
+    console.error("webinar end failed:", error);
+    return jsonResponse({ ok: false, message: "Failed to end the webinar." }, 500);
   }
 }

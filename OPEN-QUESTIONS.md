@@ -30,6 +30,9 @@ This file tracks owner decisions. Confirmed rows are live on the site; unconfirm
 | Skills check bands | Confirm wording for ready/close/start with basics | Rule-based wording only; below 80% suggests Certificate in Computer Application and still offers wanted course |
 | Skills check privacy | Confirm storing no result/name/phone/per-question answer is intended | Nothing is saved (no lead, score, analytics). |
 | Skills check instructor note | Review one AI note and fallback wording before launch | Groq writes 70-110 words from topic counts only; written fallback used if Groq is slow/down/timeout |
+| Webinar host account | Confirm `ocatechskill@gmail.com` is the only account that may start or end a live webinar | Confirmed December 2026. Set `WEBINAR_HOST_EMAIL` to change it. The shared owner password cannot host |
+| Webinar schedule | How often should live webinars run? | No fixed timetable is published. The host can start any day from `/instructor/dashboard/`; the public page says the next session is announced by email |
+| Webinar attendance | Should joining a webinar count toward portal progress or certificates? | No. Webinar attendance is stored separately in `webinar_attendance`; portal progress is unchanged |
 
 ## Confirmed (no action unless changed)
 - Opening hours: Monday-Saturday, 8:00 AM-6:00 PM.

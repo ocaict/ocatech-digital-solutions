@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/online-classroom", "/online-classroom/*", "/instructor/meet", "/instructor/meet/*"],
     "not_found_handling": "404-page"
   },
   "d1_databases": [

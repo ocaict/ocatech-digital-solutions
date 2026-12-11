@@ -80,7 +80,12 @@ else {
   const config = fs.readFileSync(wranglerConfig, "utf8");
   if (!/"name"\s*:\s*"ict"/.test(config)) fail('wrangler.jsonc: Worker name should be "ict".');
   if (!/"main"\s*:\s*"\.\/functions\/worker\.js"/.test(config)) fail("wrangler.jsonc: main should point to functions/worker.js.");
-  if (!/"run_worker_first"\s*:\s*\["\/api\/\*"\]/.test(config)) fail('wrangler.jsonc: run_worker_first should be ["/api/*"].');
+  const workerFirst = (config.match(/"run_worker_first"\s*:\s*\[([^\]]*)\]/) || [])[1] || "";
+  for (const required of ["/api/*", "/online-classroom", "/online-classroom/*", "/instructor/meet", "/instructor/meet/*"]) {
+    if (!workerFirst.includes(`"${required}"`)) {
+      fail(`wrangler.jsonc: run_worker_first must include ${required}.`);
+    }
+  }
   if (!/"d1_databases"\s*:\s*\[/.test(config)) fail('wrangler.jsonc: d1_databases is missing.');
   if (!/"binding"\s*:\s*"DB"/.test(config)) fail('wrangler.jsonc: D1 binding should be "DB".');
   if (!/"database_name"\s*:\s*"OCATECH_DB"/i.test(config)) fail('wrangler.jsonc: D1 database name should be "OCATECH_DB".');
@@ -168,7 +173,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/webinar/join/" || route === "/meet/" || route === "/instructor/dashboard/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 

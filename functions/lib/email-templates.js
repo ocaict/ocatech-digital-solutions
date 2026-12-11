@@ -74,8 +74,8 @@ export function verificationSuccessEmail({ name, purpose }) {
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Welcome to OCATECH Digital!</h2>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
     <p style="margin:0 0 20px;color:#333333;line-height:1.6;">Your email address has been verified successfully. You are now registered for our ${purposeLabel}.</p>
-    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">Visit the Online Classroom for the weekly timetable and joining instructions.</p>
-    <a href="${BRAND_URL}/online-classroom/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">Visit Online Classroom</a>
+    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">Open the live webinars page to see the next session.</p>
+    <a href="${BRAND_URL}/webinar/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">See live webinars</a>
   `, "Your email has been verified");
 }
 
@@ -86,8 +86,8 @@ export function registrationConfirmationEmail({ name, purpose, eventDate }) {
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You're registered for the OCATECH Digital ${purposeLabel}.</p>
     ${eventDate ? `<p style="margin:0 0 24px;color:#333333;line-height:1.6;"><strong>Date:</strong> ${eventDate}</p>` : ""}
-    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">Visit the Online Classroom for the weekly timetable and joining instructions.</p>
-    <a href="${BRAND_URL}/online-classroom/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">Visit Online Classroom</a>
+    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">Open the live webinars page to see the next session.</p>
+    <a href="${BRAND_URL}/webinar/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">See live webinars</a>
   `, `${purposeLabel} registration confirmed`);
 }
 
@@ -99,8 +99,20 @@ export function eventInvitationEmail({ name, purpose, eventDate, eventTime }) {
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You're invited to attend the OCATECH Digital ${purposeLabel}.</p>
     <p style="margin:0 0 24px;color:#333333;line-height:1.6;"><strong>Date:</strong> ${eventDate}<br><strong>Time:</strong> ${eventTime}<br><strong>Location:</strong> Online classroom (Jitsi Meet)</p>
     <p style="margin:0 0 24px;color:#333333;line-height:1.6;">Please join a few minutes before the session starts.</p>
-    <a href="${BRAND_URL}/online-classroom/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">Join Classroom</a>
+    <a href="${BRAND_URL}/webinar/" style="display:block;background:#FF6600;color:#071125;padding:14px 28px;border-radius:6px;text-decoration:none;font-weight:700;font-size:16px;text-align:center;max-width:240px;margin:0 auto;">Join the webinar</a>
   `, `${purposeLabel} invitation`);
+}
+
+export function webinarInviteEmail({ name, joinUrl, title }) {
+  const sessionTitle = title || "OCATECH live webinar";
+  return wrapper("Your webinar join link", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your personal join link</h2>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${sessionTitle}</strong>. When the class is live, click the button below to enter the room.</p>
+    ${button(joinUrl, "Join the webinar")}
+    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
+  `, `Your join link for ${sessionTitle}`);
 }
 
 export function resendNoticeEmail({ name, purpose }) {

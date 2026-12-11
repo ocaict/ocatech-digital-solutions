@@ -58,8 +58,9 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`.
    015 makes the student row a person only. Export a backup first: it drops the old course and fee columns after copying anything missing onto the course records.
+   `018` adds the public webinar tables (`webinar_sessions`, `webinar_registrations`, `webinar_attendance`). It is additive and safe to run twice.
    `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
    `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
@@ -176,6 +177,30 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 - **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
 - **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, see refunds and waivers on their statement, open or save a receipt for each payment, and download a graduation certificate.
 - **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then click **Activation code** and give them the code. They activate at `/portal/activate/` and set a password. No account can sign in with a PIN any more.
+
+### Live webinars (`/webinar/`)
+
+The public webinar page is open to anyone. No fixed timetable: the host can start a session on any day.
+
+- **Visitor:** opens `/webinar/`, enters a name and email, and receives a personal join link by email. The same link works for every webinar.
+- **Host sign-in:** sign in at `/portal/admin/` with the host email and password. The host email is `ocatechskill@gmail.com` unless you change `WEBINAR_HOST_EMAIL`. If no account with that email exists yet, first sign in with the shared password, open **Staff Accounts & Activity Log**, and create an `owner` account with the host email and a strong password.
+- **Start:** open `/instructor/dashboard/` and click **Start webinar**. The host room opens in the same tab.
+- **Invite:** copy the invitation link on the dashboard and share it on WhatsApp, Facebook or your status. People who open it register their email and get a private link.
+- **During the class:** the visitor's link shows the live room. Before the host starts, it shows a short “not started” notice. After **End webinar**, it shows “ended”.
+- **Shared owner password:** the old shared `ADMIN_PASSWORD` login cannot start a webinar. Use the named host account so the server can check the email.
+- **Records:** registrations are in `webinar_registrations`; session attendance is in `webinar_attendance`. These do not change student portal progress or certificates.
+
+Required Cloudflare secrets/variables for the live room:
+
+| Name | Value |
+| --- | --- |
+| `JAAS_PRIVATE_KEY` | Contents of the 8x8 JAAS RSA private key file |
+| `JAAS_APP_ID` | Your `vpaas-magic-cookie-…` app ID |
+| `JAAS_DOMAIN` | `8x8.vc` |
+| `WEBINAR_HOST_EMAIL` | `ocatechskill@gmail.com` (only this email can start or end) |
+| `WEBINAR_ROOM` | Optional room name; defaults to `mymeeting` |
+
+Email delivery must already work (section 5). If email is not set up, the registration form asks the visitor to message WhatsApp instead.
 
 ## 8. Test the website
 
