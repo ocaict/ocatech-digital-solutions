@@ -39,6 +39,7 @@ function freshEnv(overrides = {}) {
     APPS_SCRIPT_SECRET: "relay-secret-123",
     JAAS_PRIVATE_KEY: PRIVATE_KEY,
     JAAS_APP_ID: "vpaas-magic-cookie-test",
+    JAAS_KEY_ID: "test-key-id",
     JAAS_DOMAIN: "8x8.vc",
     WEBINAR_HOST_EMAIL: HOST_EMAIL,
     ...overrides,
@@ -64,6 +65,10 @@ function cookieFrom(response) {
 
 function jwtPayload(token) {
   return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+}
+
+function jwtHeader(token) {
+  return JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8"));
 }
 
 async function login(env, body) {
@@ -221,6 +226,8 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.ok(startData.token);
   const hostClaims = jwtPayload(startData.token);
   assert.equal(hostClaims.context.user.role, "moderator");
+  assert.equal(hostClaims.context.user.moderator, true);
+  assert.equal(jwtHeader(startData.token).kid, "test-key-id", "8x8 rejects a JWT without a kid");
   assert.equal(hostClaims.context.user.email, HOST_EMAIL);
   assert.equal(hostClaims.room, "mymeeting");
   assert.ok(startData.joinUrl.endsWith("/webinar/"));
@@ -239,6 +246,8 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.ok(joinData.token);
   const visitorClaims = jwtPayload(joinData.token);
   assert.equal(visitorClaims.context.user.role, "participant");
+  assert.equal(visitorClaims.context.user.moderator, false);
+  assert.equal(jwtHeader(joinData.token).kid, "test-key-id");
   assert.equal(visitorClaims.context.user.email, "ada@example.com");
 
   const attendance = await env.DB.prepare("SELECT email FROM webinar_attendance WHERE session_id = ?")
@@ -436,4 +445,35 @@ test("a failed resend keeps the visitor's previous join link working", async () 
   const oldData = await oldLink.json();
   assert.equal(oldData.ok, true);
   assert.equal(oldData.status, "scheduled");
+});
+
+test("without the 8x8 Key ID the room is refused, with a message naming it", async () => {
+  const env = freshEnv({ JAAS_KEY_ID: "" });
+
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Chigozie Oluegwu", email: HOST_EMAIL, role: "owner", password: HOST_PASSWORD },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+  });
+  const hostLogin = await login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
+
+  const res = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(res.status, 503);
+  const data = await res.json();
+  assert.match(data.message, /JAAS_KEY_ID/);
+
+  // Nothing was marked live, and the public page does not advertise a room.
+  const publicStatus = await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  });
+  const publicData = await publicStatus.json();
+  assert.equal(publicData.configured, false);
+  assert.equal(publicData.status, "scheduled");
 });

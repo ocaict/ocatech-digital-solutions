@@ -6,57 +6,15 @@
 import { verifyAdminSession } from "../../lib/auth.js";
 import { jsonResponse } from "../../lib/seminar-verify.js";
 import {
-  WEBINAR_TOKEN_TTL_SECONDS,
   isWebinarHost,
-  jaasConfig,
+  jaasMissing,
   jaasReady,
+  mintWebinarJwt,
+  webinarHostEmail,
 } from "../../lib/webinar.js";
 
-const ALGORITHM = "RSASSA-PKCS1-v1_5";
-const HASH = "SHA-256";
-
-function base64UrlEncode(bytes) {
-  const binary = String.fromCodePoint(...bytes);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export { base64UrlEncode };
-
-function pemToArrayBuffer(pem) {
-  const header = "-----BEGIN PRIVATE KEY-----";
-  const footer = "-----END PRIVATE KEY-----";
-  const start = pem.indexOf(header);
-  const end = pem.indexOf(footer, start + header.length);
-  if (start < 0 || end < 0) throw new Error("Invalid PEM private key");
-  const b64 = pem.slice(start + header.length, end).replace(/\s/g, "");
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-export { pemToArrayBuffer };
-
-async function importPrivateKey(pem) {
-  const keyData = pemToArrayBuffer(pem);
-  return crypto.subtle.importKey(
-    "pkcs8",
-    keyData,
-    { name: ALGORITHM, hash: { name: HASH } },
-    false,
-    ["sign"],
-  );
-}
-
-export { importPrivateKey };
-
-async function signRs256Jwt(headerObj, payloadObj, privateKey) {
-  const signingInput = `${base64UrlEncode(new TextEncoder().encode(JSON.stringify(headerObj)))}.${base64UrlEncode(new TextEncoder().encode(JSON.stringify(payloadObj)))}`;
-  const signature = await crypto.subtle.sign(ALGORITHM, privateKey, new TextEncoder().encode(signingInput));
-  return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
-}
-
-export { signRs256Jwt };
+// Re-exported for the existing imports in the webinar endpoints.
+export { base64UrlEncode, importPrivateKey, pemToArrayBuffer, signRs256Jwt } from "../../lib/jaas-jwt.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -78,41 +36,26 @@ export async function onRequestPost(context) {
   }
 
   if (!jaasReady(env)) {
-    return jsonResponse({ ok: false, message: "The live room is not configured yet." }, 503);
+    return jsonResponse(
+      { ok: false, message: `The live room is not configured yet. Missing: ${jaasMissing(env).join(", ")}.` },
+      503,
+    );
   }
 
   try {
-    const config = jaasConfig(env);
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const payload = {
-      context: {
-        user: {
-          name: session.name || session.email,
-          email: session.email,
-          role: "moderator",
-        },
-      },
-      aud: config.appId,
-      iss: config.appId,
-      sub: config.appId,
-      room: config.room,
-      iat: issuedAt,
-      exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
-    };
-
-    const token = await signRs256Jwt(
-      { alg: "RS256", typ: "JWT" },
-      payload,
-      await importPrivateKey(config.privateKey),
-    );
+    const seat = await mintWebinarJwt(env, {
+      name: session.name || session.email,
+      email: session.email,
+      role: "moderator",
+    });
 
     return jsonResponse({
       ok: true,
-      token,
-      domain: config.domain,
-      room: config.room,
-      role: "moderator",
-      expiresIn: WEBINAR_TOKEN_TTL_SECONDS,
+      token: seat.token,
+      domain: seat.domain,
+      room: seat.room,
+      role: seat.role,
+      expiresIn: seat.expiresIn,
     });
   } catch (error) {
     console.error("jaas host token failed:", error);

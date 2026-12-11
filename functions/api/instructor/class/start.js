@@ -3,12 +3,11 @@
 
 import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { importPrivateKey, signRs256Jwt } from "../../jaas/token.js";
 import {
-  WEBINAR_TOKEN_TTL_SECONDS,
   isWebinarHost,
-  jaasConfig,
+  jaasMissing,
   jaasReady,
+  mintWebinarJwt,
   startWebinarSession,
   webinarHostEmail,
 } from "../../../lib/webinar.js";
@@ -34,7 +33,7 @@ export async function onRequestPost(context) {
 
   if (!jaasReady(env)) {
     return jsonResponse(
-      { ok: false, message: "The live room is not configured yet. Add the JAAS secrets first." },
+      { ok: false, message: `The live room is not configured yet. Missing: ${jaasMissing(env).join(", ")}.` },
       503,
     );
   }
@@ -47,31 +46,13 @@ export async function onRequestPost(context) {
   const title = String(body.title || "").trim().slice(0, 120);
 
   try {
-    const config = jaasConfig(env);
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const payload = {
-      context: {
-        user: {
-          name: session.name || session.email,
-          email: session.email,
-          role: "moderator",
-        },
-      },
-      aud: config.appId,
-      iss: config.appId,
-      sub: config.appId,
-      room: config.room,
-      iat: issuedAt,
-      exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
-    };
-
-    // Sign first: if the private key is unusable, do not mark the webinar live
-    // and leave the public page showing a session nobody can host.
-    const token = await signRs256Jwt(
-      { alg: "RS256", typ: "JWT" },
-      payload,
-      await importPrivateKey(config.privateKey),
-    );
+    // Sign first: if the key is unusable, do not mark the webinar live and leave
+    // the public page showing a session nobody can host.
+    const seat = await mintWebinarJwt(env, {
+      name: session.name || session.email,
+      email: session.email,
+      role: "moderator",
+    });
 
     const live = await startWebinarSession(env.DB, {
       hostEmail: webinarHostEmail(env),
@@ -84,14 +65,14 @@ export async function onRequestPost(context) {
       ok: true,
       message: "Webinar is live.",
       status: "live",
-      token,
-      domain: config.domain,
-      room: config.room,
-      role: "moderator",
+      token: seat.token,
+      domain: seat.domain,
+      room: seat.room,
+      role: seat.role,
       title: live?.title || title || "OCATECH live webinar",
       sessionId: live?.id || null,
       startedAt: live?.started_at || null,
-      expiresIn: WEBINAR_TOKEN_TTL_SECONDS,
+      expiresIn: seat.expiresIn,
       joinUrl: `${origin}/webinar/`,
     });
   } catch (error) {

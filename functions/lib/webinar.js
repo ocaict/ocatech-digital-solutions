@@ -4,6 +4,7 @@
 // join link, and the link works as long as the registration is not revoked.
 // Only the configured host email can start or end a session.
 
+import { importPrivateKey, signRs256Jwt } from "./jaas-jwt.js";
 import { jsonResponse } from "./seminar-verify.js";
 
 // The owner's host address. Override with the WEBINAR_HOST_EMAIL secret/variable.
@@ -28,12 +29,69 @@ export function jaasConfig(env = {}) {
     appId: String(env.JAAS_APP_ID || "").trim(),
     domain: String(env.JAAS_DOMAIN || "").trim(),
     room: String(env.WEBINAR_ROOM || "mymeeting").trim() || "mymeeting",
+    // The JaaS console "Key ID". 8x8 refuses a JWT whose header has no `kid`.
+    keyId: String(env.JAAS_KEY_ID || "").trim(),
   };
 }
 
-export function jaasReady(env = {}) {
+/** Which JAAS settings are still missing, in the order the owner should add them. */
+export function jaasMissing(env = {}) {
   const config = jaasConfig(env);
-  return Boolean(config.privateKey && config.appId && config.domain);
+  const missing = [];
+  if (!config.privateKey) missing.push("JAAS_PRIVATE_KEY");
+  if (!config.appId) missing.push("JAAS_APP_ID");
+  if (!config.domain) missing.push("JAAS_DOMAIN");
+  if (!config.keyId) missing.push("JAAS_KEY_ID");
+  return missing;
+}
+
+export function jaasReady(env = {}) {
+  return jaasMissing(env).length === 0;
+}
+
+/**
+ * Sign a JAAS JWT for a host (moderator) or a registered guest (participant).
+ * `moderator`/`affiliation` are the claims 8x8 reads for room permissions;
+ * `role` is kept because older self-hosted Jitsi reads it.
+ */
+export async function mintWebinarJwt(env, { name = "", email = "", role = "participant" } = {}) {
+  if (!jaasReady(env)) {
+    throw new Error(`JAAS is not configured: ${jaasMissing(env).join(", ")}`);
+  }
+
+  const config = jaasConfig(env);
+  const issuer = role === "moderator";
+  const issuedAt = Math.floor(Date.now() / 1000);
+
+  const header = { alg: "RS256", typ: "JWT", kid: config.keyId };
+  const payload = {
+    context: {
+      user: {
+        name,
+        email,
+        role,
+        moderator: issuer,
+        affiliation: issuer ? "owner" : "member",
+      },
+    },
+    aud: config.appId,
+    iss: config.appId,
+    sub: config.appId,
+    room: config.room,
+    iat: issuedAt,
+    exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
+  };
+
+  const token = await signRs256Jwt(header, payload, await importPrivateKey(config.privateKey));
+
+  return {
+    token,
+    domain: config.domain,
+    room: config.room,
+    role,
+    issuedAt,
+    expiresIn: WEBINAR_TOKEN_TTL_SECONDS,
+  };
 }
 
 export async function sha256Hex(value) {

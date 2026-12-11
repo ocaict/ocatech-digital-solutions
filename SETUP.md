@@ -196,9 +196,12 @@ Required Cloudflare secrets/variables for the live room:
 | --- | --- |
 | `JAAS_PRIVATE_KEY` | Contents of the 8x8 JAAS RSA private key file |
 | `JAAS_APP_ID` | Your `vpaas-magic-cookie-…` app ID |
+| `JAAS_KEY_ID` | The **Key ID (kid)** shown beside that key in the JaaS console. 8x8 refuses any meeting token without it (“Missing Key ID (kid)”). |
 | `JAAS_DOMAIN` | `8x8.vc` |
 | `WEBINAR_HOST_EMAIL` | `ocatechskill@gmail.com` (only this email can start or end) |
 | `WEBINAR_ROOM` | Optional room name; defaults to `mymeeting` |
+
+Where to find the Key ID: sign in at https://console.8x8.vc/, open your app, then **API Keys**. Each key row shows a Key ID next to the download button. Copy it exactly — it is not the app ID and it is not inside the `.pk` file.
 
 Email delivery must already work (section 5). If email is not set up, the registration form asks the visitor to message WhatsApp instead.
 

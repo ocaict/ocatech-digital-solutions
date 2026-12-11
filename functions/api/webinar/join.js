@@ -5,13 +5,12 @@
 // session is live this endpoint mints a short-lived JAAS participant JWT, so the
 // email link itself never carries a meeting credential.
 
-import { importPrivateKey, signRs256Jwt } from "../jaas/token.js";
 import { hashIp, jsonResponse, overDailyLimit } from "../../lib/seminar-verify.js";
 import {
-  WEBINAR_TOKEN_TTL_SECONDS,
   currentWebinarSession,
-  jaasConfig,
+  jaasMissing,
   jaasReady,
+  mintWebinarJwt,
   sha256Hex,
 } from "../../lib/webinar.js";
 
@@ -89,35 +88,21 @@ export async function onRequestPost(context) {
 
   if (!jaasReady(env)) {
     return jsonResponse(
-      { ok: false, message: "The live room is not configured yet. Please contact us on WhatsApp." },
+      {
+        ok: false,
+        message:
+          "The live room is not configured yet. Please contact us on WhatsApp and we will help you join.",
+      },
       503,
     );
   }
 
   try {
-    const config = jaasConfig(env);
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const payload = {
-      context: {
-        user: {
-          name: registration.name,
-          email: registration.email,
-          role: "participant",
-        },
-      },
-      aud: config.appId,
-      iss: config.appId,
-      sub: config.appId,
-      room: config.room,
-      iat: issuedAt,
-      exp: issuedAt + WEBINAR_TOKEN_TTL_SECONDS,
-    };
-
-    const token = await signRs256Jwt(
-      { alg: "RS256", typ: "JWT" },
-      payload,
-      await importPrivateKey(config.privateKey),
-    );
+    const seat = await mintWebinarJwt(env, {
+      name: registration.name,
+      email: registration.email,
+      role: "participant",
+    });
 
     // Attendance is recorded separately from the student portal on purpose.
     try {
@@ -140,13 +125,13 @@ export async function onRequestPost(context) {
     return jsonResponse({
       ok: true,
       status: "live",
-      token,
-      domain: config.domain,
-      room: config.room,
+      token: seat.token,
+      domain: seat.domain,
+      room: seat.room,
       name: registration.name,
       title: session.title,
       sessionId: session.id,
-      expiresIn: WEBINAR_TOKEN_TTL_SECONDS,
+      expiresIn: seat.expiresIn,
     });
   } catch (error) {
     console.error("webinar join failed:", error);

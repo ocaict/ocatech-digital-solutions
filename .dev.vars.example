@@ -22,9 +22,11 @@ TURNSTILE_SECRET=
 # Set these as encrypted Secrets in Cloudflare (not Variables):
 #   JAAS_PRIVATE_KEY = contents of the RSA private key .pk file (multi-line PEM)
 #   JAAS_APP_ID = vpaas-magic-cookie-5682c6cc935a44ab91af77dea1f5d0b7
+#   JAAS_KEY_ID = the Key ID (kid) shown beside that key in the JaaS console
 #   JAAS_DOMAIN = 8x8.vc
 JAAS_PRIVATE_KEY=
 JAAS_APP_ID=
+JAAS_KEY_ID=
 JAAS_DOMAIN=8x8.vc
 # Only this email can start or end a webinar from /instructor/dashboard/.
 WEBINAR_HOST_EMAIL=ocatechskill@gmail.com
