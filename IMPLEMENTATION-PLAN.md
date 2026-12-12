@@ -675,6 +675,8 @@ oindex,nofollow and removed from sitemap generation/check rules.
   - **Session summary:** five minutes after a class ends, the host gets one email with registered, joined and turnout, plus links to the dashboard and the attendance CSV. It is settled for five minutes so late joins are counted, and recorded on the session so it sends once.
   - **Shared relay budget:** `functions/lib/relay-budget.js` keeps a per-day recipient counter so reminders, nudges and summaries cannot together exceed the consumer Gmail limit of about 100 a day. Nudges hold back 40 slots for reminders and stop first.
   - `functions/lib/webinar-followups.js` holds both jobs; the cron calls them after reminders. Tests: nudge fires once after a day, confirmed and unsubscribed people are skipped, the summary sends once with correct counts, and a full budget is respected. 194 tests pass.
+  - Summaries older than six hours are stamped without emailing, so classes that ran before the feature shipped never produce a backlog of stale messages. 195 tests pass.
+  - **Verified live 2026-12-12:** a scheduled class ran 10:25–10:57 with one attendee, screen share worked, and the host summary was sent and recorded on the session.
 
 ### Open (owner)
 - [ ] **13.11 - Publicise the invitation link.** Share `/webinar/` on WhatsApp/Facebook when a session is planned.

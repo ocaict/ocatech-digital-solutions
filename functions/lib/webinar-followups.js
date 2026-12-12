@@ -29,6 +29,9 @@ const NUDGE_MIN_AGE_HOURS = 24;
 const NUDGE_MAX_AGE_DAYS = 8;
 const REMINDER_RESERVE = 40;
 const SUMMARY_SETTLE_MS = 5 * 60 * 1000;
+// Do not email summaries for classes that ended long ago (for example the
+// sessions that ran before this feature shipped). Stamp them quietly instead.
+const SUMMARY_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 function siteOrigin(env) {
   return String(env.SITE_URL || config.siteUrl || "https://ict.ocatech.workers.dev").replace(/\/+$/, "");
@@ -166,6 +169,17 @@ export async function sendSessionSummaries(env) {
   if (!endedAt) return { ok: true, sent: 0, reason: "bad-date" };
   if (Date.now() - endedAt.getTime() < SUMMARY_SETTLE_MS) {
     return { ok: true, sent: 0, reason: "too-soon" };
+  }
+
+  if (Date.now() - endedAt.getTime() > SUMMARY_MAX_AGE_MS) {
+    // A class that ended yesterday is old news. Mark it so the queue moves on
+    // without emailing the host about every historical session.
+    await db
+      .prepare("UPDATE webinar_sessions SET summary_sent_at = datetime('now') WHERE id = ?")
+      .bind(session.id)
+      .run()
+      .catch(() => {});
+    return { ok: true, sent: 0, reason: "too-old" };
   }
 
   let joined = 0;

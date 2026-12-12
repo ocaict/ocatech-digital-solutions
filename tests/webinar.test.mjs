@@ -1016,3 +1016,36 @@ test("one daily relay budget is shared and marked full", async () => {
   const busy = await captureEmail(() => sendNudgeEmails(env));
   assert.equal(busy.result.reason, "budget", "nudges leave room for reminders and stop when full");
 });
+
+test("a class that ended long ago never emails a stale summary", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  const startData = await started.json();
+  await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  await env.DB.prepare(
+    "UPDATE webinar_sessions SET started_at = datetime('now', '-2 days'), ended_at = datetime('now', '-2 days') WHERE id = ?",
+  )
+    .bind(startData.sessionId)
+    .run();
+
+  const run = await captureEmail(() => sendSessionSummaries(env));
+  assert.equal(run.result.sent, 0);
+  assert.equal(run.result.reason, "too-old");
+  assert.equal(run.sent.length, 0, "nothing is emailed");
+
+  const row = await env.DB.prepare(
+    "SELECT summary_sent_at FROM webinar_sessions WHERE id = ?",
+  )
+    .bind(startData.sessionId)
+    .first();
+  assert.ok(row.summary_sent_at, "the old session is marked so the queue moves on");
+});
