@@ -35,6 +35,23 @@ export function parseSqlUtc(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** One consistent, Lagos-time label for emails and pages. */
+export function formatWebinarWhen(date) {
+  try {
+    return new Intl.DateTimeFormat("en-NG", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "Africa/Lagos",
+      timeZoneName: "short",
+    }).format(date);
+  } catch {
+    return date.toUTCString();
+  }
+}
+
 export function webinarHostEmail(env = {}) {
   return String(env.WEBINAR_HOST_EMAIL || DEFAULT_HOST_EMAIL).trim().toLowerCase();
 }

@@ -669,6 +669,12 @@ oindex,nofollow and removed from sitemap generation/check rules.
   - **CSV exports**: `GET /api/instructor/class/export?type=registrations|attendance` (staff only) returns a UTF-8 BOM CSV so Excel reads names correctly. Attendance accepts `?session=<id>` and defaults to the current session.
   - **Lobby toggle** in `/meet/` via the free JaaS `toggleLobby` command, with a friendly notice if the room build refuses it.
   - Tests: unconfirmed addresses are skipped until they confirm, the reminder round is recorded once, unsubscribe stops reminders but keeps the link, forged signatures are refused, remind-now sends once then returns 429, and CSV exports are staff only. 190 tests pass.
+- [x] **13.15 - Confirmation nudge and session summary, Phase E (2026-12-13).** Two more cron jobs on the existing five-minute trigger; still free-tier.
+  - `db/migrations/021-webinar-followups.sql` adds `nudge_sent_at`, `summary_sent_at` and a `relay_usage` counter table.
+  - **Nudge:** a confirmation reminder to anyone who registered but never confirmed, sent 24 hours after sign-up and never after 8 days, once only. It keeps the join link working either way and stops the moment they confirm, unsubscribe or have their link revoked.
+  - **Session summary:** five minutes after a class ends, the host gets one email with registered, joined and turnout, plus links to the dashboard and the attendance CSV. It is settled for five minutes so late joins are counted, and recorded on the session so it sends once.
+  - **Shared relay budget:** `functions/lib/relay-budget.js` keeps a per-day recipient counter so reminders, nudges and summaries cannot together exceed the consumer Gmail limit of about 100 a day. Nudges hold back 40 slots for reminders and stop first.
+  - `functions/lib/webinar-followups.js` holds both jobs; the cron calls them after reminders. Tests: nudge fires once after a day, confirmed and unsubscribed people are skipped, the summary sends once with correct counts, and a full budget is respected. 194 tests pass.
 
 ### Open (owner)
 - [ ] **13.11 - Publicise the invitation link.** Share `/webinar/` on WhatsApp/Facebook when a session is planned.

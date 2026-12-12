@@ -340,6 +340,7 @@ CREATE TABLE IF NOT EXISTS webinar_sessions (
   reminder_1h_sent INTEGER NOT NULL DEFAULT 0,
   last_activity_at TEXT,
   last_reminder_at TEXT,
+  summary_sent_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -357,6 +358,7 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   last_joined_at TEXT,
   confirmed_at TEXT,
   unsubscribed_at TEXT,
+  nudge_sent_at TEXT,
   revoked_at TEXT
 );
 
@@ -374,4 +376,10 @@ CREATE TABLE IF NOT EXISTS webinar_attendance (
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_attendance_session ON webinar_attendance(session_id);
+
+-- Shared daily recipient counter for the free Gmail relay.
+CREATE TABLE IF NOT EXISTS relay_usage (
+  day TEXT PRIMARY KEY,
+  sent INTEGER NOT NULL DEFAULT 0
+);
 

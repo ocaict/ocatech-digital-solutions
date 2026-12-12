@@ -10,8 +10,10 @@
 
 import { canEmailStudents, sendTransactionalEmail } from "./email.js";
 import { webinarReminderEmail } from "./email-templates.js";
+import { recordRelaySends, relayRemaining } from "./relay-budget.js";
 import {
   currentWebinarSession,
+  formatWebinarWhen,
   parseSqlUtc,
   signWebinarAction,
   webinarActionUrl,
@@ -27,19 +29,7 @@ const DAY_MS = 24 * HOUR_MS;
 const MAX_RECIPIENTS_PER_RUN = 40;
 
 function formatWhen(date) {
-  try {
-    return new Intl.DateTimeFormat("en-NG", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "Africa/Lagos",
-      timeZoneName: "short",
-    }).format(date);
-  } catch {
-    return date.toUTCString();
-  }
+  return formatWebinarWhen(date);
 }
 
 async function activeRegistrations(db) {
@@ -69,6 +59,11 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
   if (registrations.length === 0) return { sent: 0, failed: 0, skipped: true };
   if (!canEmailStudents(env)) return { sent: 0, failed: 0, skipped: true };
 
+  // Reminders, nudges and summaries share one daily relay budget.
+  const capacity = await relayRemaining(env.DB);
+  if (capacity <= 0) return { sent: 0, failed: 0, skipped: true, reason: "budget" };
+  const batch = registrations.slice(0, capacity);
+
   const start = parseSqlUtc(session.scheduled_at);
   const when = start ? formatWhen(start) : "";
   const origin = siteOrigin(env);
@@ -76,7 +71,7 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
 
   let sent = 0;
   let failed = 0;
-  for (const person of registrations) {
+  for (const person of batch) {
     const signature = await signWebinarAction(env, person.email, "unsubscribe");
     const unsubscribeUrl = webinarActionUrl(origin, person.email, "unsubscribe", signature);
     const ok = await sendTransactionalEmail(env, {
@@ -116,6 +111,7 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
     else failed += 1;
   }
 
+  await recordRelaySends(env.DB, sent);
   return { sent, failed, skipped: false };
 }
 

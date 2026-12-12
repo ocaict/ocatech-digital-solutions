@@ -7,6 +7,17 @@ const BRAND_NAME = "OCATECH Digital Solutions";
 const BRAND_URL = "https://ict.ocatech.workers.dev";
 const ADDRESS = "62 New Market Road, Onitsha, Anambra State, Nigeria";
 
+/** Escape user-supplied text before it goes into an HTML email. */
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[character]));
+}
+
 function wrapper(title, body, preview) {
   return `<!DOCTYPE html>
 <html>
@@ -111,13 +122,13 @@ export function webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscri
   ].join("");
   return wrapper("Your webinar join link", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your personal join link</h2>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${sessionTitle}</strong>. When the class is live, click the button below to enter the room.</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${esc(sessionTitle)}</strong>. When the class is live, click the button below to enter the room.</p>
     ${button(joinUrl, "Join the webinar")}
     <p style="margin:0 0 20px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
     <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
     ${footer}
-  `, `Your join link for ${sessionTitle}`);
+  `, `Your join link for ${esc(sessionTitle)}`);
 }
 
 export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, unsubscribeUrl }) {
@@ -132,13 +143,65 @@ export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl,
     : "";
   return wrapper(live ? "We are live now" : "Your OCATECH webinar is coming up", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">${heading}</h2>
-    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">A reminder that <strong>${sessionTitle}</strong> ${lead}${when ? `, on ${when}` : ""}.</p>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">A reminder that <strong>${esc(sessionTitle)}</strong> ${lead}${when ? `, on ${esc(when)}` : ""}.</p>
     <p style="margin:0 0 24px;color:#333333;line-height:1.6;">${body}</p>
     ${button(joinPageUrl, "Open the webinar page")}
     <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">You are receiving this because you confirmed your email for OCATECH webinar reminders.</p>
     ${footer}
-  `, live ? `We are live: ${sessionTitle}` : `Reminder: ${sessionTitle}`);
+  `, live ? `We are live: ${esc(sessionTitle)}` : `Reminder: ${esc(sessionTitle)}`);
+}
+
+/**
+ * Sent once, a day after someone registers but never confirms. The join link
+ * already works; this only asks whether they want reminders.
+ */
+export function webinarNudgeEmail({ name, title, joinPageUrl, confirmUrl, unsubscribeUrl }) {
+  const sessionTitle = title || "OCATECH live webinars";
+  const footer = unsubscribeUrl
+    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you would rather not hear from us, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>. Your join link keeps working.</p>`
+    : "";
+  return wrapper("Your OCATECH webinar link is saved", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your link is saved</h2>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You registered for <strong>${esc(sessionTitle)}</strong>, and your personal join link already works. If you want a short reminder before each class, confirm your email with the button below.</p>
+    ${button(confirmUrl, "Confirm my email")}
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">No confirmation is fine too: open the link in your first email when a class is live, and you will still get in. You can also <a href="${joinPageUrl}" style="color:#012D96;">open the webinar page</a>.</p>
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">We only send reminders to people who confirm, so this is the only nudge you will get.</p>
+    ${footer}
+  `, `Confirm reminders for ${esc(sessionTitle)}`);
+}
+
+/**
+ * Sent to the host after a class ends. Plain numbers only, from stored rows.
+ */
+export function webinarSummaryEmail({ title, when, duration, registered, joined, rate, dashboardUrl, exportUrl }) {
+  const sessionTitle = title || "OCATECH live webinar";
+  const joinedLine = registered > 0
+    ? `${joined} of ${registered} registered people joined (${rate}%).`
+    : `${joined} people joined. Nobody was registered in advance.`;
+  const length = duration ? `It ran for ${duration}.` : "";
+  return wrapper("Webinar summary", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">${esc(sessionTitle)} has ended</h2>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">${when ? `Started ${esc(when)}. ` : ""}${length}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border-collapse:collapse;">
+      <tr>
+        <td style="padding:12px 14px;background:#f5f7ff;border-radius:8px 8px 0 0;color:#071125;font-weight:700;">Registered</td>
+        <td style="padding:12px 14px;background:#f5f7ff;border-radius:8px 8px 0 0;color:#071125;text-align:right;font-weight:700;">${registered}</td>
+      </tr>
+      <tr>
+        <td style="padding:12px 14px;background:#f5f7ff;color:#071125;font-weight:700;border-top:1px solid #e3e8f7;">Joined</td>
+        <td style="padding:12px 14px;background:#f5f7ff;color:#071125;text-align:right;font-weight:700;border-top:1px solid #e3e8f7;">${joined}</td>
+      </tr>
+      <tr>
+        <td style="padding:12px 14px;background:#f5f7ff;color:#333333;border-top:1px solid #e3e8f7;">Turnout</td>
+        <td style="padding:12px 14px;background:#f5f7ff;color:#333333;text-align:right;border-top:1px solid #e3e8f7;">${rate}%</td>
+      </tr>
+    </table>
+    <p style="margin:0 0 18px;color:#333333;line-height:1.6;">${joinedLine}</p>
+    ${button(dashboardUrl, "Open the dashboard")}
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">The full list is on the dashboard, and the CSV export is <a href="${exportUrl}" style="color:#012D96;">here</a>.</p>
+  `, `Summary: ${sessionTitle}`);
 }
 
 export function resendNoticeEmail({ name, purpose }) {

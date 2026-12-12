@@ -25,6 +25,7 @@ import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
 import { DEFAULT_HOST_EMAIL, autoEndStaleSessions } from "../functions/lib/webinar.js";
 import { sendWebinarReminders } from "../functions/lib/webinar-reminders.js";
+import { sendNudgeEmails, sendSessionSummaries } from "../functions/lib/webinar-followups.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -863,4 +864,155 @@ test("a silent live session is ended by the cleanup tick", async () => {
 
   const ended = await autoEndStaleSessions(env.DB);
   assert.equal(ended.status, "ended");
+});
+
+test("an unconfirmed registration gets one nudge a day later, never twice", async () => {
+  const env = freshEnv();
+
+  await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+
+  // Fresh registrations are left alone for a day.
+  const early = await captureEmail(() => sendNudgeEmails(env));
+  assert.equal(early.result.sent, 0, "a brand-new registration is not nudged");
+  assert.equal(early.sent.length, 0);
+
+  await env.DB.prepare(
+    "UPDATE webinar_registrations SET created_at = datetime('now', '-2 days') WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .run();
+
+  const first = await captureEmail(() => sendNudgeEmails(env));
+  assert.equal(first.result.sent, 1);
+  assert.equal(first.sent.length, 1);
+  const payload = JSON.parse(first.sent[0].init.body);
+  assert.equal(payload.to, "ada@example.com");
+  assert.match(payload.text, /\/api\/webinar\/confirm/);
+  assert.match(payload.text, /only nudge you will get/);
+
+  const row = await env.DB.prepare(
+    "SELECT nudge_sent_at FROM webinar_registrations WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .first();
+  assert.ok(row.nudge_sent_at, "the nudge is recorded");
+
+  const second = await captureEmail(() => sendNudgeEmails(env));
+  assert.equal(second.result.sent, 0, "the nudge is not repeated");
+});
+
+test("a confirmed or unsubscribed person is never nudged", async () => {
+  const env = freshEnv();
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  await confirmGet({
+    request: makeRequest(actionPathFromEmail(invite.sent[0], "confirm"), { method: "GET" }),
+    env,
+  });
+
+  const second = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Bola Eze", email: "bola@example.com" } }),
+      env,
+    }),
+  );
+  await unsubscribePost({
+    request: new Request(`https://ict.ocatech.workers.dev${actionPathFromEmail(second.sent[0], "unsubscribe")}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "List-Unsubscribe=One-Click",
+    }),
+    env,
+  });
+
+  await env.DB.prepare("UPDATE webinar_registrations SET created_at = datetime('now', '-2 days')").run();
+
+  const run = await captureEmail(() => sendNudgeEmails(env));
+  assert.equal(run.result.sent, 0);
+  assert.equal(run.sent.length, 0);
+});
+
+test("the host gets one session summary after a class ends", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const token = joinTokenFromEmail(invite.sent[0]);
+
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  const startData = await started.json();
+
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  // A class that just ended is still settling.
+  const tooSoon = await captureEmail(() => sendSessionSummaries(env));
+  assert.equal(tooSoon.result.sent, 0);
+
+  await env.DB.prepare(
+    "UPDATE webinar_sessions SET started_at = datetime('now', '-40 minutes'), ended_at = datetime('now', '-10 minutes') WHERE id = ?",
+  )
+    .bind(startData.sessionId)
+    .run();
+
+  // The visitor registered before the class ran, as they would in real life.
+  await env.DB.prepare(
+    "UPDATE webinar_registrations SET created_at = datetime('now', '-45 minutes') WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .run();
+
+  const first = await captureEmail(() => sendSessionSummaries(env));
+  assert.equal(first.result.sent, 1, "one summary goes to the host");
+  const payload = JSON.parse(first.sent[0].init.body);
+  assert.equal(payload.to, HOST_EMAIL);
+  assert.match(payload.text, /Registered: 1/);
+  assert.match(payload.text, /Joined: 1/);
+  assert.match(payload.text, /Turnout: 100%/);
+  assert.match(payload.text, /instructor\/dashboard/);
+  assert.match(payload.text, /type=attendance&session=/);
+
+  const row = await env.DB.prepare(
+    "SELECT summary_sent_at FROM webinar_sessions WHERE id = ?",
+  )
+    .bind(startData.sessionId)
+    .first();
+  assert.ok(row.summary_sent_at, "the summary is recorded");
+
+  const second = await captureEmail(() => sendSessionSummaries(env));
+  assert.equal(second.result.sent, 0, "the summary is not repeated");
+});
+
+test("one daily relay budget is shared and marked full", async () => {
+  const env = freshEnv();
+  const { recordRelaySends, relayRemaining, relayUsedToday } = await import("../functions/lib/relay-budget.js");
+
+  assert.equal(await relayUsedToday(env.DB), 0);
+  await recordRelaySends(env.DB, 88);
+  assert.equal(await relayUsedToday(env.DB), 88);
+  assert.equal(await relayRemaining(env.DB), 2);
+
+  const busy = await captureEmail(() => sendNudgeEmails(env));
+  assert.equal(busy.result.reason, "budget", "nudges leave room for reminders and stop when full");
 });
