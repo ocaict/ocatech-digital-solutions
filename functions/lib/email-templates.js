@@ -178,8 +178,13 @@ export function webinarNudgeEmail({ name, title, joinPageUrl, confirmUrl, unsubs
 export function webinarSummaryEmail({ title, when, duration, registered, joined, rate, dashboardUrl, exportUrl }) {
   const sessionTitle = title || "OCATECH live webinar";
   const joinedLine = registered > 0
-    ? `${joined} of ${registered} registered people joined (${rate}%).`
-    : `${joined} people joined. Nobody was registered in advance.`;
+    ? (joined >= registered
+      ? `Everyone who registered joined (${rate}%).`
+      : `${joined} of ${registered} registered people joined (${rate}%).`)
+    : (joined > 0
+      ? `${joined} people joined without registering in advance.`
+      : "Nobody joined this session.");
+  const turnout = registered > 0 ? `${rate}%` : "—";
   const length = duration ? `It ran for ${duration}.` : "";
   return wrapper("Webinar summary", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">${esc(sessionTitle)} has ended</h2>
@@ -195,7 +200,7 @@ export function webinarSummaryEmail({ title, when, duration, registered, joined,
       </tr>
       <tr>
         <td style="padding:12px 14px;background:#f5f7ff;color:#333333;border-top:1px solid #e3e8f7;">Turnout</td>
-        <td style="padding:12px 14px;background:#f5f7ff;color:#333333;text-align:right;border-top:1px solid #e3e8f7;">${rate}%</td>
+        <td style="padding:12px 14px;background:#f5f7ff;color:#333333;text-align:right;border-top:1px solid #e3e8f7;">${turnout}</td>
       </tr>
     </table>
     <p style="margin:0 0 18px;color:#333333;line-height:1.6;">${joinedLine}</p>
