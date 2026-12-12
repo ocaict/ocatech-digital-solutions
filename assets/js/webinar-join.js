@@ -252,6 +252,26 @@
     window.location.href = "/webinar/";
   });
 
+  const fullscreenEl = document.querySelector("#join-fullscreen");
+  let isFullscreen = false;
+
+  function toggleFullscreen() {
+    isFullscreen = !isFullscreen;
+    if (isFullscreen) {
+      if (container) {
+        container.requestFullscreen?.();
+      }
+      if (fullscreenEl) fullscreenEl.textContent = "Exit fullscreen";
+    } else {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.();
+      }
+      if (fullscreenEl) fullscreenEl.textContent = "Fullscreen";
+    }
+  }
+
+  if (fullscreenEl) fullscreenEl.addEventListener("click", toggleFullscreen);
+
   if (resendForm) {
     resendForm.addEventListener("submit", async (event) => {
       event.preventDefault();
