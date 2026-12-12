@@ -96,8 +96,26 @@ export async function onRequestPost(context) {
     return fail("Too many registrations today. Please try again tomorrow.", 429);
   }
 
+  const session = await currentWebinarSession(env.DB).catch(() => null);
+
   if (!canEmailStudents(env)) {
     return fail("Email delivery is not set up yet. Please message us on WhatsApp and we will send your link.", 503);
+  }
+
+  // Check max registrations limit if set on the session
+  const maxRegistrants = session?.max_registrants || 0;
+  if (maxRegistrants > 0) {
+    try {
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND session_id IS NOT NULL"
+      ).first();
+      const currentCount = count ? count.n : 0;
+      if (currentCount >= maxRegistrants) {
+        return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);
+      }
+    } catch {
+      // If we can't count, allow the registration (fail-closed would be wrong)
+    }
   }
 
   const { token, hash } = await makeWebinarToken();
@@ -131,7 +149,6 @@ export async function onRequestPost(context) {
     return fail("Registration failed. Please try again.", 500);
   }
 
-  const session = await currentWebinarSession(env.DB).catch(() => null);
   const title = session?.title || "OCATECH live webinar";
   const origin = originOf(request);
   const joinUrl = `${origin}/webinar/join/?t=${encodeURIComponent(token)}`;

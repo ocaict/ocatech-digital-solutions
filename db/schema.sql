@@ -341,6 +341,7 @@ CREATE TABLE IF NOT EXISTS webinar_sessions (
   last_activity_at TEXT,
   last_reminder_at TEXT,
   summary_sent_at TEXT,
+  max_registrants INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
