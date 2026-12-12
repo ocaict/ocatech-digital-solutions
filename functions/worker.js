@@ -14,11 +14,19 @@ import { onRequestPost as resendPost } from "./api/resend.js";
 import { onRequestGet as webinarStatusGet } from "./api/webinar/status.js";
 import { onRequestPost as webinarRegisterPost } from "./api/webinar/register.js";
 import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
+import { onRequestPost as webinarRevokePost } from "./api/webinar/revoke.js";
+import { onRequestGet as webinarCalendarGet } from "./api/webinar/calendar.ics.js";
+import { onRequestGet as webinarConfirmGet } from "./api/webinar/confirm.js";
+import { onRequestGet as webinarUnsubscribeGet, onRequestPost as webinarUnsubscribePost } from "./api/webinar/unsubscribe.js";
 import { onRequestPost as jaasTokenPost } from "./api/jaas/token.js";
 import { onRequestGet as classStatusGet } from "./api/instructor/class/status.js";
 import { onRequestPost as classStartPost } from "./api/instructor/class/start.js";
 import { onRequestPost as classEndPost } from "./api/instructor/class/end.js";
+import { onRequestPost as classSchedulePost } from "./api/instructor/class/schedule.js";
+import { onRequestPost as classRemindPost } from "./api/instructor/class/remind.js";
 import { onRequestGet as classAttendanceGet } from "./api/instructor/class/attendance.js";
+import { onRequestGet as classPastSessionsGet } from "./api/instructor/class/past-sessions.js";
+import { onRequestGet as classExportGet } from "./api/instructor/class/export.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
@@ -34,6 +42,8 @@ import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { isSameOrigin } from "./lib/auth.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
+import { autoEndStaleSessions } from "./lib/webinar.js";
+import { sendWebinarReminders } from "./lib/webinar-reminders.js";
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -112,15 +122,41 @@ export default {
     }
     if (pathname === "/api/webinar/register") return postOnly(request, env, ctx, webinarRegisterPost);
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
+    if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
+    if (pathname === "/api/webinar/calendar.ics") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await webinarCalendarGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/webinar/confirm") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await webinarConfirmGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/webinar/unsubscribe") {
+      // Signed email links are the credential; mail clients may POST one-click
+      // without an Origin header, so this route skips the same-origin guard.
+      if (request.method === "POST") return secure(await webinarUnsubscribePost({ request, env, ctx, params: {} }));
+      if (request.method === "GET") return secure(await webinarUnsubscribeGet({ request, env, ctx, params: {} }));
+      return json({ ok: false, message: "Use GET or POST for this request." }, 405, { Allow: "GET, POST" });
+    }
     if (pathname === "/api/instructor/class/status") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await classStatusGet({ request, env, ctx, params: {} }));
     }
     if (pathname === "/api/instructor/class/start") return postOnly(request, env, ctx, classStartPost);
     if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
+    if (pathname === "/api/instructor/class/schedule") return postOnly(request, env, ctx, classSchedulePost);
+    if (pathname === "/api/instructor/class/remind") return postOnly(request, env, ctx, classRemindPost);
     if (pathname === "/api/instructor/class/attendance") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await classAttendanceGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/instructor/class/export") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await classExportGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/instructor/class/past-sessions") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
+      return secure(await classPastSessionsGet({ request, env, ctx, params: {} }));
     }
 
     // Student auth
@@ -170,6 +206,24 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(sendDailyPaymentDigest(env));
+    // The payment digest is idempotent, so it is safe on either cron. Reminders
+    // and stale-session cleanup run on the five-minute trigger.
+    ctx.waitUntil((async () => {
+      try {
+        await sendDailyPaymentDigest(env);
+      } catch (error) {
+        console.error("scheduled: payment digest failed", error);
+      }
+      try {
+        await sendWebinarReminders(env);
+      } catch (error) {
+        console.error("scheduled: webinar reminders failed", error);
+      }
+      try {
+        if (env.DB) await autoEndStaleSessions(env.DB);
+      } catch (error) {
+        console.error("scheduled: webinar cleanup failed", error);
+      }
+    })());
   },
 };

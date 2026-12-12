@@ -13,6 +13,10 @@
  *   5. Click Deploy, allow MailApp permission when Google asks,
  *      and copy the Web App URL (ending in /exec) into Cloudflare as APPS_SCRIPT_URL.
  *
+ * Reminder emails also carry a one-click List-Unsubscribe header. That needs
+ * GmailApp, so the first time a header is sent the script asks for Gmail access:
+ * open Deploy -> Manage deployments -> Edit -> Deploy and allow it once.
+ *
  * Free consumer Gmail quota: up to 100 email recipients per rolling 24 hours.
  */
 
@@ -64,6 +68,21 @@ function doPost(e) {
     }
     if (htmlBody) {
       options.htmlBody = htmlBody;
+    }
+
+    // Optional custom headers (for example List-Unsubscribe). MailApp cannot
+    // set headers, so use GmailApp when any are supplied. If GmailApp is not
+    // authorised yet this fails and we resend without headers rather than
+    // dropping the email. Re-deploy the script and allow the Gmail permission
+    // once to turn headers on.
+    const headers = data.headers && typeof data.headers === "object" ? data.headers : null;
+    if (headers && Object.keys(headers).length > 0) {
+      try {
+        GmailApp.sendEmail(to, subject, text || "", { ...options, headers });
+        return jsonOut({ ok: true });
+      } catch (headerErr) {
+        // Fall through to MailApp below.
+      }
     }
 
     MailApp.sendEmail({ to, subject, text: text || "", ...options });

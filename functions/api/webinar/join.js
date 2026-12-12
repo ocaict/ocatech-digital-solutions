@@ -37,7 +37,7 @@ export async function onRequestPost(context) {
   const ipHash = await hashIp(request, env.IP_SALT || "local");
   let limited = false;
   try {
-    limited = await overDailyLimit(env, ipHash, "webinar_join", 60);
+    limited = await overDailyLimit(env, ipHash, "webinar_join", 120);
   } catch {}
   if (limited) {
     return jsonResponse({ ok: false, message: "Too many attempts today. Please try again tomorrow." }, 429);

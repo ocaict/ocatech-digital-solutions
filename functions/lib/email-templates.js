@@ -103,16 +103,42 @@ export function eventInvitationEmail({ name, purpose, eventDate, eventTime }) {
   `, `${purposeLabel} invitation`);
 }
 
-export function webinarInviteEmail({ name, joinUrl, title }) {
+export function webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscribeUrl }) {
   const sessionTitle = title || "OCATECH live webinar";
+  const footer = [
+    confirmUrl ? `<p style="margin:0 0 8px;color:#666666;font-size:13px;line-height:1.6;">Want a reminder before each webinar? <a href="${confirmUrl}" style="color:#012D96;">Confirm your email</a>.</p>` : "",
+    unsubscribeUrl ? `<p style="margin:0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>` : "",
+  ].join("");
   return wrapper("Your webinar join link", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your personal join link</h2>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${sessionTitle}</strong>. When the class is live, click the button below to enter the room.</p>
     ${button(joinUrl, "Join the webinar")}
-    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
-    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
+    <p style="margin:0 0 20px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
+    <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
+    ${footer}
   `, `Your join link for ${sessionTitle}`);
+}
+
+export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, unsubscribeUrl }) {
+  const sessionTitle = title || "OCATECH live webinar";
+  const lead = live ? "is live now" : (startsIn ? `starts in about ${startsIn}` : "is coming up");
+  const heading = live ? "We are live now" : "Your webinar is coming up";
+  const body = live
+    ? `Open the personal join link in the earlier email we sent you. Keep it private.`
+    : `Open the personal join link in the earlier email we sent you. Keep it private. If you cannot find that email, register again and we will send a fresh link.`;
+  const footer = unsubscribeUrl
+    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>`
+    : "";
+  return wrapper(live ? "We are live now" : "Your OCATECH webinar is coming up", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">${heading}</h2>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${name || "there"},</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">A reminder that <strong>${sessionTitle}</strong> ${lead}${when ? `, on ${when}` : ""}.</p>
+    <p style="margin:0 0 24px;color:#333333;line-height:1.6;">${body}</p>
+    ${button(joinPageUrl, "Open the webinar page")}
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">You are receiving this because you confirmed your email for OCATECH webinar reminders.</p>
+    ${footer}
+  `, live ? `We are live: ${sessionTitle}` : `Reminder: ${sessionTitle}`);
 }
 
 export function resendNoticeEmail({ name, purpose }) {

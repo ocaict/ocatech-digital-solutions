@@ -58,9 +58,10 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`, then `019-webinar-schedule.sql`, then `020-webinar-optin.sql`.
    015 makes the student row a person only. Export a backup first: it drops the old course and fee columns after copying anything missing onto the course records.
    `018` adds the public webinar tables (`webinar_sessions`, `webinar_registrations`, `webinar_attendance`). It is additive and safe to run twice.
+   `019` adds the webinar schedule, reminder flags and `last_activity_at` column. Run it once. The daily payment digest and the webinar reminders run automatically from the cron triggers already in `wrangler.jsonc`; no extra service is needed.
    `005` adds email sign-in. It makes the email address required and creates the one-time code table. Run it once; running it twice will report that the columns already exist, which is safe to ignore.
    `006` removes the old phone + PIN login. Only run it once every student has activated an email account.
    `008` lets one student hold more than one course. It copies each existing student into the new `enrolments` table and re-points their existing fee charge at it. **Export the database first** (D1 → Export) because it is not undoable. Run it once, before deploying the code that uses `enrolments`.
@@ -106,6 +107,8 @@ Without a custom domain, Resend’s test sender can only email your own inbox (`
 | `NOTIFY_EMAIL` | `ocatechskill@gmail.com` (receives enquiry, payment, and daily alert notices) |
 
 > **Free limit:** Free `@gmail.com` accounts allow up to **100 email recipients per rolling 24 hours** (plenty for daily student receipts, password resets, and owner alerts). Never share `APPS_SCRIPT_SECRET`. If you ever change `Code.gs`, deploy a **New version** under **Deploy → Manage deployments → Edit**.
+
+> **One-click unsubscribe:** webinar reminders ask the relay to add a `List-Unsubscribe` header. Only the first reminder needs this, and Google may ask once for Gmail access: open **Deploy → Manage deployments → Edit → Deploy** and allow it. If you skip it, reminders still arrive and the unsubscribe link still works from inside the email.
 
 ### Option B — Resend (if you verify a custom domain later)
 

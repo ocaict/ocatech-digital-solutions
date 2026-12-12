@@ -21,7 +21,7 @@
     e.preventDefault();
     const code = form.elements.code?.value?.trim();
     if (!code) return;
-    resultBox.innerHTML = '<p>Checkingâ€¦</p>';
+    resultBox.innerHTML = '<p>Checking…</p>';
     try {
       const res = await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ code }) });
       const data = await res.json().catch(() => ({}));

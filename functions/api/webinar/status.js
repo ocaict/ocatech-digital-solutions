@@ -19,6 +19,8 @@ export async function onRequestGet(context) {
       ok: true,
       status,
       title: session?.title || "",
+      scheduledAt: status === "scheduled" ? session?.scheduled_at || null : null,
+      scheduledEndAt: status === "scheduled" ? session?.scheduled_end_at || null : null,
       startedAt: status === "live" ? session.started_at : null,
       endedAt: status === "ended" ? session.ended_at : null,
       configured: jaasReady(env),

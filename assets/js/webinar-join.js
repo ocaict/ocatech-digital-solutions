@@ -1,18 +1,24 @@
 // Private webinar join page.
-// Reads the personal token from ?t=, removes it from the address bar, asks the
-// server whether the session is live, and only then opens the Jitsi room.
+// Reads the personal token from ?t= (or remembers it for this tab), removes it
+// from the address bar, asks the server whether the session is live, and opens
+// the 8x8 room. While the room is closed it polls the public status and opens on
+// its own when the host starts.
 (() => {
   const root = document.querySelector("[data-webinar-join]");
   if (!root) return;
 
   const copy = root.dataset;
+  const STORAGE_KEY = "ocatechWebinarToken";
   const params = new URLSearchParams(location.search);
-  const token = String(params.get("t") || "").trim();
+  const fromUrl = String(params.get("t") || "").trim();
 
-  if (token) {
-    try {
-      history.replaceState(null, "", location.pathname);
-    } catch {}
+  let token = fromUrl;
+  if (fromUrl) {
+    // Survive a reload (phone app switch, low memory) without asking for the email again.
+    try { sessionStorage.setItem(STORAGE_KEY, fromUrl); } catch {}
+    try { history.replaceState(null, "", location.pathname); } catch {}
+  } else {
+    try { token = String(sessionStorage.getItem(STORAGE_KEY) || ""); } catch {}
   }
 
   const titleEl = document.querySelector("#join-title");
@@ -21,10 +27,28 @@
   const frameWrap = document.querySelector("#join-frame");
   const noticeEl = document.querySelector("#join-notice");
   const nameEl = document.querySelector("#join-name");
+  const sessionEl = document.querySelector("#join-session");
+  const sessionTitleEl = document.querySelector("#join-session-title");
   const container = document.querySelector("#jaas-container");
   const retryEl = document.querySelector("#join-retry");
+  const resendPanel = document.querySelector("#join-resend");
+  const resendForm = document.querySelector("#join-resend-form");
+  const resendMsg = document.querySelector("#join-resend-msg");
+  const roomTitleEl = document.querySelector("#join-room-title");
+  const leaveEl = document.querySelector("#join-leave");
+  const resendSubmitEl = document.querySelector("#join-resend-submit");
+  const resendSubmitLabel = resendSubmitEl ? resendSubmitEl.textContent : "Email me a fresh link";
+
+  function listen(target, event, handler) {
+    if (!target) return;
+    if (typeof target.addEventListener === "function") target.addEventListener(event, handler);
+    else if (typeof target.on === "function") target.on(event, handler);
+  }
 
   let opening = false;
+  let inRoom = false;
+  let pollTimer = null;
+  let api = null;
 
   function show(title, text, state) {
     if (loadingEl) loadingEl.hidden = true;
@@ -38,9 +62,63 @@
     retryEl.hidden = state === "live";
   }
 
+  function showSession(title) {
+    if (!sessionEl) return;
+    const value = String(title || "").trim();
+    if (sessionTitleEl) sessionTitleEl.textContent = value;
+    sessionEl.hidden = !value;
+  }
+
+  function showResend(show) {
+    if (resendPanel) resendPanel.hidden = !show;
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function startPolling(ms) {
+    stopPolling();
+    pollTimer = setInterval(checkStatus, ms);
+  }
+
+  function enterRoomMode() {
+    document.body.classList.add("room-mode");
+  }
+
+  function exitRoomMode() {
+    document.body.classList.remove("room-mode");
+  }
+
+  function closeRoom() {
+    stopPolling();
+    inRoom = false;
+    try { api?.dispose?.(); } catch {}
+    api = null;
+    exitRoomMode();
+    if (frameWrap) frameWrap.hidden = true;
+    if (noticeEl) noticeEl.hidden = true;
+  }
+
+  function endViewing(reason) {
+    closeRoom();
+    showSession("");
+    if (reason === "ended") {
+      show(copy.endedTitle || "This webinar has ended", copy.endedText || "", "ended");
+      showRetry("ended");
+      return;
+    }
+    show(copy.leftTitle || "You left the room", copy.leftText || "", "info");
+    showRetry("info");
+  }
+
   if (!token) {
     show(copy.invalidTitle || "This link is not valid", copy.invalidText || "", "error");
-    showRetry("error");
+    if (retryEl) retryEl.hidden = true;
+    showResend(true);
     return;
   }
 
@@ -63,14 +141,30 @@
     });
   }
 
+  async function checkStatus() {
+    try {
+      const res = await fetch("/api/webinar/status", { headers: { Accept: "application/json" } });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) return;
+      if (data.status === "live" && !inRoom && !opening) {
+        stopPolling();
+        open();
+      } else if (data.status === "ended" && inRoom) {
+        endViewing("ended");
+      }
+    } catch {
+      // A failed poll changes nothing; the next one tries again.
+    }
+  }
+
   async function open() {
-    if (opening) return;
+    if (opening || inRoom) return;
     opening = true;
     if (retryEl) retryEl.disabled = true;
     if (loadingEl) loadingEl.hidden = false;
     if (titleEl) titleEl.textContent = copy.loading || "Opening your seat…";
     if (textEl) textEl.textContent = "";
-    if (frameWrap) frameWrap.hidden = true;
+    showResend(false);
     try {
       const res = await fetch("/api/webinar/join", {
         method: "POST",
@@ -79,11 +173,20 @@
       });
       const data = await res.json().catch(() => ({}));
 
+      if (res.status === 400) {
+        show(copy.invalidTitle || "This link is not valid", copy.invalidText || "", "error");
+        showRetry("error");
+        showResend(true);
+        return;
+      }
+
       if (!res.ok || !data.ok) {
         show(copy.unavailableTitle || "The room is unavailable", data.message || copy.unavailableText || "", "error");
         showRetry("error");
         return;
       }
+
+      showSession(data.title);
 
       if (data.status === "live" && data.token) {
         if (nameEl) nameEl.textContent = data.name || "";
@@ -91,12 +194,14 @@
         showRetry("live");
         if (noticeEl) noticeEl.hidden = false;
         if (frameWrap) frameWrap.hidden = false;
+        if (roomTitleEl) roomTitleEl.textContent = data.title || copy.sessionFallback || "OCATECH live webinar";
+        enterRoomMode();
         if (!container) return;
 
         const appId = document.querySelector('meta[name="jaas-appid"]')?.getAttribute("content") || "";
         const API = await waitForApi();
 
-        new API(data.domain, {
+        api = new API(data.domain, {
           roomName: `${appId}/${data.room}`,
           parentNode: container,
           width: "100%",
@@ -113,6 +218,11 @@
             DEFAULT_BACKGROUND: "#071125",
           },
         });
+
+        inRoom = true;
+        listen(api, "readyToClose", () => endViewing("left"));
+        // The host may end the class while people are already inside.
+        startPolling(30000);
         return;
       }
 
@@ -122,8 +232,10 @@
         return;
       }
 
+      // Not live yet: wait here instead of asking the visitor to press a button.
       show(copy.scheduledTitle || "The webinar has not started yet", copy.scheduledText || "", "scheduled");
       showRetry("scheduled");
+      startPolling(20000);
     } catch {
       show(copy.unavailableTitle || "The room is unavailable", copy.unavailableText || "", "error");
       showRetry("error");
@@ -134,6 +246,78 @@
   }
 
   retryEl?.addEventListener("click", open);
+
+  leaveEl?.addEventListener("click", () => {
+    closeRoom();
+    window.location.href = "/webinar/";
+  });
+
+  if (resendForm) {
+    resendForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = String(resendForm.elements.name?.value || "").trim();
+      const email = String(resendForm.elements.email?.value || "").trim();
+      if (resendMsg) resendMsg.classList.add("hidden");
+      if (name.length < 2) {
+        if (resendMsg) {
+          resendMsg.textContent = "Please enter your name.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+        resendForm.elements.name?.focus();
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (resendMsg) {
+          resendMsg.textContent = "Please enter a valid email address.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+        resendForm.elements.email?.focus();
+        return;
+      }
+
+      const submitBtn = resendForm.querySelector("button[type=submit]");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending…";
+      }
+      try {
+        const res = await fetch("/api/webinar/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ name, email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          resendForm.hidden = true;
+          if (retryEl) retryEl.hidden = true;
+          show(
+            copy.resendTitle || "Check your inbox",
+            String(copy.resendDone || "").replace("{email}", () => email),
+            "info",
+          );
+          return;
+        }
+        if (resendMsg) {
+          resendMsg.textContent = data.message || "Could not send the link. Please try again.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+      } catch {
+        if (resendMsg) {
+          resendMsg.textContent = "Could not connect. Please try again.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = resendSubmitLabel;
+        }
+      }
+    });
+  }
 
   open();
 })();

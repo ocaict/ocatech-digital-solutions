@@ -6,15 +6,61 @@
 
 import { importPrivateKey, signRs256Jwt } from "./jaas-jwt.js";
 import { jsonResponse } from "./seminar-verify.js";
+import { hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
 
 // The owner's host address. Override with the WEBINAR_HOST_EMAIL secret/variable.
 export const DEFAULT_HOST_EMAIL = "ocatechskill@gmail.com";
 
 // Long enough for a full class, short enough that a leaked token expires.
 export const WEBINAR_TOKEN_TTL_SECONDS = 4 * 60 * 60;
+export const WEBINAR_AUTO_END_SECONDS = 5 * 60;
+
+// Default length of a scheduled class. The host may change it in the dashboard.
+export const WEBINAR_DEFAULT_DURATION_MINUTES = 90;
+export const WEBINAR_MIN_DURATION_MINUTES = 15;
+export const WEBINAR_MAX_DURATION_MINUTES = 240;
+
+/** Convert a Date to the `YYYY-MM-DD HH:MM:SS` UTC format SQLite stores. */
+export function toSqlUtc(date) {
+  return date.toISOString().slice(0, 19).replace("T", " ");
+}
+
+/** Parse a SQLite UTC timestamp (`YYYY-MM-DD HH:MM:SS`) as a Date. */
+export function parseSqlUtc(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const iso = text.includes("T") ? text : `${text.replace(" ", "T")}Z`;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 export function webinarHostEmail(env = {}) {
   return String(env.WEBINAR_HOST_EMAIL || DEFAULT_HOST_EMAIL).trim().toLowerCase();
+}
+
+// Signed links let a person confirm or unsubscribe without a login. The secret
+// falls back to IP_SALT so no new variable is required, but a dedicated
+// WEBINAR_SIGNING_SECRET is better if one is available.
+function webinarActionSecret(env = {}) {
+  return String(env.WEBINAR_SIGNING_SECRET || env.IP_SALT || "local-webinar").trim() || "local-webinar";
+}
+
+export async function signWebinarAction(env, email, action) {
+  const message = `${String(action)}:${String(email || "").trim().toLowerCase()}`;
+  const digest = await hmacSha512Hex(webinarActionSecret(env), message);
+  return digest.slice(0, 40);
+}
+
+export async function verifyWebinarAction(env, email, action, signature) {
+  if (!signature || typeof signature !== "string") return false;
+  const expected = await signWebinarAction(env, email, action);
+  return timingSafeEqualHex(expected, signature);
+}
+
+export function webinarActionUrl(origin, email, action, signature) {
+  const params = new URLSearchParams({ e: String(email || "").trim().toLowerCase(), s: String(signature || "") });
+  return `${String(origin).replace(/\/+$/, "")}/api/webinar/${action}?${params.toString()}`;
 }
 
 export function isWebinarHost(env, session) {
@@ -122,11 +168,24 @@ export async function makeWebinarToken() {
 
 /** The most recent session. `scheduled` means "no session has started yet". */
 export async function currentWebinarSession(db) {
-  return db
-    .prepare(
-      "SELECT id, title, status, host_email, started_at, ended_at, created_at, updated_at FROM webinar_sessions ORDER BY id DESC LIMIT 1",
-    )
-    .first();
+  try {
+    return await db
+      .prepare(
+        `SELECT id, title, status, host_email, started_at, ended_at,
+                scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
+                last_activity_at, last_reminder_at, created_at, updated_at
+         FROM webinar_sessions ORDER BY id DESC LIMIT 1`,
+      )
+      .first();
+  } catch {
+    // A deploy can briefly run this code before migration 019 or 020 has been
+    // applied. Fall back to the old shape so the public page keeps working.
+    return db
+      .prepare(
+        "SELECT id, title, status, host_email, started_at, ended_at, created_at, updated_at FROM webinar_sessions ORDER BY id DESC LIMIT 1",
+      )
+      .first();
+  }
 }
 
 /**
@@ -145,6 +204,7 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
         `UPDATE webinar_sessions
          SET status = 'live', host_email = ?, started_at = datetime('now'), ended_at = NULL,
              title = CASE WHEN ? = '' THEN title ELSE ? END,
+              last_activity_at = datetime('now'),
              updated_at = datetime('now')
          WHERE id = ?`,
       )
@@ -155,12 +215,142 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
 
   await db
     .prepare(
-      `INSERT INTO webinar_sessions (title, status, host_email, started_at)
-       VALUES (?, 'live', ?, datetime('now'))`,
+      `INSERT INTO webinar_sessions (title, status, host_email, started_at, last_activity_at)
+       VALUES (?, 'live', ?, datetime('now'), datetime('now'))`,
     )
     .bind(cleanTitle || "OCATECH live webinar", hostEmail || null)
     .run();
   return currentWebinarSession(db);
+}
+
+/**
+ * Set (or clear) the next scheduled webinar.
+ *
+ * A schedule lives on the latest `scheduled` row. If the last session has
+ * ended, a fresh row is created so the history stays intact. Scheduling while
+ * live is refused by the API so the host cannot hide the running class.
+ */
+export async function scheduleWebinarSession(db, { title = "", scheduledAt, durationMinutes = WEBINAR_DEFAULT_DURATION_MINUTES } = {}) {
+  const current = await currentWebinarSession(db);
+  if (current && current.status === "live") {
+    return { ok: false, reason: "live" };
+  }
+
+  // Clear the schedule when no start time is given.
+  if (!scheduledAt) {
+    if (current && current.status === "scheduled") {
+      await db
+        .prepare(
+          `UPDATE webinar_sessions
+           SET scheduled_at = NULL, scheduled_end_at = NULL,
+               reminder_24h_sent = 0, reminder_1h_sent = 0, updated_at = datetime('now')
+           WHERE id = ?`,
+        )
+        .bind(current.id)
+        .run();
+    }
+    return { ok: true, session: await currentWebinarSession(db) };
+  }
+
+  const start = scheduledAt instanceof Date ? scheduledAt : new Date(scheduledAt);
+  if (Number.isNaN(start.getTime())) return { ok: false, reason: "invalid-date" };
+
+  const minutes = Math.min(
+    WEBINAR_MAX_DURATION_MINUTES,
+    Math.max(WEBINAR_MIN_DURATION_MINUTES, Number(durationMinutes) || WEBINAR_DEFAULT_DURATION_MINUTES),
+  );
+  const end = new Date(start.getTime() + minutes * 60 * 1000);
+  const cleanTitle = String(title || "").trim().slice(0, 120);
+  const startText = toSqlUtc(start);
+  const endText = toSqlUtc(end);
+
+  if (current && current.status === "scheduled") {
+    await db
+      .prepare(
+        `UPDATE webinar_sessions
+         SET scheduled_at = ?, scheduled_end_at = ?,
+             title = CASE WHEN ? = '' THEN title ELSE ? END,
+             reminder_24h_sent = 0, reminder_1h_sent = 0, updated_at = datetime('now')
+         WHERE id = ?`,
+      )
+      .bind(startText, endText, cleanTitle, cleanTitle, current.id)
+      .run();
+  } else {
+    await db
+      .prepare(
+        `INSERT INTO webinar_sessions
+           (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent)
+         VALUES (?, 'scheduled', NULL, ?, ?, 0, 0)`,
+      )
+      .bind(cleanTitle || "OCATECH live webinar", startText, endText)
+      .run();
+  }
+
+  return { ok: true, session: await currentWebinarSession(db) };
+}
+
+/**
+ * Build a downloadable calendar file for a scheduled session.
+ * Returns null when the session has no start time.
+ */
+export function buildWebinarIcs(session, { origin = "https://ict.ocatech.workers.dev" } = {}) {
+  if (!session || !session.scheduled_at) return null;
+  const start = parseSqlUtc(session.scheduled_at);
+  if (!start) return null;
+  const end = parseSqlUtc(session.scheduled_end_at)
+    || new Date(start.getTime() + WEBINAR_DEFAULT_DURATION_MINUTES * 60 * 1000);
+
+  const stamp = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const title = session.title || "OCATECH live webinar";
+  const page = `${String(origin).replace(/\/+$/, "")}/webinar/`;
+  const description = `Register at ${page} and open the personal join link we email you. The room opens when the host starts the class.`;
+
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//OCATECH Digital Solutions//Webinar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:webinar-${session.id}@ocatech.workers.dev`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:${escapeIcs(title)}`,
+    `DESCRIPTION:${escapeIcs(description)}`,
+    "LOCATION:Online",
+    `URL:${page}`,
+    "STATUS:CONFIRMED",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  return `${foldIcs(ics)}\r\n`;
+}
+
+function escapeIcs(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+// RFC 5545 asks for lines no longer than 75 octets, folded with a leading space.
+function foldIcs(text) {
+  return text
+    .split("\r\n")
+    .map((line) => {
+      if (line.length <= 74) return line;
+      let result = "";
+      let rest = line;
+      while (rest.length > 74) {
+        result += `${rest.slice(0, 74)}\r\n `;
+        rest = rest.slice(74);
+      }
+      return result + rest;
+    })
+    .join("\r\n");
 }
 
 /** End the live session, if there is one. Returns the updated latest session. */
@@ -175,6 +365,32 @@ export async function endWebinarSession(db) {
       )
       .bind(current.id)
       .run();
+  }
+  return currentWebinarSession(db);
+}
+
+/** Auto-end a live session if it has been active for too long without renewal.
+ *  Returns the (possibly ended) latest session.
+ */
+export async function autoEndStaleSessions(db) {
+  const current = await currentWebinarSession(db);
+  if (!current || current.status !== "live") return current;
+
+  // If the session has a last_activity_at and it's been too long, end it.
+  if (current.last_activity_at) {
+    const now = new Date();
+    const lastAct = new Date(current.last_activity_at);
+    const diffSec = (now.getTime() - lastAct.getTime()) / 1000;
+    if (diffSec > WEBINAR_AUTO_END_SECONDS) {
+      await db
+        .prepare(
+          `UPDATE webinar_sessions
+           SET status = 'ended', ended_at = datetime('now'), updated_at = datetime('now')
+           WHERE id = ?`,
+        )
+        .bind(current.id)
+        .run();
+    }
   }
   return currentWebinarSession(db);
 }

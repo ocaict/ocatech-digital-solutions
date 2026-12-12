@@ -1,0 +1,96 @@
+// POST /api/instructor/class/schedule — The host sets the next webinar time.
+// Only the configured host email may schedule. Sending an empty `scheduledAt`
+// clears the schedule instead.
+
+import { verifyAdminSession } from "../../../lib/auth.js";
+import { jsonResponse } from "../../../lib/seminar-verify.js";
+import {
+  WEBINAR_DEFAULT_DURATION_MINUTES,
+  WEBINAR_MAX_DURATION_MINUTES,
+  WEBINAR_MIN_DURATION_MINUTES,
+  isWebinarHost,
+  scheduleWebinarSession,
+  webinarHostEmail,
+} from "../../../lib/webinar.js";
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+
+  if (!env.DB) {
+    return jsonResponse({ ok: false, message: "Database unavailable." }, 503);
+  }
+
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    return jsonResponse({ ok: false, message: "Sign in as the webinar host to schedule the class." }, 401);
+  }
+
+  if (!isWebinarHost(env, session)) {
+    const message = session.email
+      ? "Only the configured webinar host can schedule the class."
+      : `Sign in with ${webinarHostEmail(env)} to schedule the class.`;
+    return jsonResponse({ ok: false, message }, 403);
+  }
+
+  let body = {};
+  try {
+    body = await request.json().catch(() => ({}));
+  } catch {}
+
+  const rawStart = String(body.scheduledAt || "").trim();
+  const title = String(body.title || "").trim().slice(0, 120);
+  const duration = Number(body.durationMinutes);
+
+  // An empty start clears the schedule.
+  if (!rawStart) {
+    try {
+      const cleared = await scheduleWebinarSession(env.DB, { scheduledAt: null });
+      if (!cleared.ok) {
+        return jsonResponse({ ok: false, message: "End the live webinar before changing the schedule." }, 409);
+      }
+      return jsonResponse({ ok: true, message: "Schedule cleared.", scheduledAt: null, scheduledEndAt: null });
+    } catch (error) {
+      console.error("webinar schedule clear failed:", error);
+      return jsonResponse({ ok: false, message: "Scheduling is unavailable right now. Please try again later." }, 503);
+    }
+  }
+
+  const start = new Date(rawStart);
+  if (Number.isNaN(start.getTime())) {
+    return jsonResponse({ ok: false, message: "Choose a valid date and time." }, 400);
+  }
+  if (start.getTime() < Date.now() - 60 * 1000) {
+    return jsonResponse({ ok: false, message: "Choose a time in the future." }, 400);
+  }
+
+  const minutes = Number.isFinite(duration)
+    ? Math.min(WEBINAR_MAX_DURATION_MINUTES, Math.max(WEBINAR_MIN_DURATION_MINUTES, Math.round(duration)))
+    : WEBINAR_DEFAULT_DURATION_MINUTES;
+
+  const result = await scheduleWebinarSession(env.DB, {
+    title,
+    scheduledAt: start,
+    durationMinutes: minutes,
+  }).catch((error) => {
+    console.error("webinar schedule failed:", error);
+    return { ok: false, reason: "unavailable" };
+  });
+
+  if (!result.ok) {
+    if (result.reason === "live") {
+      return jsonResponse({ ok: false, message: "End the live webinar before scheduling the next one." }, 409);
+    }
+    if (result.reason === "unavailable") {
+      return jsonResponse({ ok: false, message: "Scheduling is unavailable right now. Please try again later." }, 503);
+    }
+    return jsonResponse({ ok: false, message: "Choose a valid date and time." }, 400);
+  }
+
+  return jsonResponse({
+    ok: true,
+    message: "Schedule saved.",
+    scheduledAt: result.session?.scheduled_at || null,
+    scheduledEndAt: result.session?.scheduled_end_at || null,
+    title: result.session?.title || "",
+  });
+}

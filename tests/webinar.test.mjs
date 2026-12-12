@@ -13,9 +13,18 @@ import { onRequestPost as startPost } from "../functions/api/instructor/class/st
 import { onRequestPost as endPost } from "../functions/api/instructor/class/end.js";
 import { onRequestGet as staffStatusGet } from "../functions/api/instructor/class/status.js";
 import { onRequestGet as attendanceGet } from "../functions/api/instructor/class/attendance.js";
+import { onRequestGet as pastSessionsGet } from "../functions/api/instructor/class/past-sessions.js";
+import { onRequestPost as revokePost } from "../functions/api/webinar/revoke.js";
+import { onRequestPost as schedulePost } from "../functions/api/instructor/class/schedule.js";
+import { onRequestGet as calendarGet } from "../functions/api/webinar/calendar.ics.js";
+import { onRequestGet as confirmGet } from "../functions/api/webinar/confirm.js";
+import { onRequestGet as unsubscribeGet, onRequestPost as unsubscribePost } from "../functions/api/webinar/unsubscribe.js";
+import { onRequestGet as exportGet } from "../functions/api/instructor/class/export.js";
+import { onRequestPost as remindPost } from "../functions/api/instructor/class/remind.js";
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
-import { DEFAULT_HOST_EMAIL } from "../functions/lib/webinar.js";
+import { DEFAULT_HOST_EMAIL, autoEndStaleSessions } from "../functions/lib/webinar.js";
+import { sendWebinarReminders } from "../functions/lib/webinar-reminders.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -101,6 +110,12 @@ function joinTokenFromEmail(entry) {
   const payload = JSON.parse(entry.init.body);
   const match = String(payload.text).match(/\/webinar\/join\/\?t=([A-Za-z0-9-]+)/);
   return match ? match[1] : "";
+}
+
+function actionPathFromEmail(entry, action) {
+  const payload = JSON.parse(entry.init.body);
+  const match = String(payload.text).match(new RegExp(`/api/webinar/${action}\\?[^\\s]+`));
+  return match ? match[0] : "";
 }
 
 async function register(env, name = "Ada Obi", email = "ada@example.com") {
@@ -482,4 +497,370 @@ test("without the 8x8 Key ID the room is refused, with a message naming it", asy
   const publicData = await publicStatus.json();
   assert.equal(publicData.configured, false);
   assert.equal(publicData.status, "scheduled");
+});
+
+async function hostLoginFor(env) {
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Chigozie Oluegwu", email: HOST_EMAIL, role: "owner", password: HOST_PASSWORD },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+  });
+  return login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
+}
+
+test("the host can revoke a registration link, and only then is it refused", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const { sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const token = joinTokenFromEmail(sent[0]);
+
+  // Still valid before revoking.
+  const before = await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  assert.equal((await before.json()).status, "scheduled");
+
+  // A non-host staff member cannot revoke.
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  const denied = await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: sharedLogin.cookie }),
+    env,
+  });
+  assert.equal(denied.status, 403);
+
+  const revoked = await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(revoked.status, 200);
+  assert.equal((await revoked.json()).ok, true);
+
+  const after = await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  assert.equal(after.status, 400);
+
+  // Revoking twice returns a clear not-found, not a silent success.
+  const again = await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(again.status, 404);
+});
+
+test("past sessions list ended sessions with their join counts", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  // No ended session yet.
+  const empty = await pastSessionsGet({
+    request: makeRequest("/api/instructor/class/past-sessions", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(empty.status, 200);
+  assert.deepEqual((await empty.json()).pastSessions, []);
+
+  // Start, join a visitor, end.
+  const { sent } = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const token = joinTokenFromEmail(sent[0]);
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: { title: "Excel formulas" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  const startData = await started.json();
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  const listed = await pastSessionsGet({
+    request: makeRequest("/api/instructor/class/past-sessions", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  const data = await listed.json();
+  assert.equal(data.pastSessions.length, 1);
+  assert.equal(data.pastSessions[0].id, startData.sessionId);
+  assert.equal(data.pastSessions[0].title, "Excel formulas");
+  assert.equal(data.pastSessions[0].attendanceCount, 1);
+});
+
+test("the host can schedule the next session and visitors can add it to a calendar", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const start = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  start.setUTCSeconds(0, 0);
+
+  const saved = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: start.toISOString(), durationMinutes: 60, title: "Excel formulas" },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(saved.status, 200);
+  const savedData = await saved.json();
+  assert.equal(savedData.ok, true);
+  assert.ok(savedData.scheduledAt);
+  assert.ok(savedData.scheduledEndAt);
+  assert.equal(savedData.title, "Excel formulas");
+
+  // The public status reveals the time, never personal data.
+  const publicData = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(publicData.status, "scheduled");
+  assert.equal(publicData.scheduledAt, savedData.scheduledAt);
+  assert.equal(publicData.title, "Excel formulas");
+  assert.equal("email" in publicData, false);
+
+  // Staff see the same schedule.
+  const staffData = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(staffData.scheduledAt, savedData.scheduledAt);
+  assert.equal(staffData.scheduledEndAt, savedData.scheduledEndAt);
+
+  // The calendar download is a real .ics file.
+  const calendar = await calendarGet({
+    request: makeRequest("/api/webinar/calendar.ics", { method: "GET" }),
+    env,
+  });
+  assert.equal(calendar.status, 200);
+  assert.match(calendar.headers.get("Content-Type") || "", /text\/calendar/);
+  const ics = await calendar.text();
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /BEGIN:VEVENT/);
+  assert.match(ics, /DTSTART:/);
+  assert.match(ics, /SUMMARY:Excel formulas/);
+
+  // A shared-password login cannot change the schedule.
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  const denied = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: start.toISOString() },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(denied.status, 403);
+
+  // An empty time clears the schedule.
+  const cleared = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", { body: { scheduledAt: "" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(cleared.status, 200);
+  const after = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(after.scheduledAt, null);
+});
+
+test("only confirmed people get the 1-hour reminder, and only once", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+
+  const when = new Date(Date.now() + 30 * 60 * 1000);
+  const saved = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: when.toISOString(), durationMinutes: 60, title: "Excel formulas" },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(saved.status, 200);
+
+  // Before the visitor confirms, nothing is sent: this is double opt-in.
+  const beforeConfirm = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(beforeConfirm.result.ok, true);
+  assert.equal(beforeConfirm.result.sent, 0, "unconfirmed emails are skipped");
+  assert.equal(beforeConfirm.result.rounds.length, 1);
+  const stillUnsent = await env.DB.prepare(
+    "SELECT reminder_1h_sent FROM webinar_sessions ORDER BY id DESC LIMIT 1",
+  ).first();
+  assert.equal(Number(stillUnsent.reminder_1h_sent), 0, "the round is retried after confirmation");
+
+  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  assert.ok(confirmPath, "the invite email carries a confirm link");
+  const confirmed = await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+  assert.equal(confirmed.status, 200);
+
+  const first = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(first.result.sent, 1);
+  assert.equal(first.sent.length, 1);
+  const payload = JSON.parse(first.sent[0].init.body);
+  assert.equal(payload.to, "ada@example.com");
+  assert.match(payload.text, /starts in about an hour/);
+  assert.match(payload.text, /\/webinar\//);
+  assert.match(payload.headers["List-Unsubscribe"], /\/api\/webinar\/unsubscribe/);
+  assert.equal(payload.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+
+  const row = await env.DB.prepare(
+    "SELECT reminder_1h_sent FROM webinar_sessions ORDER BY id DESC LIMIT 1",
+  ).first();
+  assert.equal(Number(row.reminder_1h_sent), 1, "the reminder round is recorded");
+
+  const second = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(second.sent.length, 0, "no duplicate reminder on the next tick");
+});
+
+test("an unsubscribe link stops reminders but keeps the join link working", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+
+  const unsubPath = actionPathFromEmail(invite.sent[0], "unsubscribe");
+  assert.ok(unsubPath, "the invite email carries an unsubscribe link");
+
+  // A link preview or mail scanner uses GET. That must only ask, not act.
+  const preview = await unsubscribeGet({ request: makeRequest(unsubPath, { method: "GET" }), env });
+  assert.equal(preview.status, 200);
+  assert.match(await preview.text(), /Stop webinar reminders/);
+  const untouched = await env.DB.prepare(
+    "SELECT unsubscribed_at FROM webinar_registrations WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .first();
+  assert.equal(untouched.unsubscribed_at, null, "opening the page does not unsubscribe");
+
+  // Mail clients POST one-click without an Origin header; the signature is the credential.
+  const oneClick = new Request(`https://ict.ocatech.workers.dev${unsubPath}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "List-Unsubscribe=One-Click",
+  });
+  const unsubscribed = await unsubscribePost({ request: oneClick, env });
+  assert.equal(unsubscribed.status, 200);
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(), durationMinutes: 60 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  const quiet = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(quiet.result.sent, 0, "unsubscribed people are skipped");
+
+  const row = await env.DB.prepare(
+    "SELECT token_hash, unsubscribed_at FROM webinar_registrations WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .first();
+  assert.ok(row.unsubscribed_at, "the unsubscribe is recorded");
+  assert.ok(row.token_hash, "the personal join link is kept");
+
+  const bad = await unsubscribeGet({
+    request: makeRequest("/api/webinar/unsubscribe?e=ada@example.com&s=not-a-signature", { method: "GET" }),
+    env,
+  });
+  assert.equal(bad.status, 400, "a forged signature is refused");
+});
+
+test("the host can remind people now, with a short cooldown", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+
+  await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
+
+  const first = await captureEmail(() =>
+    remindPost({ request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }), env }),
+  );
+  assert.equal(first.result.status, 200);
+  assert.equal((await first.result.clone().json()).sent, 1);
+  assert.match(JSON.parse(first.sent[0].init.body).text, /is live now/);
+
+  const again = await remindPost({
+    request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(again.status, 429, "the button cannot spam the list");
+});
+
+test("CSV exports are staff only", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+
+  const anonymous = await exportGet({ request: makeRequest("/api/instructor/class/export", { method: "GET" }), env });
+  assert.equal(anonymous.status, 401);
+
+  const registrations = await exportGet({
+    request: makeRequest("/api/instructor/class/export?type=registrations", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(registrations.status, 200);
+  assert.match(registrations.headers.get("Content-Type"), /text\/csv/);
+  const csv = await registrations.text();
+  assert.match(csv, /"ada@example\.com"/);
+  assert.match(csv, /confirmed/);
+});
+
+test("a silent live session is ended by the cleanup tick", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  const startData = await started.json();
+  assert.equal(startData.status, "live");
+
+  await env.DB.prepare(
+    "UPDATE webinar_sessions SET last_activity_at = datetime('now', '-10 minutes') WHERE id = ?",
+  )
+    .bind(startData.sessionId)
+    .run();
+
+  const ended = await autoEndStaleSessions(env.DB);
+  assert.equal(ended.status, "ended");
 });

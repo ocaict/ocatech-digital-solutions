@@ -25,6 +25,17 @@ export async function onRequestGet(context) {
 
   try {
     const live = await currentWebinarSession(env.DB);
+
+    // The host dashboard and host room ping this endpoint, so a live session
+    // stays marked alive. A crashed host stops pinging and the cron ends it.
+    if (live && live.status === "live") {
+      await env.DB.prepare(
+        "UPDATE webinar_sessions SET last_activity_at = datetime('now') WHERE id = ?",
+      )
+        .bind(live.id)
+        .run()
+        .catch(() => {});
+    }
     const status = publicSessionStatus(live);
     const config = jaasConfig(env);
 
@@ -45,6 +56,8 @@ export async function onRequestGet(context) {
       ok: true,
       status,
       title: live?.title || "",
+      scheduledAt: live?.scheduled_at || null,
+      scheduledEndAt: live?.scheduled_end_at || null,
       startedAt: live?.started_at || null,
       endedAt: live?.ended_at || null,
       isHost: isWebinarHost(env, session),

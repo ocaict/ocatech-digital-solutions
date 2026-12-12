@@ -334,11 +334,18 @@ CREATE TABLE IF NOT EXISTS webinar_sessions (
   host_email TEXT,
   started_at TEXT,
   ended_at TEXT,
+  scheduled_at TEXT,
+  scheduled_end_at TEXT,
+  reminder_24h_sent INTEGER NOT NULL DEFAULT 0,
+  reminder_1h_sent INTEGER NOT NULL DEFAULT 0,
+  last_activity_at TEXT,
+  last_reminder_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_sessions_status ON webinar_sessions(status);
+CREATE INDEX IF NOT EXISTS idx_webinar_sessions_scheduled ON webinar_sessions(scheduled_at);
 
 CREATE TABLE IF NOT EXISTS webinar_registrations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -348,10 +355,13 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   ip_hash TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_joined_at TEXT,
+  confirmed_at TEXT,
+  unsubscribed_at TEXT,
   revoked_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrations(token_hash);
+CREATE INDEX IF NOT EXISTS idx_webinar_registrations_optin ON webinar_registrations(confirmed_at, unsubscribed_at);
 
 CREATE TABLE IF NOT EXISTS webinar_attendance (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

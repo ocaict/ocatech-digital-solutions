@@ -6,7 +6,12 @@ import { isValidEmail, normalizeEmail } from "../../lib/auth.js";
 import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
 import { webinarInviteEmail } from "../../lib/email-templates.js";
 import { hashIp, jsonResponse, originOf, overDailyLimit } from "../../lib/seminar-verify.js";
-import { currentWebinarSession, makeWebinarToken } from "../../lib/webinar.js";
+import {
+  currentWebinarSession,
+  makeWebinarToken,
+  signWebinarAction,
+  webinarActionUrl,
+} from "../../lib/webinar.js";
 
 async function readBody(request) {
   const contentType = String(request.headers.get("content-type") || "").toLowerCase();
@@ -102,7 +107,7 @@ export async function onRequestPost(context) {
   let previous = null;
   try {
     previous = await env.DB.prepare(
-      "SELECT token_hash, name, revoked_at FROM webinar_registrations WHERE email = ?",
+      "SELECT token_hash, name, revoked_at, unsubscribed_at FROM webinar_registrations WHERE email = ?",
     )
       .bind(email)
       .first();
@@ -128,15 +133,18 @@ export async function onRequestPost(context) {
 
   const session = await currentWebinarSession(env.DB).catch(() => null);
   const title = session?.title || "OCATECH live webinar";
-  const joinUrl = `${originOf(request)}/webinar/join/?t=${encodeURIComponent(token)}`;
+  const origin = originOf(request);
+  const joinUrl = `${origin}/webinar/join/?t=${encodeURIComponent(token)}`;
+  const confirmUrl = webinarActionUrl(origin, email, "confirm", await signWebinarAction(env, email, "confirm"));
+  const unsubscribeUrl = webinarActionUrl(origin, email, "unsubscribe", await signWebinarAction(env, email, "unsubscribe"));
 
   let emailSent = false;
   try {
     emailSent = await sendTransactionalEmail(env, {
       to: email,
       subject: "Your OCATECH webinar join link",
-      text: `Hello ${name},\n\nYour personal join link for ${title} is:\n${joinUrl}\n\nKeep this email. The link works for every OCATECH webinar. Never share it publicly.\n\nIf you did not ask for this, you can ignore this email.`,
-      html: webinarInviteEmail({ name, joinUrl, title }),
+      text: `Hello ${name},\n\nYour personal join link for ${title} is:\n${joinUrl}\n\nKeep this email. The link works for every OCATECH webinar. Never share it publicly.\n\nWant a reminder before each webinar? Confirm your email:\n${confirmUrl}\n\nIf you no longer want webinar emails, unsubscribe:\n${unsubscribeUrl}\n\nIf you did not ask for this, you can ignore this email.`,
+      html: webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscribeUrl }),
       fromName: "OCATECH Digital Solutions",
     });
   } catch (error) {
@@ -147,9 +155,9 @@ export async function onRequestPost(context) {
     try {
       if (previous) {
         await env.DB.prepare(
-          "UPDATE webinar_registrations SET token_hash = ?, name = ?, revoked_at = ? WHERE email = ?",
+          "UPDATE webinar_registrations SET token_hash = ?, name = ?, revoked_at = ?, unsubscribed_at = ? WHERE email = ?",
         )
-          .bind(previous.token_hash, previous.name, previous.revoked_at, email)
+          .bind(previous.token_hash, previous.name, previous.revoked_at, previous.unsubscribed_at ?? null, email)
           .run();
       } else {
         await env.DB.prepare("DELETE FROM webinar_registrations WHERE email = ? AND token_hash = ?")

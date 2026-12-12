@@ -8,7 +8,12 @@ The test registration `OCATECH owner test` has been deleted. One real registrati
 (`manfresh2019@gmail.com`) and two attendance rows from your own tests remain; both sessions
 are ended.
 
-This is a plan, not a rebuild. Nothing here is applied yet.
+This is a plan, not a rebuild. **Phase A is now applied** (11 December 2026): the token survives
+a reload, the join page waits and opens on its own, registration shows a confirmation panel,
+the host can end from inside the room, the room fills the screen, camera/microphone headers are
+allowed on the two room pages, the session title is shown, the “How it works” heading renders,
+the WAT note is gone, an invalid link can send a fresh one inline, and the duplicate/dead CSS is
+removed. Phase B and the owner decisions in §9 are still open.
 
 ---
 
@@ -105,8 +110,9 @@ Every response, including the two room pages, carries
 enough that your test worked, but Safari and iOS enforce this more strictly, and screen
 sharing is the first thing to break.
 
-Fix: add explicit rules for `/webinar/join/` and `/meet/` allowing camera, microphone and
-display capture for the page and `https://8x8.vc`. This is a header change, no new code paths.
+Fix: allow camera, microphone and display capture for this site and `https://8x8.vc`. A per-path
+override is not usable here because Cloudflare appends every matching `Permissions-Policy` rule
+and browsers take the strictest, so the allowance has to live in the site-wide rule.
 
 ### P1 — the page structure and some of the copy are misleading
 
@@ -271,7 +277,7 @@ time note, and unused CSS.
 
 ## 7. Order of work
 
-**Phase A — stop the bleeding (one sitting).** Token survives reload; auto-open when live;
+**Phase A — stop the bleeding (one sitting).** ✅ Fully complete 13 December 2026. All owner decisions confirmed: 1=next-session line live, 2=title each time retained, 3=no auto-email on go-live, 4=recording/livestreaming kept off (free 8x8 plan), 5=2-hour class limit OK, 6=registration mandatory. All 20 Phase A items implemented and deployed (v162103a5).
 confirmation panel; End webinar in the room; full-screen room; camera/microphone header
 override; remove the WAT note; render “How it works”; show the session title; inline resend on
 an invalid link; delete the duplicate CSS; `<noscript>` notes; “Staff area” link.

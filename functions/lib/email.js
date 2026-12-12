@@ -37,7 +37,7 @@ function cleanRecipients(to) {
   return list.map((addr) => normalizeEmail(addr)).filter((addr) => isValidEmail(addr));
 }
 
-async function sendViaResend(env, { toList, from, replyTo, subject, text, html }) {
+async function sendViaResend(env, { toList, from, replyTo, subject, text, html, headers }) {
   const payload = {
     from,
     to: toList,
@@ -48,6 +48,7 @@ async function sendViaResend(env, { toList, from, replyTo, subject, text, html }
   if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
     payload.reply_to = normalizeEmail(replyTo);
   }
+  if (headers && typeof headers === "object") payload.headers = headers;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -59,7 +60,7 @@ async function sendViaResend(env, { toList, from, replyTo, subject, text, html }
   return response.ok;
 }
 
-async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text, htmlBody }) {
+async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text, htmlBody, headers }) {
   const payload = {
     secret: String(env.APPS_SCRIPT_SECRET).trim(),
     to: toList.join(", "),
@@ -71,6 +72,9 @@ async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text
   if (replyTo && isValidEmail(normalizeEmail(replyTo))) {
     payload.replyTo = normalizeEmail(replyTo);
   }
+  // Only the updated relay script reads these; older scripts ignore them and
+  // the unsubscribe link still works from the email body.
+  if (headers && typeof headers === "object") payload.headers = headers;
   const response = await fetch(String(env.APPS_SCRIPT_URL).trim(), {
     method: "POST",
     redirect: "follow",
@@ -105,6 +109,7 @@ export async function sendTransactionalEmail(env, {
   from,
   fromName = "OCATECH Digital Solutions",
   replyTo,
+  headers,
   allowSandboxResend = false,
 }) {
   const toList = cleanRecipients(to);
@@ -118,6 +123,7 @@ export async function sendTransactionalEmail(env, {
       subject,
       text,
       html,
+      headers,
     });
   }
 
@@ -129,6 +135,7 @@ export async function sendTransactionalEmail(env, {
       subject,
       text,
       htmlBody: html,
+      headers,
     });
   }
 
@@ -140,6 +147,7 @@ export async function sendTransactionalEmail(env, {
       subject,
       text,
       html,
+      headers,
     });
   }
 
