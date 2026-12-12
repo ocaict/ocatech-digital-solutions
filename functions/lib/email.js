@@ -15,9 +15,21 @@ export function hasVerifiedResendSender(env) {
   return Boolean(from && !from.toLowerCase().includes("resend.dev"));
 }
 
+/**
+ * Some Google accounts copy the Web App URL with an account index in it
+ * (`/macros/u/2/s/.../exec`). That form only works inside that browser
+ * session and answers a server-to-server POST with a 404, which looks like a
+ * dead relay. Strip the index so the plain `/macros/s/.../exec` form is used.
+ */
+export function normalizeAppsScriptUrl(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/\/macros\/u\/\d+(?=\/)/i, "/macros");
+}
+
 /** Return true when the Google Apps Script Gmail relay URL and secret are both set. */
 export function hasAppsScriptEmail(env) {
-  const url = String(env?.APPS_SCRIPT_URL || "").trim();
+  const url = normalizeAppsScriptUrl(env?.APPS_SCRIPT_URL);
   const secret = String(env?.APPS_SCRIPT_SECRET || "").trim();
   return Boolean(url.startsWith("https://") && secret);
 }

@@ -8,6 +8,8 @@
 import { hashIp, jsonResponse, overDailyLimit } from "../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
+  formatWebinarWhen,
+  parseSqlUtc,
   jaasMissing,
   jaasReady,
   mintWebinarJwt,
@@ -67,12 +69,18 @@ export async function onRequestPost(context) {
   const session = await currentWebinarSession(env.DB).catch(() => null);
 
   if (!session || session.status === "scheduled") {
+    const start = session ? (session.scheduled_at ? parseSqlUtc(session.scheduled_at) : null) : null;
+    const when = start ? formatWebinarWhen(start) : "Starts soon";
+    const action = "Join when live";
+
     return jsonResponse({
       ok: true,
       status: "scheduled",
       name: registration.name,
       title: session?.title || "OCATECH live webinar",
-      startedAt: null,
+      scheduledAt: session?.scheduled_at || null,
+      when: when,
+      action: action,
     });
   }
 
@@ -83,6 +91,8 @@ export async function onRequestPost(context) {
       name: registration.name,
       title: session.title,
       endedAt: session.ended_at,
+      // NOTE: this session ended, but the same link works for the next scheduled session
+      note: "This session has ended. The same link works for the next OCATECH webinar.",
     });
   }
 
