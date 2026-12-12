@@ -108,7 +108,7 @@ Without a custom domain, Resend’s test sender can only email your own inbox (`
 
 > **Free limit:** Free `@gmail.com` accounts allow up to **100 email recipients per rolling 24 hours** (plenty for daily student receipts, password resets, and owner alerts). Never share `APPS_SCRIPT_SECRET`. If you ever change `Code.gs`, deploy a **New version** under **Deploy → Manage deployments → Edit**.
 
-> **One-click unsubscribe:** webinar reminders ask the relay to add a `List-Unsubscribe` header. Only the first reminder needs this, and Google may ask once for Gmail access: open **Deploy → Manage deployments → Edit → Deploy** and allow it. If you skip it, reminders still arrive and the unsubscribe link still works from inside the email.
+> **One-click unsubscribe:** webinar reminders ask the relay to add a `List-Unsubscribe` header. In the Apps Script editor, choose `testSendToSelf` from the function list and click **Run** once, then allow the Gmail permission when Google asks (it sends one short test message to your own address only). If you skip this, reminders still arrive and the unsubscribe link still works from inside the email.
 
 ### Option B — Resend (if you verify a custom domain later)
 
