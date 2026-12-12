@@ -124,6 +124,23 @@ export default {
     }
     if (pathname === "/api/webinar/register") return postOnly(request, env, ctx, webinarRegisterPost);
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
+    // NEW: Serve a simple HTML join page (GET only).
+    // Used when a user navigates directly to the join URL (e.g. from a bookmark
+    // or after a session ends). The page shows the join link status.
+    if (pathname === "/api/webinar/join-page") {
+      const token = request.url.searchParams.get("token") || "";
+      if (!token) {
+        return new Response(
+          "<!DOCTYPE html><html><body><h1>Missing token</h1><p>Please use the join link from your registration email.</p><a href="/webinar/">Return to webinars</a></body></html>",
+          { headers: { "Content-Type": "text/html; charset=utf-8" } }
+        );
+      }
+      // Token received - show confirmation page.
+      return new Response(
+        "<!DOCTYPE html><html lang="en""><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1""><title>OCATECH Webinar Join</title><style>body{font-family:system-ui,sans-serif;background:#071125;color:#f4f7ff;margin:0;padding:2rem;line-height:1.6;}.max{max-width:66rem;margin:0 auto;}h1{color:#ff6600;border-bottom:1px solid #1e3358;padding-bottom:1rem;margin-bottom:1rem;}.status{border-radius:8px;padding:1.5rem;margin:1.5rem 0;}.live{background:#0d1a35;border:1px solid #1e3358;}.scheduled{background:#0d1a35;border:1px solid #2a4b6d;}.ended{background:#0d1a35;border:1px solid #3d2b2b;}.error{background:#0d1a35;border:1px solid #5c3131;}button{background:#ff6600;color:#071125;border:none;padding:0.6rem 1.2rem;border-radius:6px;font-weight:700;cursor:pointer;outline:none;}button:focus{outline:2px solid #071125;}a{color:#012D96;}.cta{margin-top:1rem;}</style></head><body><div class="max"><h1>OCATECH Webinar</h1><p>Join link received: <code>${token.substring(0, 8)}…</code></p><p>This page confirms your join link was received. Your personal link works for all OCATECH webinars.</p><a class="cta" href="/webinar/">Return to webinars</a></div></body></html>`,
+        { headers: { "Content-Type": "text/html; charset=utf-8" } }
+      );
+    }
     if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
     if (pathname === "/api/webinar/calendar.ics") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
