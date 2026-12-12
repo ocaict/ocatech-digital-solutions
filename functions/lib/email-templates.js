@@ -127,6 +127,9 @@ export function webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscri
     ${button(joinUrl, "Join the webinar")}
     <p style="margin:0 0 20px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
     <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
+    <p style="margin:0 0 16px;color:#012D96;font-weight:700;font-size:14px;line-height:1.6;">
+      🔗 <strong>This link works for every OCATECH webinar.</strong> No need to re-register for future sessions.
+    </p>
     ${footer}
   `, `Your join link for ${esc(sessionTitle)}`);
 }
