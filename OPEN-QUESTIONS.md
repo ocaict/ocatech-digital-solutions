@@ -6,9 +6,9 @@ This file tracks owner decisions. Confirmed rows are live on the site; unconfirm
 
 | Item | What is needed | Current site behaviour |
 |---|---|---|
-| Founder visibility | May "Founder & Director: Oluegwu Chigozie" appear on About? | Founder line is hidden (lags.showFounder=false) |
+| Founder visibility | May "Founder & Director: Oluegwu Chigozie" appear on About? | Founder line is hidden (flags.showFounder=false) |
 | Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees. **Needs owner confirmation before stronger claims** |
-| "One place" claim | Does the center really teach and do the installation work itself? | Home/About claim is hidden (lags.showServicesClaim=false), but /services/ still describes installation services. **Owner must confirm scope; keep wording factual** |
+| "One place" claim | Does the center really teach and do the installation work itself? | Home/About claim is hidden (flags.showServicesClaim=false), but /services/ still describes installation services. **Owner must confirm scope; keep wording factual** |
 | Online delivery | Confirm the 15/2 split and live-online operations before broader claims | Implemented: 15 courses onlineAvailable: true; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only (data/courses.json). /apply/ offers In person / Live online and server rejects online for non-online courses. Site still says selected courses |
 | Online class operations | Which platform hosts live classes, weekly timetable, fee parity, and how projects/assessments run online | Not published. Only "live online classes available for selected courses" is shown |
 | Privacy retention | Confirmed: enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off | Approved December 2026 and published at /privacy/ |
@@ -21,7 +21,7 @@ This file tracks owner decisions. Confirmed rows are live on the site; unconfirm
 | Cloudflare chat settings | GROQ_API_KEY, GROQ_MODEL, IP_SALT in runtime variables/secrets | Chat answers factual questions and hands risky ones to WhatsApp |
 | Cloudflare form settings | D1 binding DB connected and test enquiry saved | Form saves enquiries and returns success |
 | Resend email notices | Resend runtime variables added and test email received | Each enquiry saves to D1 and sends a notification email |
-| Corporate training at your premises | Owner confirmed team can travel to client venue; no radius/travel fee published | Shown. /corporate-training/ offers client venue, Onitsha lab and live online (lags.showCorporateOnsite) |
+| Corporate training at your premises | Owner confirmed team can travel to client venue; no radius/travel fee published | Shown. /corporate-training/ offers client venue, Onitsha lab and live online (flags.showCorporateOnsite) |
 | Corporate group pricing | Flat fee, per participant, or per day? Minimum/maximum group size? | "Quoted per team" with no figures |
 | Invoices and purchase orders | Can OCATECH issue an invoice and accept a PO? | FAQ says written quote + receipt; no invoicing/PO claim |
 | Corporate certificate wording | Same certificate of completion or separate wording? Attendance reports? | Same certificate of completion, checkable at /verify/. No attendance reports promised |
@@ -41,7 +41,7 @@ This file tracks owner decisions. Confirmed rows are live on the site; unconfirm
 - Address/landmark/maps: 62 New Market Road, Onitsha; beside Glo Office and Mr. Bigg's at Ogbommanu; Maps link set.
 - Socials: Facebook and YouTube set.
 - Site URL: https://ict.ocatech.workers.dev.
-- Fees/durations: initial values set in data/courses.json (lags.showFees=true).
+- Fees/durations: initial values set in data/courses.json (flags.showFees=true).
 - Discount: 75% discount badge removed; current + strikethrough prices shown.
 - Privacy/retention: approved December 2026 and published.
 - Refund/terms: published.
