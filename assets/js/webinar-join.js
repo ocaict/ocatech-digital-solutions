@@ -216,6 +216,7 @@
           interfaceConfigOverwrite: {
             SHOW_JITSI_WATERMARK: false,
             DEFAULT_BACKGROUND: "#071125",
+            TOGGLE_SCREEN_SHARING: false,
           },
         });
 
