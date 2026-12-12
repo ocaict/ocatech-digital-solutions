@@ -28,6 +28,7 @@ import { onRequestGet as classAttendanceGet } from "./api/instructor/class/atten
 import { onRequestGet as classPastSessionsGet } from "./api/instructor/class/past-sessions.js";
 import { onRequestGet as classExportGet } from "./api/instructor/class/export.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
+import { sendTransactionalEmail } from "./lib/email.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
 import { onRequestPost as authResetPost } from "./api/auth/reset.js";
@@ -229,6 +230,33 @@ export default {
         await sendSessionSummaries(env);
       } catch (error) {
         console.error("scheduled: webinar summary failed", error);
+      }
+      // NEW: Automated new-session email.
+      // Send a "same link works" email to confirmed registrants,
+      // capped at 20 per cron run to stay under the free Gmail daily budget.
+      if (env.DB) {
+        try {
+          const confirmedRows = await env.DB.prepare(
+            "SELECT id, email, name FROM webinar_registrations WHERE confirmed_at IS NOT NULL AND revoked_at IS NULL"
+          )
+            .all();
+          const registrants = confirmedRows?.results || [];
+          const MAX_PER_RUN = 20;
+          const sendCount = Math.min(MAX_PER_RUN, registrants.length);
+          if (sendCount > 0) {
+            for (let i = 0; i < sendCount; i++) {
+              const person = registrants[i];
+              await sendTransactionalEmail(env, {
+                to: person.email,
+                subject: "New OCATECH webinar scheduled",
+                text: `Hi ${person.name || "there"},\n\nA new OCATECH live webinar is scheduled.\n\nYour personal join link works for all our live webinars. No need to re-register.\n\nIf you no longer want these emails, please unsubscribe.\n\nSee you in the room!\n— OCATECH Digital Solutions`,
+                fromName: "OCATECH Digital Solutions",
+              }).catch(() => {}); // failures must not block the cron
+            }
+          }
+        } catch (error) {
+          console.error("webinar new-session email failed:", error);
+        }
       }
       try {
         if (env.DB) await autoEndStaleSessions(env.DB);
