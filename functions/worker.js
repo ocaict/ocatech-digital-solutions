@@ -46,8 +46,7 @@ import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { isSameOrigin } from "./lib/auth.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
-import { sendWebinarReminders } from "./lib/webinar-reminders.js";
-import { sendNudgeEmails, sendSessionSummaries } from "./lib/webinar-followups.js";
+/* Auto-reminders, nudge and summary emails disabled per owner request */
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -221,21 +220,7 @@ export default {
       } catch (error) {
         console.error("scheduled: payment digest failed", error);
       }
-      try {
-        await sendWebinarReminders(env);
-      } catch (error) {
-        console.error("scheduled: webinar reminders failed", error);
-      }
-      try {
-        await sendNudgeEmails(env);
-      } catch (error) {
-        console.error("scheduled: webinar nudge failed", error);
-      }
-      try {
-        await sendSessionSummaries(env);
-      } catch (error) {
-        console.error("scheduled: webinar summary failed", error);
-      }
+      
       try {
         if (env.DB) await autoEndStaleSessions(env.DB);
       } catch (error) {
