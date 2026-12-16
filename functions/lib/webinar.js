@@ -6,10 +6,16 @@
 
 import { importPrivateKey, signRs256Jwt } from "./jaas-jwt.js";
 import { jsonResponse } from "./seminar-verify.js";
-import { hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
+import { getCookie, hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
 
 // The owner's host address. Override with the WEBINAR_HOST_EMAIL secret/variable.
 export const DEFAULT_HOST_EMAIL = "ocatechskill@gmail.com";
+
+export const WEBINAR_COOKIE_NAME = "__Host-ocatech_webinar";
+export const WEBINAR_COOKIE_DAYS = 90;
+export const WEBINAR_OTP_TTL_MINUTES = 15;
+export const WEBINAR_OTP_MAX_ATTEMPTS = 5;
+export const WEBINAR_OTP_COOLDOWN_SECONDS = 60;
 
 // Long enough for a full class, short enough that a leaked token expires.
 export const WEBINAR_TOKEN_TTL_SECONDS = 4 * 60 * 60;
@@ -181,6 +187,61 @@ export async function sha256Hex(value) {
 export async function makeWebinarToken() {
   const token = crypto.randomUUID();
   return { token, hash: await sha256Hex(token) };
+}
+
+/** Generate a cryptographically unbiased 6-digit numeric verification code. */
+export async function makeWebinarOtp() {
+  const limit = 1_000_000;
+  const ceiling = Math.floor(0x1_0000_0000 / limit) * limit;
+  const buf = new Uint32Array(1);
+  let value = ceiling;
+  while (value >= ceiling) {
+    crypto.getRandomValues(buf);
+    value = buf[0];
+  }
+  const code = String(value % limit).padStart(6, "0");
+  return { code, hash: await sha256Hex(code) };
+}
+
+/** Derive a clean display name when a registrant enters only an email address. */
+export function deriveNameFromEmail(email) {
+  const local = String(email || "").split("@")[0].split("+")[0];
+  const cleaned = local.replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "Guest";
+  return cleaned
+    .split(" ")
+    .slice(0, 3)
+    .map((part) => (part ? `${part[0].toUpperCase()}${part.slice(1)}` : ""))
+    .join(" ")
+    .slice(0, 60) || "Guest";
+}
+
+export function createWebinarCookie(token, days = WEBINAR_COOKIE_DAYS) {
+  return `${WEBINAR_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${days * 24 * 60 * 60}; HttpOnly; SameSite=Lax; Secure`;
+}
+
+export function clearWebinarCookie() {
+  return `${WEBINAR_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`;
+}
+
+export function readWebinarCookie(request) {
+  return getCookie(request, WEBINAR_COOKIE_NAME);
+}
+
+/** Look up an active, non-revoked registration from the persistent browser cookie. */
+export async function resolveWebinarCookie(db, request) {
+  if (!db) return null;
+  const rawToken = readWebinarCookie(request);
+  if (!rawToken || rawToken.length > 100) return null;
+  try {
+    const hash = await sha256Hex(rawToken);
+    return await db
+      .prepare("SELECT id, email, name FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL")
+      .bind(hash)
+      .first();
+  } catch {
+    return null;
+  }
 }
 
 /** The most recent session. `scheduled` means "no session has started yet". */

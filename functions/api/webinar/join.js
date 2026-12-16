@@ -13,6 +13,7 @@ import {
   jaasMissing,
   jaasReady,
   mintWebinarJwt,
+  resolveWebinarCookie,
   sha256Hex,
 } from "../../lib/webinar.js";
 
@@ -29,9 +30,9 @@ export async function onRequestPost(context) {
   } catch {}
 
   const rawToken = String(body.token || "").trim();
-  if (!rawToken || rawToken.length > 100) {
+  if (rawToken.length > 100) {
     return jsonResponse(
-      { ok: false, message: "This join link is not valid. Please register again." },
+      { ok: false, message: "This join link is not valid. Please verify your email again." },
       400,
     );
   }
@@ -45,23 +46,26 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Too many attempts today. Please try again tomorrow." }, 429);
   }
 
-  const tokenHash = await sha256Hex(rawToken);
-
-  let registration;
-  try {
-    registration = await env.DB.prepare(
-      "SELECT id, email, name FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL",
-    )
-      .bind(tokenHash)
-      .first();
-  } catch (error) {
-    console.error("webinar join lookup failed:", error);
-    return jsonResponse({ ok: false, message: "The webinar room is unavailable right now." }, 500);
+  let registration = null;
+  if (rawToken) {
+    const tokenHash = await sha256Hex(rawToken);
+    try {
+      registration = await env.DB.prepare(
+        "SELECT id, email, name FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL",
+      )
+        .bind(tokenHash)
+        .first();
+    } catch (error) {
+      console.error("webinar join lookup failed:", error);
+      return jsonResponse({ ok: false, message: "The webinar room is unavailable right now." }, 500);
+    }
+  } else {
+    registration = await resolveWebinarCookie(env.DB, request);
   }
 
   if (!registration) {
     return jsonResponse(
-      { ok: false, message: "This join link is not valid or has been replaced. Please register again." },
+      { ok: false, message: "Verify your email to enter the webinar room." },
       400,
     );
   }

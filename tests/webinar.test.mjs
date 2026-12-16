@@ -415,7 +415,8 @@ test("a form post with JavaScript off gets a readable page, not JSON", async () 
     assert.equal(res.status, 200);
     assert.match(res.headers.get("Content-Type") || "", /text\/html/);
     const html = await res.text();
-    assert.match(html, /Check your inbox/);
+    assert.match(html, /Enter your 6-digit code/);
+    assert.match(html, /\/api\/webinar\/verify-code/);
     assert.match(html, /ada@example\.com/);
     assert.match(html, /\/webinar\/#register/);
 
@@ -1223,28 +1224,142 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
   assert.match(recEmail.text, /Hello Ngozi Okafor,/);
   assert.equal(await relayUsedToday(env.DB), 2);
 
-  // Unknown email without name still requires name.
-  const missingName = await captureEmail(() =>
+  // Email-only registration works without supplying a name, deriving a clean display name.
+  const emailOnly = await captureEmail(() =>
     registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "", email: "unknown@example.com" } }),
+      request: makeRequest("/api/webinar/register", { body: { email: "chidi.eze@example.com" } }),
       env,
     }),
   );
-  assert.equal(missingName.result.status, 400);
+  assert.equal(emailOnly.result.status, 200);
+  const derivedRow = await env.DB.prepare("SELECT name FROM webinar_registrations WHERE email = ?")
+    .bind("chidi.eze@example.com")
+    .first();
+  assert.equal(derivedRow.name, "Chidi Eze");
 
-  // Public status reflects 1 spot remaining without exposing personal info.
-  const midStatus = await (await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env })).json();
-  assert.equal(midStatus.spotsRemaining, 1);
-  assert.equal(midStatus.isFull, false);
+  // Public status reflects 0 spots remaining when capacity (2) is filled (ngozi + chidi.eze), with no personal fields exposed.
+  const fullStatus = await (await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env })).json();
+  assert.equal(fullStatus.spotsRemaining, 0);
+  assert.equal(fullStatus.isFull, true);
+  assert.equal("email" in fullStatus, false);
 
-  // When relay budget is exhausted, new registrations fail cleanly without writing dead tokens.
+  // When relay budget is exhausted, code resends fail cleanly without writing dead tokens.
   await recordRelaySends(env.DB, RELAY_DAILY_CAP);
   const capped = await captureEmail(() =>
     registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Chidi Eze", email: "chidi@example.com" } }),
+      request: makeRequest("/api/webinar/register", { body: { email: "ngozi@example.com" } }),
       env,
     }),
   );
   assert.equal(capped.result.status, 503);
   assert.equal(capped.sent.length, 0);
+});
+
+test("6-digit OTP verification sets 90-day HttpOnly cookie, locks brute-force attempts, and respects revoke/logout", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+  const { WEBINAR_COOKIE_NAME } = await import("../functions/lib/webinar.js");
+
+  const reg = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { email: "femi.ade@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(reg.result.status, 200);
+  const regPayload = JSON.parse(reg.sent[0].init.body);
+  const codeMatch = String(regPayload.text).match(/\b(\d{6})\b/);
+  assert.ok(codeMatch, "email must include a 6-digit verification code");
+  const code = codeMatch[1];
+
+  // Five wrong guesses invalidate the code cleanly.
+  const wrongCode = code === "000000" ? "999999" : "000000";
+  for (let i = 0; i < 5; i++) {
+    const attemptRes = await worker.fetch(
+      makeRequest("/api/webinar/verify-code", { body: { email: "femi.ade@example.com", code: wrongCode } }),
+      env,
+      {},
+    );
+    assert.equal(attemptRes.status, 400);
+  }
+
+  // Right code is now cleared after lockout -> request fresh code.
+  const afterLockout = await worker.fetch(
+    makeRequest("/api/webinar/verify-code", { body: { email: "femi.ade@example.com", code } }),
+    env,
+    {},
+  );
+  assert.equal(afterLockout.status, 400);
+
+  const reg2 = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { email: "femi.ade@example.com" } }),
+      env,
+    }),
+  );
+  const freshCode = String(JSON.parse(reg2.sent[0].init.body).text).match(/\b(\d{6})\b/)[1];
+
+  const verifiedRes = await worker.fetch(
+    makeRequest("/api/webinar/verify-code", { body: { email: "femi.ade@example.com", code: freshCode } }),
+    env,
+    {},
+  );
+  assert.equal(verifiedRes.status, 200);
+  const verifiedData = await verifiedRes.json();
+  assert.equal(verifiedData.verified, true);
+  assert.equal(verifiedData.email, "femi.ade@example.com");
+
+  const setCookieHeader = verifiedRes.headers.get("Set-Cookie") || "";
+  assert.match(setCookieHeader, new RegExp(`${WEBINAR_COOKIE_NAME}=`));
+  assert.match(setCookieHeader, /HttpOnly/);
+  assert.match(setCookieHeader, /SameSite=Lax/);
+  assert.match(setCookieHeader, /Secure/);
+  const cookiePair = setCookieHeader.split(";")[0];
+
+  // Public status recognizes the verified cookie.
+  const authedStatus = await (await worker.fetch(
+    makeRequest("/api/webinar/status", { method: "GET", cookie: cookiePair }),
+    env,
+    {},
+  )).json();
+  assert.equal(authedStatus.verified, true);
+  assert.equal(authedStatus.signedInEmail, "femi.ade@example.com");
+
+  // Start a live webinar and join using ONLY the browser cookie (no ?t= token needed).
+  await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: { title: "Cookie Room" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  const joinRes = await worker.fetch(
+    makeRequest("/api/webinar/join", { body: {}, cookie: cookiePair }),
+    env,
+    {},
+  );
+  assert.equal(joinRes.status, 200);
+  const joinData = await joinRes.json();
+  assert.equal(joinData.status, "live");
+  assert.ok(joinData.token);
+  assert.equal(joinData.name, "Femi Ade");
+
+  // Revoking via dashboard invalidates the persistent cookie immediately.
+  await worker.fetch(
+    makeRequest("/api/webinar/revoke", { body: { email: "femi.ade@example.com" }, cookie: hostLogin.cookie }),
+    env,
+    {},
+  );
+  const revokedJoin = await worker.fetch(
+    makeRequest("/api/webinar/join", { body: {}, cookie: cookiePair }),
+    env,
+    {},
+  );
+  assert.equal(revokedJoin.status, 400);
+
+  // Logout clears the cookie.
+  const logoutRes = await worker.fetch(
+    makeRequest("/api/webinar/logout", { body: {} }),
+    env,
+    {},
+  );
+  assert.equal(logoutRes.status, 200);
+  assert.match(logoutRes.headers.get("Set-Cookie") || "", /Max-Age=0/);
 });

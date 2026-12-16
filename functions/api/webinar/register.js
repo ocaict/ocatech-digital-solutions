@@ -8,8 +8,11 @@ import { webinarInviteEmail } from "../../lib/email-templates.js";
 import { hashIp, jsonResponse, originOf, overDailyLimit } from "../../lib/seminar-verify.js";
 import { recordRelaySends, relayRemaining } from "../../lib/relay-budget.js";
 import {
+  WEBINAR_OTP_TTL_MINUTES,
   currentWebinarSession,
+  deriveNameFromEmail,
   formatWebinarWhen,
+  makeWebinarOtp,
   makeWebinarToken,
   parseSqlUtc,
   signWebinarAction,
@@ -37,7 +40,8 @@ function escapeHtml(value) {
 }
 
 // A browser form post (JavaScript off) gets a readable page, not raw JSON.
-function htmlPage(title, message, status = 200) {
+function htmlPage(title, message, status = 200, extraHtml = "") {
+  const hasForm = extraHtml.includes("<form");
   return new Response(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -50,6 +54,7 @@ function htmlPage(title, message, status = 200) {
   <main style="max-width:36rem;margin:0 auto;background:#0d1a35;border:1px solid #1e3358;border-radius:12px;padding:1.5rem;">
     <h1 style="font-size:1.4rem;margin-top:0;">${escapeHtml(title)}</h1>
     <p style="line-height:1.6;">${escapeHtml(message)}</p>
+    ${extraHtml}
     <p><a href="/webinar/#register" style="color:#ff6600;">Back to webinars</a></p>
   </main>
 </body>
@@ -59,7 +64,7 @@ function htmlPage(title, message, status = 200) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       // This one small page has no scripts; allow its inline styles only.
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action ${hasForm ? "'self'" : "'none'"}`,
     },
   });
 }
@@ -110,21 +115,19 @@ export async function onRequestPost(context) {
     return fail("Email delivery is not set up yet. Please message us on WhatsApp and we will send your link.", 503);
   }
 
-  // Look up existing registration so returning users can recover a link by email alone
-  // and previously held seats are not blocked when capacity is full.
+  // Look up existing registration so returning users keep their seat and saved name.
   let previous = null;
   try {
     previous = await env.DB.prepare(
-      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at FROM webinar_registrations WHERE email = ?",
+      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at FROM webinar_registrations WHERE email = ?",
     )
       .bind(email)
       .first();
   } catch {}
 
-  const savedName = name.length >= 2 ? name : String(previous?.name || "").trim().slice(0, 80);
-  if (savedName.length < 2) {
-    return fail("Please enter your name.", 400);
-  }
+  const savedName = name.length >= 2
+    ? name
+    : (String(previous?.name || "").trim().slice(0, 80) || deriveNameFromEmail(email));
 
   // Enforce the per-session registration cap for new or previously revoked registrants.
   const maxRegistrants = Math.max(0, Math.floor(Number(session?.max_registrants || 0)));
@@ -148,11 +151,12 @@ export async function onRequestPost(context) {
   }
 
   const { token, hash } = await makeWebinarToken();
+  const { code: otpCode, hash: otpHash } = await makeWebinarOtp();
 
   try {
     await env.DB.prepare(
-      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash, confirmed_at)
-       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)
+      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash, confirmed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at)
+       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END, ?, datetime('now', '+15 minutes'), 0, datetime('now'))
        ON CONFLICT(email) DO UPDATE SET
          name = excluded.name,
          token_hash = excluded.token_hash,
@@ -160,9 +164,13 @@ export async function onRequestPost(context) {
          revoked_at = NULL,
          confirmed_at = CASE WHEN ? = 1 THEN COALESCE(webinar_registrations.confirmed_at, datetime('now')) ELSE webinar_registrations.confirmed_at END,
          unsubscribed_at = CASE WHEN ? = 1 THEN NULL ELSE webinar_registrations.unsubscribed_at END,
+         otp_hash = excluded.otp_hash,
+         otp_expires_at = excluded.otp_expires_at,
+         otp_attempts = 0,
+         otp_sent_at = datetime('now'),
          created_at = datetime('now')`,
     )
-      .bind(email, savedName, hash, ipHash, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0)
+      .bind(email, savedName, hash, ipHash, wantsReminders ? 1 : 0, otpHash, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0)
       .run();
   } catch (error) {
     console.error("webinar register failed:", error);
@@ -184,7 +192,7 @@ export async function onRequestPost(context) {
       action: "TEMPLATE",
       text: title,
       dates: `${stamp(start)}/${stamp(end)}`,
-      details: `Register at ${origin}/webinar/ and open the personal join link we emailed you.`,
+      details: `Enter your 6-digit verification code or open the webinar room at ${origin}/webinar/.`,
       location: "Online",
     }).toString()}`
     : "";
@@ -194,14 +202,17 @@ export async function onRequestPost(context) {
   try {
     emailSent = await sendTransactionalEmail(env, {
       to: email,
-      subject: "Your OCATECH webinar join link",
+      subject: `Your OCATECH webinar code: ${otpCode}`,
       text: [
         `Hello ${savedName},`,
         "",
-        `Your personal join link for ${title}${when ? ` (${when})` : ""} is:`,
-        joinUrl,
+        `Your 6-digit verification code for ${title}${when ? ` (${when})` : ""} is:`,
+        `${otpCode} (valid for ${WEBINAR_OTP_TTL_MINUTES} minutes)`,
         "",
-        "Keep this email. The link works for every OCATECH webinar. Never share it publicly.",
+        `Enter this code on the webinar page to unlock instant access in your browser: ${origin}/webinar/`,
+        "",
+        `Or open your fallback personal join link:`,
+        joinUrl,
         ...(when ? ["", `Add to calendar: ${calendarIcsUrl}`] : []),
         "",
         alreadyConfirmed
@@ -214,6 +225,8 @@ export async function onRequestPost(context) {
       ].join("\n"),
       html: webinarInviteEmail({
         name: savedName,
+        otpCode,
+        otpMinutes: WEBINAR_OTP_TTL_MINUTES,
         joinUrl,
         title,
         when,
@@ -237,7 +250,10 @@ export async function onRequestPost(context) {
     try {
       if (previous) {
         await env.DB.prepare(
-          "UPDATE webinar_registrations SET token_hash = ?, name = ?, revoked_at = ?, confirmed_at = ?, unsubscribed_at = ? WHERE email = ?",
+          `UPDATE webinar_registrations
+           SET token_hash = ?, name = ?, revoked_at = ?, confirmed_at = ?, unsubscribed_at = ?,
+               otp_hash = ?, otp_expires_at = ?, otp_attempts = ?, otp_sent_at = ?
+           WHERE email = ?`,
         )
           .bind(
             previous.token_hash,
@@ -245,6 +261,10 @@ export async function onRequestPost(context) {
             previous.revoked_at,
             previous.confirmed_at ?? null,
             previous.unsubscribed_at ?? null,
+            previous.otp_hash ?? null,
+            previous.otp_expires_at ?? null,
+            Number(previous.otp_attempts || 0),
+            previous.otp_sent_at ?? null,
             email,
           )
           .run();
@@ -261,14 +281,23 @@ export async function onRequestPost(context) {
 
   if (isForm) {
     return htmlPage(
-      "Check your inbox",
-      `Your personal join link is on its way to ${email}${when ? ` for ${title} (${when})` : ""}. Keep that email: the same link works for every OCATECH webinar.`,
+      "Enter your 6-digit code",
+      `We emailed a 6-digit code to ${email}${when ? ` for ${title} (${when})` : ""}. Enter it below to unlock the webinar room.`,
+      200,
+      `<form method="post" action="/api/webinar/verify-code" style="margin:0 0 18px;">
+        <input type="hidden" name="email" value="${escapeHtml(email)}">
+        <input type="hidden" name="reminders" value="${wantsReminders ? "true" : ""}">
+        <label for="otp-code" style="display:block;font-weight:700;margin-bottom:.4rem;">6-digit code</label>
+        <input id="otp-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" style="display:block;width:100%;max-width:14rem;padding:.7rem;margin-bottom:.8rem;border-radius:6px;border:1px solid #2e4570;background:#071125;color:#ffffff;font-size:1.25rem;letter-spacing:.25rem;text-align:center;">
+        <button type="submit" style="display:block;width:100%;max-width:14rem;background:#ff6600;color:#071125;border:0;border-radius:6px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;">Verify &amp; continue</button>
+      </form>`,
     );
   }
 
   return jsonResponse({
     ok: true,
-    message: "Check your inbox. Your personal join link is on the way.",
+    step: "verify",
+    message: "Enter the 6-digit code sent to your email.",
     emailSent: true,
     title,
     scheduledAt: session?.status === "scheduled" ? session?.scheduled_at || null : null,

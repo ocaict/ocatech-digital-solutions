@@ -3508,11 +3508,10 @@ function renderWebinar() {
       data-calendar-label="${esc(w.calendar.label)}"
       data-unconfigured="${esc(w.announcement.unconfigured)}"
       data-submit="${esc(w.form.submit)}"
+      data-verify="${esc(w.form.verifyButton)}"
       data-resend="${esc(w.form.resend)}"
       data-sent="${esc(w.form.sentText)}"
-      data-sent-again="${esc(w.form.sentAgain)}"
-      data-resend-only-toggle="${esc(w.form.resendOnlyToggle)}"
-      data-new-reg-toggle="${esc(w.form.newRegToggle)}">
+      data-sent-again="${esc(w.form.sentAgain)}">
       <div class="webinar-status-head">
         <h2 class="section-heading">${esc(w.announcement.heading)}</h2>
         <span class="status-pill status-scheduled" id="webinar-status">Not started</span>
@@ -3542,10 +3541,6 @@ function renderWebinar() {
       <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
         <div id="webinar-msg" class="alert-box hidden" role="alert"></div>
         <p class="honeypot" aria-hidden="true"><label for="webinar-website">Website</label><input id="webinar-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
-        <div class="form-group" id="webinar-name-group">
-          <label for="webinar-name">${esc(w.form.nameLabel)} <span class="req">*</span></label>
-          <input type="text" id="webinar-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
-        </div>
         <div class="form-group">
           <label for="webinar-email">${esc(w.form.emailLabel)} <span class="req">*</span></label>
           <input type="email" id="webinar-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email" inputmode="email">
@@ -3555,15 +3550,20 @@ function renderWebinar() {
           <span>${esc(w.form.remindersLabel)}</span>
         </label>
         <button type="submit" id="webinar-submit" class="button button-full">${esc(w.form.submit)} ${svgIcons.arrowRight}</button>
-        <p class="webinar-mode-toggle-wrap">
-          <button type="button" class="text-link webinar-mode-toggle" id="webinar-mode-toggle">${esc(w.form.resendOnlyToggle)}</button>
-        </p>
         <p class="register-note">${esc(w.form.note)}</p>
-        <noscript><p class="register-note">JavaScript is off. The button still works, but you will see the confirmation on its own page.</p></noscript>
+        <noscript><p class="register-note">JavaScript is off. Submitting opens the verification page where you can enter your 6-digit code.</p></noscript>
       </form>
       <div id="webinar-sent" class="webinar-sent" aria-live="polite" hidden>
         <h3 class="webinar-sent-title">${esc(w.form.sentTitle)}</h3>
         <p id="webinar-sent-text" class="webinar-sent-text"></p>
+        <form id="webinar-otp-form" class="register-form webinar-otp-form" method="post" action="/api/webinar/verify-code" novalidate>
+          <div id="webinar-sent-msg" class="alert-box hidden" role="alert"></div>
+          <div class="form-group">
+            <label for="webinar-otp">${esc(w.form.codeLabel)} <span class="req">*</span></label>
+            <input type="text" id="webinar-otp" name="code" class="webinar-otp-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+          </div>
+          <button type="submit" id="webinar-otp-submit" class="button button-full">${esc(w.form.verifyButton)} ${svgIcons.arrowRight}</button>
+        </form>
         <div id="webinar-sent-calendar" class="webinar-sent-calendar" hidden>
           <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
           <div class="webinar-calendar-actions">
@@ -3572,11 +3572,27 @@ function renderWebinar() {
           </div>
         </div>
         <div class="webinar-sent-actions">
-          <button type="button" class="button button-small" id="webinar-resend">${esc(w.form.resend)}</button>
+          <button type="button" class="button button-small button-quiet" id="webinar-resend">${esc(w.form.resend)}</button>
           <button type="button" class="button button-small button-quiet" id="webinar-change">${esc(w.form.changeEmail)}</button>
         </div>
         <p class="webinar-sent-help">${esc(w.form.help)} <a class="text-link" href="${helpWa}">${esc(shared.buttons.whatsapp)}</a></p>
-        <div id="webinar-sent-msg" class="alert-box hidden" role="alert"></div>
+      </div>
+      <div id="webinar-ready" class="webinar-ready" aria-live="polite" hidden>
+        <p class="webinar-verified-badge">${esc(w.form.readyTitle)}</p>
+        <p class="webinar-ready-text">${esc(w.form.readyText)} <strong id="webinar-ready-email"></strong></p>
+        <div class="webinar-ready-actions">
+          <a class="button button-full" id="webinar-enter-room" href="/webinar/join/">${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
+        </div>
+        <div id="webinar-ready-calendar" class="webinar-sent-calendar" hidden>
+          <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
+          <div class="webinar-calendar-actions">
+            <a class="button button-small" id="webinar-ready-ics" href="/api/webinar/calendar.ics" download="ocatech-webinar.ics">${esc(w.calendar.addIcs)}</a>
+            <a class="button button-small button-quiet" id="webinar-ready-google" href="#" target="_blank" rel="noopener noreferrer">${esc(w.calendar.addGoogle)}</a>
+          </div>
+        </div>
+        <p class="webinar-mode-toggle-wrap">
+          <button type="button" class="text-link webinar-mode-toggle" id="webinar-logout">${esc(w.form.switchAccount)}</button>
+        </p>
       </div>
     </div>
   </div>
@@ -3653,14 +3669,17 @@ function renderWebinarJoin() {
         <form id="join-resend-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
           <p class="honeypot" aria-hidden="true"><label for="join-resend-website">Website</label><input id="join-resend-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
           <div class="form-group">
-            <label for="join-resend-name">${esc(j.resendName)}</label>
-            <input type="text" id="join-resend-name" name="name" placeholder="Your full name (optional if registered before)" maxlength="80" autocomplete="name">
-          </div>
-          <div class="form-group">
             <label for="join-resend-email">${esc(j.resendEmail)} <span class="req">*</span></label>
             <input type="email" id="join-resend-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email" inputmode="email">
           </div>
           <button type="submit" class="button button-full" id="join-resend-submit">${esc(j.resendSubmit)}</button>
+        </form>
+        <form id="join-otp-form" class="register-form webinar-otp-form" method="post" action="/api/webinar/verify-code" hidden novalidate>
+          <div class="form-group">
+            <label for="join-otp-code">${esc(j.otpLabel)} <span class="req">*</span></label>
+            <input type="text" id="join-otp-code" name="code" class="webinar-otp-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+          </div>
+          <button type="submit" class="button button-full" id="join-otp-submit">${esc(j.otpSubmit)}</button>
         </form>
         <div id="join-resend-msg" class="alert-box hidden" role="alert"></div>
       </div>
@@ -4419,7 +4438,7 @@ const facts = [
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
-  `- Live webinars: anyone can register a name and email at [Live webinars](/webinar/) and receives a personal join link by email. Sessions are not fixed to a day or time; the host starts each one. The same link works for every OCATECH webinar. Webinar attendance is separate from course progress and certificates.`,
+  `- Live webinars: anyone can verify their email once with a 6-digit code at [Live webinars](/webinar/) without leaving the page, stay signed in on that browser, and enter the webinar room whenever class is live. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");

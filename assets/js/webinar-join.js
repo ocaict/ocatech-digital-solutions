@@ -33,11 +33,16 @@
   const retryEl = document.querySelector("#join-retry");
   const resendPanel = document.querySelector("#join-resend");
   const resendForm = document.querySelector("#join-resend-form");
+  const otpForm = document.querySelector("#join-otp-form");
+  const otpCodeInput = document.querySelector("#join-otp-code");
+  const otpSubmitEl = document.querySelector("#join-otp-submit");
   const resendMsg = document.querySelector("#join-resend-msg");
   const roomTitleEl = document.querySelector("#join-room-title");
   const leaveEl = document.querySelector("#join-leave");
   const resendSubmitEl = document.querySelector("#join-resend-submit");
-  const resendSubmitLabel = resendSubmitEl ? resendSubmitEl.textContent : "Email me a fresh link";
+  const resendSubmitLabel = resendSubmitEl ? resendSubmitEl.textContent : "Get verification code";
+  const otpSubmitLabel = otpSubmitEl ? otpSubmitEl.textContent : "Verify & enter room";
+  let pendingEmail = "";
 
   function listen(target, event, handler) {
     if (!target) return;
@@ -115,13 +120,6 @@
     showRetry("info");
   }
 
-  if (!token) {
-    show(copy.invalidTitle || "This link is not valid", copy.invalidText || "", "error");
-    if (retryEl) retryEl.hidden = true;
-    showResend(true);
-    return;
-  }
-
   function waitForApi() {
     return new Promise((resolve, reject) => {
       let tries = 0;
@@ -143,7 +141,7 @@
 
   async function checkStatus() {
     try {
-      const res = await fetch("/api/webinar/status", { headers: { Accept: "application/json" } });
+      const res = await fetch("/api/webinar/status", { credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await res.json().catch(() => ({}));
       if (!data.ok) return;
       if (data.status === "live" && !inRoom && !opening) {
@@ -168,14 +166,15 @@
     try {
       const res = await fetch("/api/webinar/join", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ token }),
       });
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 400) {
-        show(copy.invalidTitle || "This link is not valid", copy.invalidText || "", "error");
-        showRetry("error");
+        show(copy.invalidTitle || "Verify your email to enter", copy.invalidText || "", "error");
+        if (retryEl) retryEl.hidden = true;
         showResend(true);
         return;
       }
@@ -276,19 +275,9 @@
   if (resendForm) {
     resendForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const name = String(resendForm.elements.name?.value || "").trim();
       const email = String(resendForm.elements.email?.value || "").trim();
       const website = String(resendForm.elements.website?.value || "");
       if (resendMsg) resendMsg.classList.add("hidden");
-      if (name && name.length < 2) {
-        if (resendMsg) {
-          resendMsg.textContent = "Please enter your full name.";
-          resendMsg.className = "alert-box alert-error";
-          resendMsg.classList.remove("hidden");
-        }
-        resendForm.elements.name?.focus();
-        return;
-      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         if (resendMsg) {
           resendMsg.textContent = "Please enter a valid email address.";
@@ -299,30 +288,32 @@
         return;
       }
 
-      const submitBtn = resendForm.querySelector("button[type=submit]");
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Sending…";
+      if (resendSubmitEl) {
+        resendSubmitEl.disabled = true;
+        resendSubmitEl.textContent = "Sending…";
       }
       try {
         const res = await fetch("/api/webinar/register", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ name, email, website }),
+          body: JSON.stringify({ email, website }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
+          pendingEmail = email;
           resendForm.hidden = true;
-          if (retryEl) retryEl.hidden = true;
+          if (otpForm) otpForm.hidden = false;
           show(
-            copy.resendTitle || "Check your inbox",
+            copy.resendTitle || "Enter your 6-digit code",
             String(copy.resendDone || "").replace("{email}", () => email),
             "info",
           );
+          otpCodeInput?.focus();
           return;
         }
         if (resendMsg) {
-          resendMsg.textContent = data.message || "Could not send the link. Please try again.";
+          resendMsg.textContent = data.message || "Could not send code. Please try again.";
           resendMsg.className = "alert-box alert-error";
           resendMsg.classList.remove("hidden");
         }
@@ -333,9 +324,61 @@
           resendMsg.classList.remove("hidden");
         }
       } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = resendSubmitLabel;
+        if (resendSubmitEl) {
+          resendSubmitEl.disabled = false;
+          resendSubmitEl.textContent = resendSubmitLabel;
+        }
+      }
+    });
+  }
+
+  if (otpForm) {
+    otpForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const code = String(otpCodeInput?.value || "").replace(/\D/g, "");
+      if (resendMsg) resendMsg.classList.add("hidden");
+      if (code.length !== 6) {
+        if (resendMsg) {
+          resendMsg.textContent = "Enter the 6-digit code from your email.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+        otpCodeInput?.focus();
+        return;
+      }
+      if (otpSubmitEl) {
+        otpSubmitEl.disabled = true;
+        otpSubmitEl.textContent = "Verifying…";
+      }
+      try {
+        const res = await fetch("/api/webinar/verify-code", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ email: pendingEmail, code }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          token = "";
+          try { sessionStorage.removeItem(STORAGE_KEY); } catch {}
+          open();
+          return;
+        }
+        if (resendMsg) {
+          resendMsg.textContent = data.message || "Could not verify that code.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+      } catch {
+        if (resendMsg) {
+          resendMsg.textContent = "Could not connect. Please try again.";
+          resendMsg.className = "alert-box alert-error";
+          resendMsg.classList.remove("hidden");
+        }
+      } finally {
+        if (otpSubmitEl) {
+          otpSubmitEl.disabled = false;
+          otpSubmitEl.textContent = otpSubmitLabel;
         }
       }
     });

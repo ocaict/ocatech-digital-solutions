@@ -360,7 +360,11 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   confirmed_at TEXT,
   unsubscribed_at TEXT,
   nudge_sent_at TEXT,
-  revoked_at TEXT
+  revoked_at TEXT,
+  otp_hash TEXT,
+  otp_expires_at TEXT,
+  otp_attempts INTEGER NOT NULL DEFAULT 0,
+  otp_sent_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrations(token_hash);

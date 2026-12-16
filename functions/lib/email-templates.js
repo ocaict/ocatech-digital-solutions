@@ -116,6 +116,8 @@ export function eventInvitationEmail({ name, purpose, eventDate, eventTime }) {
 
 export function webinarInviteEmail({
   name,
+  otpCode = "",
+  otpMinutes = 15,
   joinUrl,
   title,
   when = "",
@@ -126,6 +128,12 @@ export function webinarInviteEmail({
   confirmed = false,
 }) {
   const sessionTitle = title || "OCATECH live webinar";
+  const otpBlock = otpCode
+    ? `<div style="margin:0 0 18px;padding:16px;background:#f5f7ff;border:1px solid #d7e0f7;border-radius:8px;text-align:center;">
+        <p style="margin:0 0 6px;color:#333333;font-size:13px;">Enter this code on the webinar page (expires in ${otpMinutes} minutes):</p>
+        <p style="margin:0;font-family:monospace;font-size:30px;font-weight:800;letter-spacing:6px;color:#012D96;">${esc(otpCode)}</p>
+      </div>`
+    : "";
   const whenBlock = when
     ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f5f7ff;border-left:4px solid #012D96;border-radius:6px;color:#071125;font-size:14px;line-height:1.5;"><strong>Next session:</strong> ${esc(when)}</p>`
     : "";
@@ -138,20 +146,18 @@ export function webinarInviteEmail({
       : (confirmUrl ? `<p style="margin:0 0 8px;color:#666666;font-size:13px;line-height:1.6;">Want a reminder before each webinar? <a href="${confirmUrl}" style="color:#012D96;">Confirm your email</a>.</p>` : ""),
     unsubscribeUrl ? `<p style="margin:0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>` : "",
   ].join("");
-  return wrapper("Your webinar join link", `
-    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your personal join link</h2>
+  return wrapper("Your webinar verification code", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Verify your email to join</h2>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${esc(sessionTitle)}</strong>. When the class is live, click the button below to enter the room.</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Use the 6-digit code below on the OCATECH webinar page to verify your email for <strong>${esc(sessionTitle)}</strong> and stay signed in on your browser.</p>
     ${whenBlock}
-    ${button(joinUrl, "Join the webinar")}
+    ${otpBlock}
     ${calendarRow}
-    <p style="margin:0 0 20px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
-    <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
-    <p style="margin:0 0 16px;color:#012D96;font-weight:700;font-size:14px;line-height:1.6;">
-      🔗 <strong>This link works for every OCATECH webinar.</strong> No need to re-register for future sessions.
-    </p>
+    <p style="margin:0 0 12px;color:#333333;line-height:1.6;">Or open the room directly with your backup personal link:</p>
+    ${button(joinUrl, "Join the webinar")}
+    <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">Keep this email private. Once verified on your browser, you will not need to check Gmail for future sessions on that device.</p>
     ${footer}
-  `, `Your join link for ${esc(sessionTitle)}`);
+  `, `Your OCATECH webinar code: ${esc(otpCode || sessionTitle)}`);
 }
 
 export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, unsubscribeUrl }) {

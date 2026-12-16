@@ -13,6 +13,8 @@ import { onRequestGet as verifyEmailGet } from "./api/verify-email.js";
 import { onRequestPost as resendPost } from "./api/resend.js";
 import { onRequestGet as webinarStatusGet } from "./api/webinar/status.js";
 import { onRequestPost as webinarRegisterPost } from "./api/webinar/register.js";
+import { onRequestPost as webinarVerifyCodePost } from "./api/webinar/verify-code.js";
+import { onRequestPost as webinarLogoutPost } from "./api/webinar/logout.js";
 import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
 import { onRequestPost as webinarRevokePost } from "./api/webinar/revoke.js";
 import { onRequestGet as webinarCalendarGet } from "./api/webinar/calendar.ics.js";
@@ -122,6 +124,8 @@ export default {
       return secure(await webinarStatusGet({ request, env, ctx, params: {} }));
     }
     if (pathname === "/api/webinar/register") return postOnly(request, env, ctx, webinarRegisterPost);
+    if (pathname === "/api/webinar/verify-code") return postOnly(request, env, ctx, webinarVerifyCodePost);
+    if (pathname === "/api/webinar/logout") return postOnly(request, env, ctx, webinarLogoutPost);
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
     if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
     if (pathname === "/api/webinar/calendar.ics") {

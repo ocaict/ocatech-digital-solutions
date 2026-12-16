@@ -2,10 +2,10 @@
 // Returns no personal data, so the announcement page can show live/scheduled/ended.
 
 import { jsonResponse } from "../../lib/seminar-verify.js";
-import { currentWebinarSession, jaasReady, publicSessionStatus } from "../../lib/webinar.js";
+import { currentWebinarSession, jaasReady, publicSessionStatus, resolveWebinarCookie } from "../../lib/webinar.js";
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
 
   if (!env.DB) {
     return jsonResponse({ ok: false, message: "Webinar status is unavailable." }, 503);
@@ -14,6 +14,7 @@ export async function onRequestGet(context) {
   try {
     const session = await currentWebinarSession(env.DB);
     const status = publicSessionStatus(session);
+    const attendee = await resolveWebinarCookie(env.DB, request);
     const maxRegistrants = Math.max(0, Number(session?.max_registrants || 0));
     let activeCount = 0;
     if (maxRegistrants > 0) {
@@ -25,7 +26,7 @@ export async function onRequestGet(context) {
       } catch {}
     }
 
-    return jsonResponse({
+    const payload = {
       ok: true,
       status,
       title: session?.title || "",
@@ -36,8 +37,14 @@ export async function onRequestGet(context) {
       maxRegistrants,
       spotsRemaining: maxRegistrants > 0 ? Math.max(0, maxRegistrants - activeCount) : null,
       isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
+      verified: Boolean(attendee),
       configured: jaasReady(env),
-    });
+    };
+    if (attendee) {
+      payload.signedInEmail = attendee.email;
+    }
+
+    return jsonResponse(payload);
   } catch (error) {
     console.error("webinar status failed:", error);
     return jsonResponse({ ok: false, message: "Webinar status is unavailable." }, 500);

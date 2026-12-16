@@ -6356,6 +6356,40 @@ p.about-reg {
   font-size: .88rem;
   color: var(--muted);
 }
+.webinar-otp-form {
+  margin: 0 0 1rem;
+}
+.webinar-otp-input {
+  max-width: 14rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: .3rem;
+  text-align: center;
+}
+.webinar-ready {
+  text-align: left;
+}
+.webinar-verified-badge {
+  display: inline-block;
+  margin: 0 0 .6rem;
+  padding: .25rem .7rem;
+  border-radius: 999px;
+  background: rgba(63, 178, 0, .14);
+  border: 1px solid rgba(63, 178, 0, .4);
+  color: var(--green);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.webinar-ready-text {
+  margin: 0 0 1rem;
+  color: var(--text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.webinar-ready-actions {
+  margin-bottom: 1rem;
+}
 
 .webinar-register-wrap {
   display: grid;
