@@ -3535,7 +3535,6 @@ function renderWebinar() {
     <div class="webinar-register-copy">
       <h2 class="section-heading">${esc(w.form.heading)}</h2>
       <p class="text-muted">${esc(w.form.intro)}</p>
-      <p class="webinar-lost-link"><strong>${esc(w.link.heading)}</strong> ${esc(w.link.text)}</p>
     </div>
     <div class="webinar-register-card">
       <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
@@ -3818,10 +3817,13 @@ function renderInstructorDashboard() {
       data-label-ended="${esc(id.statusEnded)}"
       data-attendance-none="${esc(id.attendanceNone)}"
       data-registrations-none="${esc(id.registrationsNone)}"
+      data-registrations-empty="${esc(id.registrationsFilterEmpty)}"
       data-registered-label="${esc(id.registeredLabel)}"
       data-joined-label="${esc(id.joinedLabel)}"
       data-revoke-button="${esc(id.revokeButton)}"
       data-revoke-confirm="${esc(id.revokeConfirm)}"
+      data-past-export-label="${esc(id.pastExportLabel)}"
+      data-quota-hint="${esc(id.quotaHint)}"
       data-schedule-saved="${esc(id.scheduleSaved)}"
       data-schedule-cleared="${esc(id.scheduleCleared)}"
       data-schedule-live-blocked="${esc(id.scheduleLiveBlocked)}"
@@ -3842,47 +3844,67 @@ function renderInstructorDashboard() {
         <div><dt>${esc(id.scheduledLabel)}</dt><dd id="scheduled-at">—</dd></div>
         <div><dt>${esc(id.signedInLabel)}</dt><dd id="signed-in-as">—</dd></div>
         <div><dt>${esc(id.hostLabel)}</dt><dd id="host-email">—</dd></div>
-        <div><dt>${esc(id.registrationsLabel)}</dt><dd id="registered-count">0</dd></div>
+        <div><dt>${esc(id.registrationsLabel)}</dt><dd><span id="registered-count">0</span> (<span id="confirmed-count">0</span> confirmed)</dd></div>
         <div><dt>${esc(id.attendanceLabel)}</dt><dd id="attendance-count">0</dd></div>
+        <div><dt>${esc(id.quotaLabel)}</dt><dd id="quota-count">—</dd></div>
       </dl>
-      <div class="form-field session-title-field">
-        <label for="session-title">${esc(id.sessionTitleLabel)}</label>
-        <input type="text" id="session-title" maxlength="120" placeholder="${esc(id.sessionTitlePlaceholder)}" autocomplete="off">
-        <p class="field-hint" id="session-title-hint">${esc(id.sessionTitleHint)}</p>
-      </div>
-      <div class="invite-row">
-        <label class="sr-only" for="invite-link">${esc(id.invitationLabel)}</label>
-        <input id="invite-link" type="text" readonly value="">
-        <button class="button button-small" id="copy-invite-btn" type="button" disabled>${esc(id.copyInviteButton)}</button>
-      </div>
-      <div class="form-field schedule-field">
-        <label for="schedule-at">${esc(id.scheduleLabel)}</label>
-        <input type="datetime-local" id="schedule-at" autocomplete="off">
-        <p class="field-hint" id="schedule-at-hint">${esc(id.scheduleHint)}</p>
-      </div>
-      <div class="form-field schedule-duration-field">
-        <label for="schedule-duration">${esc(id.scheduleDurationLabel)}</label>
-        <input type="number" id="schedule-duration" min="15" max="240" step="5" value="90" inputmode="numeric">
-        <p class="field-hint" id="schedule-duration-hint">${esc(id.scheduleDurationHint)}</p>
-      </div>
-      <div class="form-field schedule-max-field">
-        <label for="schedule-max-registrants">${esc(id.scheduleMaxRegistrantsLabel)}</label>
-        <input type="number" id="schedule-max-registrants" min="0" step="1" value="0" inputmode="numeric">
-        <p class="field-hint" id="schedule-max-registrants-hint">${esc(id.scheduleMaxRegistrantsHint)}</p>
-      </div>
-      <div class="instructor-actions">
-        <button class="button button-full button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>
-        <button class="button button-full button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
-        <button class="button button-quiet" id="open-room-btn" type="button" disabled>${esc(id.openRoomButton)}</button>
-        <button class="button button-small" id="save-schedule-btn" type="button" disabled>${esc(id.saveScheduleButton)}</button>
-        <button class="button button-small button-quiet" id="clear-schedule-btn" type="button" disabled>${esc(id.clearScheduleButton)}</button>
-        <button class="button button-small" id="remind-now-btn" type="button" disabled>${esc(id.remindNowButton)}</button>
-        <button class="button button-quiet" id="refresh-status-btn" type="button">${esc(id.refreshButton)}</button>
-        <button class="button button-small button-wa" id="wa-share-btn" type="button" disabled>${esc(id.waShareButton)}</button>
-        <input type="text" id="wa-link-input" class="wa-link-input" readonly value="" aria-label="${esc(id.waShareLabel)}">
-        <button class="button button-small" id="copy-emails-btn" type="button" disabled>${esc(id.copyEmailsButton)}</button>
-      </div>
+
       <div id="instructor-msg" class="alert-box hidden" role="alert"></div>
+
+      <div class="instructor-panel-group">
+        <h3 class="instructor-group-title">${esc(id.liveGroupTitle)}</h3>
+        <div class="form-field session-title-field">
+          <label for="session-title">${esc(id.sessionTitleLabel)}</label>
+          <input type="text" id="session-title" maxlength="120" placeholder="${esc(id.sessionTitlePlaceholder)}" autocomplete="off">
+          <p class="field-hint" id="session-title-hint">${esc(id.sessionTitleHint)}</p>
+        </div>
+        <div class="instructor-actions">
+          <button class="button button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>
+          <button class="button button-quiet" id="open-room-btn" type="button" disabled>${esc(id.openRoomButton)}</button>
+          <button class="button button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
+          <button class="button button-quiet" id="refresh-status-btn" type="button">${esc(id.refreshButton)}</button>
+        </div>
+      </div>
+
+      <div class="instructor-panel-group">
+        <h3 class="instructor-group-title">${esc(id.scheduleGroupTitle)}</h3>
+        <div class="instructor-schedule-grid">
+          <div class="form-field schedule-field">
+            <label for="schedule-at">${esc(id.scheduleLabel)}</label>
+            <input type="datetime-local" id="schedule-at" autocomplete="off">
+            <p class="field-hint" id="schedule-at-hint">${esc(id.scheduleHint)}</p>
+          </div>
+          <div class="form-field schedule-duration-field">
+            <label for="schedule-duration">${esc(id.scheduleDurationLabel)}</label>
+            <input type="number" id="schedule-duration" min="15" max="240" step="5" value="90" inputmode="numeric">
+            <p class="field-hint" id="schedule-duration-hint">${esc(id.scheduleDurationHint)}</p>
+          </div>
+          <div class="form-field schedule-max-field">
+            <label for="schedule-max-registrants">${esc(id.scheduleMaxRegistrantsLabel)}</label>
+            <input type="number" id="schedule-max-registrants" min="0" step="1" value="0" inputmode="numeric">
+            <p class="field-hint" id="schedule-max-registrants-hint">${esc(id.scheduleMaxRegistrantsHint)}</p>
+          </div>
+        </div>
+        <div class="instructor-actions">
+          <button class="button button-small" id="save-schedule-btn" type="button" disabled>${esc(id.saveScheduleButton)}</button>
+          <button class="button button-small button-quiet" id="clear-schedule-btn" type="button" disabled>${esc(id.clearScheduleButton)}</button>
+        </div>
+      </div>
+
+      <div class="instructor-panel-group">
+        <h3 class="instructor-group-title">${esc(id.inviteGroupTitle)}</h3>
+        <div class="invite-row">
+          <label class="sr-only" for="invite-link">${esc(id.invitationLabel)}</label>
+          <input id="invite-link" type="text" readonly value="">
+          <button class="button button-small" id="copy-invite-btn" type="button" disabled>${esc(id.copyInviteButton)}</button>
+        </div>
+        <p class="field-hint instructor-quota-note" id="reminder-quota-note"></p>
+        <div class="instructor-actions">
+          <button class="button button-small" id="remind-now-btn" type="button" disabled>${esc(id.remindNowButton)}</button>
+          <button class="button button-small button-wa" id="wa-share-btn" type="button" disabled>${esc(id.waShareButton)}</button>
+          <button class="button button-small button-quiet" id="copy-emails-btn" type="button" disabled>${esc(id.copyEmailsButton)}</button>
+        </div>
+      </div>
     </div>
     <noscript><p class="text-muted">${esc(id.noscript)}</p></noscript>
   </div>
@@ -3891,7 +3913,11 @@ function renderInstructorDashboard() {
 <section class="section section-alt">
   <div class="wrap webinar-lists">
     <div>
-      <h2 class="section-heading">${esc(id.registrationsLabel)}</h2>
+      <div class="instructor-list-head">
+        <h2 class="section-heading">${esc(id.registrationsLabel)}</h2>
+        <label class="sr-only" for="registrations-filter">${esc(id.registrationsFilterPlaceholder)}</label>
+        <input type="search" id="registrations-filter" class="instructor-filter-input" placeholder="${esc(id.registrationsFilterPlaceholder)}" autocomplete="off">
+      </div>
       <div id="registrations-list" class="instructor-attendance-list"><p class="text-muted">Loading…</p></div>
     </div>
     <div>
@@ -3903,8 +3929,8 @@ function renderInstructorDashboard() {
       <a class="button button-small button-quiet" href="/api/instructor/class/export?type=attendance" download>${esc(id.exportAttendance)}</a>
     </div>
     <div id="past-sessions-list" class="instructor-past-sessions" hidden>
-      <h3>${esc(id.pastSessionsLabel || "Past Sessions")}</h3>
-      <p class="text-muted small-text">${esc(id.pastSessionsIntro || "No past sessions found.")}</p>
+      <h3>${esc(id.pastSessionsLabel)}</h3>
+      <p class="text-muted small-text" id="past-sessions-intro">${esc(id.pastSessionsIntro)}</p>
       <div id="past-sessions-content"></div>
     </div>
   </div>

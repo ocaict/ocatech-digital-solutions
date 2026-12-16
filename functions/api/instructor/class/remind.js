@@ -31,6 +31,12 @@ export async function onRequestPost(context) {
           message: `A reminder was sent recently. Try again in ${result.waitMinutes} minute${result.waitMinutes === 1 ? "" : "s"}.`,
         }, 429);
       }
+      if (result.reason === "budget") {
+        return jsonResponse({
+          ok: false,
+          message: "Daily email limit reached. Try again tomorrow or share the invite on WhatsApp.",
+        }, 429);
+      }
       if (result.reason === "no-recipients") {
         return jsonResponse({ ok: true, message: "No confirmed registrations to remind yet.", sent: 0 });
       }

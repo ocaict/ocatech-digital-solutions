@@ -1363,3 +1363,59 @@ test("6-digit OTP verification sets 90-day HttpOnly cookie, locks brute-force at
   assert.equal(logoutRes.status, 200);
   assert.match(logoutRes.headers.get("Set-Cookie") || "", /Max-Age=0/);
 });
+
+test("instructor dashboard status/attendance report confirmed counts and daily email quota cleanly", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+  const { RELAY_DAILY_CAP, recordRelaySends } = await import("../functions/lib/relay-budget.js");
+
+  await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { email: "one@example.com", reminders: true } }),
+      env,
+    }),
+  );
+  await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { email: "two@example.com", reminders: false } }),
+      env,
+    }),
+  );
+
+  const futureStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Quota Check", scheduledAt: futureStart, durationMinutes: 60 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  const statusData = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(statusData.registrationCount, 2);
+  assert.equal(statusData.confirmedCount, 1);
+  assert.equal(statusData.relayDailyCap, RELAY_DAILY_CAP);
+  assert.equal(statusData.relayRemaining, RELAY_DAILY_CAP - 2);
+
+  const attData = await (await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  const oneRow = attData.registrations.find((r) => r.email === "one@example.com");
+  const twoRow = attData.registrations.find((r) => r.email === "two@example.com");
+  assert.ok(oneRow.confirmed_at);
+  assert.equal(twoRow.confirmed_at, null);
+
+  // Exhaust remaining relay quota and verify manual remind surfaces budget error without setting cooldown.
+  await recordRelaySends(env.DB, RELAY_DAILY_CAP);
+  const cappedRemind = await remindPost({
+    request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(cappedRemind.status, 429);
+  const cappedData = await cappedRemind.json();
+  assert.match(cappedData.message, /Daily email limit/);
+});

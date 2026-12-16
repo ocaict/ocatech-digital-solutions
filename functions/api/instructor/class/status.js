@@ -2,6 +2,7 @@
 // Reports whether the signed-in account is the host and how many people registered.
 
 import { verifyAdminSession } from "../../../lib/auth.js";
+import { RELAY_DAILY_CAP, relayRemaining } from "../../../lib/relay-budget.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
@@ -40,16 +41,23 @@ export async function onRequestGet(context) {
     const config = jaasConfig(env);
 
     let registrationCount = 0;
+    let confirmedCount = 0;
     let attendanceCount = 0;
+    let emailRemaining = RELAY_DAILY_CAP;
     try {
       const registrations = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL").first();
       registrationCount = Number(registrations?.total || 0);
+      const confirmed = await env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL AND unsubscribed_at IS NULL AND confirmed_at IS NOT NULL",
+      ).first();
+      confirmedCount = Number(confirmed?.total || 0);
       if (live?.id) {
         const attendance = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_attendance WHERE session_id = ?")
           .bind(live.id)
           .first();
         attendanceCount = Number(attendance?.total || 0);
       }
+      emailRemaining = await relayRemaining(env.DB);
     } catch {}
 
     return jsonResponse({
@@ -68,7 +76,10 @@ export async function onRequestGet(context) {
       room: config.room,
       domain: config.domain,
       registrationCount,
+      confirmedCount,
       attendanceCount,
+      relayRemaining: emailRemaining,
+      relayDailyCap: RELAY_DAILY_CAP,
       sessionId: live?.id || null,
     });
   } catch (error) {

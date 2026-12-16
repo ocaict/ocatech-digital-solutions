@@ -198,6 +198,10 @@ export async function sendWebinarReminderNow(env) {
     live: session.status === "live",
   });
 
+  if (result.skipped && result.reason === "budget") {
+    return { ok: false, reason: "budget" };
+  }
+
   await db
     .prepare("UPDATE webinar_sessions SET last_reminder_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
     .bind(session.id)

@@ -788,10 +788,6 @@ export const webinar = {
     switchAccount: "Use a different email",
     help: "Code still missing? Message us on WhatsApp and we will help.",
   },
-  link: {
-    heading: "Cleared cookies or on a new phone?",
-    text: "Enter the same email address to get a fresh 6-digit code—you will not lose your spot.",
-  },
   calendar: {
     label: "Next session: {when}",
     addIcs: "Add to calendar",
@@ -860,6 +856,16 @@ export const instructorDashboard = {
   attendanceNone: "No one has joined this session yet.",
   registrationsLabel: "Registered emails",
   registrationsNone: "No one has registered yet.",
+  registrationsFilterPlaceholder: "Filter by email or name…",
+  registrationsFilterEmpty: "No registered emails match your search.",
+  confirmedLabel: "Confirmed",
+  quotaLabel: "Emails left today",
+  liveGroupTitle: "Live control",
+  scheduleGroupTitle: "Schedule & capacity",
+  inviteGroupTitle: "Invite & reminders",
+  pastSessionsLabel: "Past sessions",
+  pastSessionsIntro: "No past sessions recorded yet.",
+  pastExportLabel: "Attendance CSV",
   hostLabel: "Host email",
   signedInLabel: "Signed in as",
   notHostTitle: "This account cannot host the webinar",
@@ -897,7 +903,8 @@ export const instructorDashboard = {
   copyEmailsButton: "Copy registered emails",
   copyEmailsDone: "Registered emails copied.",
   revokeButton: "Revoke link",
-  revokeConfirm: "Revoke this person's join link? They will need to register again.",
+  revokeConfirm: "Revoke this person’s access? Their cookie and links will stop working until they verify again.",
+  quotaHint: "Confirmed for reminders: {confirmed} · Emails left today: {remaining} / {cap}",
 };
 
 export const meetRoom = {

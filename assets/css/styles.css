@@ -6178,6 +6178,90 @@ p.about-reg {
   gap: .75rem;
   flex-wrap: wrap;
 }
+.instructor-panel-group {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.instructor-group-title {
+  margin: 0 0 .85rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+.instructor-schedule-grid {
+  display: grid;
+  gap: .75rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin-bottom: .75rem;
+}
+.instructor-quota-note {
+  margin: .65rem 0 .85rem;
+  color: var(--cyan);
+}
+.instructor-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-bottom: .75rem;
+}
+.instructor-list-head .section-heading {
+  margin: 0;
+}
+.instructor-filter-input {
+  flex: 1 1 13rem;
+  max-width: 18rem;
+  min-height: 40px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--navy);
+  color: var(--text);
+  font-size: .88rem;
+}
+.reg-badge {
+  display: inline-block;
+  margin-left: .45rem;
+  padding: .12rem .5rem;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.reg-badge-confirmed {
+  border-color: rgba(63, 178, 0, .45);
+  background: rgba(63, 178, 0, .12);
+  color: var(--green);
+}
+.reg-badge-unsubscribed {
+  border-color: rgba(255, 0, 0, .35);
+  color: #fca5a5;
+}
+.instructor-past-sessions {
+  grid-column: 1 / -1;
+}
+.past-session-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  margin-top: .65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.past-session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  font-size: .85rem;
+  color: var(--muted);
+}
 .instructor-attendance-list {
   display: flex;
   flex-direction: column;
@@ -6438,15 +6522,6 @@ p.about-reg {
   font-size: .92rem;
   line-height: 1.55;
 }
-.webinar-lost-link {
-  margin: 1.25rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: .88rem;
-  line-height: 1.55;
-}
-.webinar-lost-link strong { color: var(--text); }
 
 .webinar-help-wrap {
   display: flex;

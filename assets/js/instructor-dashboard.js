@@ -1,6 +1,6 @@
 // Webinar host dashboard.
-// Loads the current session, lets the host start or end it, copies the public
-// invitation link, and shows registrations and session attendance.
+// Loads the current session, lets the host start/end/schedule/remind,
+// copies the public invitation link, filters registrations, and exports CSVs.
 (() => {
   const root = document.querySelector("[data-webinar-dashboard]");
   if (!root) return;
@@ -11,7 +11,6 @@
   const copyBtn = document.querySelector("#copy-invite-btn");
   const refreshBtn = document.querySelector("#refresh-status-btn");
   const waShareBtn = document.querySelector("#wa-share-btn");
-  const waLinkInput = document.querySelector("#wa-link-input");
   const copyEmailsBtn = document.querySelector("#copy-emails-btn");
   const msgBox = document.querySelector("#instructor-msg");
   const statusBadge = document.querySelector("#status-badge");
@@ -23,7 +22,10 @@
   const signedInEl = document.querySelector("#signed-in-as");
   const hostEmailEl = document.querySelector("#host-email");
   const registeredCount = document.querySelector("#registered-count");
+  const confirmedCountEl = document.querySelector("#confirmed-count");
   const attendanceCount = document.querySelector("#attendance-count");
+  const quotaCountEl = document.querySelector("#quota-count");
+  const quotaNoteEl = document.querySelector("#reminder-quota-note");
   const sessionTitleInput = document.querySelector("#session-title");
   const scheduleAtInput = document.querySelector("#schedule-at");
   const scheduleDurationInput = document.querySelector("#schedule-duration");
@@ -33,9 +35,22 @@
   const remindNowBtn = document.querySelector("#remind-now-btn");
   const scheduledAtEl = document.querySelector("#scheduled-at");
   const registrationsList = document.querySelector("#registrations-list");
+  const registrationsFilterInput = document.querySelector("#registrations-filter");
   const attendanceList = document.querySelector("#attendance-list");
 
-  let state = { status: "scheduled", isHost: false, joinUrl: "", title: "", scheduledAt: null, scheduledEndAt: null, maxRegistrants: 0 };
+  let state = {
+    status: "scheduled",
+    isHost: false,
+    joinUrl: "",
+    title: "",
+    scheduledAt: null,
+    scheduledEndAt: null,
+    maxRegistrants: 0,
+    confirmedCount: 0,
+    relayRemaining: null,
+    relayDailyCap: 90,
+  };
+  let allRegistrations = [];
 
   const labels = {
     scheduled: root.dataset.labelScheduled || "Not started",
@@ -73,7 +88,6 @@
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  // Convert a stored UTC timestamp to the value a `datetime-local` input wants.
   function toLocalInputValue(value) {
     const date = parseWhen(value);
     if (!date) return "";
@@ -88,7 +102,6 @@
     return Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
   }
 
-  // "Ended after 43 minutes. 2 people joined."
   function endSummary(data) {
     const start = parseWhen(data.startedAt);
     const end = parseWhen(data.endedAt);
@@ -121,6 +134,28 @@
     return { res, data };
   }
 
+  function updateQuotaDisplay() {
+    const cap = Number(state.relayDailyCap || 90);
+    const rem = state.relayRemaining === null || state.relayRemaining === undefined ? null : Number(state.relayRemaining);
+    if (quotaCountEl) {
+      quotaCountEl.textContent = rem === null ? "—" : `${rem} / ${cap}`;
+    }
+    if (confirmedCountEl) {
+      confirmedCountEl.textContent = String(state.confirmedCount ?? 0);
+    }
+    if (quotaNoteEl) {
+      if (rem === null) {
+        quotaNoteEl.textContent = "";
+      } else {
+        const tmpl = root.dataset.quotaHint || "Confirmed for reminders: {confirmed} · Emails left today: {remaining} / {cap}";
+        quotaNoteEl.textContent = tmpl
+          .replace("{confirmed}", String(state.confirmedCount ?? 0))
+          .replace("{remaining}", String(rem))
+          .replace("{cap}", String(cap));
+      }
+    }
+  }
+
   function renderStatus(data) {
     state = {
       status: data.status || "scheduled",
@@ -130,6 +165,9 @@
       scheduledAt: data.scheduledAt || null,
       scheduledEndAt: data.scheduledEndAt || null,
       maxRegistrants: Number(data.maxRegistrants || 0),
+      confirmedCount: Number(data.confirmedCount ?? 0),
+      relayRemaining: data.relayRemaining ?? null,
+      relayDailyCap: Number(data.relayDailyCap || 90),
     };
 
     if (sessionTitleInput && document.activeElement !== sessionTitleInput) {
@@ -157,7 +195,7 @@
     }
     if (statusText) {
       statusText.textContent = state.status === "live"
-        ? "The room is open. Anyone with a join link can enter."
+        ? "The room is open. Verified attendees can enter directly."
         : state.status === "ended"
           ? endSummary(data)
           : "The room is closed. Start the webinar when you are ready.";
@@ -171,12 +209,7 @@
     if (hostNote) hostNote.hidden = state.isHost;
     if (registeredCount) registeredCount.textContent = String(data.registrationCount ?? 0);
     if (attendanceCount) attendanceCount.textContent = String(data.attendanceCount ?? 0);
-
-    // Update WhatsApp link input
-    if (waLinkInput && state.joinUrl) {
-      const waUrl = "https://wa.me/2348165321429?text=" + encodeURIComponent("Join our webinar: " + (state.title || "OCATECH webinar") + " " + state.joinUrl);
-      waLinkInput.value = waUrl;
-    }
+    updateQuotaDisplay();
 
     const canHost = state.isHost;
     if (startBtn) startBtn.disabled = !canHost || state.status === "live";
@@ -189,25 +222,50 @@
     if (clearScheduleBtn) clearScheduleBtn.disabled = !canHost || state.status === "live" || !state.scheduledAt;
     if (remindNowBtn) remindNowBtn.disabled = !canHost || !(state.status === "live" || (state.status === "scheduled" && Boolean(state.scheduledAt)));
 
-    // A signed-in staff member who is not the host sees only the notice, not controls.
-    const actionsEl = document.querySelector(".instructor-actions");
-    if (actionsEl) actionsEl.hidden = !canHost;
+    document.querySelectorAll(".instructor-panel-group").forEach((group) => {
+      group.hidden = !canHost;
+    });
     const listsSection = document.querySelector(".webinar-lists")?.closest("section");
     if (listsSection) listsSection.hidden = !canHost;
   }
 
+  function registrationStatusBadge(row) {
+    if (row.unsubscribed_at) {
+      return '<span class="reg-badge reg-badge-unsubscribed">Unsubscribed</span>';
+    }
+    if (row.confirmed_at) {
+      return '<span class="reg-badge reg-badge-confirmed">Confirmed</span>';
+    }
+    return '<span class="reg-badge">Unverified</span>';
+  }
+
   function renderRegistrations(rows) {
     if (!registrationsList) return;
-    if (!rows || rows.length === 0) {
+    allRegistrations = Array.isArray(rows) ? rows : [];
+    const filterTerm = String(registrationsFilterInput?.value || "").trim().toLowerCase();
+
+    if (allRegistrations.length === 0) {
       registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.registrationsNone)}</p>`;
       return;
     }
+
+    const visible = filterTerm
+      ? allRegistrations.filter((r) =>
+          String(r.email || "").toLowerCase().includes(filterTerm)
+          || String(r.name || "").toLowerCase().includes(filterTerm))
+      : allRegistrations;
+
+    if (visible.length === 0) {
+      registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.registrationsEmpty || "No registered emails match your search.")}</p>`;
+      return;
+    }
+
     const revokeLabel = root.dataset.revokeButton || "Revoke link";
-    const revokeConfirm = root.dataset.revokeConfirm || "Revoke this person's join link? They will need to register again.";
-    registrationsList.innerHTML = rows.map((row) => `
+    const revokeConfirm = root.dataset.revokeConfirm || "Revoke this person’s access? Their cookie and links will stop working until they verify again.";
+    registrationsList.innerHTML = visible.map((row) => `
       <div class="attendance-item">
         <div class="attendance-info">
-          <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
+          <div class="attendance-name">${escapeHtml(row.name || row.email)}${registrationStatusBadge(row)}</div>
           <div class="attendance-email">${escapeHtml(row.email)}</div>
         </div>
         <div class="attendance-times">
@@ -215,15 +273,14 @@
           ${row.last_joined_at ? `<div class="attendance-left">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.last_joined_at))}</div>` : ""}
         </div>
         <div class="attendance-actions">
-          <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-id="${row.id}" title="${escapeHtml(revokeConfirm)}">${escapeHtml(revokeLabel)}</button>
+          <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-confirm="${escapeHtml(revokeConfirm)}">${escapeHtml(revokeLabel)}</button>
         </div>
       </div>
     `).join("");
 
-    // Attach revoke handlers
     registrationsList.querySelectorAll(".revoke-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (!window.confirm(btn.title)) return;
+        if (!window.confirm(btn.dataset.confirm || revokeConfirm)) return;
         const email = btn.dataset.email;
         btn.disabled = true;
         btn.textContent = "Revoking…";
@@ -233,13 +290,17 @@
             body: JSON.stringify({ email }),
           });
           if (res.ok && data.ok) {
-            show("Join link revoked.", "success");
-            await loadLists();
+            show("Access revoked.", "success");
+            await Promise.all([loadStatus(), loadLists()]);
           } else {
             show(data.message || "Could not revoke link.", "error");
+            btn.disabled = false;
+            btn.textContent = revokeLabel;
           }
         } catch {
           show("Could not connect. Please try again.", "error");
+          btn.disabled = false;
+          btn.textContent = revokeLabel;
         }
       });
     });
@@ -264,59 +325,59 @@
     `).join("");
   }
 
-
   async function renderPastSessions() {
+    const pastSessionsList = document.querySelector("#past-sessions-list");
+    const pastSessionsEl = document.querySelector("#past-sessions-content");
+    const pastIntroEl = document.querySelector("#past-sessions-intro");
+    if (!pastSessionsList || !pastSessionsEl) return;
+
     try {
       const { res, data } = await request("/api/instructor/class/past-sessions");
       if (res.status === 401) {
         window.location.href = "/portal/admin/";
         return;
       }
+      pastSessionsList.hidden = false;
       if (!res.ok || !data.ok) {
-        const pastSessionsEl = document.querySelector("#past-sessions-content");
-        if (pastSessionsEl) pastSessionsEl.innerHTML = "<p class='text-muted'>" + (data.message || "No past sessions found.") + "</p>";
+        if (pastIntroEl) pastIntroEl.hidden = true;
+        pastSessionsEl.innerHTML = `<p class="text-muted">${escapeHtml(data.message || "Could not load past sessions.")}</p>`;
         return;
       }
-      const pastSessionsEl = document.querySelector("#past-sessions-content");
-      const pastSessionsTitle = document.querySelector("#past-sessions-list h3");
-      if (pastSessionsEl && pastSessionsTitle) {
-        if (data.pastSessions && data.pastSessions.length > 0) {
-          pastSessionsTitle.hidden = false;
-          pastSessionsEl.innerHTML = data.pastSessions.map((session) => "<div class='past-session-item'><div><strong>" + escapeHtml(session.title || "Untitled") + "</strong><br><small>" + escapeHtml(session.started_at ? session.started_at.substring(0, 16) : "Unknown date") + "</small></div><div style='font-size: .85rem; color: var(--muted);'>Joined: " + (session.attendanceCount || 0) + "</div></div>").join("");
-        } else {
-          pastSessionsTitle.hidden = true;
-          pastSessionsEl.innerHTML = "<p class='text-muted'>" + (data.message || "No past sessions found.") + "</p>";
-        }
-        document.querySelector("#past-sessions-list").hidden = false;
+
+      const sessions = data.pastSessions || [];
+      if (sessions.length > 0) {
+        if (pastIntroEl) pastIntroEl.hidden = true;
+        const exportLabel = root.dataset.pastExportLabel || "Attendance CSV";
+        pastSessionsEl.innerHTML = sessions.map((session) => `
+          <div class="past-session-item">
+            <div>
+              <strong>${escapeHtml(session.title || "Untitled")}</strong><br>
+              <small class="text-muted">${escapeHtml(formatWhen(session.started_at || session.ended_at))}</small>
+            </div>
+            <div class="past-session-meta">
+              <span>${escapeHtml(root.dataset.joinedLabel || "Joined")}: ${Number(session.attendanceCount || 0)}</span>
+              <a class="button button-small button-quiet" href="/api/instructor/class/export?type=attendance&amp;session=${encodeURIComponent(String(session.id))}" download>${escapeHtml(exportLabel)}</a>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        if (pastIntroEl) pastIntroEl.hidden = false;
+        pastSessionsEl.innerHTML = "";
       }
-    } catch (error) {
-      console.error("Past sessions fetch failed:", error);
-      const pastSessionsEl = document.querySelector("#past-sessions-content");
-      if (pastSessionsEl) {
-        pastSessionsEl.innerHTML = "<p class='text-muted'>Error loading past sessions.</p>";
-        document.querySelector("#past-sessions-list").hidden = false;
-      }
+    } catch {
+      pastSessionsList.hidden = false;
+      if (pastIntroEl) pastIntroEl.hidden = true;
+      pastSessionsEl.innerHTML = '<p class="text-muted">Could not load past sessions.</p>';
     }
   }
 
-  // Quiet auto-refresh while live
   let refreshInterval = null;
   function startRefresh() {
     if (refreshInterval) clearInterval(refreshInterval);
     refreshInterval = setInterval(async () => {
-      try {
-        const { res, data } = await request('/api/instructor/class/status');
-        if (res.ok && data.ok && data.status === 'live') {
-          if (data.registrationCount !== undefined) registeredCount.textContent = String(data.registrationCount);
-          if (data.attendanceCount !== undefined) attendanceCount.textContent = String(data.attendanceCount);
-          show('Updated just now', 'success');
-        }
-      } catch (e) { }
+      if (state.status !== "live") return;
+      await Promise.all([loadStatus(), loadLists()]);
     }, 30000);
-  }
-  function stopRefresh() {
-    if (refreshInterval) clearInterval(refreshInterval);
-    refreshInterval = null;
   }
   startRefresh();
 
@@ -328,9 +389,15 @@
         return;
       }
       if (!res.ok || !data.ok) return;
-      renderRegistrations(data.registrations || []);
+      const regs = data.registrations || [];
+      renderRegistrations(regs);
       renderAttendance(data.attendance || []);
-      if (registeredCount) registeredCount.textContent = String((data.registrations || []).length);
+      if (registeredCount) registeredCount.textContent = String(regs.length);
+      if (confirmedCountEl) {
+        const confirmed = regs.filter((r) => r.confirmed_at && !r.unsubscribed_at).length;
+        state.confirmedCount = confirmed;
+        updateQuotaDisplay();
+      }
       if (attendanceCount) attendanceCount.textContent = String((data.attendance || []).length);
     } catch {}
   }
@@ -348,7 +415,7 @@
       }
       renderStatus(data);
     } catch {
-        show("Could not connect. Please try again.", "error");
+      show("Could not connect. Please try again.", "error");
     }
   }
 
@@ -369,9 +436,9 @@
         window.location.href = `/meet/?token=${encodeURIComponent(data.token)}${title ? `&title=${encodeURIComponent(title)}` : ""}`;
         return;
       }
-        show(data.message || "Could not start the webinar.", "error");
+      show(data.message || "Could not start the webinar.", "error");
     } catch {
-        show("Could not connect. Please try again.", "error");
+      show("Could not connect. Please try again.", "error");
     }
     if (startBtn) {
       startBtn.textContent = root.dataset.start || "Start webinar";
@@ -391,9 +458,9 @@
         window.location.href = `/meet/?token=${encodeURIComponent(data.token)}${title ? `&title=${encodeURIComponent(title)}` : ""}`;
         return;
       }
-        show(data.message || "Could not open the room.", "error");
+      show(data.message || "Could not open the room.", "error");
     } catch {
-        show("Could not connect. Please try again.", "error");
+      show("Could not connect. Please try again.", "error");
     }
     if (openBtn) {
       openBtn.textContent = root.dataset.openRoom || "Open host room";
@@ -485,9 +552,9 @@
       if (res.ok && data.ok) {
         show(data.message || root.dataset.remindNowSent || "Reminder sent.", "success");
       } else {
-        const message = res.status === 429
+        const message = data.message || (res.status === 429
           ? (root.dataset.remindNowTooSoon || "A reminder was sent recently. Please wait a few minutes.")
-          : (data.message || "Could not send the reminder.");
+          : "Could not send the reminder.");
         show(message, "error");
       }
     } catch {
@@ -513,12 +580,10 @@
         show(data.message || "Could not end the webinar.", "error");
       }
     } catch {
-        show("Could not connect. Please try again.", "error");
+      show("Could not connect. Please try again.", "error");
     }
     if (endBtn) endBtn.textContent = root.dataset.end || "End webinar";
-    await loadStatus();
-    await loadLists();
-    await renderPastSessions();
+    await Promise.all([loadStatus(), loadLists(), renderPastSessions()]);
   }
 
   async function copyInvite() {
@@ -526,19 +591,17 @@
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
-        show(root.dataset.msgCopyDone || "Invitation link copied.", "success");
+      show(root.dataset.msgCopyDone || "Invitation link copied.", "success");
     } catch {
       inviteInput?.select();
-        show(root.dataset.msgCopyFailed || "Select the link and copy it manually.", "error");
+      show(root.dataset.msgCopyFailed || "Select the link and copy it manually.", "error");
     }
   }
 
   async function copyEmails() {
     if (!state.isHost) return;
     try {
-      const { res, data } = await request("/api/instructor/class/attendance");
-      if (!res.ok || !data.ok) throw new Error("Failed to fetch registrations");
-      const emails = (data.registrations || []).map((r) => r.email).join("\n");
+      const emails = allRegistrations.map((r) => r.email).filter(Boolean).join("\n");
       if (!emails) {
         show("No registered emails to copy.", "error");
         return;
@@ -553,14 +616,13 @@
   async function shareWa() {
     const url = inviteInput?.value || state.joinUrl;
     if (!url) return;
-    const waUrl = "https://wa.me/2348165321429?text=" + encodeURIComponent("Join our webinar: " + (state.title || "OCATECH webinar") + " " + url);
+    const text = `Join our OCATECH live webinar: ${state.title || "OCATECH live webinar"}\n${url}`;
+    const shareUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     try {
-      await navigator.clipboard.writeText(waUrl);
-        show("WhatsApp link copied.", "success");
-    } catch {
-      window.open(waUrl, "_blank");
-        show("WhatsApp link opened.", "success");
-    }
+      await navigator.clipboard.writeText(text);
+      show("WhatsApp invite message copied.", "success");
+    } catch {}
+    window.open(shareUrl, "_blank", "noopener,noreferrer");
   }
 
   async function refresh() {
@@ -568,15 +630,14 @@
       refreshBtn.disabled = true;
       refreshBtn.textContent = "Refreshing…";
     }
-    await loadStatus();
-    await loadLists();
-    await renderPastSessions();
+    await Promise.all([loadStatus(), loadLists(), renderPastSessions()]);
     if (refreshBtn) {
       refreshBtn.disabled = false;
       refreshBtn.textContent = root.dataset.refresh || "Refresh";
     }
   }
 
+  registrationsFilterInput?.addEventListener("input", () => renderRegistrations(allRegistrations));
   startBtn?.addEventListener("click", startClass);
   openBtn?.addEventListener("click", openRoom);
   endBtn?.addEventListener("click", endClass);

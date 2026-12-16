@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
     const live = await currentWebinarSession(env.DB);
 
     const registrations = await env.DB.prepare(
-      `SELECT name, email, created_at, last_joined_at
+      `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at
        FROM webinar_registrations
        WHERE revoked_at IS NULL
        ORDER BY created_at DESC
