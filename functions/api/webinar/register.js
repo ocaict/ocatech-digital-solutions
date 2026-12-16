@@ -5,7 +5,7 @@
 import { isValidEmail, normalizeEmail } from "../../lib/auth.js";
 import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
 import { webinarInviteEmail } from "../../lib/email-templates.js";
-import { hashIp, jsonResponse, originOf, overDailyLimit } from "../../lib/seminar-verify.js";
+import { hashIp, jsonResponse, overDailyLimit } from "../../lib/seminar-verify.js";
 import { recordRelaySends, relayRemaining } from "../../lib/relay-budget.js";
 import {
   WEBINAR_OTP_TTL_MINUTES,
@@ -15,8 +15,6 @@ import {
   makeWebinarOtp,
   makeWebinarToken,
   parseSqlUtc,
-  signWebinarAction,
-  webinarActionUrl,
 } from "../../lib/webinar.js";
 
 async function readBody(request) {
@@ -150,7 +148,7 @@ export async function onRequestPost(context) {
     return fail("Daily email limit reached. Please message us on WhatsApp and we will send your link.", 503);
   }
 
-  const { token, hash } = await makeWebinarToken();
+  const { hash } = await makeWebinarToken();
   const { code: otpCode, hash: otpHash } = await makeWebinarOtp();
 
   try {
@@ -178,24 +176,8 @@ export async function onRequestPost(context) {
   }
 
   const title = session?.title || "OCATECH live webinar";
-  const origin = originOf(request);
-  const joinUrl = `${origin}/webinar/join/?t=${encodeURIComponent(token)}`;
-  const confirmUrl = webinarActionUrl(origin, email, "confirm", await signWebinarAction(env, email, "confirm"));
-  const unsubscribeUrl = webinarActionUrl(origin, email, "unsubscribe", await signWebinarAction(env, email, "unsubscribe"));
   const start = session?.status === "scheduled" && session?.scheduled_at ? parseSqlUtc(session.scheduled_at) : null;
-  const end = start ? (parseSqlUtc(session.scheduled_end_at) || new Date(start.getTime() + 90 * 60 * 1000)) : null;
   const when = start ? formatWebinarWhen(start) : "";
-  const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-  const calendarIcsUrl = start ? `${origin}/api/webinar/calendar.ics` : "";
-  const googleCalendarUrl = start
-    ? `https://calendar.google.com/calendar/render?${new URLSearchParams({
-      action: "TEMPLATE",
-      text: title,
-      dates: `${stamp(start)}/${stamp(end)}`,
-      details: `Enter your 6-digit verification code or open the webinar room at ${origin}/webinar/.`,
-      location: "Online",
-    }).toString()}`
-    : "";
   const alreadyConfirmed = wantsReminders || (Boolean(previous?.confirmed_at) && !previous?.unsubscribed_at);
 
   let emailSent = false;
@@ -204,37 +186,12 @@ export async function onRequestPost(context) {
       to: email,
       subject: `Your OCATECH webinar code: ${otpCode}`,
       text: [
-        `Hello ${savedName},`,
-        "",
-        `Your 6-digit verification code for ${title}${when ? ` (${when})` : ""} is:`,
-        `${otpCode} (valid for ${WEBINAR_OTP_TTL_MINUTES} minutes)`,
-        "",
-        `Enter this code on the webinar page to unlock instant access in your browser: ${origin}/webinar/`,
-        "",
-        `Or open your fallback personal join link:`,
-        joinUrl,
-        ...(when ? ["", `Add to calendar: ${calendarIcsUrl}`] : []),
-        "",
-        alreadyConfirmed
-          ? "Reminders are turned on for your email."
-          : `Want a reminder before each webinar? Confirm your email:\n${confirmUrl}`,
-        "",
-        `If you no longer want webinar emails, unsubscribe:\n${unsubscribeUrl}`,
-        "",
-        "If you did not ask for this, you can ignore this email.",
+        `Enter this code on the webinar page (expires in ${WEBINAR_OTP_TTL_MINUTES} minutes):`,
+        otpCode,
       ].join("\n"),
       html: webinarInviteEmail({
-        name: savedName,
         otpCode,
         otpMinutes: WEBINAR_OTP_TTL_MINUTES,
-        joinUrl,
-        title,
-        when,
-        calendarIcsUrl,
-        googleCalendarUrl,
-        confirmUrl: alreadyConfirmed ? "" : confirmUrl,
-        unsubscribeUrl,
-        confirmed: alreadyConfirmed,
       }),
       fromName: "OCATECH Digital Solutions",
     });

@@ -25,8 +25,27 @@ export async function onRequestGet(context) {
        FROM webinar_registrations
        WHERE revoked_at IS NULL
        ORDER BY created_at DESC
-       LIMIT 300`,
+       LIMIT 1000`,
     ).all();
+
+    let revokedRegistrations = { results: [] };
+    try {
+      revokedRegistrations = await env.DB.prepare(
+        `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at, revoked_at
+         FROM webinar_registrations
+         WHERE revoked_at IS NOT NULL
+         ORDER BY revoked_at DESC
+         LIMIT 200`,
+      ).all();
+    } catch {}
+
+    const countsRow = await env.DB.prepare(
+      `SELECT
+         SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END) AS registered,
+         SUM(CASE WHEN revoked_at IS NULL AND unsubscribed_at IS NULL AND confirmed_at IS NOT NULL THEN 1 ELSE 0 END) AS confirmed,
+         SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked
+       FROM webinar_registrations`,
+    ).first().catch(() => null);
 
     let attendance = { results: [] };
     if (live?.id) {
@@ -46,6 +65,12 @@ export async function onRequestGet(context) {
         ? { id: live.id, title: live.title, status: live.status, startedAt: live.started_at, endedAt: live.ended_at }
         : null,
       registrations: registrations.results || [],
+      revokedRegistrations: revokedRegistrations.results || [],
+      totals: {
+        registered: Number(countsRow?.registered || 0),
+        confirmed: Number(countsRow?.confirmed || 0),
+        revoked: Number(countsRow?.revoked || 0),
+      },
       attendance: attendance.results || [],
     });
   } catch (error) {

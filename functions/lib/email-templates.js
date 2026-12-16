@@ -115,58 +115,28 @@ export function eventInvitationEmail({ name, purpose, eventDate, eventTime }) {
 }
 
 export function webinarInviteEmail({
-  name,
   otpCode = "",
   otpMinutes = 15,
-  joinUrl,
-  title,
-  when = "",
-  calendarIcsUrl = "",
-  googleCalendarUrl = "",
-  confirmUrl = "",
-  unsubscribeUrl = "",
-  confirmed = false,
 }) {
-  const sessionTitle = title || "OCATECH live webinar";
-  const otpBlock = otpCode
-    ? `<div style="margin:0 0 18px;padding:16px;background:#f5f7ff;border:1px solid #d7e0f7;border-radius:8px;text-align:center;">
-        <p style="margin:0 0 6px;color:#333333;font-size:13px;">Enter this code on the webinar page (expires in ${otpMinutes} minutes):</p>
-        <p style="margin:0;font-family:monospace;font-size:30px;font-weight:800;letter-spacing:6px;color:#012D96;">${esc(otpCode)}</p>
-      </div>`
-    : "";
-  const whenBlock = when
-    ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f5f7ff;border-left:4px solid #012D96;border-radius:6px;color:#071125;font-size:14px;line-height:1.5;"><strong>Next session:</strong> ${esc(when)}</p>`
-    : "";
-  const calendarRow = calendarIcsUrl || googleCalendarUrl
-    ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#333333;">Save the date: ${calendarIcsUrl ? `<a href="${calendarIcsUrl}" style="color:#012D96;font-weight:700;">Add to calendar</a>` : ""}${calendarIcsUrl && googleCalendarUrl ? " &middot; " : ""}${googleCalendarUrl ? `<a href="${googleCalendarUrl}" style="color:#012D96;font-weight:700;">Google Calendar</a>` : ""}</p>`
-    : "";
-  const footer = [
-    confirmed
-      ? `<p style="margin:0 0 8px;color:#333333;font-size:13px;line-height:1.6;"><strong>Reminders are on:</strong> we will email you before live classes start.</p>`
-      : (confirmUrl ? `<p style="margin:0 0 8px;color:#666666;font-size:13px;line-height:1.6;">Want a reminder before each webinar? <a href="${confirmUrl}" style="color:#012D96;">Confirm your email</a>.</p>` : ""),
-    unsubscribeUrl ? `<p style="margin:0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>` : "",
-  ].join("");
   return wrapper("Your webinar verification code", `
-    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Verify your email to join</h2>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Use the 6-digit code below on the OCATECH webinar page to verify your email for <strong>${esc(sessionTitle)}</strong> and stay signed in on your browser.</p>
-    ${whenBlock}
-    ${otpBlock}
-    ${calendarRow}
-    <p style="margin:0 0 12px;color:#333333;line-height:1.6;">Or open the room directly with your backup personal link:</p>
-    ${button(joinUrl, "Join the webinar")}
-    <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">Keep this email private. Once verified on your browser, you will not need to check Gmail for future sessions on that device.</p>
-    ${footer}
-  `, `Your OCATECH webinar code: ${esc(otpCode || sessionTitle)}`);
+    <div style="padding:16px;background:#f5f7ff;border:1px solid #d7e0f7;border-radius:8px;text-align:center;">
+      <p style="margin:0 0 6px;color:#333333;font-size:13px;">Enter this code on the webinar page (expires in ${otpMinutes} minutes):</p>
+      <p style="margin:0;font-family:monospace;font-size:30px;font-weight:800;letter-spacing:6px;color:#012D96;">${esc(otpCode)}</p>
+    </div>
+  `, `Your OCATECH webinar code: ${esc(otpCode)}`);
 }
 
-export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, unsubscribeUrl }) {
+export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, note = "", unsubscribeUrl }) {
   const sessionTitle = title || "OCATECH live webinar";
   const lead = live ? "is live now" : (startsIn ? `starts in about ${startsIn}` : "is coming up");
   const heading = live ? "We are live now" : "Your webinar is coming up";
   const body = live
-    ? `Open the personal join link in the earlier email we sent you. Keep it private.`
-    : `Open the personal join link in the earlier email we sent you. Keep it private. If you cannot find that email, register again and we will send a fresh link.`;
+    ? `Open the webinar page on your verified browser to join right away, or enter your registered email if you need a fresh 6-digit code.`
+    : `When the class starts, open the webinar page to join directly on your verified browser. Switched devices? Enter your email there anytime for a fresh 6-digit code.`;
+  const cleanNote = String(note || "").trim();
+  const noteBlock = cleanNote
+    ? `<p style="margin:0 0 18px;padding:12px 14px;background:#f5f7ff;border-left:3px solid #ff6600;border-radius:4px;color:#071125;line-height:1.5;"><strong>Note:</strong> ${esc(cleanNote)}</p>`
+    : "";
   const footer = unsubscribeUrl
     ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>`
     : "";
@@ -174,6 +144,7 @@ export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl,
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">${heading}</h2>
     <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">A reminder that <strong>${esc(sessionTitle)}</strong> ${lead}${when ? `, on ${esc(when)}` : ""}.</p>
+    ${noteBlock}
     <p style="margin:0 0 24px;color:#333333;line-height:1.6;">${body}</p>
     ${button(joinPageUrl, "Open the webinar page")}
     <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">You are receiving this because you confirmed your email for OCATECH webinar reminders.</p>
@@ -188,14 +159,14 @@ export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl,
 export function webinarNudgeEmail({ name, title, joinPageUrl, confirmUrl, unsubscribeUrl }) {
   const sessionTitle = title || "OCATECH live webinars";
   const footer = unsubscribeUrl
-    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you would rather not hear from us, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>. Your join link keeps working.</p>`
+    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you would rather not hear from us, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>. You can still join classes with your email.</p>`
     : "";
-  return wrapper("Your OCATECH webinar link is saved", `
-    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your link is saved</h2>
+  return wrapper("Your OCATECH webinar registration is saved", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your webinar spot is saved</h2>
     <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You registered for <strong>${esc(sessionTitle)}</strong>, and your personal join link already works. If you want a short reminder before each class, confirm your email with the button below.</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You registered for <strong>${esc(sessionTitle)}</strong>. If you want a short reminder before each class, confirm your email with the button below.</p>
     ${button(confirmUrl, "Confirm my email")}
-    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">No confirmation is fine too: open the link in your first email when a class is live, and you will still get in. You can also <a href="${joinPageUrl}" style="color:#012D96;">open the webinar page</a>.</p>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">No confirmation is fine too: open the <a href="${joinPageUrl}" style="color:#012D96;">webinar page</a> when a class is live and verify with a 6-digit code.</p>
     <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">We only send reminders to people who confirm, so this is the only nudge you will get.</p>
     ${footer}
   `, `Confirm reminders for ${esc(sessionTitle)}`);

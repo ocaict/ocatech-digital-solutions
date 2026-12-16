@@ -314,9 +314,10 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
     return { ok: false, reason: "live" };
   }
 
-  // Clear the schedule when no start time is given.
+  // Clear the schedule when no start time is given. Works for both scheduled
+  // and ended rows so an old finished session date never stays stuck.
   if (!scheduledAt) {
-    if (current && current.status === "scheduled") {
+    if (current && current.status !== "live") {
       await db
         .prepare(
           `UPDATE webinar_sessions
@@ -383,7 +384,7 @@ export function buildWebinarIcs(session, { origin = "https://ict.ocatech.workers
   const stamp = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const title = session.title || "OCATECH live webinar";
   const page = `${String(origin).replace(/\/+$/, "")}/webinar/`;
-  const description = `Register at ${page} and open the personal join link we email you. The room opens when the host starts the class.`;
+  const description = `Verify your email with a 6-digit code at ${page}. Once verified, open ${page} when the host starts the class.`;
 
   const ics = [
     "BEGIN:VCALENDAR",
@@ -458,18 +459,19 @@ export async function autoEndStaleSessions(db) {
 
   // If the session has a last_activity_at and it's been too long, end it.
   if (current.last_activity_at) {
-    const now = new Date();
-    const lastAct = new Date(current.last_activity_at);
-    const diffSec = (now.getTime() - lastAct.getTime()) / 1000;
-    if (diffSec > WEBINAR_AUTO_END_SECONDS) {
-      await db
-        .prepare(
-          `UPDATE webinar_sessions
-           SET status = 'ended', ended_at = datetime('now'), updated_at = datetime('now')
-           WHERE id = ?`,
-        )
-        .bind(current.id)
-        .run();
+    const lastAct = parseSqlUtc(current.last_activity_at);
+    if (lastAct) {
+      const diffSec = (Date.now() - lastAct.getTime()) / 1000;
+      if (diffSec > WEBINAR_AUTO_END_SECONDS) {
+        await db
+          .prepare(
+            `UPDATE webinar_sessions
+             SET status = 'ended', ended_at = datetime('now'), updated_at = datetime('now')
+             WHERE id = ?`,
+          )
+          .bind(current.id)
+          .run();
+      }
     }
   }
   return currentWebinarSession(db);

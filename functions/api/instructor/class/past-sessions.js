@@ -18,7 +18,7 @@ export async function onRequestGet(context) {
 
   try {
     const pastSessions = await env.DB.prepare(
-      `SELECT id, title, status, started_at, ended_at,
+      `SELECT id, title, status, started_at, ended_at, scheduled_at, scheduled_end_at, max_registrants,
               (SELECT COUNT(*) FROM webinar_attendance WHERE session_id = webinar_sessions.id) AS attendanceCount
        FROM webinar_sessions
        WHERE status = 'ended'

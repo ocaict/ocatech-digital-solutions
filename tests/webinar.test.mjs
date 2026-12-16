@@ -24,7 +24,7 @@ import { onRequestPost as remindPost } from "../functions/api/instructor/class/r
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
-import { DEFAULT_HOST_EMAIL, autoEndStaleSessions } from "../functions/lib/webinar.js";
+import { DEFAULT_HOST_EMAIL, WEBINAR_COOKIE_NAME, autoEndStaleSessions, signWebinarAction } from "../functions/lib/webinar.js";
 import { sendWebinarReminders } from "../functions/lib/webinar-reminders.js";
 import { sendNudgeEmails, sendSessionSummaries } from "../functions/lib/webinar-followups.js";
 
@@ -108,16 +108,26 @@ async function captureEmail(fn) {
   }
 }
 
-function joinTokenFromEmail(entry) {
+function otpFromEmail(entry) {
   const payload = JSON.parse(entry.init.body);
-  const match = String(payload.text).match(/\/webinar\/join\/\?t=([A-Za-z0-9-]+)/);
+  const match = String(payload.text).match(/\b(\d{6})\b/);
   return match ? match[1] : "";
 }
 
-function actionPathFromEmail(entry, action) {
-  const payload = JSON.parse(entry.init.body);
-  const match = String(payload.text).match(new RegExp(`/api/webinar/${action}\\?[^\\s]+`));
-  return match ? match[0] : "";
+async function verifyCodeCookie(env, email, code) {
+  const res = await worker.fetch(
+    makeRequest("/api/webinar/verify-code", { body: { email, code } }),
+    env,
+    {},
+  );
+  const raw = res.headers.get("Set-Cookie") || "";
+  const match = raw.match(new RegExp(`${WEBINAR_COOKIE_NAME}=([^;]+)`));
+  return match ? `${WEBINAR_COOKIE_NAME}=${match[1]}` : "";
+}
+
+async function signActionPath(env, email, action) {
+  const signature = await signWebinarAction(env, email, action);
+  return `/api/webinar/${action}?e=${encodeURIComponent(email)}&s=${encodeURIComponent(signature)}`;
 }
 
 async function register(env, name = "Ada Obi", email = "ada@example.com") {
@@ -127,14 +137,16 @@ async function register(env, name = "Ada Obi", email = "ada@example.com") {
       env,
     }),
   );
-  return { res: result, token: joinTokenFromEmail(sent[0]) };
+  const code = sent[0] ? otpFromEmail(sent[0]) : "";
+  const cookie = code ? await verifyCodeCookie(env, email.trim().toLowerCase(), code) : "";
+  return { res: result, code, cookie };
 }
 
 test("the default host email is the owner account", () => {
   assert.equal(DEFAULT_HOST_EMAIL, HOST_EMAIL);
 });
 
-test("registration stores only a hash and emails the personal join link", async () => {
+test("registration stores only hashes and emails only the 6-digit verification code", async () => {
   const env = freshEnv();
 
   const { result, sent } = await captureEmail(() =>
@@ -155,19 +167,27 @@ test("registration stores only a hash and emails the personal join link", async 
   const payload = JSON.parse(sent[0].init.body);
   assert.equal(payload.to, "ada@example.com");
 
-  const token = joinTokenFromEmail(sent[0]);
-  assert.ok(token, "the email must contain the join link token");
-  assert.ok(payload.text.includes("/webinar/join/?t="));
-  assert.ok(payload.htmlBody.includes("/webinar/join/?t="));
+  const code = otpFromEmail(sent[0]);
+  assert.ok(code, "the email must contain the 6-digit verification code");
+  assert.match(payload.text, /expires in 15 minutes/i);
+  assert.doesNotMatch(payload.text, /\/webinar\/join\/\?t=/);
+  assert.doesNotMatch(payload.text, /calendar\.ics/);
+  assert.doesNotMatch(payload.text, /unsubscribe/i);
+  assert.doesNotMatch(payload.htmlBody, /Verify your email to join/);
+  assert.doesNotMatch(payload.htmlBody, /Join the webinar/);
+  assert.doesNotMatch(payload.htmlBody, /Next session:/);
+  assert.doesNotMatch(payload.htmlBody, /calendar/i);
+  assert.doesNotMatch(payload.htmlBody, /unsubscribe/i);
 
   const row = await env.DB.prepare(
-    "SELECT email, name, token_hash FROM webinar_registrations WHERE email = ?",
+    "SELECT email, name, token_hash, otp_hash FROM webinar_registrations WHERE email = ?",
   )
     .bind("ada@example.com")
     .first();
   assert.equal(row.name, "Ada Obi");
-  assert.notEqual(row.token_hash, token, "only the hash is stored");
+  assert.notEqual(row.otp_hash, code, "only the hash is stored");
   assert.match(row.token_hash, /^[a-f0-9]{64}$/);
+  assert.match(row.otp_hash, /^[a-f0-9]{64}$/);
 
   // The public status never includes personal data.
   const statusRes = await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env });
@@ -181,17 +201,11 @@ test("registration stores only a hash and emails the personal join link", async 
 test("a visitor joins only when live, and a new session can start after one ends", async () => {
   const env = freshEnv();
 
-  const { sent } = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const visitorToken = joinTokenFromEmail(sent[0]);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   // Before the host starts, the join page shows a notice, not a meeting token.
   const early = await joinPost({
-    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
     env,
   });
   const earlyData = await early.json();
@@ -258,9 +272,9 @@ test("a visitor joins only when live, and a new session can start after one ends
   const publicLive = await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env });
   assert.equal((await publicLive.json()).status, "live");
 
-  // The emailed link now returns a participant seat.
+  // The verified visitor now returns a participant seat.
   const joinRes = await joinPost({
-    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
     env,
   });
   assert.equal(joinRes.status, 200);
@@ -289,7 +303,7 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.equal(list.attendance.length, 1);
 
   // A second join in the same session does not duplicate attendance.
-  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }), env });
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   const after = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_attendance WHERE session_id = ?")
     .bind(startData.sessionId)
     .first();
@@ -304,7 +318,7 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.equal((await ended.json()).status, "ended");
 
   const afterEnd = await joinPost({
-    request: makeRequest("/api/webinar/join", { body: { token: visitorToken } }),
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
     env,
   });
   const afterEndData = await afterEnd.json();
@@ -321,23 +335,17 @@ test("a visitor joins only when live, and a new session can start after one ends
   assert.ok(restartData.sessionId > startData.sessionId);
 });
 
-test("revoked or unknown join links are refused", async () => {
+test("revoked or unknown sessions are refused", async () => {
   const env = freshEnv();
 
-  const { sent } = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const token = joinTokenFromEmail(sent[0]);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   await env.DB.prepare("UPDATE webinar_registrations SET revoked_at = datetime('now') WHERE email = ?")
     .bind("ada@example.com")
     .run();
 
   const revoked = await joinPost({
-    request: makeRequest("/api/webinar/join", { body: { token } }),
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
     env,
   });
   assert.equal(revoked.status, 400);
@@ -435,17 +443,11 @@ test("a form post with JavaScript off gets a readable page, not JSON", async () 
   }
 });
 
-test("a failed resend keeps the visitor's previous join link working", async () => {
+test("a failed resend keeps the visitor's previous verified session working", async () => {
   const env = freshEnv();
 
-  const first = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const oldToken = joinTokenFromEmail(first.sent[0]);
-  assert.ok(oldToken);
+  const { cookie: oldCookie } = await register(env, "Ada Obi", "ada@example.com");
+  assert.ok(oldCookie);
 
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response("relay down", { status: 500 });
@@ -462,11 +464,11 @@ test("a failed resend keeps the visitor's previous join link working", async () 
   const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations").first();
   assert.equal(Number(count.total), 1);
 
-  const oldLink = await joinPost({
-    request: makeRequest("/api/webinar/join", { body: { token: oldToken } }),
+  const oldSession = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: oldCookie }),
     env,
   });
-  const oldData = await oldLink.json();
+  const oldData = await oldSession.json();
   assert.equal(oldData.ok, true);
   assert.equal(oldData.status, "scheduled");
 });
@@ -514,20 +516,14 @@ async function hostLoginFor(env) {
   return login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
 }
 
-test("the host can revoke a registration link, and only then is it refused", async () => {
+test("the host can revoke a registration access, and only then is it refused", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const { sent } = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const token = joinTokenFromEmail(sent[0]);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   // Still valid before revoking.
-  const before = await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  const before = await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   assert.equal((await before.json()).status, "scheduled");
 
   // A non-host staff member cannot revoke.
@@ -545,7 +541,7 @@ test("the host can revoke a registration link, and only then is it refused", asy
   assert.equal(revoked.status, 200);
   assert.equal((await revoked.json()).ok, true);
 
-  const after = await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  const after = await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   assert.equal(after.status, 400);
 
   // Revoking twice returns a clear not-found, not a silent success.
@@ -569,19 +565,13 @@ test("past sessions list ended sessions with their join counts", async () => {
   assert.deepEqual((await empty.json()).pastSessions, []);
 
   // Start, join a visitor, end.
-  const { sent } = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const token = joinTokenFromEmail(sent[0]);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
   const started = await startPost({
     request: makeRequest("/api/instructor/class/start", { body: { title: "Excel formulas" }, cookie: hostLogin.cookie }),
     env,
   });
   const startData = await started.json();
-  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   await endPost({
     request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
     env,
@@ -705,8 +695,8 @@ test("only confirmed people get the 1-hour reminder, and only once", async () =>
   ).first();
   assert.equal(Number(stillUnsent.reminder_1h_sent), 0, "the round is retried after confirmation");
 
-  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
-  assert.ok(confirmPath, "the invite email carries a confirm link");
+  const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
+  assert.ok(confirmPath);
   const confirmed = await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
   assert.equal(confirmed.status, 200);
 
@@ -739,11 +729,11 @@ test("an unsubscribe link stops reminders but keeps the join link working", asyn
       env,
     }),
   );
-  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
   await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
 
-  const unsubPath = actionPathFromEmail(invite.sent[0], "unsubscribe");
-  assert.ok(unsubPath, "the invite email carries an unsubscribe link");
+  const unsubPath = await signActionPath(env, "ada@example.com", "unsubscribe");
+  assert.ok(unsubPath);
 
   // A link preview or mail scanner uses GET. That must only ask, not act.
   const preview = await unsubscribeGet({ request: makeRequest(unsubPath, { method: "GET" }), env });
@@ -801,7 +791,7 @@ test("the host can remind people now, with a short cooldown", async () => {
       env,
     }),
   );
-  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
   await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
 
   await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
@@ -830,7 +820,7 @@ test("CSV exports are staff only", async () => {
       env,
     }),
   );
-  const confirmPath = actionPathFromEmail(invite.sent[0], "confirm");
+  const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
   await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
 
   const anonymous = await exportGet({ request: makeRequest("/api/instructor/class/export", { method: "GET" }), env });
@@ -918,18 +908,18 @@ test("a confirmed or unsubscribed person is never nudged", async () => {
     }),
   );
   await confirmGet({
-    request: makeRequest(actionPathFromEmail(invite.sent[0], "confirm"), { method: "GET" }),
+    request: makeRequest(await signActionPath(env, "ada@example.com", "confirm"), { method: "GET" }),
     env,
   });
 
-  const second = await captureEmail(() =>
+  await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { name: "Bola Eze", email: "bola@example.com" } }),
       env,
     }),
   );
   await unsubscribePost({
-    request: new Request(`https://ict.ocatech.workers.dev${actionPathFromEmail(second.sent[0], "unsubscribe")}`, {
+    request: new Request(`https://ict.ocatech.workers.dev${await signActionPath(env, "bola@example.com", "unsubscribe")}`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: "List-Unsubscribe=One-Click",
@@ -948,13 +938,7 @@ test("the host gets one session summary after a class ends", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const invite = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  const token = joinTokenFromEmail(invite.sent[0]);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   const started = await startPost({
     request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
@@ -962,7 +946,7 @@ test("the host gets one session summary after a class ends", async () => {
   });
   const startData = await started.json();
 
-  await joinPost({ request: makeRequest("/api/webinar/join", { body: { token } }), env });
+  await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   await endPost({
     request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
     env,
@@ -1063,7 +1047,7 @@ test("worker routes /api/webinar/revoke and scheduled cron does not auto-email c
     }),
   );
   await confirmGet({
-    request: new Request(`https://ict.ocatech.workers.dev${actionPathFromEmail(invite.sent[0], "confirm")}`),
+    request: new Request(`https://ict.ocatech.workers.dev${await signActionPath(env, "ada@example.com", "confirm")}`),
     env,
   });
 
@@ -1188,7 +1172,7 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
   assert.equal(botRes.sent.length, 0);
   assert.equal(await relayUsedToday(env.DB), 0);
 
-  // Opt-in checkbox confirms reminders upfront and invite email carries calendar links & schedule time.
+  // Opt-in checkbox confirms reminders upfront while verification email keeps only the 6-digit code section.
   const reg = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", {
@@ -1202,9 +1186,10 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
   assert.equal(regData.confirmed, true);
   assert.ok(regData.scheduledAt);
   const emailPayload = JSON.parse(reg.sent[0].init.body);
-  assert.match(emailPayload.text, /calendar\.ics/);
-  assert.match(emailPayload.text, /Reminders are turned on/);
-  assert.match(emailPayload.htmlBody, /Next session:/);
+  assert.match(emailPayload.text, /\b\d{6}\b/);
+  assert.doesNotMatch(emailPayload.text, /calendar\.ics/);
+  assert.doesNotMatch(emailPayload.htmlBody, /Next session:/);
+  assert.doesNotMatch(emailPayload.htmlBody, /Join the webinar/);
   assert.equal(await relayUsedToday(env.DB), 1);
 
   const rowAfterReg = await env.DB.prepare("SELECT name, confirmed_at FROM webinar_registrations WHERE email = ?")
@@ -1212,7 +1197,7 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
     .first();
   assert.ok(rowAfterReg.confirmed_at);
 
-  // Returning registrant recovers join link with email only (empty name), preserving name & confirmed state.
+  // Returning registrant recovers OTP code with email only (empty name), preserving name & confirmed state.
   const recovery = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { name: "", email: "ngozi@example.com" } }),
@@ -1221,7 +1206,11 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
   );
   assert.equal(recovery.result.status, 200);
   const recEmail = JSON.parse(recovery.sent[0].init.body);
-  assert.match(recEmail.text, /Hello Ngozi Okafor,/);
+  assert.match(recEmail.text, /\b\d{6}\b/);
+  const rowAfterRec = await env.DB.prepare("SELECT name FROM webinar_registrations WHERE email = ?")
+    .bind("ngozi@example.com")
+    .first();
+  assert.equal(rowAfterRec.name, "Ngozi Okafor");
   assert.equal(await relayUsedToday(env.DB), 2);
 
   // Email-only registration works without supplying a name, deriving a clean display name.
@@ -1418,4 +1407,179 @@ test("instructor dashboard status/attendance report confirmed counts and daily e
   assert.equal(cappedRemind.status, 429);
   const cappedData = await cappedRemind.json();
   assert.match(cappedData.message, /Daily email limit/);
+});
+
+test("ended session clears stale scheduledAt, status reports roomReady, and revoke/restore stays consistent", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  // Schedule, start, then end -> scheduledAt must not linger in status and Clear schedule must still clear DB.
+  const futureStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Stale Check", scheduledAt: futureStart, durationMinutes: 60 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+  await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  const endedStatus = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(endedStatus.status, "ended");
+  assert.equal(endedStatus.scheduledAt, null);
+  assert.equal(endedStatus.roomReady, true);
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", { body: { scheduledAt: "" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  const latestRow = await env.DB.prepare("SELECT scheduled_at FROM webinar_sessions ORDER BY id DESC LIMIT 1").first();
+  assert.equal(latestRow.scheduled_at, null);
+
+  // Missing JAAS key surfaces roomReady: false and roomMissing.
+  const unconfiguredEnv = freshEnv({ JAAS_PRIVATE_KEY: "" });
+  const unconfiguredHost = await hostLoginFor(unconfiguredEnv);
+  const missingStatus = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: unconfiguredHost.cookie }),
+    env: unconfiguredEnv,
+  })).json();
+  assert.equal(missingStatus.roomReady, false);
+  assert.ok(missingStatus.roomMissing.includes("JAAS_PRIVATE_KEY"));
+
+  // Register, revoke, check attendance lists revokedRegistrations + totals, then restore.
+  await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { email: "restore@example.com", reminders: true } }),
+      env,
+    }),
+  );
+  await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "restore@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  const attRevoked = await (await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(attRevoked.registrations.length, 0);
+  assert.equal(attRevoked.revokedRegistrations.length, 1);
+  assert.equal(attRevoked.totals.revoked, 1);
+
+  const restored = await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "restore@example.com", restore: true }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(restored.status, 200);
+  const attRestored = await (await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(attRestored.registrations.length, 1);
+  assert.equal(attRestored.revokedRegistrations.length, 0);
+  assert.equal(attRestored.totals.confirmed, 1);
+});
+
+test("host can add/pre-confirm walk-in registrants, send reminder notes, and read past session settings", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+
+  // Non-host shared password cannot add registrants.
+  const denied = await worker.fetch(
+    makeRequest("/api/instructor/class/registrant", {
+      body: { email: "walkin@example.com" },
+      cookie: sharedLogin.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(denied.status, 403);
+
+  // Invalid email returns 400.
+  const invalid = await worker.fetch(
+    makeRequest("/api/instructor/class/registrant", {
+      body: { email: "not-an-email" },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(invalid.status, 400);
+
+  // Host adds walk-in without spending email relay quota, marked confirmed immediately.
+  const added = await captureEmail(() =>
+    worker.fetch(
+      makeRequest("/api/instructor/class/registrant", {
+        body: { email: "walkin@example.com", name: "Chidi Eze" },
+        cookie: hostLogin.cookie,
+      }),
+      env,
+      {},
+    ),
+  );
+  assert.equal(added.result.status, 200);
+  assert.equal(added.sent.length, 0);
+
+  const row = await env.DB.prepare("SELECT name, confirmed_at, revoked_at FROM webinar_registrations WHERE email = ?")
+    .bind("walkin@example.com")
+    .first();
+  assert.equal(row.name, "Chidi Eze");
+  assert.ok(row.confirmed_at);
+  assert.equal(row.revoked_at, null);
+
+  // Schedule and verify manual remind passes escaped custom note in plain-text & HTML.
+  const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Excel Bootcamp", scheduledAt: futureStart, durationMinutes: 75, maxRegistrants: 50 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  const reminded = await captureEmail(() =>
+    remindPost({
+      request: makeRequest("/api/instructor/class/remind", {
+        body: { note: "Bring <practice> workbook & headset" },
+        cookie: hostLogin.cookie,
+      }),
+      env,
+    }),
+  );
+  assert.equal(reminded.result.status, 200);
+  assert.equal(reminded.sent.length, 1);
+  const payload = JSON.parse(reminded.sent[0].init.body);
+  assert.match(payload.text, /Note from instructor: Bring <practice> workbook & headset/);
+  assert.match(payload.htmlBody, /Bring &lt;practice&gt; workbook &amp; headset/);
+
+  // Start and end session, then confirm past-sessions returns max_registrants and scheduled bounds.
+  await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+  await endPost({
+    request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
+    env,
+  });
+
+  const pastData = await (await pastSessionsGet({
+    request: makeRequest("/api/instructor/class/past-sessions", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  })).json();
+  assert.equal(pastData.pastSessions.length, 1);
+  assert.equal(pastData.pastSessions[0].title, "Excel Bootcamp");
+  assert.equal(pastData.pastSessions[0].max_registrants, 50);
+  assert.ok(pastData.pastSessions[0].scheduled_at);
+  assert.ok(pastData.pastSessions[0].scheduled_end_at);
 });

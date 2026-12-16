@@ -10,7 +10,7 @@
 
 import { canEmailStudents, sendTransactionalEmail } from "./email.js";
 import { webinarReminderEmail } from "./email-templates.js";
-import { recordRelaySends, relayRemaining } from "./relay-budget.js";
+import { RELAY_DAILY_CAP, recordRelaySends, relayRemaining } from "./relay-budget.js";
 import {
   currentWebinarSession,
   formatWebinarWhen,
@@ -23,15 +23,6 @@ import { config } from "../generated/chat-facts.mjs";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-// Keep one cron run under the free Gmail relay's daily send budget. Two
-// reminder rounds at this cap stay below the roughly 100-recipient daily limit
-// of a consumer Gmail account.
-const MAX_RECIPIENTS_PER_RUN = 40;
-
-function formatWhen(date) {
-  return formatWebinarWhen(date);
-}
-
 async function activeRegistrations(db) {
   try {
     const res = await db
@@ -43,7 +34,7 @@ async function activeRegistrations(db) {
          ORDER BY created_at ASC
          LIMIT ?`,
       )
-      .bind(MAX_RECIPIENTS_PER_RUN)
+      .bind(RELAY_DAILY_CAP)
       .all();
     return res?.results || [];
   } catch {
@@ -55,7 +46,11 @@ function siteOrigin(env) {
   return String(env.SITE_URL || config.siteUrl || "https://ict.ocatech.workers.dev").replace(/\/+$/, "");
 }
 
-async function sendRound(env, session, registrations, { kind, startsIn, live = false }) {
+function formatWhen(date) {
+  return formatWebinarWhen(date);
+}
+
+async function sendRound(env, session, registrations, { kind, startsIn, live = false, note = "" }) {
   if (registrations.length === 0) return { sent: 0, failed: 0, skipped: true };
   if (!canEmailStudents(env)) return { sent: 0, failed: 0, skipped: true };
 
@@ -85,9 +80,12 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
         live
           ? `${session.title || "OCATECH live webinar"} is live now.`
           : `A reminder that ${session.title || "OCATECH live webinar"} starts in about ${startsIn}${when ? `, on ${when}` : ""}.`,
+        ...(note ? ["", `Note from instructor: ${note}`] : []),
         "",
-        "Open the personal join link in the earlier email we sent you. Keep it private.",
-        `Lost that email? Register again for a fresh link: ${joinPageUrl}`,
+        live
+          ? `Open ${joinPageUrl} on your verified browser to join right away.`
+          : `When the class starts, open ${joinPageUrl} to join directly on your verified browser.`,
+        "Need a fresh 6-digit code on a new device? Enter your registered email on that page anytime.",
         "",
         "You are receiving this because you confirmed your email for OCATECH webinar reminders.",
         `Unsubscribe: ${unsubscribeUrl}`,
@@ -99,6 +97,7 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
         startsIn,
         joinPageUrl,
         live,
+        note,
         unsubscribeUrl,
       }),
       headers: {
@@ -112,7 +111,8 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
   }
 
   await recordRelaySends(env.DB, sent);
-  return { sent, failed, skipped: false };
+  const capped = Math.max(0, registrations.length - batch.length);
+  return { sent, failed, capped, skipped: false };
 }
 
 /**
@@ -172,7 +172,7 @@ const REMIND_NOW_COOLDOWN_MS = 10 * 60 * 1000;
  * Send a one-off reminder from the host dashboard. Works while scheduled or
  * live and is rate-limited per session so the button cannot spam the list.
  */
-export async function sendWebinarReminderNow(env) {
+export async function sendWebinarReminderNow(env, { note = "" } = {}) {
   const db = env?.DB;
   if (!db) return { ok: false, reason: "no-db" };
 
@@ -192,10 +192,12 @@ export async function sendWebinarReminderNow(env) {
     return { ok: true, sent: 0, reason: "no-recipients" };
   }
 
+  const cleanNote = String(note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
   const result = await sendRound(env, session, registrations, {
     kind: "Webinar",
     startsIn: "a few minutes",
     live: session.status === "live",
+    note: cleanNote,
   });
 
   if (result.skipped && result.reason === "budget") {
@@ -208,5 +210,5 @@ export async function sendWebinarReminderNow(env) {
     .run()
     .catch(() => {});
 
-  return { ok: true, sent: result.sent, failed: result.failed };
+  return { ok: true, sent: result.sent, failed: result.failed, capped: result.capped || 0 };
 }

@@ -1953,7 +1953,7 @@ function renderPortalLogin() {
 
         <div class="form-group">
           <label for="login-secret">Password</label>
-          <input type="password" id="login-secret" name="secret" autocomplete="current-password" required>
+          <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
           <small class="form-help">Use the password you chose when you activated your account.</small>
         </div>
 
@@ -2011,13 +2011,13 @@ function renderPortalActivate() {
 
         <div class="form-group">
           <label for="activate-password">New password</label>
-          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="8" required>
+          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
           <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
         </div>
 
         <div class="form-group">
           <label for="activate-confirm">Confirm password</label>
-          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="8" required>
+          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
         </div>
 
         <button type="submit" id="activate-submit-btn" class="button button-full">
@@ -2080,12 +2080,12 @@ function renderPortalReset() {
         </div>
         <div class="form-group">
           <label for="reset-password">New password</label>
-          <input type="password" id="reset-password" name="password" autocomplete="new-password" minlength="8" required>
+          <input type="password" id="reset-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
           <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
         </div>
         <div class="form-group">
           <label for="reset-confirm">Confirm new password</label>
-          <input type="password" id="reset-confirm" name="confirm" autocomplete="new-password" minlength="8" required>
+          <input type="password" id="reset-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
         </div>
         <button type="submit" id="reset-submit-btn" class="button button-full">Update password and sign in</button>
       </form>
@@ -2630,7 +2630,7 @@ function renderPortalAdmin() {
         </div>
         <div class="form-group">
           <label for="admin-password">Password</label>
-          <input type="password" id="admin-password" autocomplete="current-password" required>
+          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter your password" required>
         </div>
         <button type="submit" id="admin-login-submit" class="button button-full">Sign in</button>
       </form>
@@ -3728,50 +3728,70 @@ function renderMeet() {
 </section>
 
 <section class="section meet-section">
-  <div class="wrap">
+  <div class="wrap meet-workspace" id="meet-workspace">
     <div class="jaas-container-wrap" id="meet-frame"
       data-confirm-end="${esc(m.confirmEnd)}"
       data-ending="${esc(m.ending)}"
       data-end-label="${esc(m.end)}"
       data-lobby-on="${esc(m.lobbyOn)}"
       data-lobby-off="${esc(m.lobbyOff)}"
+      data-copy-link="${esc(m.copyLink)}"
+      data-copied-link="${esc(m.copiedLink)}"
       data-fallback-title="${esc(webinar.join.sessionFallback)}">
       <div class="room-bar">
-        <span class="room-bar-title" id="meet-room-title"></span>
+        <div class="room-bar-lead">
+          <span class="room-bar-title" id="meet-room-title"></span>
+          <span class="room-pill" id="meet-state-pill">Preview</span>
+          <span class="room-pill room-pill-timer" id="meet-live-timer" hidden>00:00</span>
+          <span class="room-pill room-pill-hands" id="meet-hands-pill" hidden></span>
+        </div>
         <div class="room-bar-actions">
-          <a class="button button-small button-quiet" href="/instructor/dashboard/">${esc(m.dashboard)}</a>
-          <button type="button" class="button button-small" id="meet-mute-all" disabled>Mute all</button>
-          <button type="button" class="button button-small" id="meet-screen-share" disabled>Share screen</button>
-          <button type="button" class="button button-small" id="meet-lock-room" disabled>Lock room</button>
-          <button type="button" class="button button-small" id="meet-lobby" disabled>${esc(m.lobbyOn)}</button>
+          <button type="button" class="button button-small button-quiet" id="meet-copy-link">${esc(m.copyLink)}</button>
+          <button type="button" class="button button-small button-quiet" id="meet-toggle-sidebar" aria-expanded="false">People (<span id="meet-toolbar-count">0</span>)</button>
+          <button type="button" class="button button-small button-quiet" id="meet-mute-all" disabled>Mute all</button>
+          <button type="button" class="button button-small button-quiet" id="meet-screen-share" disabled>Share screen</button>
+          <button type="button" class="button button-small button-quiet" id="meet-lock-room" disabled>Lock room</button>
+          <button type="button" class="button button-small button-quiet" id="meet-lobby" disabled>${esc(m.lobbyOn)}</button>
+          <a class="button button-small button-quiet" href="/instructor/dashboard/" target="_blank" rel="noopener noreferrer">${esc(m.dashboard)}</a>
           <button type="button" class="button button-small button-end-class" id="meet-end" disabled>${esc(m.end)}</button>
         </div>
       </div>
+      <div id="meet-lock-bar" class="room-lock-bar" hidden>
+        <form id="meet-lock-form" class="room-lock-form">
+          <label for="meet-lock-password" class="sr-only">Room passcode</label>
+          <input type="text" id="meet-lock-password" maxlength="40" placeholder="Enter a passcode to lock the room…" autocomplete="off" required>
+          <button type="submit" class="button button-small">Apply lock</button>
+          <button type="button" id="meet-lock-cancel" class="button button-small button-quiet">Cancel</button>
+        </form>
+      </div>
       <div id="jaas-container"></div>
     </div>
+
+    <!-- Participants & Hand Raise Panel (docked sidebar on desktop, below on mobile) -->
+    <aside id="meet-participants" class="meet-sidebar" hidden aria-label="Participants and raised hands">
+      <div class="meet-sidebar-header">
+        <h3>Participants <span id="meet-participants-count" class="badge">0</span></h3>
+        <button type="button" id="meet-close-sidebar" class="meet-sidebar-close" aria-label="Close participants panel">&times;</button>
+      </div>
+      <div id="meet-participants-list" class="meet-participants-list"><p class="text-muted small-text">No attendees in the room yet.</p></div>
+      <div class="meet-sidebar-divider"></div>
+      <div class="meet-sidebar-header">
+        <h3>Raised hands <span id="meet-hand-raise-count" class="badge">0</span></h3>
+        <button type="button" id="meet-lower-all-hands" class="button button-small button-quiet" hidden>Lower all</button>
+      </div>
+      <div id="meet-hand-raise-list" class="meet-hand-raise-list"><p class="text-muted small-text">No raised hands.</p></div>
+      <div class="meet-sidebar-footer">
+        <small>Peak concurrent: <span id="meet-peak-concurrent">0</span></small>
+      </div>
+    </aside>
+  </div>
+  <div class="wrap meet-feedback-wrap">
     <p id="meet-loading" class="text-muted">${esc(m.loading)}</p>
     <div id="meet-msg" class="alert-box hidden" role="alert"></div>
     <div id="meet-ended" class="alert-box alert-success hidden" role="status">
       <strong>${esc(m.endedTitle)}</strong> <span id="meet-ended-text">${esc(m.endedText)}</span>
       <a class="text-link" href="/instructor/dashboard/">${esc(m.backToDashboard)}</a>
     </div>
-
-    <!-- Participants & Hand Raise Panel (sidebar on desktop, collapsible on mobile) -->
-    <div id="meet-participants" class="meet-sidebar" hidden>
-      <div class="meet-sidebar-header">
-        <h3>Participants <span id="meet-participants-count" class="badge">0</span></h3>
-      </div>
-      <div id="meet-participants-list" class="meet-participants-list"></div>
-      <div class="meet-sidebar-divider"></div>
-      <div class="meet-sidebar-header">
-        <h3>Raised hands <span id="meet-hand-raise-count" class="badge">0</span></h3>
-      </div>
-      <div id="meet-hand-raise-list" class="meet-hand-raise-list"></div>
-      <div class="meet-sidebar-footer">
-        <small>Peak concurrent: <span id="meet-peak-concurrent">0</span></small>
-      </div>
-    </div>
-
     <noscript><p class="text-muted">${esc(m.noscript)}</p></noscript>
   </div>
 </section>
@@ -3822,22 +3842,32 @@ function renderInstructorDashboard() {
       data-joined-label="${esc(id.joinedLabel)}"
       data-revoke-button="${esc(id.revokeButton)}"
       data-revoke-confirm="${esc(id.revokeConfirm)}"
+      data-restore-button="${esc(id.restoreButton)}"
+      data-restore-confirm="${esc(id.restoreConfirm)}"
+      data-room-not-ready-title="${esc(id.roomNotReadyTitle)}"
+      data-room-not-ready-missing="${esc(id.roomNotReadyMissing)}"
       data-past-export-label="${esc(id.pastExportLabel)}"
+      data-reuse-settings-label="${esc(id.reuseSettingsLabel)}"
       data-quota-hint="${esc(id.quotaHint)}"
       data-schedule-saved="${esc(id.scheduleSaved)}"
       data-schedule-cleared="${esc(id.scheduleCleared)}"
       data-schedule-live-blocked="${esc(id.scheduleLiveBlocked)}"
       data-remind-now="${esc(id.remindNowButton)}"
+      data-remind-now-confirm="${esc(id.remindNowConfirm)}"
       data-remind-now-sent="${esc(id.remindNowSent)}"
       data-remind-now-too-soon="${esc(id.remindNowTooSoon)}">
       <div class="instructor-status-head">
         <h2 class="section-heading">${esc(id.statusLabel)}</h2>
-        <span class="status-pill status-scheduled" id="status-badge">${esc(id.statusScheduled)}</span>
+        <div class="instructor-status-badges">
+          <span class="status-timer" id="live-elapsed" hidden></span>
+          <span class="status-pill status-scheduled" id="status-badge">${esc(id.statusScheduled)}</span>
+        </div>
       </div>
       <p id="status-text" class="text-muted" aria-live="polite"></p>
       <div id="host-note" class="alert-box alert-error" hidden>
         <strong>${esc(id.notHostTitle)}</strong> ${esc(id.notHostText)}
       </div>
+      <div id="room-config-note" class="alert-box alert-error" hidden></div>
       <dl class="instructor-meta">
         <div><dt>${esc(id.startedLabel)}</dt><dd id="started-at">—</dd></div>
         <div><dt>${esc(id.endedLabel)}</dt><dd id="ended-at">—</dd></div>
@@ -3862,6 +3892,7 @@ function renderInstructorDashboard() {
           <button class="button button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>
           <button class="button button-quiet" id="open-room-btn" type="button" disabled>${esc(id.openRoomButton)}</button>
           <button class="button button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
+          <a class="button button-quiet" href="/webinar/" target="_blank" rel="noopener noreferrer">${esc(id.previewPublicLabel)}</a>
           <button class="button button-quiet" id="refresh-status-btn" type="button">${esc(id.refreshButton)}</button>
         </div>
       </div>
@@ -3898,6 +3929,10 @@ function renderInstructorDashboard() {
           <input id="invite-link" type="text" readonly value="">
           <button class="button button-small" id="copy-invite-btn" type="button" disabled>${esc(id.copyInviteButton)}</button>
         </div>
+        <div class="form-field reminder-note-field">
+          <label for="reminder-note">${esc(id.reminderNoteLabel)}</label>
+          <input type="text" id="reminder-note" maxlength="200" placeholder="${esc(id.reminderNotePlaceholder)}" autocomplete="off">
+        </div>
         <p class="field-hint instructor-quota-note" id="reminder-quota-note"></p>
         <div class="instructor-actions">
           <button class="button button-small" id="remind-now-btn" type="button" disabled>${esc(id.remindNowButton)}</button>
@@ -3915,9 +3950,25 @@ function renderInstructorDashboard() {
     <div>
       <div class="instructor-list-head">
         <h2 class="section-heading">${esc(id.registrationsLabel)}</h2>
-        <label class="sr-only" for="registrations-filter">${esc(id.registrationsFilterPlaceholder)}</label>
-        <input type="search" id="registrations-filter" class="instructor-filter-input" placeholder="${esc(id.registrationsFilterPlaceholder)}" autocomplete="off">
+        <div class="instructor-list-tools">
+          <label class="sr-only" for="registrations-filter">${esc(id.registrationsFilterPlaceholder)}</label>
+          <input type="search" id="registrations-filter" class="instructor-filter-input" placeholder="${esc(id.registrationsFilterPlaceholder)}" autocomplete="off">
+        </div>
       </div>
+      <div id="registrations-tabs" class="instructor-filter-tabs" role="tablist" aria-label="Filter registrations by status">
+        <button type="button" class="filter-tab active" data-reg-tab="all" role="tab" aria-selected="true">All (<span data-tab-count="all">0</span>)</button>
+        <button type="button" class="filter-tab" data-reg-tab="confirmed" role="tab" aria-selected="false">Confirmed (<span data-tab-count="confirmed">0</span>)</button>
+        <button type="button" class="filter-tab" data-reg-tab="unverified" role="tab" aria-selected="false">Unverified (<span data-tab-count="unverified">0</span>)</button>
+        <button type="button" class="filter-tab" data-reg-tab="unsubscribed" role="tab" aria-selected="false">Unsubscribed (<span data-tab-count="unsubscribed">0</span>)</button>
+        <button type="button" class="filter-tab" data-reg-tab="revoked" role="tab" aria-selected="false" hidden>Revoked (<span data-tab-count="revoked">0</span>)</button>
+      </div>
+      <form id="add-registrant-form" class="instructor-add-registrant" hidden>
+        <label class="sr-only" for="add-registrant-email">${esc(id.addRegistrantEmailPlaceholder)}</label>
+        <input type="email" id="add-registrant-email" placeholder="${esc(id.addRegistrantEmailPlaceholder)}" autocomplete="off" required>
+        <label class="sr-only" for="add-registrant-name">${esc(id.addRegistrantNamePlaceholder)}</label>
+        <input type="text" id="add-registrant-name" maxlength="80" placeholder="${esc(id.addRegistrantNamePlaceholder)}" autocomplete="off">
+        <button type="submit" id="add-registrant-btn" class="button button-small">${esc(id.addRegistrantButton)}</button>
+      </form>
       <div id="registrations-list" class="instructor-attendance-list"><p class="text-muted">Loading…</p></div>
     </div>
     <div>

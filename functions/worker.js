@@ -28,6 +28,7 @@ import { onRequestPost as classSchedulePost } from "./api/instructor/class/sched
 import { onRequestPost as classRemindPost } from "./api/instructor/class/remind.js";
 import { onRequestGet as classAttendanceGet } from "./api/instructor/class/attendance.js";
 import { onRequestGet as classPastSessionsGet } from "./api/instructor/class/past-sessions.js";
+import { onRequestPost as classRegistrantPost } from "./api/instructor/class/registrant.js";
 import { onRequestGet as classExportGet } from "./api/instructor/class/export.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
@@ -151,6 +152,7 @@ export default {
     if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
     if (pathname === "/api/instructor/class/schedule") return postOnly(request, env, ctx, classSchedulePost);
     if (pathname === "/api/instructor/class/remind") return postOnly(request, env, ctx, classRemindPost);
+    if (pathname === "/api/instructor/class/registrant") return postOnly(request, env, ctx, classRegistrantPost);
     if (pathname === "/api/instructor/class/attendance") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await classAttendanceGet({ request, env, ctx, params: {} }));

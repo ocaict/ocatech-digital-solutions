@@ -19,6 +19,7 @@
   const endedEl = document.querySelector("#ended-at");
   const inviteInput = document.querySelector("#invite-link");
   const hostNote = document.querySelector("#host-note");
+  const roomConfigNote = document.querySelector("#room-config-note");
   const signedInEl = document.querySelector("#signed-in-as");
   const hostEmailEl = document.querySelector("#host-email");
   const registeredCount = document.querySelector("#registered-count");
@@ -33,16 +34,25 @@
   const saveScheduleBtn = document.querySelector("#save-schedule-btn");
   const clearScheduleBtn = document.querySelector("#clear-schedule-btn");
   const remindNowBtn = document.querySelector("#remind-now-btn");
+  const reminderNoteInput = document.querySelector("#reminder-note");
   const scheduledAtEl = document.querySelector("#scheduled-at");
+  const liveElapsedEl = document.querySelector("#live-elapsed");
   const registrationsList = document.querySelector("#registrations-list");
   const registrationsFilterInput = document.querySelector("#registrations-filter");
+  const registrationsTabsEl = document.querySelector("#registrations-tabs");
+  const addRegistrantForm = document.querySelector("#add-registrant-form");
+  const addRegistrantEmailInput = document.querySelector("#add-registrant-email");
+  const addRegistrantNameInput = document.querySelector("#add-registrant-name");
+  const addRegistrantBtn = document.querySelector("#add-registrant-btn");
   const attendanceList = document.querySelector("#attendance-list");
 
   let state = {
     status: "scheduled",
     isHost: false,
+    roomReady: true,
     joinUrl: "",
     title: "",
+    startedAt: null,
     scheduledAt: null,
     scheduledEndAt: null,
     maxRegistrants: 0,
@@ -51,6 +61,9 @@
     relayDailyCap: 90,
   };
   let allRegistrations = [];
+  let revokedRegistrations = [];
+  let activeRegTab = "all";
+  let liveTimerId = null;
 
   const labels = {
     scheduled: root.dataset.labelScheduled || "Not started",
@@ -156,12 +169,66 @@
     }
   }
 
+  function isDerivedName(name, email) {
+    const cleanName = String(name || "").trim().toLowerCase();
+    if (!cleanName) return true;
+    const local = String(email || "").split("@")[0].split("+")[0].replace(/[._-]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    return cleanName === local || cleanName === String(email || "").trim().toLowerCase();
+  }
+
+  function formatElapsed(startValue) {
+    const start = parseWhen(startValue);
+    if (!start) return "";
+    const secs = Math.max(0, Math.floor((Date.now() - start.getTime()) / 1000));
+    const hrs = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
+    const rem = secs % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return hrs > 0 ? `Live ${hrs}:${pad(mins)}:${pad(rem)}` : `Live ${pad(mins)}:${pad(rem)}`;
+  }
+
+  function updateLiveTimer() {
+    if (!liveElapsedEl) return;
+    if (state.status !== "live" || !state.startedAt) {
+      liveElapsedEl.hidden = true;
+      liveElapsedEl.textContent = "";
+      if (liveTimerId) {
+        clearInterval(liveTimerId);
+        liveTimerId = null;
+      }
+      return;
+    }
+    liveElapsedEl.textContent = formatElapsed(state.startedAt);
+    liveElapsedEl.hidden = false;
+    if (!liveTimerId) {
+      liveTimerId = setInterval(() => {
+        if (state.status !== "live" || !state.startedAt) {
+          updateLiveTimer();
+          return;
+        }
+        liveElapsedEl.textContent = formatElapsed(state.startedAt);
+      }, 1000);
+    }
+  }
+
+  function formatRuntime(startValue, endValue) {
+    const start = parseWhen(startValue);
+    const end = parseWhen(endValue);
+    if (!start || !end) return "";
+    const mins = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return hrs > 0 ? `${hrs} h ${rem} min` : `${rem} min`;
+  }
+
   function renderStatus(data) {
     state = {
       status: data.status || "scheduled",
       isHost: data.isHost === true,
+      roomReady: data.roomReady !== false,
       joinUrl: data.joinUrl || "",
       title: data.title || "",
+      startedAt: data.startedAt || null,
       scheduledAt: data.scheduledAt || null,
       scheduledEndAt: data.scheduledEndAt || null,
       maxRegistrants: Number(data.maxRegistrants || 0),
@@ -169,6 +236,7 @@
       relayRemaining: data.relayRemaining ?? null,
       relayDailyCap: Number(data.relayDailyCap || 90),
     };
+    updateLiveTimer();
 
     if (sessionTitleInput && document.activeElement !== sessionTitleInput) {
       sessionTitleInput.value = state.title;
@@ -176,8 +244,11 @@
     if (sessionTitleInput) {
       sessionTitleInput.disabled = !state.isHost || state.status === "live";
     }
-    if (scheduleAtInput && document.activeElement !== scheduleAtInput) {
-      scheduleAtInput.value = toLocalInputValue(state.scheduledAt);
+    if (scheduleAtInput) {
+      scheduleAtInput.min = toLocalInputValue(new Date().toISOString());
+      if (document.activeElement !== scheduleAtInput) {
+        scheduleAtInput.value = toLocalInputValue(state.scheduledAt);
+      }
     }
     if (scheduleDurationInput && document.activeElement !== scheduleDurationInput) {
       scheduleDurationInput.value = String(minutesBetween(state.scheduledAt, state.scheduledEndAt));
@@ -207,14 +278,26 @@
     if (signedInEl) signedInEl.textContent = data.signedInAs || "—";
     if (hostEmailEl) hostEmailEl.textContent = data.hostEmail || "—";
     if (hostNote) hostNote.hidden = state.isHost;
+    if (roomConfigNote) {
+      const missing = Array.isArray(data.roomMissing) ? data.roomMissing : [];
+      if (state.isHost && !state.roomReady) {
+        const title = root.dataset.roomNotReadyTitle || "Live room is not configured yet.";
+        const missingMsg = (root.dataset.roomNotReadyMissing || "Missing 8x8 JaaS settings: {missing}.")
+          .replace("{missing}", missing.join(", ") || "JAAS keys");
+        roomConfigNote.innerHTML = `<strong>${escapeHtml(title)}</strong> ${escapeHtml(missingMsg)}`;
+        roomConfigNote.hidden = false;
+      } else {
+        roomConfigNote.hidden = true;
+      }
+    }
     if (registeredCount) registeredCount.textContent = String(data.registrationCount ?? 0);
     if (attendanceCount) attendanceCount.textContent = String(data.attendanceCount ?? 0);
     updateQuotaDisplay();
 
     const canHost = state.isHost;
-    if (startBtn) startBtn.disabled = !canHost || state.status === "live";
+    if (startBtn) startBtn.disabled = !canHost || !state.roomReady || state.status === "live";
     if (endBtn) endBtn.disabled = !canHost || state.status !== "live";
-    if (openBtn) openBtn.disabled = !canHost || state.status !== "live";
+    if (openBtn) openBtn.disabled = !canHost || !state.roomReady || state.status !== "live";
     if (copyBtn) copyBtn.disabled = !state.joinUrl;
     if (waShareBtn) waShareBtn.disabled = !state.joinUrl || !canHost;
     if (copyEmailsBtn) copyEmailsBtn.disabled = !canHost;
@@ -225,11 +308,22 @@
     document.querySelectorAll(".instructor-panel-group").forEach((group) => {
       group.hidden = !canHost;
     });
+    if (addRegistrantForm) addRegistrantForm.hidden = !canHost;
     const listsSection = document.querySelector(".webinar-lists")?.closest("section");
     if (listsSection) listsSection.hidden = !canHost;
   }
 
+  function registrationCategory(row) {
+    if (row.revoked_at) return "revoked";
+    if (row.unsubscribed_at) return "unsubscribed";
+    if (row.confirmed_at) return "confirmed";
+    return "unverified";
+  }
+
   function registrationStatusBadge(row) {
+    if (row.revoked_at) {
+      return '<span class="reg-badge reg-badge-unsubscribed">Revoked</span>';
+    }
     if (row.unsubscribed_at) {
       return '<span class="reg-badge reg-badge-unsubscribed">Unsubscribed</span>';
     }
@@ -239,68 +333,120 @@
     return '<span class="reg-badge">Unverified</span>';
   }
 
-  function renderRegistrations(rows) {
-    if (!registrationsList) return;
-    allRegistrations = Array.isArray(rows) ? rows : [];
-    const filterTerm = String(registrationsFilterInput?.value || "").trim().toLowerCase();
+  function updateRegistrationTabs() {
+    if (!registrationsTabsEl) return;
+    const counts = {
+      all: allRegistrations.length,
+      confirmed: allRegistrations.filter((r) => registrationCategory(r) === "confirmed").length,
+      unverified: allRegistrations.filter((r) => registrationCategory(r) === "unverified").length,
+      unsubscribed: allRegistrations.filter((r) => registrationCategory(r) === "unsubscribed").length,
+      revoked: revokedRegistrations.length,
+    };
+    if (activeRegTab === "revoked" && counts.revoked === 0) {
+      activeRegTab = "all";
+    }
+    registrationsTabsEl.querySelectorAll("[data-reg-tab]").forEach((tab) => {
+      const key = tab.dataset.regTab;
+      const countEl = tab.querySelector("[data-tab-count]");
+      if (countEl && key in counts) countEl.textContent = String(counts[key]);
+      if (key === "revoked") tab.hidden = counts.revoked === 0;
+      const selected = key === activeRegTab;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+    });
+  }
 
-    if (allRegistrations.length === 0) {
-      registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.registrationsNone)}</p>`;
+  function filteredRegistrations() {
+    const isRevokedTab = activeRegTab === "revoked";
+    const base = isRevokedTab
+      ? revokedRegistrations
+      : activeRegTab === "all"
+        ? allRegistrations
+        : allRegistrations.filter((r) => registrationCategory(r) === activeRegTab);
+
+    const filterTerm = String(registrationsFilterInput?.value || "").trim().toLowerCase();
+    return filterTerm
+      ? base.filter((r) =>
+          String(r.email || "").toLowerCase().includes(filterTerm)
+          || String(r.name || "").toLowerCase().includes(filterTerm))
+      : base;
+  }
+
+  function renderRegistrations() {
+    if (!registrationsList) return;
+    updateRegistrationTabs();
+    const isRevokedTab = activeRegTab === "revoked";
+    const base = isRevokedTab
+      ? revokedRegistrations
+      : activeRegTab === "all"
+        ? allRegistrations
+        : allRegistrations.filter((r) => registrationCategory(r) === activeRegTab);
+
+    if (base.length === 0) {
+      const emptyByTab = {
+        all: root.dataset.registrationsNone || "No one has registered yet.",
+        confirmed: "No confirmed registrations yet.",
+        unverified: "No unverified registrations.",
+        unsubscribed: "No unsubscribed emails.",
+        revoked: "No revoked registrations.",
+      };
+      registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(emptyByTab[activeRegTab] || root.dataset.registrationsNone)}</p>`;
       return;
     }
 
-    const visible = filterTerm
-      ? allRegistrations.filter((r) =>
-          String(r.email || "").toLowerCase().includes(filterTerm)
-          || String(r.name || "").toLowerCase().includes(filterTerm))
-      : allRegistrations;
-
+    const visible = filteredRegistrations();
     if (visible.length === 0) {
       registrationsList.innerHTML = `<p class="text-muted">${escapeHtml(root.dataset.registrationsEmpty || "No registered emails match your search.")}</p>`;
       return;
     }
 
-    const revokeLabel = root.dataset.revokeButton || "Revoke link";
-    const revokeConfirm = root.dataset.revokeConfirm || "Revoke this person’s access? Their cookie and links will stop working until they verify again.";
+    const revokeLabel = root.dataset.revokeButton || "Revoke access";
+    const restoreLabel = root.dataset.restoreButton || "Restore access";
+    const revokeConfirm = root.dataset.revokeConfirm || "Revoke this person’s access? Their browser session and links will stop working until access is restored.";
+    const restoreConfirm = root.dataset.restoreConfirm || "Restore webinar access for this email?";
+    const actionLabel = isRevokedTab ? restoreLabel : revokeLabel;
+    const actionConfirm = isRevokedTab ? restoreConfirm : revokeConfirm;
+
     registrationsList.innerHTML = visible.map((row) => `
       <div class="attendance-item">
         <div class="attendance-info">
-          <div class="attendance-name">${escapeHtml(row.name || row.email)}${registrationStatusBadge(row)}</div>
-          <div class="attendance-email">${escapeHtml(row.email)}</div>
+          <div class="attendance-name">${escapeHtml(row.email)}${registrationStatusBadge(row)}</div>
+          ${!isDerivedName(row.name, row.email) ? `<div class="attendance-email">${escapeHtml(row.name)}</div>` : ""}
         </div>
         <div class="attendance-times">
           <div class="attendance-joined">${escapeHtml(root.dataset.registeredLabel)}: ${escapeHtml(formatWhen(row.created_at))}</div>
           ${row.last_joined_at ? `<div class="attendance-left">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.last_joined_at))}</div>` : ""}
         </div>
         <div class="attendance-actions">
-          <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-confirm="${escapeHtml(revokeConfirm)}">${escapeHtml(revokeLabel)}</button>
+          <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-restore="${isRevokedTab ? "1" : "0"}" data-confirm="${escapeHtml(actionConfirm)}">${escapeHtml(actionLabel)}</button>
         </div>
       </div>
     `).join("");
 
     registrationsList.querySelectorAll(".revoke-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (!window.confirm(btn.dataset.confirm || revokeConfirm)) return;
+        if (!window.confirm(btn.dataset.confirm || actionConfirm)) return;
         const email = btn.dataset.email;
+        const restore = btn.dataset.restore === "1";
         btn.disabled = true;
-        btn.textContent = "Revoking…";
+        btn.textContent = restore ? "Restoring…" : "Revoking…";
         try {
           const { res, data } = await request("/api/webinar/revoke", {
             method: "POST",
-            body: JSON.stringify({ email }),
+            body: JSON.stringify(restore ? { email, restore: true } : { email }),
           });
           if (res.ok && data.ok) {
-            show("Access revoked.", "success");
+            show(restore ? "Access restored." : "Access revoked.", "success");
             await Promise.all([loadStatus(), loadLists()]);
           } else {
-            show(data.message || "Could not revoke link.", "error");
+            show(data.message || (restore ? "Could not restore access." : "Could not revoke access."), "error");
             btn.disabled = false;
-            btn.textContent = revokeLabel;
+            btn.textContent = actionLabel;
           }
         } catch {
           show("Could not connect. Please try again.", "error");
           btn.disabled = false;
-          btn.textContent = revokeLabel;
+          btn.textContent = actionLabel;
         }
       });
     });
@@ -315,8 +461,8 @@
     attendanceList.innerHTML = rows.map((row) => `
       <div class="attendance-item">
         <div class="attendance-info">
-          <div class="attendance-name">${escapeHtml(row.name || row.email)}</div>
-          <div class="attendance-email">${escapeHtml(row.email)}</div>
+          <div class="attendance-name">${escapeHtml(row.email || row.name)}</div>
+          ${!isDerivedName(row.name, row.email) && row.email ? `<div class="attendance-email">${escapeHtml(row.name)}</div>` : ""}
         </div>
         <div class="attendance-times">
           <div class="attendance-joined">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.joined_at))}</div>
@@ -348,18 +494,46 @@
       if (sessions.length > 0) {
         if (pastIntroEl) pastIntroEl.hidden = true;
         const exportLabel = root.dataset.pastExportLabel || "Attendance CSV";
-        pastSessionsEl.innerHTML = sessions.map((session) => `
+        const reuseLabel = root.dataset.reuseSettingsLabel || "Reuse settings";
+        pastSessionsEl.innerHTML = sessions.map((session) => {
+          const runtime = formatRuntime(session.started_at, session.ended_at);
+          const schedDuration = session.scheduled_at && session.scheduled_end_at
+            ? minutesBetween(session.scheduled_at, session.scheduled_end_at)
+            : 90;
+          const cap = Number(session.max_registrants || 0);
+          return `
           <div class="past-session-item">
             <div>
               <strong>${escapeHtml(session.title || "Untitled")}</strong><br>
-              <small class="text-muted">${escapeHtml(formatWhen(session.started_at || session.ended_at))}</small>
+              <small class="text-muted">${escapeHtml(formatWhen(session.started_at || session.ended_at))}${runtime ? ` · ${escapeHtml(runtime)}` : ""}</small>
             </div>
             <div class="past-session-meta">
               <span>${escapeHtml(root.dataset.joinedLabel || "Joined")}: ${Number(session.attendanceCount || 0)}</span>
+              <button type="button" class="button button-small button-quiet reuse-session-btn"
+                data-title="${escapeHtml(session.title || "")}"
+                data-duration="${String(schedDuration)}"
+                data-cap="${String(cap)}">${escapeHtml(reuseLabel)}</button>
               <a class="button button-small button-quiet" href="/api/instructor/class/export?type=attendance&amp;session=${encodeURIComponent(String(session.id))}" download>${escapeHtml(exportLabel)}</a>
             </div>
-          </div>
-        `).join("");
+          </div>`;
+        }).join("");
+
+        pastSessionsEl.querySelectorAll(".reuse-session-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (state.status === "live") {
+              show("End the live webinar before editing schedule settings.", "error");
+              return;
+            }
+            if (sessionTitleInput) sessionTitleInput.value = btn.dataset.title || "";
+            if (scheduleDurationInput) scheduleDurationInput.value = btn.dataset.duration || "90";
+            if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.value = btn.dataset.cap || "0";
+            if (scheduleAtInput) {
+              scheduleAtInput.focus();
+              scheduleAtInput.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            show("Session settings loaded. Pick a date and click Save schedule.", "success");
+          });
+        });
       } else {
         if (pastIntroEl) pastIntroEl.hidden = false;
         pastSessionsEl.innerHTML = "";
@@ -390,12 +564,15 @@
       }
       if (!res.ok || !data.ok) return;
       const regs = data.registrations || [];
-      renderRegistrations(regs);
+      allRegistrations = regs;
+      revokedRegistrations = data.revokedRegistrations || [];
+      renderRegistrations();
       renderAttendance(data.attendance || []);
-      if (registeredCount) registeredCount.textContent = String(regs.length);
+      const totalRegistered = data.totals?.registered ?? regs.length;
+      const totalConfirmed = data.totals?.confirmed ?? regs.filter((r) => r.confirmed_at && !r.unsubscribed_at).length;
+      if (registeredCount) registeredCount.textContent = String(totalRegistered);
       if (confirmedCountEl) {
-        const confirmed = regs.filter((r) => r.confirmed_at && !r.unsubscribed_at).length;
-        state.confirmedCount = confirmed;
+        state.confirmedCount = Number(totalConfirmed);
         updateQuotaDisplay();
       }
       if (attendanceCount) attendanceCount.textContent = String((data.attendance || []).length);
@@ -527,6 +704,8 @@
       });
       if (res.ok && data.ok) {
         if (scheduleAtInput) scheduleAtInput.value = "";
+        if (scheduleDurationInput) scheduleDurationInput.value = "90";
+        if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.value = "0";
         show(root.dataset.scheduleCleared || "Schedule cleared.", "success");
         await loadStatus();
       } else {
@@ -543,13 +722,39 @@
 
   async function remindNow() {
     if (!state.isHost) return;
+    if (state.confirmedCount <= 0) {
+      show("No confirmed registrations to remind yet.", "error");
+      return;
+    }
+    const cap = Number(state.relayDailyCap || 90);
+    const rem = state.relayRemaining === null || state.relayRemaining === undefined ? cap : Number(state.relayRemaining);
+    if (rem <= 0) {
+      show("Daily email limit reached. Try again tomorrow or share the invite on WhatsApp.", "error");
+      return;
+    }
+    const note = String(reminderNoteInput?.value || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+    const willSend = Math.min(state.confirmedCount, rem);
+    const after = Math.max(0, rem - willSend);
+    const confirmTmpl = root.dataset.remindNowConfirm || "Send reminder email now to {count} confirmed {people}? (Daily emails left after sending: {after} / {cap}.)";
+    const baseConfirm = confirmTmpl
+      .replace("{count}", String(willSend))
+      .replace("{people}", willSend === 1 ? "person" : "people")
+      .replace("{after}", String(after))
+      .replace("{cap}", String(cap));
+    const confirmText = note ? `${baseConfirm}\n\nNote: "${note}"` : baseConfirm;
+    if (!window.confirm(confirmText)) return;
+
     if (remindNowBtn) {
       remindNowBtn.disabled = true;
       remindNowBtn.textContent = "Sending…";
     }
     try {
-      const { res, data } = await request("/api/instructor/class/remind", { method: "POST", body: "{}" });
+      const { res, data } = await request("/api/instructor/class/remind", {
+        method: "POST",
+        body: JSON.stringify(note ? { note } : {}),
+      });
       if (res.ok && data.ok) {
+        if (reminderNoteInput) reminderNoteInput.value = "";
         show(data.message || root.dataset.remindNowSent || "Reminder sent.", "success");
       } else {
         const message = data.message || (res.status === 429
@@ -601,13 +806,16 @@
   async function copyEmails() {
     if (!state.isHost) return;
     try {
-      const emails = allRegistrations.map((r) => r.email).filter(Boolean).join("\n");
+      const list = activeRegTab === "all"
+        ? allRegistrations.filter((r) => registrationCategory(r) === "confirmed")
+        : filteredRegistrations();
+      const emails = list.map((r) => r.email).filter(Boolean).join("\n");
       if (!emails) {
-        show("No registered emails to copy.", "error");
+        show(activeRegTab === "all" ? "No confirmed emails to copy." : "No matching emails to copy.", "error");
         return;
       }
       await navigator.clipboard.writeText(emails);
-      show(root.dataset.msgCopyEmailsDone || "Registered emails copied.", "success");
+      show(activeRegTab === "all" ? (root.dataset.msgCopyEmailsDone || "Confirmed emails copied.") : "Filtered emails copied.", "success");
     } catch {
       show("Could not copy emails.", "error");
     }
@@ -616,13 +824,46 @@
   async function shareWa() {
     const url = inviteInput?.value || state.joinUrl;
     if (!url) return;
-    const text = `Join our OCATECH live webinar: ${state.title || "OCATECH live webinar"}\n${url}`;
+    const whenText = state.status === "scheduled" && state.scheduledAt ? `\nWhen: ${formatWhen(state.scheduledAt)}` : "";
+    const text = `Join our OCATECH live webinar: ${state.title || "OCATECH live webinar"}${whenText}\n${url}`;
     const shareUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     try {
       await navigator.clipboard.writeText(text);
       show("WhatsApp invite message copied.", "success");
     } catch {}
     window.open(shareUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function addRegistrant(event) {
+    event.preventDefault();
+    if (!state.isHost) return;
+    const email = String(addRegistrantEmailInput?.value || "").trim().toLowerCase();
+    const name = String(addRegistrantNameInput?.value || "").trim();
+    if (!email) return;
+    if (addRegistrantBtn) {
+      addRegistrantBtn.disabled = true;
+      addRegistrantBtn.textContent = "Saving…";
+    }
+    try {
+      const { res, data } = await request("/api/instructor/class/registrant", {
+        method: "POST",
+        body: JSON.stringify(name ? { email, name } : { email }),
+      });
+      if (res.ok && data.ok) {
+        if (addRegistrantEmailInput) addRegistrantEmailInput.value = "";
+        if (addRegistrantNameInput) addRegistrantNameInput.value = "";
+        show(data.message || "Registrant confirmed.", "success");
+        await Promise.all([loadStatus(), loadLists()]);
+      } else {
+        show(data.message || "Could not add registrant.", "error");
+      }
+    } catch {
+      show("Could not connect. Please try again.", "error");
+    }
+    if (addRegistrantBtn) {
+      addRegistrantBtn.disabled = false;
+      addRegistrantBtn.textContent = "Add & confirm";
+    }
   }
 
   async function refresh() {
@@ -637,7 +878,14 @@
     }
   }
 
-  registrationsFilterInput?.addEventListener("input", () => renderRegistrations(allRegistrations));
+  registrationsFilterInput?.addEventListener("input", () => renderRegistrations());
+  registrationsTabsEl?.querySelectorAll("[data-reg-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activeRegTab = tab.dataset.regTab || "all";
+      renderRegistrations();
+    });
+  });
+  addRegistrantForm?.addEventListener("submit", addRegistrant);
   startBtn?.addEventListener("click", startClass);
   openBtn?.addEventListener("click", openRoom);
   endBtn?.addEventListener("click", endClass);

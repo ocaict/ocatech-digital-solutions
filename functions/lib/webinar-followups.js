@@ -103,11 +103,11 @@ export async function sendNudgeEmails(env) {
       text: [
         `Hello ${person.name || "there"},`,
         "",
-        "You registered for an OCATECH webinar and your personal join link already works.",
+        "You registered for an OCATECH webinar. Once verified, you can join anytime from the webinar page.",
         "If you want a short reminder before each class, confirm your email here:",
         confirmUrl,
         "",
-        `Prefer not to confirm? That is fine. Open the page when a class is live: ${joinPageUrl}`,
+        `Prefer not to confirm? That is fine. Open the webinar page when a class is live: ${joinPageUrl}`,
         "",
         "We only send reminders to people who confirm, so this is the only nudge you will get.",
         `Unsubscribe from webinar emails: ${unsubscribeUrl}`,

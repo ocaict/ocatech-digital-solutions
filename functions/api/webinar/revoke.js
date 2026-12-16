@@ -32,18 +32,32 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Valid email required." }, 400);
   }
 
+  const restore = body.restore === true;
+
   try {
+    if (restore) {
+      const result = await env.DB.prepare(
+        `UPDATE webinar_registrations SET revoked_at = NULL WHERE email = ? AND revoked_at IS NOT NULL`,
+      ).bind(email).run();
+
+      if (Number(result?.meta?.changes || 0) === 0) {
+        return jsonResponse({ ok: false, message: "No revoked registration found for that email." }, 404);
+      }
+
+      return jsonResponse({ ok: true, message: "Access restored." });
+    }
+
     const result = await env.DB.prepare(
-      `UPDATE webinar_registrations SET revoked_at = datetime('now') WHERE email = ? AND revoked_at IS NULL`
+      `UPDATE webinar_registrations SET revoked_at = datetime('now') WHERE email = ? AND revoked_at IS NULL`,
     ).bind(email).run();
 
     if (Number(result?.meta?.changes || 0) === 0) {
       return jsonResponse({ ok: false, message: "No active registration found for that email." }, 404);
     }
 
-    return jsonResponse({ ok: true, message: "Join link revoked." });
+    return jsonResponse({ ok: true, message: "Access revoked." });
   } catch (error) {
     console.error("webinar revoke failed:", error);
-    return jsonResponse({ ok: false, message: "Failed to revoke link." }, 500);
+    return jsonResponse({ ok: false, message: restore ? "Failed to restore access." : "Failed to revoke access." }, 500);
   }
 }

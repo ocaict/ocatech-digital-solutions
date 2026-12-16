@@ -22,8 +22,14 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Only the webinar host can send a reminder." }, 403);
   }
 
+  let body = {};
   try {
-    const result = await sendWebinarReminderNow(env);
+    body = await request.json().catch(() => ({}));
+  } catch {}
+  const note = String(body.note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+
+  try {
+    const result = await sendWebinarReminderNow(env, { note });
     if (!result.ok) {
       if (result.reason === "too-soon") {
         return jsonResponse({
@@ -43,13 +49,17 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "There is no scheduled or live webinar to remind people about." }, 400);
     }
 
+    const suffix = result.capped > 0
+      ? ` (${result.capped} skipped because today’s daily email limit was reached.)`
+      : "";
     return jsonResponse({
       ok: true,
       message: result.sent > 0
-        ? `Reminder sent to ${result.sent} ${result.sent === 1 ? "person" : "people"}.`
+        ? `Reminder sent to ${result.sent} ${result.sent === 1 ? "person" : "people"}.${suffix}`
         : "No reminder was sent.",
       sent: result.sent,
       failed: result.failed || 0,
+      capped: result.capped || 0,
     });
   } catch (error) {
     console.error("webinar remind now failed:", error);
