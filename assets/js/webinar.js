@@ -16,12 +16,20 @@
   const changeBtn = document.querySelector("#webinar-change");
 
   const labels = { scheduled: "Not started", live: "Live now", ended: "Ended" };
+  const spotsEl = document.querySelector("#webinar-spots");
   const calendarBlock = document.querySelector("#webinar-calendar");
   const calendarWhen = document.querySelector("#webinar-calendar-when");
   const calendarIcs = document.querySelector("#webinar-calendar-ics");
   const calendarGoogle = document.querySelector("#webinar-calendar-google");
-  let lastEntry = { name: "", email: "" };
+  const sentCalendar = document.querySelector("#webinar-sent-calendar");
+  const sentIcs = document.querySelector("#webinar-sent-ics");
+  const sentGoogle = document.querySelector("#webinar-sent-google");
+  const nameGroup = document.querySelector("#webinar-name-group");
+  const modeToggleBtn = document.querySelector("#webinar-mode-toggle");
+  let lastEntry = { name: "", email: "", reminders: false, website: "" };
   let sending = false;
+  let resendOnly = false;
+  let lastSchedule = { scheduledAt: null, scheduledEndAt: null, title: "" };
 
   function parseWhen(value) {
     if (!value) return null;
@@ -45,21 +53,37 @@
     return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   }
 
-  function showCalendar(startValue, endValue, title) {
+  function applyResendOnlyMode(enabled, forceFull = false) {
+    resendOnly = Boolean(enabled);
+    if (nameGroup) nameGroup.hidden = resendOnly;
+    const nameInput = form?.elements.name;
+    if (nameInput) nameInput.required = !resendOnly;
+    if (submit) {
+      submit.textContent = resendOnly ? (root.dataset.resend || "Send it again") : (root.dataset.submit || "Email my join link");
+    }
+    if (modeToggleBtn) {
+      modeToggleBtn.hidden = forceFull;
+      modeToggleBtn.textContent = resendOnly
+        ? (root.dataset.newRegToggle || "New here? Register with your name and email")
+        : (root.dataset.resendOnlyToggle || "Already registered? Get your link with email only");
+    }
+  }
+
+  function showCalendar(startValue, endValue, title, targetBlock = calendarBlock, targetIcs = calendarIcs, targetGoogle = calendarGoogle) {
     const start = parseWhen(startValue);
-    if (!start || !calendarBlock) {
-      if (calendarBlock) calendarBlock.hidden = true;
+    if (!start || !targetBlock) {
+      if (targetBlock) targetBlock.hidden = true;
       return;
     }
     const end = parseWhen(endValue) || new Date(start.getTime() + 90 * 60 * 1000);
     const when = formatWhen(start);
     const label = (root.dataset.calendarLabel || "Next session: {when}").replace("{when}", () => when);
-    if (calendarWhen) calendarWhen.textContent = label;
-    if (calendarIcs) {
-      calendarIcs.href = "/api/webinar/calendar.ics";
-      calendarIcs.setAttribute("download", "ocatech-webinar.ics");
+    if (targetBlock === calendarBlock && calendarWhen) calendarWhen.textContent = label;
+    if (targetIcs) {
+      targetIcs.href = "/api/webinar/calendar.ics";
+      targetIcs.setAttribute("download", "ocatech-webinar.ics");
     }
-    if (calendarGoogle) {
+    if (targetGoogle) {
       const params = new URLSearchParams({
         action: "TEMPLATE",
         text: title || "OCATECH live webinar",
@@ -67,9 +91,9 @@
         details: `Register at ${location.origin}/webinar/ and open the personal join link we email you.`,
         location: "Online",
       });
-      calendarGoogle.href = `https://calendar.google.com/calendar/render?${params.toString()}`;
+      targetGoogle.href = `https://calendar.google.com/calendar/render?${params.toString()}`;
     }
-    calendarBlock.hidden = false;
+    targetBlock.hidden = false;
   }
 
   function setStatus(data) {
@@ -77,18 +101,51 @@
     const configured = data.configured !== false;
     const title = String(data.title || "");
     const key = status === "live" || status === "ended" ? status : "scheduled";
+    lastSchedule = {
+      scheduledAt: key === "scheduled" ? (data.scheduledAt || null) : null,
+      scheduledEndAt: key === "scheduled" ? (data.scheduledEndAt || null) : null,
+      title,
+    };
+    const scheduledStart = key === "scheduled" ? parseWhen(data.scheduledAt) : null;
     if (badge) {
-      badge.textContent = labels[key];
+      badge.textContent = key === "scheduled" && scheduledStart
+        ? (root.dataset.scheduledLabel || "Scheduled")
+        : labels[key];
       badge.className = `status-pill status-${key}`;
     }
     if (statusText) {
       let message = !configured && key === "scheduled"
         ? root.dataset.unconfigured
         : root.dataset[key];
-      if (key === "live" && title && root.dataset.liveWithTitle) {
+      if (key === "scheduled" && scheduledStart && root.dataset.scheduledWithTitle) {
+        message = root.dataset.scheduledWithTitle
+          .replace("{title}", () => title || "OCATECH live webinar")
+          .replace("{when}", () => formatWhen(scheduledStart));
+      } else if (key === "live" && title && root.dataset.liveWithTitle) {
         message = root.dataset.liveWithTitle.replace("{title}", () => title);
       }
       if (message) statusText.textContent = message;
+    }
+    if (spotsEl) {
+      if (data.isFull) {
+        spotsEl.textContent = root.dataset.fullNotice || "New registrations are full. Already registered? Enter your email below.";
+        spotsEl.className = "webinar-spots webinar-spots-full";
+        spotsEl.hidden = false;
+      } else if (typeof data.spotsRemaining === "number" && data.maxRegistrants > 0) {
+        const tmpl = data.spotsRemaining === 1
+          ? (root.dataset.spotOneLeft || "1 spot left")
+          : (root.dataset.spotsLeft || "{n} spots left");
+        spotsEl.textContent = tmpl.replace("{n}", () => String(data.spotsRemaining));
+        spotsEl.className = "webinar-spots";
+        spotsEl.hidden = false;
+      } else {
+        spotsEl.hidden = true;
+      }
+    }
+    if (data.isFull) {
+      applyResendOnlyMode(true, true);
+    } else if (modeToggleBtn) {
+      modeToggleBtn.hidden = false;
     }
     if (calendarBlock) calendarBlock.hidden = true;
     if (key === "scheduled") {
@@ -128,24 +185,42 @@
     const res = await fetch("/api/webinar/register", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: entry.name, email: entry.email }),
+      body: JSON.stringify({
+        name: entry.name,
+        email: entry.email,
+        reminders: Boolean(entry.reminders),
+        website: entry.website || "",
+      }),
     });
     const data = await res.json().catch(() => ({}));
     return { res, data };
   }
 
-  function showSent(email, again = false) {
+  function showSent(email, again = false, data = null) {
     if (form) form.hidden = true;
     if (!sentPanel) return;
     sentPanel.hidden = false;
     if (sentText) sentText.textContent = fill(again ? root.dataset.sentAgain : root.dataset.sent, email);
     if (sentMsg) sentMsg.classList.add("hidden");
+    const schedAt = data?.scheduledAt || lastSchedule.scheduledAt;
+    const schedEnd = data?.scheduledEndAt || lastSchedule.scheduledEndAt;
+    const schedTitle = data?.title || lastSchedule.title;
+    if (sentCalendar) {
+      if (schedAt) showCalendar(schedAt, schedEnd, schedTitle, sentCalendar, sentIcs, sentGoogle);
+      else sentCalendar.hidden = true;
+    }
     if (resendBtn) {
       resendBtn.disabled = false;
       resendBtn.textContent = root.dataset.resend || "Send it again";
     }
     resendBtn?.focus();
   }
+
+  modeToggleBtn?.addEventListener("click", () => {
+    applyResendOnlyMode(!resendOnly);
+    if (msg) msg.classList.add("hidden");
+    (resendOnly ? form?.elements.email : form?.elements.name)?.focus();
+  });
 
   if (form) {
     form.addEventListener("submit", async (event) => {
@@ -154,8 +229,10 @@
 
       const name = String(form.elements.name?.value || "").trim();
       const email = String(form.elements.email?.value || "").trim();
+      const reminders = Boolean(form.elements.reminders?.checked);
+      const website = String(form.elements.website?.value || "");
 
-      if (name.length < 2) {
+      if (!resendOnly && name.length < 2) {
         showMessage("Please enter your name.", "error");
         form.elements.name?.focus();
         return;
@@ -172,10 +249,17 @@
       }
 
       try {
-        const { res, data } = await sendLink({ name, email });
+        const entry = { name, email, reminders, website };
+        const { res, data } = await sendLink(entry);
         if (res.ok && data.ok) {
-          lastEntry = { name, email };
-          showSent(email);
+          lastEntry = entry;
+          showSent(email, false, data);
+          return;
+        }
+        if (res.status === 400 && /enter your name/i.test(data.message || "") && resendOnly) {
+          applyResendOnlyMode(false);
+          showMessage("We could not find that email yet — enter your name below to register.", "error");
+          form.elements.name?.focus();
           return;
         }
         showMessage(data.message || "Registration failed. Please try again.", "error");
@@ -184,7 +268,7 @@
       } finally {
         if (submit) {
           submit.disabled = false;
-          submit.textContent = root.dataset.submit || "Email my join link";
+          submit.textContent = resendOnly ? (root.dataset.resend || "Send it again") : (root.dataset.submit || "Email my join link");
         }
       }
     });
@@ -198,7 +282,7 @@
     try {
       const { res, data } = await sendLink(lastEntry);
       if (res.ok && data.ok) {
-        showSent(lastEntry.email, true);
+        showSent(lastEntry.email, true, data);
       } else {
         showSentMessage(data.message || "Could not send the link. Please try again.", "error");
       }

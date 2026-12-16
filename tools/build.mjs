@@ -3497,6 +3497,11 @@ function renderWebinar() {
   <div class="wrap">
     <div class="webinar-status-card" data-webinar
       data-scheduled="${esc(w.announcement.scheduled)}"
+      data-scheduled-label="${esc(w.announcement.scheduledLabel)}"
+      data-scheduled-with-title="${esc(w.announcement.scheduledWithTitle)}"
+      data-spots-left="${esc(w.announcement.spotsLeft)}"
+      data-spot-one-left="${esc(w.announcement.spotOneLeft)}"
+      data-full-notice="${esc(w.announcement.fullNotice)}"
       data-live="${esc(w.announcement.live)}"
       data-live-with-title="${esc(w.announcement.liveWithTitle)}"
       data-ended="${esc(w.announcement.ended)}"
@@ -3505,12 +3510,15 @@ function renderWebinar() {
       data-submit="${esc(w.form.submit)}"
       data-resend="${esc(w.form.resend)}"
       data-sent="${esc(w.form.sentText)}"
-      data-sent-again="${esc(w.form.sentAgain)}">
+      data-sent-again="${esc(w.form.sentAgain)}"
+      data-resend-only-toggle="${esc(w.form.resendOnlyToggle)}"
+      data-new-reg-toggle="${esc(w.form.newRegToggle)}">
       <div class="webinar-status-head">
         <h2 class="section-heading">${esc(w.announcement.heading)}</h2>
         <span class="status-pill status-scheduled" id="webinar-status">Not started</span>
       </div>
       <p class="webinar-status-text" id="webinar-status-text" aria-live="polite">${esc(w.announcement.scheduled)}</p>
+      <p class="webinar-spots" id="webinar-spots" hidden></p>
       <div class="webinar-calendar" id="webinar-calendar" hidden>
         <p class="webinar-calendar-when" id="webinar-calendar-when"></p>
         <div class="webinar-calendar-actions">
@@ -3533,7 +3541,8 @@ function renderWebinar() {
     <div class="webinar-register-card">
       <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
         <div id="webinar-msg" class="alert-box hidden" role="alert"></div>
-        <div class="form-group">
+        <p class="honeypot" aria-hidden="true"><label for="webinar-website">Website</label><input id="webinar-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
+        <div class="form-group" id="webinar-name-group">
           <label for="webinar-name">${esc(w.form.nameLabel)} <span class="req">*</span></label>
           <input type="text" id="webinar-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
         </div>
@@ -3541,13 +3550,27 @@ function renderWebinar() {
           <label for="webinar-email">${esc(w.form.emailLabel)} <span class="req">*</span></label>
           <input type="email" id="webinar-email" name="email" placeholder="you@example.com" required maxlength="200" autocomplete="email" inputmode="email">
         </div>
+        <label class="webinar-reminders-check" for="webinar-reminders">
+          <input type="checkbox" id="webinar-reminders" name="reminders" value="true">
+          <span>${esc(w.form.remindersLabel)}</span>
+        </label>
         <button type="submit" id="webinar-submit" class="button button-full">${esc(w.form.submit)} ${svgIcons.arrowRight}</button>
+        <p class="webinar-mode-toggle-wrap">
+          <button type="button" class="text-link webinar-mode-toggle" id="webinar-mode-toggle">${esc(w.form.resendOnlyToggle)}</button>
+        </p>
         <p class="register-note">${esc(w.form.note)}</p>
         <noscript><p class="register-note">JavaScript is off. The button still works, but you will see the confirmation on its own page.</p></noscript>
       </form>
       <div id="webinar-sent" class="webinar-sent" aria-live="polite" hidden>
         <h3 class="webinar-sent-title">${esc(w.form.sentTitle)}</h3>
         <p id="webinar-sent-text" class="webinar-sent-text"></p>
+        <div id="webinar-sent-calendar" class="webinar-sent-calendar" hidden>
+          <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
+          <div class="webinar-calendar-actions">
+            <a class="button button-small" id="webinar-sent-ics" href="/api/webinar/calendar.ics" download="ocatech-webinar.ics">${esc(w.calendar.addIcs)}</a>
+            <a class="button button-small button-quiet" id="webinar-sent-google" href="#" target="_blank" rel="noopener noreferrer">${esc(w.calendar.addGoogle)}</a>
+          </div>
+        </div>
         <div class="webinar-sent-actions">
           <button type="button" class="button button-small" id="webinar-resend">${esc(w.form.resend)}</button>
           <button type="button" class="button button-small button-quiet" id="webinar-change">${esc(w.form.changeEmail)}</button>
@@ -3628,9 +3651,10 @@ function renderWebinarJoin() {
         <h3 class="join-resend-heading">${esc(j.resendHeading)}</h3>
         <p class="text-muted">${esc(j.resendIntro)}</p>
         <form id="join-resend-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
+          <p class="honeypot" aria-hidden="true"><label for="join-resend-website">Website</label><input id="join-resend-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
           <div class="form-group">
-            <label for="join-resend-name">${esc(j.resendName)} <span class="req">*</span></label>
-            <input type="text" id="join-resend-name" name="name" placeholder="Your full name" required maxlength="80" autocomplete="name">
+            <label for="join-resend-name">${esc(j.resendName)}</label>
+            <input type="text" id="join-resend-name" name="name" placeholder="Your full name (optional if registered before)" maxlength="80" autocomplete="name">
           </div>
           <div class="form-group">
             <label for="join-resend-email">${esc(j.resendEmail)} <span class="req">*</span></label>
@@ -3821,6 +3845,11 @@ function renderInstructorDashboard() {
         <label for="schedule-duration">${esc(id.scheduleDurationLabel)}</label>
         <input type="number" id="schedule-duration" min="15" max="240" step="5" value="90" inputmode="numeric">
         <p class="field-hint" id="schedule-duration-hint">${esc(id.scheduleDurationHint)}</p>
+      </div>
+      <div class="form-field schedule-max-field">
+        <label for="schedule-max-registrants">${esc(id.scheduleMaxRegistrantsLabel)}</label>
+        <input type="number" id="schedule-max-registrants" min="0" step="1" value="0" inputmode="numeric">
+        <p class="field-hint" id="schedule-max-registrants-hint">${esc(id.scheduleMaxRegistrantsHint)}</p>
       </div>
       <div class="instructor-actions">
         <button class="button button-full button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>

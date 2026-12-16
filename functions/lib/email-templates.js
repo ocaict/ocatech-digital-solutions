@@ -114,17 +114,37 @@ export function eventInvitationEmail({ name, purpose, eventDate, eventTime }) {
   `, `${purposeLabel} invitation`);
 }
 
-export function webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscribeUrl }) {
+export function webinarInviteEmail({
+  name,
+  joinUrl,
+  title,
+  when = "",
+  calendarIcsUrl = "",
+  googleCalendarUrl = "",
+  confirmUrl = "",
+  unsubscribeUrl = "",
+  confirmed = false,
+}) {
   const sessionTitle = title || "OCATECH live webinar";
+  const whenBlock = when
+    ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f5f7ff;border-left:4px solid #012D96;border-radius:6px;color:#071125;font-size:14px;line-height:1.5;"><strong>Next session:</strong> ${esc(when)}</p>`
+    : "";
+  const calendarRow = calendarIcsUrl || googleCalendarUrl
+    ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#333333;">Save the date: ${calendarIcsUrl ? `<a href="${calendarIcsUrl}" style="color:#012D96;font-weight:700;">Add to calendar</a>` : ""}${calendarIcsUrl && googleCalendarUrl ? " &middot; " : ""}${googleCalendarUrl ? `<a href="${googleCalendarUrl}" style="color:#012D96;font-weight:700;">Google Calendar</a>` : ""}</p>`
+    : "";
   const footer = [
-    confirmUrl ? `<p style="margin:0 0 8px;color:#666666;font-size:13px;line-height:1.6;">Want a reminder before each webinar? <a href="${confirmUrl}" style="color:#012D96;">Confirm your email</a>.</p>` : "",
+    confirmed
+      ? `<p style="margin:0 0 8px;color:#333333;font-size:13px;line-height:1.6;"><strong>Reminders are on:</strong> we will email you before live classes start.</p>`
+      : (confirmUrl ? `<p style="margin:0 0 8px;color:#666666;font-size:13px;line-height:1.6;">Want a reminder before each webinar? <a href="${confirmUrl}" style="color:#012D96;">Confirm your email</a>.</p>` : ""),
     unsubscribeUrl ? `<p style="margin:0;color:#666666;font-size:13px;line-height:1.6;">If you no longer want webinar emails, <a href="${unsubscribeUrl}" style="color:#012D96;">unsubscribe</a>.</p>` : "",
   ].join("");
   return wrapper("Your webinar join link", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your personal join link</h2>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
     <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You are registered for <strong>${esc(sessionTitle)}</strong>. When the class is live, click the button below to enter the room.</p>
+    ${whenBlock}
     ${button(joinUrl, "Join the webinar")}
+    ${calendarRow}
     <p style="margin:0 0 20px;color:#333333;line-height:1.6;">If the class has not started yet, the page will show a short notice. You can come back to this same link for future sessions, so keep this email.</p>
     <p style="margin:0 0 14px;color:#666666;font-size:14px;line-height:1.6;">This link is personal. Please do not forward it or post it publicly. If you did not register, you can ignore this email.</p>
     <p style="margin:0 0 16px;color:#012D96;font-weight:700;font-size:14px;line-height:1.6;">

@@ -22,6 +22,7 @@ import { onRequestGet as unsubscribeGet, onRequestPost as unsubscribePost } from
 import { onRequestGet as exportGet } from "../functions/api/instructor/class/export.js";
 import { onRequestPost as remindPost } from "../functions/api/instructor/class/remind.js";
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
+import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
 import { DEFAULT_HOST_EMAIL, autoEndStaleSessions } from "../functions/lib/webinar.js";
 import { sendWebinarReminders } from "../functions/lib/webinar-reminders.js";
@@ -1048,4 +1049,202 @@ test("a class that ended long ago never emails a stale summary", async () => {
     .bind(startData.sessionId)
     .first();
   assert.ok(row.summary_sent_at, "the old session is marked so the queue moves on");
+});
+
+test("worker routes /api/webinar/revoke and scheduled cron does not auto-email confirmed registrants", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  const invite = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+      env,
+    }),
+  );
+  await confirmGet({
+    request: new Request(`https://ict.ocatech.workers.dev${actionPathFromEmail(invite.sent[0], "confirm")}`),
+    env,
+  });
+
+  // Schedule a session outside reminder windows (+3 days). Cron must not blast confirmed registrants.
+  const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Excel Clinic", scheduledAt: futureStart, durationMinutes: 60 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  const waits = [];
+  const cronRun = await captureEmail(async () => {
+    await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+  });
+  assert.equal(cronRun.sent.length, 0, "cron must not send unprompted emails outside explicit reminder windows");
+
+  // Manual reminder button sends to the confirmed registrant.
+  const manualRun = await captureEmail(() =>
+    remindPost({
+      request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }),
+      env,
+    }),
+  );
+  assert.equal(manualRun.result.status, 200);
+  const manualData = await manualRun.result.json();
+  assert.equal(manualData.sent, 1);
+  assert.equal(manualRun.sent.length, 1);
+
+  // Worker routes /api/webinar/revoke end-to-end.
+  const revokeRes = await worker.fetch(
+    makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: hostLogin.cookie }),
+    env,
+    {},
+  );
+  assert.equal(revokeRes.status, 200);
+  const revokeData = await revokeRes.json();
+  assert.equal(revokeData.ok, true);
+});
+
+test("max_registrants caps new registrations while letting active registrants resend links", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+  const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
+  const schedRes = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Limited Class", scheduledAt: futureStart, durationMinutes: 60, maxRegistrants: 1 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(schedRes.status, 200);
+  const schedData = await schedRes.json();
+  assert.equal(schedData.maxRegistrants, 1);
+
+  const staffStatusRes = await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  const staffStatus = await staffStatusRes.json();
+  assert.equal(staffStatus.maxRegistrants, 1);
+
+  const first = await register(env, "Ada Obi", "ada@example.com");
+  assert.equal(first.res.status, 200);
+
+  // Second distinct person is refused once capacity (1) is reached.
+  const second = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Bola Eze", email: "bola@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(second.result.status, 400);
+  const secondData = await second.result.json();
+  assert.match(secondData.message, /maximum of 1/);
+  assert.equal(second.sent.length, 0);
+
+  // Existing active registrant can still resend their own personal link.
+  const resend = await register(env, "Ada Obi", "ada@example.com");
+  assert.equal(resend.res.status, 200);
+
+  // Once Ada's registration is revoked, Bola can take the freed spot.
+  await revokePost({
+    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  const afterRevoke = await register(env, "Bola Eze", "bola@example.com");
+  assert.equal(afterRevoke.res.status, 200);
+});
+
+test("registration includes scheduled date/calendar links, tracks relay budget, and supports reminder opt-in + email-only recovery", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+  const { relayUsedToday, RELAY_DAILY_CAP, recordRelaySends } = await import("../functions/lib/relay-budget.js");
+
+  const futureStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "AI Tools Clinic", scheduledAt: futureStart, durationMinutes: 60, maxRegistrants: 2 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  const beforeStatus = await (await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env })).json();
+  assert.equal(beforeStatus.maxRegistrants, 2);
+  assert.equal(beforeStatus.spotsRemaining, 2);
+  assert.equal(beforeStatus.isFull, false);
+
+  // Honeypot returns ok without saving or sending email.
+  const botRes = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Bot", email: "bot@example.com", website: "http://spam" } }),
+      env,
+    }),
+  );
+  assert.equal(botRes.result.status, 200);
+  assert.equal(botRes.sent.length, 0);
+  assert.equal(await relayUsedToday(env.DB), 0);
+
+  // Opt-in checkbox confirms reminders upfront and invite email carries calendar links & schedule time.
+  const reg = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", {
+        body: { name: "Ngozi Okafor", email: "ngozi@example.com", reminders: true },
+      }),
+      env,
+    }),
+  );
+  assert.equal(reg.result.status, 200);
+  const regData = await reg.result.json();
+  assert.equal(regData.confirmed, true);
+  assert.ok(regData.scheduledAt);
+  const emailPayload = JSON.parse(reg.sent[0].init.body);
+  assert.match(emailPayload.text, /calendar\.ics/);
+  assert.match(emailPayload.text, /Reminders are turned on/);
+  assert.match(emailPayload.htmlBody, /Next session:/);
+  assert.equal(await relayUsedToday(env.DB), 1);
+
+  const rowAfterReg = await env.DB.prepare("SELECT name, confirmed_at FROM webinar_registrations WHERE email = ?")
+    .bind("ngozi@example.com")
+    .first();
+  assert.ok(rowAfterReg.confirmed_at);
+
+  // Returning registrant recovers join link with email only (empty name), preserving name & confirmed state.
+  const recovery = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "", email: "ngozi@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(recovery.result.status, 200);
+  const recEmail = JSON.parse(recovery.sent[0].init.body);
+  assert.match(recEmail.text, /Hello Ngozi Okafor,/);
+  assert.equal(await relayUsedToday(env.DB), 2);
+
+  // Unknown email without name still requires name.
+  const missingName = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "", email: "unknown@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(missingName.result.status, 400);
+
+  // Public status reflects 1 spot remaining without exposing personal info.
+  const midStatus = await (await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env })).json();
+  assert.equal(midStatus.spotsRemaining, 1);
+  assert.equal(midStatus.isFull, false);
+
+  // When relay budget is exhausted, new registrations fail cleanly without writing dead tokens.
+  await recordRelaySends(env.DB, RELAY_DAILY_CAP);
+  const capped = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Chidi Eze", email: "chidi@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(capped.result.status, 503);
+  assert.equal(capped.sent.length, 0);
 });

@@ -278,10 +278,11 @@
       event.preventDefault();
       const name = String(resendForm.elements.name?.value || "").trim();
       const email = String(resendForm.elements.email?.value || "").trim();
+      const website = String(resendForm.elements.website?.value || "");
       if (resendMsg) resendMsg.classList.add("hidden");
-      if (name.length < 2) {
+      if (name && name.length < 2) {
         if (resendMsg) {
-          resendMsg.textContent = "Please enter your name.";
+          resendMsg.textContent = "Please enter your full name.";
           resendMsg.className = "alert-box alert-error";
           resendMsg.classList.remove("hidden");
         }
@@ -307,7 +308,7 @@
         const res = await fetch("/api/webinar/register", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ name, email }),
+          body: JSON.stringify({ name, email, website }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {

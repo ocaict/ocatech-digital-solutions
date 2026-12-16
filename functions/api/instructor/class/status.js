@@ -58,6 +58,7 @@ export async function onRequestGet(context) {
       title: live?.title || "",
       scheduledAt: live?.scheduled_at || null,
       scheduledEndAt: live?.scheduled_end_at || null,
+      maxRegistrants: Number(live?.max_registrants || 0),
       startedAt: live?.started_at || null,
       endedAt: live?.ended_at || null,
       isHost: isWebinarHost(env, session),

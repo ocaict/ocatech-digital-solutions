@@ -27,6 +27,7 @@
   const sessionTitleInput = document.querySelector("#session-title");
   const scheduleAtInput = document.querySelector("#schedule-at");
   const scheduleDurationInput = document.querySelector("#schedule-duration");
+  const scheduleMaxRegistrantsInput = document.querySelector("#schedule-max-registrants");
   const saveScheduleBtn = document.querySelector("#save-schedule-btn");
   const clearScheduleBtn = document.querySelector("#clear-schedule-btn");
   const remindNowBtn = document.querySelector("#remind-now-btn");
@@ -34,7 +35,7 @@
   const registrationsList = document.querySelector("#registrations-list");
   const attendanceList = document.querySelector("#attendance-list");
 
-  let state = { status: "scheduled", isHost: false, joinUrl: "", title: "", scheduledAt: null, scheduledEndAt: null };
+  let state = { status: "scheduled", isHost: false, joinUrl: "", title: "", scheduledAt: null, scheduledEndAt: null, maxRegistrants: 0 };
 
   const labels = {
     scheduled: root.dataset.labelScheduled || "Not started",
@@ -128,6 +129,7 @@
       title: data.title || "",
       scheduledAt: data.scheduledAt || null,
       scheduledEndAt: data.scheduledEndAt || null,
+      maxRegistrants: Number(data.maxRegistrants || 0),
     };
 
     if (sessionTitleInput && document.activeElement !== sessionTitleInput) {
@@ -142,8 +144,12 @@
     if (scheduleDurationInput && document.activeElement !== scheduleDurationInput) {
       scheduleDurationInput.value = String(minutesBetween(state.scheduledAt, state.scheduledEndAt));
     }
+    if (scheduleMaxRegistrantsInput && document.activeElement !== scheduleMaxRegistrantsInput) {
+      scheduleMaxRegistrantsInput.value = String(state.maxRegistrants || 0);
+    }
     if (scheduleAtInput) scheduleAtInput.disabled = !state.isHost || state.status === "live";
     if (scheduleDurationInput) scheduleDurationInput.disabled = !state.isHost || state.status === "live";
+    if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.disabled = !state.isHost || state.status === "live";
 
     if (statusBadge) {
       statusBadge.textContent = labels[state.status] || labels.scheduled;
@@ -398,10 +404,12 @@
   function schedulePayload(scheduledAt) {
     const title = String(sessionTitleInput?.value || "").trim().slice(0, 120);
     const duration = Number(scheduleDurationInput?.value || 90);
+    const maxCap = Math.max(0, Math.floor(Number(scheduleMaxRegistrantsInput?.value || 0)));
     return JSON.stringify({
       scheduledAt,
       title,
       durationMinutes: Number.isFinite(duration) ? duration : 90,
+      maxRegistrants: Number.isFinite(maxCap) ? maxCap : 0,
     });
   }
 

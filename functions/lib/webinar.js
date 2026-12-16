@@ -190,7 +190,7 @@ export async function currentWebinarSession(db) {
       .prepare(
         `SELECT id, title, status, host_email, started_at, ended_at,
                 scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
-                last_activity_at, last_reminder_at, created_at, updated_at
+                last_activity_at, last_reminder_at, max_registrants, created_at, updated_at
          FROM webinar_sessions ORDER BY id DESC LIMIT 1`,
       )
       .first();
@@ -278,6 +278,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
   );
   const end = new Date(start.getTime() + minutes * 60 * 1000);
   const cleanTitle = String(title || "").trim().slice(0, 120);
+  const maxCap = Math.max(0, Math.floor(Number(maxRegistrants) || 0));
   const startText = toSqlUtc(start);
   const endText = toSqlUtc(end);
 
@@ -291,7 +292,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
              updated_at = datetime('now')
          WHERE id = ?`,
       )
-      .bind(startText, endText, cleanTitle, cleanTitle, maxRegistrants, current.id)
+      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, current.id)
       .run();
   } else {
     await db
@@ -300,7 +301,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
            (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants)
          VALUES (?, 'scheduled', NULL, ?, ?, 0, 0, ?)`,
       )
-      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxRegistrants)
+      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap)
       .run();
   }
 

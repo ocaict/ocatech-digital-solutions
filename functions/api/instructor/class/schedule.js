@@ -71,6 +71,7 @@ export async function onRequestPost(context) {
     title,
     scheduledAt: start,
     durationMinutes: minutes,
+    maxRegistrants: body.maxRegistrants,
   }).catch((error) => {
     console.error("webinar schedule failed:", error);
     return { ok: false, reason: "unavailable" };
@@ -92,5 +93,6 @@ export async function onRequestPost(context) {
     scheduledAt: result.session?.scheduled_at || null,
     scheduledEndAt: result.session?.scheduled_end_at || null,
     title: result.session?.title || "",
+    maxRegistrants: result.session?.max_registrants,
   });
 }

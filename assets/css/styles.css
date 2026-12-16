@@ -6303,7 +6303,59 @@ p.about-reg {
   gap: .6rem;
 }
 .webinar-calendar-actions .button { margin: 0; }
-.schedule-duration-field input { max-width: 10rem; }
+.schedule-duration-field input,
+.schedule-max-field input { max-width: 10rem; }
+.webinar-spots {
+  margin: .65rem 0 0;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--cyan);
+}
+.webinar-spots-full {
+  color: var(--orange);
+}
+.webinar-reminders-check {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  margin: 0 0 1rem;
+  font-size: .9rem;
+  line-height: 1.45;
+  color: var(--text);
+  cursor: pointer;
+}
+.webinar-reminders-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: .15rem;
+  flex-shrink: 0;
+  accent-color: var(--orange);
+}
+.webinar-mode-toggle-wrap {
+  margin: .75rem 0 0;
+  text-align: center;
+}
+.webinar-mode-toggle {
+  background: none;
+  border: 0;
+  padding: .25rem;
+  font: inherit;
+  font-size: .88rem;
+  color: var(--cyan);
+  cursor: pointer;
+}
+.webinar-sent-calendar {
+  margin: 0 0 1rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--navy);
+}
+.webinar-sent-cal-label {
+  margin: 0 0 .55rem;
+  font-size: .88rem;
+  color: var(--muted);
+}
 
 .webinar-register-wrap {
   display: grid;

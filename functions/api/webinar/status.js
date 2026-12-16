@@ -14,6 +14,16 @@ export async function onRequestGet(context) {
   try {
     const session = await currentWebinarSession(env.DB);
     const status = publicSessionStatus(session);
+    const maxRegistrants = Math.max(0, Number(session?.max_registrants || 0));
+    let activeCount = 0;
+    if (maxRegistrants > 0) {
+      try {
+        const count = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
+        ).first();
+        activeCount = Number(count?.n || 0);
+      } catch {}
+    }
 
     return jsonResponse({
       ok: true,
@@ -23,6 +33,9 @@ export async function onRequestGet(context) {
       scheduledEndAt: status === "scheduled" ? session?.scheduled_end_at || null : null,
       startedAt: status === "live" ? session.started_at : null,
       endedAt: status === "ended" ? session.ended_at : null,
+      maxRegistrants,
+      spotsRemaining: maxRegistrants > 0 ? Math.max(0, maxRegistrants - activeCount) : null,
+      isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
       configured: jaasReady(env),
     });
   } catch (error) {

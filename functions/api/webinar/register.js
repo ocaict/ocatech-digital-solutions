@@ -6,9 +6,12 @@ import { isValidEmail, normalizeEmail } from "../../lib/auth.js";
 import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
 import { webinarInviteEmail } from "../../lib/email-templates.js";
 import { hashIp, jsonResponse, originOf, overDailyLimit } from "../../lib/seminar-verify.js";
+import { recordRelaySends, relayRemaining } from "../../lib/relay-budget.js";
 import {
   currentWebinarSession,
+  formatWebinarWhen,
   makeWebinarToken,
+  parseSqlUtc,
   signWebinarAction,
   webinarActionUrl,
 } from "../../lib/webinar.js";
@@ -75,12 +78,17 @@ export async function onRequestPost(context) {
   }
 
   const body = await readBody(request);
+  const honeypot = String(body.website || "").trim();
+  if (honeypot) {
+    return isForm
+      ? htmlPage("Check your inbox", "Your personal join link is on its way to your inbox.")
+      : jsonResponse({ ok: true, message: "Check your inbox. Your personal join link is on the way.", emailSent: true });
+  }
+
   const name = String(body.name || "").trim().slice(0, 80);
   const email = normalizeEmail(String(body.email || "").slice(0, 200));
+  const wantsReminders = body.reminders === true || body.reminders === "true" || body.reminders === "on" || body.reminders === "1";
 
-  if (name.length < 2) {
-    return fail("Please enter your name.", 400);
-  }
   if (!isValidEmail(email)) {
     return fail("Please enter a valid email address.", 400);
   }
@@ -102,47 +110,59 @@ export async function onRequestPost(context) {
     return fail("Email delivery is not set up yet. Please message us on WhatsApp and we will send your link.", 503);
   }
 
-  // Check max registrations limit if set on the session
-  const maxRegistrants = session?.max_registrants || 0;
-  if (maxRegistrants > 0) {
-    try {
-      const count = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND session_id IS NOT NULL"
-      ).first();
-      const currentCount = count ? count.n : 0;
-      if (currentCount >= maxRegistrants) {
-        return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);
-      }
-    } catch {
-      // If we can't count, allow the registration (fail-closed would be wrong)
-    }
-  }
-
-  const { token, hash } = await makeWebinarToken();
-
-  // If a later step fails, restore the visitor's previous link instead of
-  // silently killing a link that already worked.
+  // Look up existing registration so returning users can recover a link by email alone
+  // and previously held seats are not blocked when capacity is full.
   let previous = null;
   try {
     previous = await env.DB.prepare(
-      "SELECT token_hash, name, revoked_at, unsubscribed_at FROM webinar_registrations WHERE email = ?",
+      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at FROM webinar_registrations WHERE email = ?",
     )
       .bind(email)
       .first();
   } catch {}
 
+  const savedName = name.length >= 2 ? name : String(previous?.name || "").trim().slice(0, 80);
+  if (savedName.length < 2) {
+    return fail("Please enter your name.", 400);
+  }
+
+  // Enforce the per-session registration cap for new or previously revoked registrants.
+  const maxRegistrants = Math.max(0, Math.floor(Number(session?.max_registrants || 0)));
+  if (maxRegistrants > 0 && (!previous || previous.revoked_at)) {
+    try {
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
+      ).first();
+      const currentCount = Number(count?.n || 0);
+      if (currentCount >= maxRegistrants) {
+        return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);
+      }
+    } catch {
+      // Fail open if counting is temporarily unavailable rather than blocking all sign-ups.
+    }
+  }
+
+  const remainingRelay = await relayRemaining(env.DB).catch(() => 90);
+  if (remainingRelay <= 0) {
+    return fail("Daily email limit reached. Please message us on WhatsApp and we will send your link.", 503);
+  }
+
+  const { token, hash } = await makeWebinarToken();
+
   try {
     await env.DB.prepare(
-      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash, confirmed_at)
+       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)
        ON CONFLICT(email) DO UPDATE SET
          name = excluded.name,
          token_hash = excluded.token_hash,
          ip_hash = excluded.ip_hash,
          revoked_at = NULL,
+         confirmed_at = CASE WHEN ? = 1 THEN COALESCE(webinar_registrations.confirmed_at, datetime('now')) ELSE webinar_registrations.confirmed_at END,
+         unsubscribed_at = CASE WHEN ? = 1 THEN NULL ELSE webinar_registrations.unsubscribed_at END,
          created_at = datetime('now')`,
     )
-      .bind(email, name, hash, ipHash)
+      .bind(email, savedName, hash, ipHash, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0)
       .run();
   } catch (error) {
     console.error("webinar register failed:", error);
@@ -154,27 +174,79 @@ export async function onRequestPost(context) {
   const joinUrl = `${origin}/webinar/join/?t=${encodeURIComponent(token)}`;
   const confirmUrl = webinarActionUrl(origin, email, "confirm", await signWebinarAction(env, email, "confirm"));
   const unsubscribeUrl = webinarActionUrl(origin, email, "unsubscribe", await signWebinarAction(env, email, "unsubscribe"));
+  const start = session?.status === "scheduled" && session?.scheduled_at ? parseSqlUtc(session.scheduled_at) : null;
+  const end = start ? (parseSqlUtc(session.scheduled_end_at) || new Date(start.getTime() + 90 * 60 * 1000)) : null;
+  const when = start ? formatWebinarWhen(start) : "";
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const calendarIcsUrl = start ? `${origin}/api/webinar/calendar.ics` : "";
+  const googleCalendarUrl = start
+    ? `https://calendar.google.com/calendar/render?${new URLSearchParams({
+      action: "TEMPLATE",
+      text: title,
+      dates: `${stamp(start)}/${stamp(end)}`,
+      details: `Register at ${origin}/webinar/ and open the personal join link we emailed you.`,
+      location: "Online",
+    }).toString()}`
+    : "";
+  const alreadyConfirmed = wantsReminders || (Boolean(previous?.confirmed_at) && !previous?.unsubscribed_at);
 
   let emailSent = false;
   try {
     emailSent = await sendTransactionalEmail(env, {
       to: email,
       subject: "Your OCATECH webinar join link",
-      text: `Hello ${name},\n\nYour personal join link for ${title} is:\n${joinUrl}\n\nKeep this email. The link works for every OCATECH webinar. Never share it publicly.\n\nWant a reminder before each webinar? Confirm your email:\n${confirmUrl}\n\nIf you no longer want webinar emails, unsubscribe:\n${unsubscribeUrl}\n\nIf you did not ask for this, you can ignore this email.`,
-      html: webinarInviteEmail({ name, joinUrl, title, confirmUrl, unsubscribeUrl }),
+      text: [
+        `Hello ${savedName},`,
+        "",
+        `Your personal join link for ${title}${when ? ` (${when})` : ""} is:`,
+        joinUrl,
+        "",
+        "Keep this email. The link works for every OCATECH webinar. Never share it publicly.",
+        ...(when ? ["", `Add to calendar: ${calendarIcsUrl}`] : []),
+        "",
+        alreadyConfirmed
+          ? "Reminders are turned on for your email."
+          : `Want a reminder before each webinar? Confirm your email:\n${confirmUrl}`,
+        "",
+        `If you no longer want webinar emails, unsubscribe:\n${unsubscribeUrl}`,
+        "",
+        "If you did not ask for this, you can ignore this email.",
+      ].join("\n"),
+      html: webinarInviteEmail({
+        name: savedName,
+        joinUrl,
+        title,
+        when,
+        calendarIcsUrl,
+        googleCalendarUrl,
+        confirmUrl: alreadyConfirmed ? "" : confirmUrl,
+        unsubscribeUrl,
+        confirmed: alreadyConfirmed,
+      }),
       fromName: "OCATECH Digital Solutions",
     });
   } catch (error) {
     console.error("webinar invite email failed:", error);
   }
 
+  if (emailSent) {
+    await recordRelaySends(env.DB, 1);
+  }
+
   if (!emailSent) {
     try {
       if (previous) {
         await env.DB.prepare(
-          "UPDATE webinar_registrations SET token_hash = ?, name = ?, revoked_at = ?, unsubscribed_at = ? WHERE email = ?",
+          "UPDATE webinar_registrations SET token_hash = ?, name = ?, revoked_at = ?, confirmed_at = ?, unsubscribed_at = ? WHERE email = ?",
         )
-          .bind(previous.token_hash, previous.name, previous.revoked_at, previous.unsubscribed_at ?? null, email)
+          .bind(
+            previous.token_hash,
+            previous.name,
+            previous.revoked_at,
+            previous.confirmed_at ?? null,
+            previous.unsubscribed_at ?? null,
+            email,
+          )
           .run();
       } else {
         await env.DB.prepare("DELETE FROM webinar_registrations WHERE email = ? AND token_hash = ?")
@@ -190,7 +262,7 @@ export async function onRequestPost(context) {
   if (isForm) {
     return htmlPage(
       "Check your inbox",
-      `Your personal join link is on its way to ${email}. Keep that email: the same link works for every OCATECH webinar.`,
+      `Your personal join link is on its way to ${email}${when ? ` for ${title} (${when})` : ""}. Keep that email: the same link works for every OCATECH webinar.`,
     );
   }
 
@@ -198,5 +270,9 @@ export async function onRequestPost(context) {
     ok: true,
     message: "Check your inbox. Your personal join link is on the way.",
     emailSent: true,
+    title,
+    scheduledAt: session?.status === "scheduled" ? session?.scheduled_at || null : null,
+    scheduledEndAt: session?.status === "scheduled" ? session?.scheduled_end_at || null : null,
+    confirmed: alreadyConfirmed,
   });
 }
