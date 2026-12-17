@@ -2190,8 +2190,8 @@ function renderPortalDashboard() {
           </div>
           <div class="metric-card metric-interactive" id="metric-attendance-card" role="button" tabindex="0" title="Click to view detailed attendance history">
             <span class="metric-label">Lab Attendance</span>
-            <strong class="metric-val" id="metric-attendance">100%</strong>
-            <small class="text-muted" id="metric-attendance-sub">0 / 0 Classes</small>
+            <strong class="metric-val" id="metric-attendance">—</strong>
+            <small class="text-muted" id="metric-attendance-sub">Roll-call begins Day 1</small>
             <span class="metric-link-text">View History</span>
           </div>
         </div>
@@ -2367,7 +2367,7 @@ function renderPortalDashboard() {
           <div>
             <h2 class="portal-card-heading">Course topics</h2>
             <p class="text-muted">Tick off topics as you cover them in class.</p>
-            <p class="portal-small-note">Progress is saved on this device only.</p>
+            <p class="portal-small-note" id="syllabus-save-note" role="status">Progress is saved to your student account.</p>
           </div>
           <div class="syllabus-progress-badge" id="syllabus-progress-pill">0 / 0 Completed (0%)</div>
         </div>
@@ -2438,9 +2438,9 @@ function renderPortalDashboard() {
             </div>
             <!-- File upload mode -->
             <div class="form-group hidden" id="sub-file-mode">
-              <label for="sub-file">Upload file (PDF, DOCX, XLSX — max 25 MB)</label>
+              <label for="sub-file">Upload file (PDF, DOCX, XLSX, PPTX, PNG, JPG — max 4 MB)</label>
               <div class="upload-file-area" id="sub-file-drop">
-                <input type="file" id="sub-file" accept=".pdf,.docx,.xlsx,.doc,.xls,.zip,.pptx" class="sr-only" aria-label="Choose assignment file to upload">
+                <input type="file" id="sub-file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" class="sr-only" aria-label="Choose assignment file to upload">
                 <p>Click to choose file or drag and drop here</p>
                 <div class="upload-file-name hidden" id="sub-file-name"></div>
                 <div class="upload-progress hidden" id="sub-upload-progress"><div class="upload-progress-bar" id="sub-progress-bar"></div></div>
@@ -2507,7 +2507,7 @@ function renderPortalDashboard() {
                 <div class="id-qr-frame" id="id-qr-container">
                   <!-- SVG QR Code rendered by JS -->
                 </div>
-                <span class="id-qr-sub" id="id-qr-label">Certificate QR</span>
+                <span class="id-qr-sub" id="id-qr-label">Student QR</span>
               </div>
             </div>
 
@@ -2518,7 +2518,7 @@ function renderPortalDashboard() {
           </div>
 
           <div class="id-verify-link-wrap no-print" id="id-card-verify-wrap">
-            <span class="text-muted">Certificate verification link:</span>
+            <span class="text-muted">Verify a certificate code:</span>
             <a id="id-card-verify-link" class="id-verify-anchor" target="_blank" rel="noopener noreferrer" href="/verify/">https://ict.ocatech.workers.dev/verify/</a>
             <p id="id-card-verify-note" class="portal-small-note">Use this page to verify a course certificate code.</p>
           </div>
@@ -2547,7 +2547,7 @@ function renderPortalDashboard() {
             </div>
             <div class="stmt-summary-item stmt-highlight">
               <span>Attendance Rate:</span>
-              <strong id="att-rate-pct">100%</strong>
+              <strong id="att-rate-pct">—</strong>
             </div>
           </div>
           <div class="statement-table-wrap">
@@ -2828,9 +2828,9 @@ function renderPortalAdmin() {
           </div>
           <!-- File upload mode -->
           <div class="form-group form-col-full hidden" id="mat-file-mode">
-            <label for="mat-file">Upload File (PDF, ZIP, DOCX — max 25 MB)</label>
+            <label for="mat-file">Upload File (PDF, ZIP, DOCX, XLSX, PPTX, TXT, CSV, PNG, JPG — max 4 MB)</label>
             <div class="upload-file-area" id="mat-file-drop">
-              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.csv" class="sr-only" aria-label="Choose files to upload" multiple>
+              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.txt,.csv,.png,.jpg,.jpeg" class="sr-only" aria-label="Choose files to upload" multiple>
               <p>Click to choose files or drag and drop here (select multiple)</p>
               <div class="upload-file-name hidden" id="mat-file-name"></div>
               <div class="upload-progress hidden" id="mat-upload-progress"><div class="upload-progress-bar" id="mat-progress-bar"></div></div>

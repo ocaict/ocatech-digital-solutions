@@ -80,6 +80,7 @@
   const syllabusToolsWrap = document.querySelector("#syllabus-tools-wrap");
   const syllabusOutcomesList = document.querySelector("#syllabus-outcomes-list");
   const syllabusProgressPill = document.querySelector("#syllabus-progress-pill");
+  const syllabusSaveNote = document.querySelector("#syllabus-save-note");
   const capstoneProjectText = document.querySelector("#capstone-project-text");
 
   // Course picker shared by the software and topics cards
@@ -112,7 +113,7 @@
 
   let currentStudent = null;
   let currentEnrolments = [];
-  let syllabusSelection = { key: "", map: {}, total: 0 };
+  let syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
 
   async function init() {
     try {
@@ -168,8 +169,8 @@
     if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
 
     if (metricAttendance) {
-      const pct = s.attendance?.percentage ?? 100;
-      metricAttendance.textContent = `${pct}%`;
+      const attTotal = s.attendance?.total_classes || 0;
+      metricAttendance.textContent = attTotal > 0 ? `${s.attendance?.percentage ?? 0}%` : "—";
     }
     if (metricAttendanceSub) {
       const total = s.attendance?.total_classes || 0;
@@ -1091,10 +1092,10 @@
   }
 
   function populateAttendanceStats(att) {
-    if (!att) att = { total_classes: 0, attended_classes: 0, percentage: 100, logs: [] };
+    if (!att) att = { total_classes: 0, attended_classes: 0, percentage: 0, logs: [] };
     if (attTotalClasses) attTotalClasses.textContent = att.total_classes || 0;
     if (attAttendedClasses) attAttendedClasses.textContent = att.attended_classes || 0;
-    if (attRatePct) attRatePct.textContent = `${att.percentage || 100}%`;
+    if (attRatePct) attRatePct.textContent = att.total_classes > 0 ? `${att.percentage || 0}%` : "—";
 
     if (attLogBody) {
       const logs = Array.isArray(att.logs) ? att.logs : [];
@@ -1224,7 +1225,7 @@
       if (syllabusOutcomesList) {
         syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Choose a course to see its topics.</li>`;
       }
-      syllabusSelection = { key: "", map: {}, total: 0 };
+      syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
       updateSyllabusProgressBadge();
       return;
     }
@@ -1243,27 +1244,21 @@
     const outcomes = Array.isArray(enrolment.outcomes) ? enrolment.outcomes : [];
     if (outcomes.length === 0) {
       syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Weekly hands-on lab practicals are assigned by your trainer during class.</li>`;
-      syllabusSelection = { key: "", map: {}, total: 0 };
+      syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
       updateSyllabusProgressBadge();
       return;
     }
 
-    const studentId = currentStudent?.student_id || "";
-    const storageKey = `ocatech_progress_${enrolment.enrolment_id || enrolment.course_slug || "course"}`;
-    const legacyKey = studentId ? `ocatech_progress_${studentId}` : "";
-    let completedMap = {};
-    try {
-      const stored = localStorage.getItem(storageKey)
-        || (legacyKey && legacyKey !== storageKey ? localStorage.getItem(legacyKey) : "");
-      completedMap = JSON.parse(stored || "{}");
-      if (!completedMap || typeof completedMap !== "object" || Array.isArray(completedMap)) {
-        completedMap = {};
+    // Ticks come from the student account, so they follow the student to any device.
+    const rawProgress = enrolment.topic_progress;
+    const completedMap = {};
+    if (rawProgress && typeof rawProgress === "object" && !Array.isArray(rawProgress)) {
+      for (const [idx, done] of Object.entries(rawProgress)) {
+        if (done) completedMap[idx] = true;
       }
-    } catch {
-      completedMap = {};
     }
 
-    syllabusSelection = { key: storageKey, map: completedMap, total: outcomes.length };
+    syllabusSelection = { enrolmentId: enrolment.enrolment_id || "", map: completedMap, total: outcomes.length };
     syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => {
       const isChecked = !!completedMap[idx];
       return `
@@ -1280,15 +1275,34 @@
   }
 
   if (syllabusOutcomesList) {
-    syllabusOutcomesList.addEventListener("change", (e) => {
+    syllabusOutcomesList.addEventListener("change", async (e) => {
       if (!e.target.classList.contains("syllabus-checkbox")) return;
-      if (!syllabusSelection.key) return;
-      const idx = e.target.getAttribute("data-index");
-      syllabusSelection.map[idx] = e.target.checked;
-      try {
-        localStorage.setItem(syllabusSelection.key, JSON.stringify(syllabusSelection.map));
-      } catch {}
+      const checkbox = e.target;
+      const enrolmentId = syllabusSelection.enrolmentId;
+      if (!enrolmentId) return;
+      const idx = checkbox.getAttribute("data-index");
+      const completed = checkbox.checked;
+      syllabusSelection.map[idx] = completed;
       updateSyllabusProgressBadge();
+      if (syllabusSaveNote) syllabusSaveNote.textContent = "Saving…";
+      try {
+        const res = await fetch("/api/portal/topic-progress", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enrolment_id: enrolmentId, topic_index: Number(idx), completed }),
+        });
+        if (!res.ok) throw new Error("save failed");
+        if (syllabusSaveNote) syllabusSaveNote.textContent = "Progress is saved to your student account.";
+      } catch {
+        // Put the tick back so the screen matches what the account holds.
+        checkbox.checked = !completed;
+        syllabusSelection.map[idx] = !completed;
+        updateSyllabusProgressBadge();
+        if (syllabusSaveNote) {
+          syllabusSaveNote.textContent = "Could not save that tick. Check your connection and try again.";
+        }
+      }
     });
   }
 

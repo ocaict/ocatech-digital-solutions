@@ -7,11 +7,16 @@ import {
   clean,
 } from "./auth-helper.js";
 
-const ALLOWED_EXTENSIONS = new Set([
-  "pdf", "zip", "rar", "7z", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "png", "jpg", "jpeg"
+// Students hand in documents, slides and images. Archives and plain text are
+// staff-only, so a student cannot store large bundles or arbitrary files.
+const STUDENT_EXTENSIONS = new Set([
+  "pdf", "docx", "xlsx", "pptx", "png", "jpg", "jpeg"
+]);
+const STAFF_EXTENSIONS = new Set([
+  ...STUDENT_EXTENSIONS, "zip", "txt", "csv"
 ]);
 
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4 MB
 
 // R2 storage is shared by the whole school, so one account must not fill it.
 // Students get a generous coursework allowance; staff uploads are not capped.
@@ -22,13 +27,8 @@ const STUDENT_MAX_OBJECTS = 100;
 const CONTENT_TYPES = {
   pdf: "application/pdf",
   zip: "application/zip",
-  rar: "application/vnd.rar",
-  "7z": "application/x-7z-compressed",
-  doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xls: "application/vnd.ms-excel",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ppt: "application/vnd.ms-powerpoint",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   txt: "text/plain; charset=utf-8",
   csv: "text/csv; charset=utf-8",
@@ -38,7 +38,7 @@ const CONTENT_TYPES = {
 };
 
 // Sum one student's existing submissions so the quota follows the account,
-// not a single browser or a single 25 MB file.
+// not a single browser or a single large file.
 export async function studentUsage(bucket, studentId) {
   const prefix = `submissions/${studentId}/`;
   let cursor;
@@ -101,15 +101,18 @@ export async function onRequestPost(context) {
   }
 
   if (file.size > MAX_FILE_SIZE) {
-    return jsonResponse({ ok: false, message: "File exceeds maximum size limit of 25 MB." }, 400);
+    return jsonResponse({ ok: false, message: "File exceeds maximum size limit of 4 MB." }, 400);
   }
 
   const originalName = file.name;
   const ext = originalName.split(".").pop().toLowerCase();
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
+  const allowed = uploaderType === "student" ? STUDENT_EXTENSIONS : STAFF_EXTENSIONS;
+  if (!allowed.has(ext)) {
     return jsonResponse({
       ok: false,
-      message: `File format .${ext} is not permitted. Allowed: PDF, ZIP, DOCX, XLSX, PPTX, PNG, JPG.`,
+      message: uploaderType === "student"
+        ? `File format .${ext} is not permitted. Allowed: PDF, DOCX, XLSX, PPTX, PNG, JPG.`
+        : `File format .${ext} is not permitted. Allowed: PDF, ZIP, DOCX, XLSX, PPTX, TXT, CSV, PNG, JPG.`,
     }, 400);
   }
 

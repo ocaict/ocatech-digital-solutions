@@ -262,8 +262,17 @@ CREATE TABLE IF NOT EXISTS project_submissions (
 
 CREATE INDEX IF NOT EXISTS idx_attendance_enrolment ON attendance(enrolment_id, date);
 CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_id, date);
+CREATE TABLE IF NOT EXISTS topic_progress (
+  student_id TEXT NOT NULL,
+  enrolment_id TEXT NOT NULL,
+  topic_index INTEGER NOT NULL,
+  completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (student_id, enrolment_id, topic_index)
+);
+
 CREATE INDEX IF NOT EXISTS idx_project_enrolment ON project_submissions(enrolment_id);
 CREATE INDEX IF NOT EXISTS idx_project_student ON project_submissions(student_id);
+CREATE INDEX IF NOT EXISTS idx_topic_progress_enrolment ON topic_progress(enrolment_id);
 
 -- Email verification for seminars and tutorials (OCATECH Digital Online Classroom)
 -- Reuses the Google Apps Script Gmail relay for delivery; Cloudflare owns auth/verification.

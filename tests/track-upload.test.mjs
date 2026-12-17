@@ -109,3 +109,46 @@ test("studentUsage handles an empty prefix", async () => {
   };
   assert.deepEqual(await studentUsage(bucket, "OCA-2026-999"), { bytes: 0, objects: 0 });
 });
+
+test("student uploads stop at 4 MB and refuse archives", async () => {
+  const { onRequestPost: upload } = await import("../functions/api/portal/upload.js");
+  const { createSession, createSessionCookie } = await import("../functions/lib/auth.js");
+
+  const env = freshEnv();
+  env.DB.prepare(
+    "INSERT INTO students (student_id, name, phone, email, password_hash, status) VALUES ('OCA-2026-001', 'Ada', '08012345678', 'ada@example.com', '', 'active')",
+  ).run();
+  const token = await createSession(env.DB, "OCA-2026-001");
+  const cookie = createSessionCookie(token).split(";")[0];
+  let puts = 0;
+  env.BUCKET = {
+    async list() { return { objects: [], truncated: false }; },
+    async put() { puts += 1; },
+  };
+
+  const send = async (name, bytes) => {
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" }), name);
+    form.append("purpose", "submissions");
+    return upload({
+      request: new Request("https://ict.ocatech.workers.dev/api/portal/upload", {
+        method: "POST",
+        headers: { Cookie: cookie },
+        body: form,
+      }),
+      env,
+    });
+  };
+
+  const archive = await send("work.zip", 10);
+  assert.equal(archive.status, 400);
+  assert.match((await archive.json()).message, /not permitted/);
+
+  const tooBig = await send("work.pdf", 4 * 1024 * 1024 + 1);
+  assert.equal(tooBig.status, 400);
+  assert.match((await tooBig.json()).message, /4 MB/);
+
+  const ok = await send("work.pdf", 10);
+  assert.equal(ok.status, 200);
+  assert.equal(puts, 1);
+});

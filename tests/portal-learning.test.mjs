@@ -26,8 +26,10 @@ test("software and topics follow the selected enrolment, not the primary course"
   assert.doesNotMatch(dashboard, /renderSyllabus\(data\.student\)/);
 });
 
-test("topic progress is stored per enrolment, not per student", () => {
-  assert.match(dashboard, /ocatech_progress_\$\{enrolment\.enrolment_id/);
-  assert.doesNotMatch(dashboard, /ocatech_progress_\$\{s\.student_id\}/);
-  assert.match(dashboard, /localStorage\.setItem\(syllabusSelection\.key/);
+test("topic progress is loaded and saved through the student account, not localStorage", () => {
+  assert.match(dashboard, /enrolment\.topic_progress/);
+  assert.match(dashboard, /\/api\/portal\/topic-progress/);
+  assert.match(dashboard, /enrolment_id: enrolmentId, topic_index/);
+  assert.doesNotMatch(dashboard, /ocatech_progress_/);
+  assert.doesNotMatch(dashboard, /localStorage\.setItem\(syllabusSelection\.key/);
 });

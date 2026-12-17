@@ -40,10 +40,11 @@ import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-p
 import { onRequestGet as portalMaterialsGet } from "./api/portal/materials.js";
 import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
 import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
+import { onRequestPost as portalTopicProgressPost } from "./api/portal/topic-progress.js";
 import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
-import { isSameOrigin } from "./lib/auth.js";
+import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
 /* Auto-reminders, nudge and summary emails disabled per owner request */
@@ -189,6 +190,7 @@ export default {
     }
     if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);
     if (pathname === "/api/portal/submit-project") return postOnly(request, env, ctx, portalSubmitProjectPost);
+    if (pathname === "/api/portal/topic-progress") return postOnly(request, env, ctx, portalTopicProgressPost);
     if (pathname === "/api/portal/upload") return postOnly(request, env, ctx, portalUploadPost);
     if (pathname.startsWith("/api/portal/files/")) {
       return secure(await portalFilesGet({ request, env, ctx, params: {} }));
@@ -236,6 +238,32 @@ export default {
           }));
         }
       }
+    }
+
+    // The student dashboard is a static page. Check the session before it is
+    // served, so a signed-out visitor is sent to the sign-in page.
+    if ((pathname === "/portal" || pathname === "/portal/index.html")
+      && (request.method === "GET" || request.method === "HEAD")) {
+      const student = await resolveStudent(request, env);
+      if (student) {
+        const asset = await env.ASSETS.fetch(request);
+        const headers = new Headers(asset.headers);
+        headers.set("Cache-Control", "private, no-store");
+        return new Response(asset.body, {
+          status: asset.status,
+          statusText: asset.statusText,
+          headers,
+        });
+      }
+      const staff = await verifyAdminSession(env.DB, request);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: new URL(staff ? "/portal/admin/" : "/portal/login/", request.url).toString(),
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     }
 
     return env.ASSETS.fetch(request);

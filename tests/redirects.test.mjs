@@ -31,3 +31,9 @@ test("legacy redirects run through the Worker before static asset 404 handling",
     assert.ok(patterns.includes(`${from}/*`), `${from}/* should run the Worker first`);
   }
 });
+
+test("the student dashboard runs through the Worker for its session check", () => {
+  const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  assert.ok(config.assets.run_worker_first.includes("/portal"));
+  assert.ok(config.assets.run_worker_first.includes("/portal/*"));
+});

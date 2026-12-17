@@ -1021,6 +1021,7 @@ export async function onRequestPost(context) {
       env.DB.prepare("DELETE FROM auth_tokens WHERE student_id = ?").bind(studentId),
       env.DB.prepare("DELETE FROM attendance WHERE student_id = ?").bind(studentId),
       env.DB.prepare("DELETE FROM project_submissions WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("DELETE FROM topic_progress WHERE student_id = ?").bind(studentId),
       env.DB.prepare("DELETE FROM certificates WHERE student_id = ?").bind(studentId),
       env.DB.prepare(
         `DELETE FROM leads
@@ -1338,7 +1339,7 @@ export async function onRequestGet(context) {
     const { local, e164Digits } = phoneVariants(student.phone);
     const emailNorm = student.email ? normalizeEmail(student.email) : "__none__";
 
-    const [enrolments, payments, ledger, attendance, projects, certificates, leads, auditRows] = await Promise.all([
+    const [enrolments, payments, ledger, attendance, projects, certificates, topics, leads, auditRows] = await Promise.all([
       env.DB.prepare("SELECT * FROM enrolments WHERE student_id = ? ORDER BY enrolled_at ASC").bind(studentId).all(),
       env.DB.prepare(
         `SELECT * FROM payments WHERE student_id = ? OR phone IN (?, ?) ORDER BY created_at DESC`,
@@ -1351,6 +1352,7 @@ export async function onRequestGet(context) {
         "SELECT enrolment_id, project_title, project_url, notes, status, trainer_feedback, submitted_at, reviewed_at FROM project_submissions WHERE student_id = ?",
       ).bind(studentId).all(),
       env.DB.prepare("SELECT code, enrolment_id, course, issued_on, revoked FROM certificates WHERE student_id = ?").bind(studentId).all(),
+      env.DB.prepare("SELECT enrolment_id, topic_index, completed_at FROM topic_progress WHERE student_id = ? ORDER BY enrolment_id, topic_index").bind(studentId).all(),
       env.DB.prepare(
         `SELECT * FROM leads
          WHERE phone IN (?, ?)
@@ -1381,6 +1383,7 @@ export async function onRequestGet(context) {
         attendance: attendance.results || [],
         project_submissions: projects.results || [],
         certificates: certificates.results || [],
+        topic_progress: topics.results || [],
         leads: leads.results || [],
         r2_objects: r2Objects,
         audit_log: auditRows.results || [],

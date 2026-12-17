@@ -15,7 +15,12 @@ import { onRequestPost as activate } from "../functions/api/auth/activate.js";
 import { onRequestPost as forgot } from "../functions/api/auth/forgot.js";
 import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
-import { createSession, createSessionCookie } from "../functions/lib/auth.js";
+import {
+  ADMIN_COOKIE_NAME,
+  createAdminSession,
+  createSession,
+  createSessionCookie,
+} from "../functions/lib/auth.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -482,4 +487,43 @@ test("self-service forgot and reset never enumerate emails, issue a single-use c
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("the student dashboard page requires a session and sends visitors to sign in", async () => {
+  const env = freshEnv();
+  const studentId = enrol(env);
+  const { default: worker } = await import("../functions/worker.js");
+
+  env.ASSETS = {
+    async fetch() {
+      return new Response("<main>dashboard</main>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    },
+  };
+
+  const pageRequest = (headers = {}) =>
+    new Request("https://ict.ocatech.workers.dev/portal/", { headers });
+
+  const signedOut = await worker.fetch(pageRequest(), env, { waitUntil() {} });
+  assert.equal(signedOut.status, 302);
+  assert.equal(new URL(signedOut.headers.get("location")).pathname, "/portal/login/");
+  assert.equal(signedOut.headers.get("cache-control"), "no-store");
+
+  const token = await createSession(env.DB, studentId);
+  const cookie = createSessionCookie(token).split(";")[0];
+  const signedIn = await worker.fetch(pageRequest({ Cookie: cookie }), env, { waitUntil() {} });
+  assert.equal(signedIn.status, 200);
+  assert.match(await signedIn.text(), /dashboard/);
+  assert.equal(signedIn.headers.get("cache-control"), "private, no-store");
+
+  const adminToken = await createAdminSession(env.DB);
+  const admin = await worker.fetch(
+    pageRequest({ Cookie: `${ADMIN_COOKIE_NAME}=${adminToken}` }),
+    env,
+    { waitUntil() {} },
+  );
+  assert.equal(admin.status, 302);
+  assert.equal(new URL(admin.headers.get("location")).pathname, "/portal/admin/");
 });

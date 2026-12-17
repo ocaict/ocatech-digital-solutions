@@ -100,10 +100,24 @@ export async function onRequestGet(context) {
     }
   } catch {}
 
+  // Topic ticks are per enrolment. Older databases without the table still load.
+  const topicsByEnrolment = new Map();
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT enrolment_id, topic_index FROM topic_progress WHERE student_id = ? ORDER BY topic_index ASC",
+    ).bind(student.student_id).all();
+    for (const row of results || []) {
+      if (!row.enrolment_id) continue;
+      const list = topicsByEnrolment.get(row.enrolment_id) || [];
+      list.push(Number(row.topic_index));
+      topicsByEnrolment.set(row.enrolment_id, list);
+    }
+  } catch {}
+
   const emptyAttendance = () => ({
     total_classes: 0,
     attended_classes: 0,
-    percentage: 100,
+    percentage: 0,
     logs: [],
   });
 
@@ -155,11 +169,16 @@ export async function onRequestGet(context) {
           return {
             total_classes: entry.total,
             attended_classes: entry.attended,
-            percentage: entry.total ? Math.round((entry.attended / entry.total) * 100) : 100,
+            percentage: entry.total ? Math.round((entry.attended / entry.total) * 100) : 0,
             logs: entry.logs,
           };
         })(),
         project_submission: projectByEnrolment.get(row.enrolment_id) || null,
+        topic_progress: (() => {
+          const map = {};
+          for (const idx of topicsByEnrolment.get(row.enrolment_id) || []) map[idx] = true;
+          return map;
+        })(),
       };
     });
   } catch (error) {
