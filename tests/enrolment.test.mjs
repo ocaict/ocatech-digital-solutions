@@ -1,4 +1,4 @@
-// Phase 0 regression tests (IMPLEMENTATION-PLAN.md).
+// Phase 0 regression tests (completed former implementation plan).
 //
 // These call the real handlers and the real db/schema.sql. Each one failed before
 // Phase 0 and must keep passing afterwards:
@@ -314,7 +314,7 @@ test("db/ has exactly one schema file, so the dropped pin_hash column cannot cre
 });
 
 /* ------------------------------------------------------------------ */
-/* 4. One student, two courses (IMPLEMENTATION-PLAN.md, Phase 1)      */
+/* 4. One student, two courses (completed former implementation plan, Phase 1) */
 /* ------------------------------------------------------------------ */
 
 const COURSE_WEB = {

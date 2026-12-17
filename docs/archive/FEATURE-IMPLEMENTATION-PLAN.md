@@ -1,4 +1,4 @@
-> **Archived (2026-12-05):** Completed and superseded. See [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) for active tasks.
+> **Archived (2026-12-05):** Completed and superseded. See [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) for remaining tasks.
 
 # FEATURE IMPLEMENTATION PLAN — OCATECH Digital Solutions
 

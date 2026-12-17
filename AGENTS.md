@@ -2,14 +2,14 @@
 
 Build a $0, phone-fast, local-search-friendly site for a non-developer owner. Keep owner-facing messages short and plain. The build is scaffolded: zero-dependency Node, no framework, `package.json`, CI or `opencode.json`. The sources of truth are `data/site.json` and `data/courses.json` even though older brief text says root JSON files.
 
-> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 50 pages, including fees, prospectus, corporate training, tutorials, the computer skills check, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` governs the portal, payment and enrolment work. Where the wording below conflicts with the code or that plan, the code and plan win.
+> **Current implementation (December 2026).** The site deploys as a Cloudflare Worker with static assets (`wrangler.jsonc`, `npx wrangler deploy`), not Cloudflare Pages. It has 50 pages, including fees, prospectus, corporate training, tutorials, the computer skills check, verify, refund policy, terms and the student portal. `IMPLEMENTATION-PLAN.md` tracks remaining engineering work; `OWNER-ACTIONS.md` tracks owner decisions, confirmations and assets. Where the wording below conflicts with the code or those files, the code and plan win.
 
 ## 1. Source of truth
 
-Read before writing code: `SITE-CONTENT.md` (exact copy + chat prompt), `data/site.json`, `data/courses.json`, `00-START-PROMPT.md`.
+Read before writing code: `SITE-CONTENT.md` (exact copy + chat prompt), `data/site.json`, `data/courses.json`.
 
 - In `SITE-CONTENT.md`, `{curly}` means fill from data; `[brackets]` are instructions, never copy.
-- Never invent facts. `null` means unknown: hide the element and add it to `OPEN-QUESTIONS.md`. No fake testimonials, prices, durations, discounts, hours, trainer names, addresses, photos, ratings, awards or accreditation.
+- Never invent facts. `null` means unknown: hide the element and add it to `OWNER-ACTIONS.md`. No fake testimonials, prices, durations, discounts, hours, trainer names, addresses, photos, ratings, awards or accreditation.
 - Owner decisions win. If you disagree, say so in the final report, but build what was decided.
 - Visible text uses typographic apostrophes (’) and curly quotes (“ ”). Straight quotes only inside HTML/CSS/JS/JSON syntax.
 
@@ -21,7 +21,7 @@ Ask only for what is missing, adapting this message:
 
 > I have the logo, photos and video. I still need: opening days and hours; a Google Maps link plus one or two landmarks; any social links you have; your `*.workers.dev` address if created; an inspiration website if you have one; and confirmation of founder visibility, service scope, online delivery for every course, privacy retention/analytics and certificate wording. If any key view is missing — entrance with sign, classroom, computers, hardware workbench, hands on keyboards, street frontage — please send it. If something is not ready, say “later” and I will hide that part.
 
-If the owner says “later”, use neutral dev-only placeholders, hide those sections in production, and keep `ASSETS-TODO.md` current. No stock photos, AI photos or other people’s logos as if they were the center.
+If the owner says “later”, use neutral dev-only placeholders, hide those sections in production, and keep `OWNER-ACTIONS.md` current. No stock photos, AI photos or other people’s logos as if they were the center.
 
 Processing: strip EXIF/GPS; WebP at 480/960/1600 px with `srcset`, `sizes`, `width`, `height` and lazy loading except the hero; hero ≤150 KB, others ≤100 KB. Favicons 32/180/192/512 px plus a 1200×630 share image. Video: H.264 MP4, 720p, `preload="none"`, poster, no autoplay with sound, well under 10 MB; check the current Worker static-asset per-file limit, and use a click-to-load YouTube/Facebook embed if too large. Alt text describes what is visible. Only use photos of people who agreed to appear.
 
@@ -98,7 +98,7 @@ Unique title ~60 chars and description ~155 chars on every page from data/`SITE-
 
 ## 8. Owner confirmations
 
-Maintain `OPEN-QUESTIONS.md`; never show unconfirmed claims. Outstanding: confirmed fees/durations; founder visibility; what installation services include and whether the "one place" claim is true; online delivery for every course; privacy retention/analytics; certificate wording and verification. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
+Maintain `OWNER-ACTIONS.md`; never show unconfirmed claims. Outstanding: founder visibility; what installation services include and whether the “one place” claim is true; online course split and class operations; certificate wording and verification; corporate pricing/paperwork/coverage wording; computer skills check review; webinar recording entitlement; photo consent and missing photos. The privacy page is a draft in `SITE-CONTENT.md` §10: match it to what is built, mark it for owner review, and do not present it as legal advice.
 
 ## 9. Owner setup guide
 
@@ -112,4 +112,4 @@ Then hand-test 360 px and desktop; keyboard focus; form with JS on/off, valid/in
 
 ## 11. Final report to owner
 
-Short, plain English: what was built and where; checklist from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`; exact deploy steps pointing to `SETUP.md`; disagreements, changes and anything unverified including current free-tier limits and the chosen Groq model; measured Lighthouse scores; after launch, first Google reviews, a free taster class and a custom domain when income allows.
+Short, plain English: what was built and where; checklist from `OWNER-ACTIONS.md`; exact deploy steps pointing to `SETUP.md`; disagreements, changes and anything unverified including current free-tier limits and the chosen Groq model; measured Lighthouse scores; after launch, first Google reviews, a free taster class and a custom domain when income allows.

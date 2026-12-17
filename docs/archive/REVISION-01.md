@@ -1,4 +1,4 @@
-> **Archived (2026-12-05):** Website copy and trust revision implemented; remaining owner confirmations and missing media are tracked in [OPEN-QUESTIONS.md](../../OPEN-QUESTIONS.md) and [ASSETS-TODO.md](../../ASSETS-TODO.md). Active engineering tasks live in [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md).
+> **Archived (2026-12-05):** Website copy and trust revision implemented; remaining owner confirmations and missing media are tracked in [OWNER-ACTIONS.md](../../OWNER-ACTIONS.md). Active engineering tasks live in [IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md).
 
 # Revision 01: OCATECH website
 
@@ -13,7 +13,7 @@ You are continuing work on the live OCATECH Digital Solutions website (https://i
 A review of the live site found trust risks, technical bugs and missing conversion features. Apply every task in this file, in order, phase by phase.
 
 Rules for this revision:
-1. **Never invent facts.** Every claim on the site must be something the owner has confirmed. If you are not sure, remove it and add it to `OPEN-QUESTIONS.md`.
+1. **Never invent facts.** Every claim on the site must be something the owner has confirmed. If you are not sure, remove it and add it to `OWNER-ACTIONS.md`.
 2. **Ask the owner the questions in section A before you change prices, facility claims or class format.** Do the rest of Phase 0 while you wait.
 3. **Do not add anything about SIWES, student industrial placements or ITF.** The owner has decided to leave it out.
 4. Keep everything free, plain HTML/CSS/JS, Cloudflare Pages Functions and D1, as in `AGENTS.md`.

@@ -1,4 +1,4 @@
-> **Archived (2026-12-09):** Merged into [../../IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) as Phase 10 (Pretest). Kept for history.
+> **Archived (2026-12-09):** Merged into [../../IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) and [../../OWNER-ACTIONS.md](../../OWNER-ACTIONS.md). Kept for history.
 # Computer skills check — implementation plan
 
 A public 25-question self-test that measures basic computer literacy, tells a student
@@ -209,7 +209,7 @@ topic counts — so the existing wording still covers it.
 | `content/site.mjs` | instructor prompt, page copy, WhatsApp preset |
 | `tools/check.mjs` | public JSON must not contain `answer` or `explain`; ids must match the key; sitemap and page checks |
 | `tests/pretest.test.mjs` | new — pool, draw, grading, fallback |
-| `OPEN-QUESTIONS.md` | pass mark, bands, 25-minute limit, no storage, AI wording to review |
+| `OWNER-ACTIONS.md` | pass mark, bands, 25-minute limit, no storage, AI wording to review |
 | `AGENTS.md` | note the page and route exist |
 
 No new dependencies, no third-party scripts, no new fonts, images or paid services.

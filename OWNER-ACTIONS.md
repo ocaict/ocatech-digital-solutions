@@ -1,0 +1,88 @@
+# Owner decisions and assets
+
+Updated 17 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+
+Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
+
+## Quick answer checklist
+
+- [ ] Founder visibility.
+- [ ] Installation scope and the “one place” claim.
+- [ ] Online course split and online class operations.
+- [ ] Certificate sample and final wording.
+- [ ] Corporate pricing, invoicing/POs, certificate wording, attendance reports, coverage wording, client naming, form and nav sign-off.
+- [ ] Computer skills check review: questions, pass mark, time limit, bands, AI note and no-data policy.
+- [ ] Webinar recording/livestreaming entitlement.
+- [ ] Photo consent and any remaining photos.
+
+## Still needs your decision or review
+
+| Item | What is needed | Current site behaviour |
+|---|---|---|
+| Founder visibility | May “Founder & Director: Oluegwu Chigozie” appear on About? | Founder line is hidden (`flags.showFounder=false`) |
+| Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees. **Needs owner confirmation before stronger claims** |
+| “One place” claim | Does the centre really teach and do the installation work itself? | Home/About claim is hidden (`flags.showServicesClaim=false`), but `/services/` still describes installation services. **Owner must confirm scope; keep wording factual** |
+| Online course list | Confirm the 15/2 split before broader claims | Implemented: 15 courses have `onlineAvailable: true`; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only (`data/courses.json`). `/apply/` offers In person / Live online and the server rejects online for non-online courses. Site says selected courses |
+| Online class operations | Which platform hosts live classes, weekly timetable, fee parity, and how projects/assessments run online | Not published. Only “live online classes available for selected courses” is shown |
+| Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown. Course certificates can be verified at `/verify/` by certificate code. **Portal ID card must not claim student-ID verification** |
+| Corporate group pricing | Flat fee, per participant, or per day? Minimum/maximum group size? | “Quoted per team” with no figures |
+| Invoices and purchase orders | Can OCATECH issue an invoice and accept a PO? | FAQ says written quote + receipt; no invoicing/PO claim |
+| Corporate certificate wording | Same certificate of completion or separate wording? Attendance reports? | Same certificate of completion, checkable at `/verify/`. No attendance reports promised |
+| Naming clients | Permission to name a past or current corporate client on the site | No client, logo or testimonial is named anywhere |
+| Corporate on-site coverage | Should the site say “Onitsha, Nkpor, Obosi, Awka and nearby towns” consistently? | Client-venue training is offered; exact coverage wording awaits confirmation |
+| Corporate quote form and nav | Confirm the quote form modes/fields and handoff are right, and Corporate in the header/footer is final | Form collects organisation, team size, topic, format, location and message; lead details are included in the notification. Corporate is in header and footer |
+| Computer skills check | Confirm pass mark (80%, 20/25) and 25-minute limit | Built with 80% pass mark and 25-minute limit; result never blocks application |
+| Skills check bands | Confirm wording for ready/close/start with basics | Rule-based wording only; below 80% suggests Certificate in Computer Application and still offers wanted course |
+| Skills check privacy | Confirm storing no result/name/phone/per-question answer is intended | Nothing is saved (no lead, score or analytics) |
+| Skills check instructor note | Review one AI note and fallback wording before wider promotion | Groq writes 70–110 words from topic counts only; written fallback used if Groq is slow/down/timeout |
+| Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
+| Photo consent | Confirmation that everyone pictured agreed to appear on the website | Supplied photos are used with factual alt text only |
+
+## Owner-run checks
+
+- [ ] **Refund drill (8.3).** Run the ₦100 Paystack test-mode drill once before launch; steps are in `SETUP.md` §19.
+- [ ] **Publicise webinars (13.11).** Share `/webinar/` on WhatsApp/Facebook when a session is planned. The host schedules sessions and sends manual reminders from `/instructor/dashboard/`.
+- [ ] **Growth reviews (8.5).** At 20 active students, review backups, alert emails and whether to add a custom domain and verified Resend sender. At 100 active students, move to Workers Paid and revisit password hashing strength and Cloudflare Access. See `SETUP.md` §19.
+
+## Confirmed (no action unless changed)
+
+- Opening hours: Monday–Saturday, 8:00 AM–6:00 PM.
+- Address/landmark/maps: 62 New Market Road, Onitsha; beside Glo Office and Mr Bigg’s at Ogbommanu; Maps link set.
+- Socials: Facebook and YouTube set.
+- Site URL: https://ict.ocatech.workers.dev.
+- Fees/durations: values set in `data/courses.json` (`flags.showFees=true`).
+- Discount: 75% discount badge removed; current + strikethrough prices shown.
+- Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
+- Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/fees/` and receipt emails.
+- Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/fees/`.
+- Student sign-in: every enrolled student needs an email address; phone + PIN sign-in retired; students activate at `/portal/activate/` with email + one-time code.
+- Corporate training at client premises: owner confirmed the team can travel to a client venue; no radius/travel fee published. `/corporate-training/` offers client venue, Onitsha lab and live online (`flags.showCorporateOnsite`).
+- Webinar host account: `ocatechskill@gmail.com` is the only account that may start or end a live webinar. Change with `WEBINAR_HOST_EMAIL`. The shared owner password cannot host.
+- Webinar schedule: no fixed timetable is published. The host can start any day or schedule a session from `/instructor/dashboard/`; the public page shows the scheduled date and calendar links.
+- Webinar attendance: joining a webinar does not count toward portal progress or certificates. Attendance is stored separately in `webinar_attendance`.
+- Webinar hosting verified: 8x8 room, host controls and guest seats verified live on 2026-12-11 and again on 2026-12-12; a scheduled class ran end to end.
+- Webinar reminders: manual host sends only; automatic reminder, nudge and summary emails are off. Verification/OTP email remains active.
+- Cloudflare chat/form/email setup: `GROQ_API_KEY`, `GROQ_MODEL`, `IP_SALT`, D1 binding `DB` and email delivery are configured, and the enquiry form saves to D1 and sends notification email.
+
+## Assets
+
+### Received and prepared
+
+- Logo: `assets/incoming/ocatech-logo.png` → WebP logos, four favicon sizes, share card and video poster.
+- Classroom/lab photo: `assets/incoming/training-lab.png` → 480/960/1600 WebP.
+- Training photo: `assets/incoming/training.png` → 480/960/1600 WebP.
+- Instructor guide photo: `assets/incoming/digital-skill-training-instructor guide.png` → 480/960/1600 WebP.
+- Video: `assets/incoming/ict-training.mp4` → H.264 MP4, about 4.1 MB, `preload="none"` with poster.
+
+Originals are in `assets/incoming/` and are git-ignored. EXIF and GPS data were stripped from the generated WebP files. Alt text was written from the filenames because the images could not be inspected closely; please correct it if any photo shows something different.
+
+### Still needed, if available
+
+- Entrance with the OCATECH sign.
+- Street frontage.
+- Computers in use and hands on keyboards.
+- Hardware workbench or networking equipment.
+- Confirmation that everyone pictured agreed to appear on the website.
+- Review of the current alt text.
+
+If something is not ready, say “later”. No stock photos, AI photos or other people’s logos will be used as if they were OCATECH.

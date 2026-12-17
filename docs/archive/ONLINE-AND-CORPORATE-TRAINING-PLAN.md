@@ -1,4 +1,4 @@
-> **Archived (2026-12-09):** Merged into [../../IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) as Phase 9 (Online & Corporate). Kept for history.
+> **Archived (2026-12-09):** Merged into [../../IMPLEMENTATION-PLAN.md](../../IMPLEMENTATION-PLAN.md) and [../../OWNER-ACTIONS.md](../../OWNER-ACTIONS.md). Kept for history.
 # Plan: Online Classes & Corporate Training
 
 ## Part 1 — Industry Review: How Corporate IT Training Is Implemented

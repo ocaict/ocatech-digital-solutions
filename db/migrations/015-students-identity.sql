@@ -1,6 +1,6 @@
 -- 015-students-identity.sql — `students` becomes a person, not a course.
 --
--- Phase 1.1 of IMPLEMENTATION-PLAN.md. Before this file, `students` still carried
+-- Completed Phase 1.1 of the former implementation plan. Before this file, `students` still carried
 -- course_slug, course_title, total_fee, amount_paid, balance_due and
 -- batch_schedule. Every one of those now belongs to `enrolments`, and the money
 -- totals are derived from `ledger_entries`. Keeping copies on the student row is
