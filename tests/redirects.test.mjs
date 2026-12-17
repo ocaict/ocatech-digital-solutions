@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../functions/worker.js";
+
+const legacyRedirects = [
+  ["/learning-paths", "/paths/"],
+  ["/student-portal", "/portal/"],
+  ["/privacy-policy", "/privacy/"],
+];
+
+test("old public paths redirect permanently to their current pages", async () => {
+  for (const [from, to] of legacyRedirects) {
+    for (const path of [from, `${from}/`]) {
+      const response = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${path}`), {}, {});
+
+      assert.equal(response.status, 301, `${path} should be a permanent redirect`);
+      assert.equal(new URL(response.headers.get("location")).pathname, to, `${path} should point to ${to}`);
+      assert.equal(response.headers.get("cache-control"), "public, max-age=3600");
+    }
+  }
+});

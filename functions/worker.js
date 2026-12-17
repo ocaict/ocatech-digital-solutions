@@ -56,6 +56,12 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), microphone=(), payment=(), usb=()",
 };
 
+const LEGACY_REDIRECTS = {
+  "/learning-paths": "/paths/",
+  "/student-portal": "/portal/",
+  "/privacy-policy": "/privacy/",
+};
+
 function secure(response, extraHeaders = {}) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries({ ...SECURITY_HEADERS, ...extraHeaders })) {
@@ -198,6 +204,13 @@ export default {
       return secure(new Response(null, {
         status: 301,
         headers: { Location: new URL("/webinar/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+      }));
+    }
+    // Old public paths kept alive for search results and shared links.
+    if (LEGACY_REDIRECTS[pathname]) {
+      return secure(new Response(null, {
+        status: 301,
+        headers: { Location: new URL(LEGACY_REDIRECTS[pathname], request.url).toString(), "Cache-Control": "public, max-age=3600" },
       }));
     }
     // The old dashboard linked to a page that was never built.
