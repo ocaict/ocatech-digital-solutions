@@ -94,7 +94,8 @@ async function postOnly(request, env, ctx, handler) {
 
 export default {
   async fetch(request, env, ctx) {
-    const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    const originalPathname = new URL(request.url).pathname;
+    const pathname = originalPathname.replace(/\/+$/, "") || "/";
 
     if (pathname === "/api/apply") return postOnly(request, env, ctx, applyPost);
     if (pathname === "/api/chat") return postOnly(request, env, ctx, chatPost);
@@ -224,12 +225,14 @@ export default {
     // trailing-slash redirect: permanent redirect from /route to /route/ for
     // directory-style pages. this replaces Cloudflare's default 307 temporary
     // redirect with a 301, and avoids an extra round-trip on mobile.
+    // Use originalPathname so the redirect doesn't loop when pathname was
+    // normalised (trailing slash stripped) at line 97.
     if (request.method === "GET" || request.method === "HEAD") {
-      if (!pathname.includes(".") && pathname !== "/sitemap.xml" && pathname !== "/robots.txt" && pathname !== "/404.html") {
-        if (!pathname.endsWith("/")) {
+      if (!originalPathname.includes(".") && originalPathname !== "/sitemap.xml" && originalPathname !== "/robots.txt" && originalPathname !== "/404.html") {
+        if (!originalPathname.endsWith("/")) {
           return secure(new Response(null, {
             status: 301,
-            headers: { Location: new URL((pathname + "/"), request.url).toString(), "Cache-Control": "public, max-age=3600" },
+            headers: { Location: new URL((originalPathname + "/"), request.url).toString(), "Cache-Control": "public, max-age=3600" },
           }));
         }
       }
