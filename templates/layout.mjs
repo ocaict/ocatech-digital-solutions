@@ -137,7 +137,7 @@ export function footer(site, shared) {
       <div class="footer-brand-head">
         <img src="/assets/img/logo-192.webp" srcset="/assets/img/logo-96.webp 96w, /assets/img/logo-192.webp 192w" sizes="48px" alt="" width="48" height="48">
         <div class="brand-text">
-          <h2 id="footer-brand" class="footer-brand-name"><span class="brand-oca">OCA</span><span class="brand-tech">TECH</span></h2>
+          <p id="footer-brand" class="footer-brand-name"><span class="brand-oca">OCA</span><span class="brand-tech">TECH</span></p>
           <span class="footer-brand-desc">DIGITAL SOLUTIONS</span>
         </div>
       </div>
@@ -146,7 +146,7 @@ export function footer(site, shared) {
     </section>
 
     <section class="footer-col" aria-labelledby="footer-visit">
-      <h3 id="footer-visit" class="footer-col-title">
+      <h2 id="footer-visit" class="footer-col-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
         Visit us
       </h3>
@@ -159,7 +159,7 @@ export function footer(site, shared) {
     </section>
 
     <section class="footer-col" aria-labelledby="footer-contact">
-      <h3 id="footer-contact" class="footer-col-title">
+      <h2 id="footer-contact" class="footer-col-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.47 2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9a16 16 0 0 0 6.09 6.09l1.09-.9a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         Get in touch
       </h3>
@@ -177,7 +177,7 @@ export function footer(site, shared) {
     </section>
 
     <section class="footer-col" aria-labelledby="footer-links">
-      <h3 id="footer-links" class="footer-col-title">
+      <h2 id="footer-links" class="footer-col-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
         Quick links
       </h3>

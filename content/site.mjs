@@ -50,7 +50,7 @@ export const shared = {
 export const home = {
   seoTitle: "OCATECH Digital Solutions | ICT Training Center in Onitsha",
   seoDescription: "Computer basics, design, coding, AI, networking and more in Onitsha, or live online. Start any time, pay in installments, finish with a certificate.",
-  h1: "Learn Practical ICT & AI Skills —And Build Real Projects",
+  h1: "Learn Practical ICT & AI Skills — and Build Real Projects",
   subheading: "Computer basics, design, coding, AI, networking and more at 62 New Market Road, or live online. Start any time, pay in installments, and finish with a certificate.",
   picker: {
     heading: "What do you want to do?",
