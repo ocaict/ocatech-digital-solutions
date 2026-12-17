@@ -340,8 +340,31 @@ function renderHome() {
       </li>`;
   }).join("");
   const why = home.why.items.filter(([,], index) => index !== 2 || site.flags.showServicesClaim).map(([term, text]) => `<li><strong>${esc(term)}</strong> ${esc(text)}</li>`).join("");
-  const testimonials = site.flags.showTestimonials && Array.isArray(site.testimonials) && site.testimonials.length
-    ? `<section class="section" aria-labelledby="testimonials"><h2 id="testimonials">${esc(home.testimonials.heading)}</h2></section>`
+  const testimonialItems = site.flags.showTestimonials && Array.isArray(site.testimonials) ? site.testimonials.filter((item) => item && item.quote && item.name) : [];
+  const testimonials = testimonialItems.length
+    ? `<section class="section testimonials-section" aria-labelledby="testimonials"><div class="wrap">
+<h2 id="testimonials" class="testimonials-heading">${esc(home.testimonials.heading)}</h2>
+<div class="testimonial-grid">
+${testimonialItems.map((item) => {
+  const course = item.course ? courseBySlug.get(item.course) : null;
+  const courseName = course ? course.title : item.course;
+  const alt = `${item.name}${courseName ? `, ${courseName}` : ""}`;
+  const courseHtml = course
+    ? `<a class="testimonial-course" href="/courses/${esc(course.slug)}/">${esc(courseName)}</a>`
+    : courseName ? `<span class="testimonial-course">${esc(courseName)}</span>` : "";
+  return `  <figure class="testimonial-card">
+    <div class="testimonial-avatar">
+      <img src="${esc(item.image)}" width="120" height="120" alt="${esc(alt)}" loading="lazy">
+    </div>
+    <blockquote class="testimonial-text"><p>“${esc(item.quote)}”</p></blockquote>
+    <figcaption class="testimonial-footer">
+      <span class="testimonial-name">${esc(item.name)}</span>
+      ${courseHtml}
+    </figcaption>
+  </figure>`;
+}).join("\n")}
+</div>
+</div></section>`
     : "";
   const inner = `<section class="hero">
   <div class="wrap hero-grid">
@@ -452,74 +475,6 @@ ${renderPickerFallback()}
 <h2 id="why-heading">${esc(home.why.heading)}</h2>
 <ul class="why-list">${why}</ul>
 </div></section>
-<section class="section" aria-labelledby="student-testimonials">
-  <div class="wrap">
-    <div class="testimonial-grid">
-      <!-- Testimonial 1 -->
-      <div class="testimonial-card">
-        <div class="testimonial-avatar">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M5 12h14M12 1v7m0 0v-7m0 0h.01"/></svg>
-        </div>
-        <div class="testimonial-content">
-          <p class="testimonial-text">"The practical training helped me fix my own computer and start a small IT support side business."</p>
-          <div class="testimonial-footer">
-            <span class="testimonial-name">Chinedu O.</span>
-            <span class="testimonial-course">Certificate in Computer Application</span>
-          </div>
-        </div>
-      </div>
-      <!-- Testimonial 2 -->
-      <div class="testimonial-card">
-        <div class="testimonial-avatar">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M5 12h14M12 1v7m0 0v-7m0 0h.01"/></svg>
-        </div>
-        <div class="testimonial-content">
-          <p class="testimonial-text">"I learned web development and built my first website for my brother's fashion brand."</p>
-          <div class="testimonial-footer">
-            <span class="testimonial-name">Amaka S.</span>
-            <span class="testimonial-course">Frontend Development</span>
-          </div>
-        </div>
-      </div>
-      <!-- Testimonial 3 -->
-      <div class="testimonial-card">
-        <div class="testimonial-avatar">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M5 12h14M12 1v7m0 0v-7m0 0h.01"/></svg>
-        </div>
-        <div class="testimonial-content">
-          <p class="testimonial-text">"The AI tools course showed me how to automate my daily marketing tasks."</p>
-          <div class="testimonial-footer">
-            <span class="testimonial-name">Emeka A.</span>
-            <span class="testimonial-course">AI Tools for Business</span>
-          </div>
-        </div>
-      </div>
-      <!-- Testimonial 4 -->
-      <div class="testimonial-card">
-        <div class="testimonial-avatar">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M5 12h14M12 1v7m0 0v-7m0 0h.01"/></svg>
-        </div>
-        <div class="testimonial-content">
-          <p class="testimonial-text">"Hands-on network training gave me the confidence to set up Wi-Fi for my small shop."</p>
-          <div class="testimonial-footer">
-            <span class="testimonial-name">Abigail N.</span>
-            <span class="testimonial-course">Hardware Maintenance & Wi-Fi Networking</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="lab-photos">
-      <figure>
-        <img src="/assets/img/training-lab-480.webp" alt="OCATECH computer lab - row of desktops" width="400" height="300" loading="lazy">
-        <figcaption>Computer lab at 62 New Market Road, Onitsha</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/img/training-lab-480.webp" alt="OCATECH students working on computers" width="400" height="300" loading="lazy">
-        <figcaption>Students during practical class</figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
 ${testimonials}
 <section class="section" aria-labelledby="home-faq-heading"><div class="wrap">
 <h2 id="home-faq-heading">${esc(home.questions.heading)}</h2>

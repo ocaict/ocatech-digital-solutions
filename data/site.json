@@ -77,7 +77,8 @@
     "Onitsha",
     "Nkpor",
     "Obosi",
-    "Awka"
+    "Awka",
+    "Others"
   ],
   "audiences": [
     "Beginners",
@@ -92,7 +93,7 @@
   ],
   "flags": {
     "showFees": true,
-    "showTestimonials": false,
+    "showTestimonials": true,
     "showFounder": false,
     "showServicesClaim": false,
     "showCorporateOnsite": true,
@@ -233,6 +234,32 @@
     {
       "slug": "networking-installation",
       "name": "Network cabling, Wi-Fi & LAN setup"
+    }
+  ],
+  "testimonials": [
+    {
+      "quote": "The practical training helped me fix my own computer and start a small IT support side business.",
+      "name": "Chinedu O.",
+      "course": "certificate-in-computer-application",
+      "image": "/assets/img/testimonial1.jpg"
+    },
+    {
+      "quote": "I learned web development and built my first website for my brother’s fashion brand.",
+      "name": "Amaka S.",
+      "course": "frontend-development",
+      "image": "/assets/img/testimonial2.jpg"
+    },
+    {
+      "quote": "The AI tools course showed me how to automate my daily marketing tasks.",
+      "name": "Emeka A.",
+      "course": "ai-tools-for-business-and-productivity",
+      "image": "/assets/img/testimonial3.jpg"
+    },
+    {
+      "quote": "Hands-on network training gave me the confidence to set up Wi-Fi for my small shop.",
+      "name": "Abigail N.",
+      "course": "hardware-maintenance-and-wifi-networking",
+      "image": "/assets/img/testimonial4.jpg"
     }
   ],
   "leadCourses": [
