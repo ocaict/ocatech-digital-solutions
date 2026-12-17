@@ -344,11 +344,6 @@ function renderHome() {
     ? `<section class="section" aria-labelledby="testimonials"><h2 id="testimonials">${esc(home.testimonials.heading)}</h2></section>`
     : "";
   const inner = `<section class="hero">
-  <video class="hero-video" autoplay muted loop playsinline preload="none" poster="/assets/img/video-poster.webp" aria-hidden="true">
-    <source src="/assets/video/ict-training.mp4" type="video/mp4">
-    <p>Video of OCATECH training center in Onitsha.</p>
-  </video>
-  <div class="hero-video-overlay" aria-hidden="true"></div>
   <div class="wrap hero-grid">
     <div class="hero-text">
       <p class="hero-kicker">${esc(site.brand.descriptor)}</p>
@@ -363,8 +358,8 @@ function renderHome() {
       <img class="hero-instructor-img"
         src="/assets/img/instructor-guide-960.webp"
         srcset="/assets/img/instructor-guide-480.webp 480w, /assets/img/instructor-guide-960.webp 960w, /assets/img/instructor-guide-1600.webp 1600w"
-        sizes="(min-width: 900px) 420px, calc(100vw - 2rem)"
-        width="960" height="540" fetchpriority="high" decoding="async"
+        sizes="(min-width: 900px) 380px, calc(100vw - 2rem)"
+        width="960" height="1440" fetchpriority="high" loading="eager" decoding="async"
         alt="OCATECH instructor guiding students in digital skills training">
       <div class="hero-instructor-badge">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -477,6 +472,7 @@ ${renderFaq(faq.slice(0, homeFaqCount))}
     inner,
     jsonLd: [homeJsonLd(), faqJsonLd(faq.slice(0, homeFaqCount), urls.for("/"))],
     extraScripts: [assets.picker],
+    extraHead: `<link rel="preload" as="image" href="/assets/img/instructor-guide-960.webp" imagesrcset="/assets/img/instructor-guide-480.webp 480w, /assets/img/instructor-guide-960.webp 960w, /assets/img/instructor-guide-1600.webp 1600w" imagesizes="(min-width: 900px) 380px, calc(100vw - 2rem)" fetchpriority="high">`,
   };
 }
 

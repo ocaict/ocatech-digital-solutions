@@ -282,48 +282,41 @@ button, input, select, textarea { font: inherit; }
   display: none;
 }
 
-/* ── Hero with video background ── */
+/* ── Hero with subtle CSS gradient and grid pattern ── */
 .hero {
   position: relative;
   overflow: hidden;
   min-height: 90vh;
   display: flex;
   align-items: center;
+  background: linear-gradient(155deg, var(--surface-2) 0%, var(--surface) 36%, var(--navy) 100%);
 }
 
-.hero-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  z-index: 0;
-}
-
-/* Layered overlay: deep navy at bottom, semi-transparent at top for readability */
-.hero-video-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background:
-    linear-gradient(to bottom,
-      rgba(7, 17, 37, 0.72) 0%,
-      rgba(7, 17, 37, 0.55) 40%,
-      rgba(7, 17, 37, 0.85) 100%);
-}
-
-/* Subtle grid pattern on top of overlay */
-.hero-video-overlay::after {
+/* Brand glow and grid sit behind the hero content without loading a video. */
+.hero::before,
+.hero::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero::before {
+  background:
+    radial-gradient(circle at 82% 16%, var(--logo-blue), transparent 46%),
+    radial-gradient(circle at 10% 92%, var(--orange), transparent 34%);
+  opacity: .22;
+}
+
+.hero::after {
   background-image:
     linear-gradient(var(--border) 1px, transparent 1px),
     linear-gradient(90deg, var(--border) 1px, transparent 1px);
   background-size: 64px 64px;
-  opacity: .08;
+  opacity: .12;
   mask-image: linear-gradient(to bottom, black, transparent 80%);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent 80%);
 }
 
 .hero-grid {
@@ -366,7 +359,7 @@ button, input, select, textarea { font: inherit; }
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
   background: var(--surface);
-  max-width: 460px;
+  max-width: 380px;
   justify-self: center;
   transition: transform 0.3s ease;
 }
@@ -381,7 +374,7 @@ button, input, select, textarea { font: inherit; }
 .hero-instructor-img {
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2 / 3;
   object-fit: cover;
   display: block;
   filter: contrast(1.04) brightness(0.98);
@@ -412,9 +405,8 @@ button, input, select, textarea { font: inherit; }
   flex-shrink: 0;
 }
 
-/* Pause video for users who prefer reduced motion */
+/* Respect reduced-motion preferences for the hero entrance. */
 @media (prefers-reduced-motion: reduce) {
-  .hero-video { animation: none; }
   .hero-grid { animation: none; }
 }
 

@@ -311,6 +311,18 @@ if (fs.existsSync(video)) {
   if (size > 25 * 1024 * 1024) fail("Video exceeds the Cloudflare Pages file limit.");
 } else fail("Video is missing from dist/assets/video/.");
 
+const homeHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const videos = htmlFiles.flatMap((file) => {
+  const html = fs.readFileSync(file, "utf8");
+  return [...html.matchAll(/<video\b[^>]*>/gi)].map(([tag]) => ({ file: relative(file), tag }));
+});
+for (const { file, tag } of videos) {
+  if (/\bautoplay\b/i.test(tag)) fail(`${file}: video autoplays; background videos are not allowed.`);
+}
+if (videos.some(({ file, tag }) => file === "index.html" && /hero-video/i.test(tag))) fail("Home page still has a background video.");
+if (!/<link rel="preload"[^>]*href="\/assets\/img\/instructor-guide-960\.webp"[^>]*fetchpriority="high"/.test(homeHtml)) fail("Home page is missing the high-priority instructor-guide image preload.");
+if (!/<img\b[^>]*class="hero-instructor-img"[^>]*fetchpriority="high"/.test(homeHtml)) fail("Instructor-guide hero image is missing fetchpriority=high.");
+
 const secretPatterns = [
   /(?:GROQ_API_KEY|RESEND_API_KEY|TURNSTILE_SECRET|APPS_SCRIPT_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_\-]{12,}/,
   /sk-[A-Za-z0-9_\-]{16,}/,
