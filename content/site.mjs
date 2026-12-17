@@ -43,7 +43,7 @@ export const shared = {
     course: "Hello OCATECH, I would like to know more about the {course} course.",
     service: "Hello OCATECH, I would like a quote for {service}.",
     picker: "Hello OCATECH, I am interested in: {courses}",
-    team: "Hello OCATECH, I would like to discuss corporate training for my team. We are based in ______ and have about ______ staff.",
+    team: "Hello OCATECH, I would like to discuss corporate training. We are based in {organisation} and have about {staff_count} staff.",
   },
 };
 
@@ -198,6 +198,11 @@ export const pathsPage = {
       description: "Move from spreadsheets and charts into SQL databases, Python data tools and automated weekly or monthly reports.",
     },
     "it-support-networking": {
+    pricing: {
+      individualSum: 400000,
+      bundleFee: 250000,
+          note: "Individual sum ₦400,000. Bundle (₦250,000) covers all 3 courses + a network–capstone project."
+      },
       category: "hardware-it",
       badge: "Hardware & Networking",
       tagline: "Repair laptops and PCs, set up office Wi-Fi and protect systems",
