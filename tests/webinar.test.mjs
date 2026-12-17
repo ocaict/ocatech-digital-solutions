@@ -810,6 +810,61 @@ test("the host can remind people now, with a short cooldown", async () => {
   assert.equal(again.status, 429, "the button cannot spam the list");
 });
 
+test("the host can remind one specific confirmed person without blocking the list", async () => {
+  const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  await captureEmail(async () => {
+    for (const [name, email] of [["Ada Obi", "ada@example.com"], ["Bola Eze", "bola@example.com"], ["Chi Uno", "chi@example.com"]]) {
+      await registerPost({
+        request: makeRequest("/api/webinar/register", { body: { name, email } }),
+        env,
+      });
+    }
+    for (const email of ["ada@example.com", "bola@example.com"]) {
+      const confirmPath = await signActionPath(env, email, "confirm");
+      await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+    }
+  });
+
+  await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
+
+  const targeted = await captureEmail(() =>
+    remindPost({
+      request: makeRequest("/api/instructor/class/remind", {
+        body: { email: "ada@example.com", note: "Join now" },
+        cookie: hostLogin.cookie,
+      }),
+      env,
+    }),
+  );
+  assert.equal(targeted.result.status, 200);
+  const data = await targeted.result.clone().json();
+  assert.equal(data.sent, 1);
+  assert.equal(data.email, "ada@example.com");
+  assert.equal(targeted.sent.length, 1);
+  assert.equal(JSON.parse(targeted.sent[0].init.body).to, "ada@example.com");
+  assert.match(JSON.parse(targeted.sent[0].init.body).text, /Join now/);
+
+  const unconfirmed = await remindPost({
+    request: makeRequest("/api/instructor/class/remind", { body: { email: "chi@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(unconfirmed.status, 400);
+
+  const missing = await remindPost({
+    request: makeRequest("/api/instructor/class/remind", { body: { email: "nobody@example.com" }, cookie: hostLogin.cookie }),
+    env,
+  });
+  assert.equal(missing.status, 404);
+
+  const broadcast = await captureEmail(() =>
+    remindPost({ request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }), env }),
+  );
+  assert.equal(broadcast.result.status, 200);
+  assert.equal((await broadcast.result.clone().json()).sent, 2, "the group reminder still goes out");
+});
+
 test("CSV exports are staff only", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);

@@ -6396,6 +6396,12 @@ p.about-reg {
   color: var(--muted);
   margin-top: .25rem;
 }
+.attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: flex-end;
+}
 
 /* Instructor Dashboard button on student portal - make it prominent */
 #instructor-dashboard-btn {

@@ -168,6 +168,19 @@ export async function sendWebinarReminders(env) {
 
 const REMIND_NOW_COOLDOWN_MS = 10 * 60 * 1000;
 
+function manualTiming(session) {
+  if (session.status === "live") return { live: true, startsIn: "" };
+  const start = parseSqlUtc(session.scheduled_at);
+  const msUntil = start ? start.getTime() - Date.now() : 0;
+  if (!Number.isFinite(msUntil) || msUntil <= 0) return { live: false, startsIn: "a few minutes" };
+  const minutes = Math.max(1, Math.round(msUntil / 60000));
+  if (minutes < 60) return { live: false, startsIn: minutes === 1 ? "a minute" : `${minutes} minutes` };
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return { live: false, startsIn: `${hours} ${hours === 1 ? "hour" : "hours"}` };
+  const days = Math.round(hours / 24);
+  return { live: false, startsIn: `${days} ${days === 1 ? "day" : "days"}` };
+}
+
 /**
  * Send a one-off reminder from the host dashboard. Works while scheduled or
  * live and is rate-limited per session so the button cannot spam the list.
@@ -193,10 +206,11 @@ export async function sendWebinarReminderNow(env, { note = "" } = {}) {
   }
 
   const cleanNote = String(note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  const timing = manualTiming(session);
   const result = await sendRound(env, session, registrations, {
     kind: "Webinar",
-    startsIn: "a few minutes",
-    live: session.status === "live",
+    startsIn: timing.startsIn,
+    live: timing.live,
     note: cleanNote,
   });
 
@@ -211,4 +225,58 @@ export async function sendWebinarReminderNow(env, { note = "" } = {}) {
     .catch(() => {});
 
   return { ok: true, sent: result.sent, failed: result.failed, capped: result.capped || 0 };
+}
+
+/**
+ * Send a one-off reminder to one confirmed registrant chosen by the host.
+ * Does not touch the whole-list cooldown so the host can follow up with
+ * individuals without blocking a later broadcast.
+ */
+export async function sendWebinarReminderTo(env, { email = "", note = "" } = {}) {
+  const db = env?.DB;
+  if (!db) return { ok: false, reason: "no-db" };
+
+  const target = String(email || "").trim().toLowerCase().slice(0, 200);
+  if (!target) return { ok: false, reason: "no-email" };
+
+  const session = await currentWebinarSession(db).catch(() => null);
+  if (!session || (session.status !== "live" && session.status !== "scheduled")) {
+    return { ok: false, reason: "not-open" };
+  }
+
+  let person = null;
+  try {
+    person = await db
+      .prepare(
+        `SELECT name, email, confirmed_at, revoked_at, unsubscribed_at
+         FROM webinar_registrations
+         WHERE email = ?`,
+      )
+      .bind(target)
+      .first();
+  } catch {
+    return { ok: false, reason: "no-db" };
+  }
+
+  if (!person) return { ok: false, reason: "not-found" };
+  if (person.revoked_at) return { ok: false, reason: "revoked" };
+  if (person.unsubscribed_at) return { ok: false, reason: "unsubscribed" };
+  if (!person.confirmed_at) return { ok: false, reason: "not-confirmed" };
+
+  const cleanNote = String(note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  const timing = manualTiming(session);
+  const result = await sendRound(env, session, [person], {
+    kind: "Webinar",
+    startsIn: timing.startsIn,
+    live: timing.live,
+    note: cleanNote,
+  });
+
+  if (result.skipped && result.reason === "budget") {
+    return { ok: false, reason: "budget" };
+  }
+  if (result.skipped) return { ok: false, reason: "email-unavailable" };
+  if (!result.sent) return { ok: false, reason: "send-failed" };
+
+  return { ok: true, sent: result.sent, failed: result.failed || 0, email: person.email };
 }

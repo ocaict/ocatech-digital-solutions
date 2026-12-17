@@ -406,8 +406,12 @@
     const restoreConfirm = root.dataset.restoreConfirm || "Restore webinar access for this email?";
     const actionLabel = isRevokedTab ? restoreLabel : revokeLabel;
     const actionConfirm = isRevokedTab ? restoreConfirm : revokeConfirm;
+    const remindOneLabel = root.dataset.remindOneButton || "Remind";
+    const remindOneConfirm = root.dataset.remindOneConfirm || "Send a reminder email to {email}? This uses one of today’s remaining emails.";
 
-    registrationsList.innerHTML = visible.map((row) => `
+    registrationsList.innerHTML = visible.map((row) => {
+      const canRemindOne = registrationCategory(row) === "confirmed";
+      return `
       <div class="attendance-item">
         <div class="attendance-info">
           <div class="attendance-name">${escapeHtml(row.email)}${registrationStatusBadge(row)}</div>
@@ -418,10 +422,51 @@
           ${row.last_joined_at ? `<div class="attendance-left">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.last_joined_at))}</div>` : ""}
         </div>
         <div class="attendance-actions">
+          ${canRemindOne ? `<button type="button" class="button button-small remind-one-btn" data-email="${escapeHtml(row.email)}">${escapeHtml(remindOneLabel)}</button>` : ""}
           <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-restore="${isRevokedTab ? "1" : "0"}" data-confirm="${escapeHtml(actionConfirm)}">${escapeHtml(actionLabel)}</button>
         </div>
       </div>
-    `).join("");
+    `;
+    }).join("");
+
+    registrationsList.querySelectorAll(".remind-one-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!state.isHost) return;
+        const email = btn.dataset.email || "";
+        const note = String(reminderNoteInput?.value || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+        const rem = state.relayRemaining === null || state.relayRemaining === undefined
+          ? Number(state.relayDailyCap || 90)
+          : Number(state.relayRemaining);
+        if (rem <= 0) {
+          show("Daily email limit reached. Try again tomorrow or share the invite on WhatsApp.", "error");
+          return;
+        }
+        const baseConfirm = remindOneConfirm.replace("{email}", email);
+        const confirmText = note ? `${baseConfirm}\n\nNote: "${note}"` : baseConfirm;
+        if (!window.confirm(confirmText)) return;
+        btn.disabled = true;
+        btn.textContent = "Sending…";
+        try {
+          const { res, data } = await request("/api/instructor/class/remind", {
+            method: "POST",
+            body: JSON.stringify(note ? { email, note } : { email }),
+          });
+          if (res.ok && data.ok) {
+            if (reminderNoteInput) reminderNoteInput.value = "";
+            show(data.message || `Reminder sent to ${email}.`, "success");
+            await loadStatus();
+          } else {
+            show(data.message || "Could not send the reminder.", "error");
+          }
+        } catch {
+          show("Could not connect. Please try again.", "error");
+        }
+        if (document.body.contains(btn)) {
+          btn.disabled = false;
+          btn.textContent = remindOneLabel;
+        }
+      });
+    });
 
     registrationsList.querySelectorAll(".revoke-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {

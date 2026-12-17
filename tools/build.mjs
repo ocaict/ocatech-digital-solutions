@@ -3855,7 +3855,9 @@ function renderInstructorDashboard() {
       data-remind-now="${esc(id.remindNowButton)}"
       data-remind-now-confirm="${esc(id.remindNowConfirm)}"
       data-remind-now-sent="${esc(id.remindNowSent)}"
-      data-remind-now-too-soon="${esc(id.remindNowTooSoon)}">
+      data-remind-now-too-soon="${esc(id.remindNowTooSoon)}"
+      data-remind-one-button="${esc(id.remindOneButton)}"
+      data-remind-one-confirm="${esc(id.remindOneConfirm)}">
       <div class="instructor-status-head">
         <h2 class="section-heading">${esc(id.statusLabel)}</h2>
         <div class="instructor-status-badges">

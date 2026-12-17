@@ -1,10 +1,11 @@
 // POST /api/instructor/class/remind — Host sends a one-off webinar reminder.
-// Guarded per session so the button cannot spam the list.
+// Without `email` it messages the whole confirmed list (guarded per session).
+// With `email` it sends one reminder to that confirmed registrant.
 
-import { verifyAdminSession } from "../../../lib/auth.js";
+import { normalizeEmail, verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import { isWebinarHost } from "../../../lib/webinar.js";
-import { sendWebinarReminderNow } from "../../../lib/webinar-reminders.js";
+import { sendWebinarReminderNow, sendWebinarReminderTo } from "../../../lib/webinar-reminders.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -27,6 +28,52 @@ export async function onRequestPost(context) {
     body = await request.json().catch(() => ({}));
   } catch {}
   const note = String(body.note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  const targetEmail = normalizeEmail(String(body.email || "").slice(0, 200));
+
+  if (targetEmail) {
+    try {
+      const result = await sendWebinarReminderTo(env, { email: targetEmail, note });
+      if (!result.ok) {
+        if (result.reason === "budget") {
+          return jsonResponse({
+            ok: false,
+            message: "Daily email limit reached. Try again tomorrow or share the invite on WhatsApp.",
+          }, 429);
+        }
+        if (result.reason === "not-found") {
+          return jsonResponse({ ok: false, message: `No registration found for ${targetEmail}.` }, 404);
+        }
+        if (result.reason === "not-confirmed") {
+          return jsonResponse({
+            ok: false,
+            message: `${targetEmail} has not confirmed their email yet. Ask them to verify on the webinar page first.`,
+          }, 400);
+        }
+        if (result.reason === "unsubscribed") {
+          return jsonResponse({ ok: false, message: `${targetEmail} unsubscribed from webinar reminders.` }, 400);
+        }
+        if (result.reason === "revoked") {
+          return jsonResponse({ ok: false, message: `Access is revoked for ${targetEmail}. Restore it before sending a reminder.` }, 400);
+        }
+        if (result.reason === "not-open") {
+          return jsonResponse({ ok: false, message: "There is no scheduled or live webinar to remind people about." }, 400);
+        }
+        if (result.reason === "email-unavailable") {
+          return jsonResponse({ ok: false, message: "Email sending is not available right now." }, 503);
+        }
+        return jsonResponse({ ok: false, message: "Could not send the reminder. Please try again." }, 500);
+      }
+      return jsonResponse({
+        ok: true,
+        message: `Reminder sent to ${result.email || targetEmail}.`,
+        sent: result.sent,
+        email: result.email || targetEmail,
+      });
+    } catch (error) {
+      console.error("webinar targeted remind failed:", error);
+      return jsonResponse({ ok: false, message: "Could not send the reminder. Please try again." }, 500);
+    }
+  }
 
   try {
     const result = await sendWebinarReminderNow(env, { note });
