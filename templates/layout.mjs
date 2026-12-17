@@ -61,8 +61,17 @@ ${moduleScripts.map((src) => `<script src="${src}" type="module"></script>`).joi
 }
 
 export function header(site, shared, assets, canonicalPath) {
-  const nav = shared.nav.map(([label, href]) => `<a${canonicalPath.startsWith(href) ? ' aria-current="page"' : ""} href="${href}">${esc(label)}</a>`).join("");
   const wa = `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(shared.whatsappPresets.general)}`;
+  const isActive = (href) => canonicalPath === href || canonicalPath.startsWith(href);
+  const chevron = '<svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+  const nav = shared.nav.map((group) => {
+    if (!group.items) {
+      return `<a class="nav-direct"${isActive(group.href) ? ' aria-current="page"' : ""} href="${group.href}">${esc(group.label)}</a>`;
+    }
+    const active = group.items.some(([, href]) => isActive(href));
+    const links = group.items.map(([label, href]) => `<a${isActive(href) ? ' aria-current="page"' : ""} href="${href}">${esc(label)}</a>`).join("");
+    return `<details class="nav-group${active ? " is-active" : ""}"><summary class="nav-trigger"><span>${esc(group.label)}</span>${chevron}</summary><div class="nav-menu">${links}</div></details>`;
+  }).join("");
   return `<header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="/" aria-label="OCATECH Digital Solutions home">
@@ -74,12 +83,11 @@ export function header(site, shared, assets, canonicalPath) {
     </a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
-      ${nav}
-      <a class="nav-portal-link" href="/portal/login/">Portal</a>
-      <a class="button button-small" href="/apply/" data-track="apply_start">Apply</a>
-      <a class="button button-small button-wa" href="${esc(wa)}" data-track="whatsapp_click" aria-label="Chat on WhatsApp">
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.998 2C6.472 2 2 6.481 2 12.015a10.02 10.02 0 0 0 1.401 5.146L2 22l4.998-1.313A9.956 9.956 0 0 0 12 22c5.514 0 10-4.481 10-10.015S17.514 2 11.998 2z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
-</a>
+      <div class="nav-links">${nav}</div>
+      <div class="nav-actions">
+        <a class="nav-portal-link" href="/portal/login/">Portal</a>
+        <a class="button button-small" href="/apply/" data-track="apply_start">Apply</a>
+      </div>
     </nav>
     <a class="header-wa" href="${esc(wa)}" data-track="whatsapp_click" aria-label="Chat on WhatsApp">
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.998 2C6.472 2 2 6.481 2 12.015a10.02 10.02 0 0 0 1.401 5.146L2 22l4.998-1.313A9.956 9.956 0 0 0 12 22c5.514 0 10-4.481 10-10.015S17.514 2 11.998 2z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
@@ -90,10 +98,8 @@ export function header(site, shared, assets, canonicalPath) {
 
 export function footer(site, shared) {
   const navLinks = [
-    ...shared.nav,
-    ["Course fees", "/fees/"],
+    ...shared.nav.flatMap((group) => group.items || [[group.label, group.href]]),
     ["Course prospectus", "/prospectus/"],
-    ["Verify certificate", "/verify/"],
   ];
   const links = navLinks
     .map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("");

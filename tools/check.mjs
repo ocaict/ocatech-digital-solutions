@@ -109,6 +109,42 @@ const routes = new Set(htmlFiles.map((file) => routeFor(relative(file))));
 
 if (courses.length !== 17) fail(`Expected 17 courses, found ${courses.length}.`);
 
+const expectedNavTop = ["Courses", "Tutorials", "Services", "Webinars", "Verify Certificate", "About & Contact"];
+const requiredFooterLinks = [
+  "/courses/", "/paths/", "/fees/", "/computer-skills-check/", "/tutorials/",
+  "/services/", "/quote/", "/corporate-training/", "/webinar/", "/verify/",
+  "/about/", "/contact/", "/prospectus/",
+];
+for (const rel of ["index.html", "courses/full-stack-web-development/index.html"]) {
+  const file = path.join(dist, rel);
+  if (!fs.existsSync(file)) continue;
+  const html = fs.readFileSync(file, "utf8");
+  const headerHtml = html.match(/<header class="site-header">[\s\S]*?<\/header>/i)?.[0] || "";
+  const navHtml = headerHtml.match(/<nav id="site-nav"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] || "";
+  if (!navHtml) {
+    fail(`${rel}: header is missing #site-nav.`);
+  } else {
+    const topLevel = [...navHtml.matchAll(/<a class="nav-direct"[^>]*>([^<]+)<\/a>|<summary class="nav-trigger"><span>([^<]+)<\/span>/g)]
+      .map((match) => (match[1] || match[2]).replace(/&amp;/g, "&"));
+    if (topLevel.join("|") !== expectedNavTop.join("|")) {
+      fail(`${rel}: header top-level items are ${topLevel.join(", ")}; expected ${expectedNavTop.join(", ")}.`);
+    }
+    if (/wa\.me|whatsapp/i.test(navHtml)) fail(`${rel}: WhatsApp link should not be inside #site-nav.`);
+    const actions = navHtml.match(/<div class="nav-actions">([\s\S]*?)<\/div>/i)?.[1] || "";
+    if (!actions.includes('href="/portal/login/"') || !actions.includes('href="/apply/"')) {
+      fail(`${rel}: header utility actions must include Portal and Apply.`);
+    }
+  }
+  if (!/class="header-wa"[^>]*href="https:\/\/wa\.me\//.test(headerHtml)) {
+    fail(`${rel}: header is missing the mobile WhatsApp link.`);
+  }
+  const footerHtml = html.match(/<footer class="site-footer">[\s\S]*?<\/footer>/i)?.[0] || "";
+  if (!footerHtml) fail(`${rel}: footer is missing.`);
+  for (const href of requiredFooterLinks) {
+    if (!footerHtml.includes(`href="${href}"`)) fail(`${rel}: footer is missing ${href}.`);
+  }
+}
+
 const pretestPublic = path.join(dist, "assets/pretest-data.json");
 if (!fs.existsSync(pretestPublic)) fail("assets/pretest-data.json is missing. Run node tools/build.mjs.");
 else {

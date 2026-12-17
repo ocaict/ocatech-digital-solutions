@@ -28,7 +28,7 @@ Details and current site behaviour are in [OWNER-ACTIONS.md](OWNER-ACTIONS.md). 
 - [ ] **9.6 — Confirm online course list.** Current split: 15 online; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only.
 - [ ] **9.7 — Confirm on-site corporate coverage wording.** Candidate: Onitsha, Nkpor, Obosi, Awka and nearby towns.
 - [ ] **9.8 — Confirm corporate quote form and handoff.** The form already collects organisation, team size, topic, format and location; owner to confirm the lead email/WhatsApp details are complete enough.
-- [ ] **9.9 — Confirm corporate nav placement.** Corporate is already in the header and footer.
+- [x] **9.9 — Header navigation simplified.** Six top-level items (Courses, Tutorials, Services, Webinars, Verify Certificate, About & Contact), Portal and Apply actions, mobile-only WhatsApp icon, and footer links for all high-intent pages including skills check and quote. Corporate training sits under Services.
 - [ ] **10.6–10.8 — Computer skills check review.** Confirm pass mark (80%, 20/25), 25-minute limit, band wording, AI/fallback note tone and the “nothing stored” policy.
 - [ ] **13.11 — Publicise `/webinar/`.** Share the page on WhatsApp/Facebook when a session is planned.
 - [ ] **13.12 — Recording/livestreaming.** Stay off while 8x8 treats them as paid entitlements. If the account has them, confirm and enable in the host token.

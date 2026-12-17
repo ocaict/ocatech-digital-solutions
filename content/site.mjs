@@ -1,13 +1,32 @@
 export const shared = {
   nav: [
-    ["Courses", "/courses/"],
-    ["Paths", "/paths/"],
-    ["Tutorials", "/tutorials/"],
-    ["Services", "/services/"],
-    ["Corporate", "/corporate-training/"],
-    ["Webinars", "/webinar/"],
-    ["About", "/about/"],
-    ["Contact", "/contact/"],
+    {
+      label: "Courses",
+      items: [
+        ["All Courses", "/courses/"],
+        ["Learning Paths", "/paths/"],
+        ["Course Fees", "/fees/"],
+        ["Skills Check", "/computer-skills-check/"],
+      ],
+    },
+    { label: "Tutorials", href: "/tutorials/" },
+    {
+      label: "Services",
+      items: [
+        ["ICT Services", "/services/"],
+        ["Request Quote", "/quote/"],
+        ["Corporate Training", "/corporate-training/"],
+      ],
+    },
+    { label: "Webinars", href: "/webinar/" },
+    { label: "Verify Certificate", href: "/verify/" },
+    {
+      label: "About & Contact",
+      items: [
+        ["About", "/about/"],
+        ["Contact", "/contact/"],
+      ],
+    },
   ],
   legal: "OCATECH Digital Solutions. Registered business, BN 9677251.",
   buttons: {
