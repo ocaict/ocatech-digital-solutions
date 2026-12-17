@@ -96,6 +96,8 @@ function validate(data) {
   if (rawMsg) details.push(`Details: ${rawMsg}`);
 
   out.message = details.length ? details.join(" | ").slice(0, 600) : "";
+  out.organisation = organisation;
+  out.teamSize = teamSize;
   out.consent = data.consent === true || data.consent === "true" || data.consent === "on" || data.consent === "1";
   out.policyVersion = clean(data.policy_version, 24) || "2026-12-05";
   out.sourcePage = clean(data.sourcePage, 200);
@@ -237,12 +239,16 @@ export async function onRequestPost(context) {
   }
   if (!emailed) console.log(JSON.stringify({ route: "apply", status: "email-fallback", ms: Date.now() - started }));
 
+  const teamExtra = [
+    lead.organisation ? `We are based in ${lead.organisation}` : "",
+    lead.teamSize ? `${lead.organisation ? "and have about" : "We have about"} ${lead.teamSize} staff` : "",
+  ].filter(Boolean).join(" ");
   const waText = lead.type === "service"
     ? `Hello OCATECH, I just requested a quote for ${lead.service || "installation services"}. My name is ${lead.name}.`
     : lead.type === "taster"
     ? `Hello OCATECH, I just signed up for the free taster class. My name is ${lead.name}.`
     : lead.type === "team"
-    ? `Hello OCATECH, I just submitted a team training enquiry. My name is ${lead.name}.`
+    ? `Hello OCATECH, I just submitted a team training enquiry. My name is ${lead.name}.${teamExtra ? ` ${teamExtra}.` : ""}`
     : `Hello OCATECH, I just applied for ${lead.course || "a course"}. My name is ${lead.name}.`;
 
   return finish(200, {

@@ -239,13 +239,13 @@
   "testimonials": [
     {
       "quote": "The practical training helped me fix my own computer and start a small IT support side business.",
-      "name": "Chinedu O.",
+      "name": "Amaka S.",
       "course": "certificate-in-computer-application",
       "image": "/assets/img/testimonial1.jpg"
     },
     {
       "quote": "I learned web development and built my first website for my brother’s fashion brand.",
-      "name": "Amaka S.",
+      "name": "Chinedu O.",
       "course": "frontend-development",
       "image": "/assets/img/testimonial2.jpg"
     },

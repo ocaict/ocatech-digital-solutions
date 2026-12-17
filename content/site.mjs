@@ -43,7 +43,7 @@ export const shared = {
     course: "Hello OCATECH, I would like to know more about the {course} course.",
     service: "Hello OCATECH, I would like a quote for {service}.",
     picker: "Hello OCATECH, I am interested in: {courses}",
-    team: "Hello OCATECH, I would like to discuss corporate training. We are based in {organisation} and have about {staff_count} staff.",
+    team: "Hello OCATECH, I would like to discuss corporate training for my team.",
   },
 };
 

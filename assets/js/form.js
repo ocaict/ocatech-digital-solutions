@@ -21,19 +21,6 @@
 
   const type = () => form.elements.type?.value || "learn";
 
-  // Replace WhatsApp preset placeholders with form values
-  const waPreset = form.dataset.whatsapp || "";
-  const waOrganisation = (organisation && organisation.value.trim())
-    ? organisation.value.trim()
-    : "";
-  const waStaffCount = (teamSize && teamSize.value)
-    ? teamSize.value.trim()
-    : "";
-  let waText = waPreset
-    .replace("{organisation}", waOrganisation)
-    .replace("{staff_count}", waStaffCount);
-  form.dataset.whatsapp = waText;
-
   const errorId = (field) => `${field.id || field.name}-error`;
 
   const clearFieldError = (field) => {
