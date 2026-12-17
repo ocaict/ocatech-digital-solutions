@@ -354,7 +354,7 @@ ${testimonialItems.map((item) => {
     : courseName ? `<span class="testimonial-course">${esc(courseName)}</span>` : "";
   return `  <figure class="testimonial-card">
     <div class="testimonial-avatar">
-      <img src="${esc(item.image)}" width="120" height="120" alt="${esc(alt)}" loading="lazy">
+      <img src="${esc(item.image)}" width="200" height="200" alt="${esc(alt)}" loading="lazy" decoding="async">
     </div>
     <blockquote class="testimonial-text"><p>“${esc(item.quote)}”</p></blockquote>
     <figcaption class="testimonial-footer">
