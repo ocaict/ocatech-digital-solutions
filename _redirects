@@ -1,3 +1,18 @@
 # Redirects for Cloudflare Pages
+# Trailing-slash redirects: 301 permanent redirect from non-slash to trailing-slash URLs.
+/courses /courses/ 301
+/apply /apply/ 301
+/fees /fees/ 301
+/verify /verify/ 301
+/tutorials /tutorials/ 301
+/services /services/ 301
+/about /about/ 301
+/contact /contact/ 301
+/webinar /webinar/ 301
+/computer-skills-check /computer-skills-check/ 301
+/quote /quote/ 301
+/prospectus /prospectus/ 301
+
+# Original review redirects (kept for reference)
 /review   https://g.page/r/CYmQp_WwwYMxEBM/review   302
 /review/  https://g.page/r/CYmQp_WwwYMxEBM/review   302

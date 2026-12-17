@@ -350,8 +350,8 @@ function renderHome() {
       <h1>${esc(home.h1)}</h1>
       <p class="hero-copy">${esc(home.subheading)}</p>
       <div class="hero-actions">
-        <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a>
-        <a class="button button-quiet" href="/courses/">${esc(sharedCopy.buttons.allCourses)}</a>
+        <a class="button" href="/courses/">Explore Courses</a>
+        <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Chat on WhatsApp</a>
       </div>
     </div>
     <div class="hero-instructor-wrap">
@@ -3363,7 +3363,7 @@ function renderProspectus() {
     <header class="prospectus-brand-row">
       <div>
         <h1 class="prospectus-org-title">OCATECH DIGITAL SOLUTIONS</h1>
-        <p class="prospectus-org-tagline">Choose OCATECH, Choose Excellence</p>
+        <p class="prospectus-org-tagline">${esc(site.brand.tagline)}</p>
         <p class="prospectus-org-sub">Practical ICT Training Center · Business Reg. BN 9677251</p>
         <p class="prospectus-org-sub"><strong>Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
       </div>
@@ -4501,7 +4501,7 @@ write("assets/pretest-data.json", json({
 }));
 
 const facts = [
-  "- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: Choose OCATECH, Choose Excellence. Registered business BN 9677251.",
+  `- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: ${site.brand.tagline}. Registered business BN 9677251.`,
   "- Address: 62 New Market Road, Onitsha, Anambra State, Nigeria.",
   site.contact.hours ? `- Opening hours: ${site.contact.hours}.` : null,
   site.contact.landmarkOrDirections ? `- Landmark: ${site.contact.landmarkOrDirections}` : null,

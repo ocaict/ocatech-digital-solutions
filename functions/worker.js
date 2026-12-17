@@ -221,6 +221,20 @@ export default {
       }));
     }
 
+    // trailing-slash redirect: permanent redirect from /route to /route/ for
+    // directory-style pages. this replaces Cloudflare's default 307 temporary
+    // redirect with a 301, and avoids an extra round-trip on mobile.
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (!pathname.includes(".") && pathname !== "/sitemap.xml" && pathname !== "/robots.txt" && pathname !== "/404.html") {
+        if (!pathname.endsWith("/")) {
+          return secure(new Response(null, {
+            status: 301,
+            headers: { Location: new URL((pathname + "/"), request.url).toString(), "Cache-Control": "public, max-age=3600" },
+          }));
+        }
+      }
+    }
+
     return env.ASSETS.fetch(request);
   },
 

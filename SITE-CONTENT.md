@@ -18,7 +18,7 @@ How to read this file:
 - Mobile: a menu button, with the WhatsApp button always visible.
 
 ### Footer
-- Brand block: logo, OCATECH Digital Solutions, ICT Hub & Training Center, and the tagline: Choose OCATECH, Choose Excellence.
+- Brand block: logo, OCATECH Digital Solutions, ICT Hub & Training Center, and the tagline: Learn. Build. Innovate.
 - Visit us: 62 New Market Road, Onitsha, Anambra State. Hours (only if provided).
 - Contact: phone numbers (tap to call), WhatsApp, email.
 - Links: Courses, Services, About, Contact, Apply, Privacy.
@@ -385,7 +385,7 @@ Rules:
 ```
 
 ### FACTS (generate from the data files at build time and append to the prompt)
-- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: Choose OCATECH, Choose Excellence. Registered business BN 9677251.
+- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: Learn. Build. Innovate. Registered business BN 9677251.
 - Address: 62 New Market Road, Onitsha, Anambra State, Nigeria.
 - Opening hours: Monday–Saturday, 8AM–6PM.
 - Landmark: Beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market.
