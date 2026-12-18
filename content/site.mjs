@@ -160,6 +160,11 @@ export const pathsPage = {
       targetRoles: "Shop and business owners, traders, entrepreneurs",
       icon: "trending-up",
       description: "Start with everyday computer work, use AI tools to save time on writing and customer replies, run paid ads and social marketing, and set up your own business website.",
+      pricing: {
+        individualSum: 280000,
+        bundleFee: 250000,
+        note: "Enroll in individual courses (₦280,000 total) or the Full-Stack Bundle (₦250,000) which covers all 4 courses + a capstone project."
+      },
     },
     "creator": {
       category: "business-creative",

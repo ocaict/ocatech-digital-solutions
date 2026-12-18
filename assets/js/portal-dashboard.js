@@ -15,6 +15,16 @@
   const metricAttendance = document.querySelector("#metric-attendance");
   const metricAttendanceSub = document.querySelector("#metric-attendance-sub");
   const metricAttendanceCard = document.querySelector("#metric-attendance-card");
+
+  // Attendance modal visualization elements
+  const attendanceProgressBar = document.querySelector("#attendance-progress-bar");
+  const attendanceStreakBadge = document.querySelector("#attendance-streak-badge");
+  const attendanceSparklineCanvas = document.querySelector("#attendance-sparkline-canvas");
+
+  // Metric card wrappers (created by renderStudentData)
+  const metricTotalWrapper = document.querySelector("#metric-total-wrapper");
+  const metricPaidWrapper = document.querySelector("#metric-paid-wrapper");
+  const metricBalanceWrapper = document.querySelector("#metric-balance-wrapper");
   const attendanceModal = document.querySelector("#attendance-modal");
   const closeAttModalBtn = document.querySelector("#close-att-modal-btn");
   const attCourseSelect = document.querySelector("#att-course-select");
@@ -166,9 +176,46 @@
     const paid = Number(s.amount_paid || 0);
     const balance = Math.max(0, Number(s.balance_due || 0));
 
-    if (totalFeeEl) totalFeeEl.textContent = `₦${total.toLocaleString("en-NG")}`;
-    if (amountPaidEl) amountPaidEl.textContent = `₦${paid.toLocaleString("en-NG")}`;
-    if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
+    // Wrap metric values in .metric-card markup if wrappers exist
+    if (metricTotalWrapper) {
+      metricTotalWrapper.innerHTML = `
+        <div class="metric-card">
+          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-8V9s-5-3-8-2"/><path d="M2 9l10 7 10-7-10-7z"/></svg></div>
+          <div class="details">
+            <div class="value">₦${total.toLocaleString("en-NG")}</div>
+            <div class="label">Total Fee</div>
+          </div>
+        </div>
+      `;
+    } else {
+      if (totalFeeEl) totalFeeEl.textContent = `₦${total.toLocaleString("en-NG")}`;
+    }
+    if (metricPaidWrapper) {
+      metricPaidWrapper.innerHTML = `
+        <div class="metric-card">
+          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+          <div class="details">
+            <div class="value">₦${paid.toLocaleString("en-NG")}</div>
+            <div class="label">Amount Paid</div>
+          </div>
+        </div>
+      `;
+    } else {
+      if (amountPaidEl) amountPaidEl.textContent = `₦${paid.toLocaleString("en-NG")}`;
+    }
+    if (metricBalanceWrapper) {
+      metricBalanceWrapper.innerHTML = `
+        <div class="metric-card">
+          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></div>
+          <div class="details">
+            <div class="value">₦${balance.toLocaleString("en-NG")}</div>
+            <div class="label">Balance Due</div>
+          </div>
+        </div>
+      `;
+    } else {
+      if (balanceDueEl) balanceDueEl.textContent = `₦${balance.toLocaleString("en-NG")}`;
+    }
 
     if (metricAttendance) {
       const attTotal = s.attendance?.total_classes || 0;
@@ -287,29 +334,111 @@
   }
 
   // ── Course pickers for attendance and capstone ────────────────────────────────
+  function createCourseOptionHtml(e) {
+    return `<option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>`;
+  }
+
   function populateCoursePickers() {
+    // ---- Attendance course picker ----
     if (attCourseSelect) {
-      attCourseSelect.innerHTML = currentEnrolments.map((e) => `
-        <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
-      `).join("");
+      attCourseSelect.innerHTML = currentEnrolments.map(createCourseOptionHtml).join("");
       const primary = currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
       if (primary) attCourseSelect.value = primary.enrolment_id;
     }
 
+    // ---- Project submission course picker ----
     if (subCourseSelect) {
       const active = currentEnrolments.filter((e) => e.status === "active");
       const choices = active.length > 0 ? active : currentEnrolments;
-      subCourseSelect.innerHTML = choices.map((e) => `
-        <option value="${escapeHtml(e.enrolment_id)}">${escapeHtml(e.course_title)}</option>
-      `).join("");
+      subCourseSelect.innerHTML = choices.map(createCourseOptionHtml).join("");
       if (subCourseGroup) subCourseGroup.classList.toggle("hidden", choices.length <= 1);
       const primary = choices.find((e) => e.status === "active") || choices[0];
       if (primary) subCourseSelect.value = primary.enrolment_id;
     }
 
-    const selected = selectedProjectEnrolment();
-    renderProjectSubmission(selected?.project_submission || null);
-    if (submitProjectBtn) submitProjectBtn.disabled = !selected;
+    // ---- Custom-styled course picker (replaces <select> for learning path) ----
+    if (learningCourseSelect && learningPickerWrap) {
+      const many = currentEnrolments.length > 1;
+      // Render as custom-styled button with dropdown list
+      const primary = currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
+      const selectedTitle = primary ? primary.course_title : "Select a course";
+      learningPickerWrap.classList.toggle("hidden", !many);
+      if (learningPathHint) {
+        learningPathHint.textContent = many
+          ? "Pick a course to see its software and topics. Each course keeps its own progress."
+          : "";
+      }
+      // Update the button display
+      if (learningCourseSelect) {
+        learningCourseSelect.innerHTML = `
+          <span class="picker-value">${escapeHtml(selectedTitle)}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        `;
+        // Add click handler to toggle dropdown
+        learningCourseSelect.addEventListener("click", () => {
+          learningPickerWrap.classList.toggle("open");
+          learningCourseSelect.setAttribute("aria-expanded", learningPickerWrap.classList.contains("open"));
+        });
+        // Close dropdown when clicking outside
+        document.addEventListener("click", (e) => {
+          if (!learningCourseSelect.contains(e.target) && !learningPickerWrap.contains(e.target)) {
+            learningPickerWrap.classList.remove("open");
+            learningCourseSelect.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+    }
+
+    // ---- Populate the dropdown list inside the custom picker ----
+    if (learningPickerWrap && learningCourseSelect) {
+      learningPickerWrap.innerHTML = currentEnrolments.map((e) => `
+        <div class="picker-item" data-value="${escapeHtml(e.enrolment_id)}" role="button" tabindex="0">
+          <span class="picker-item-text">${escapeHtml(e.course_title)}</span>
+        </div>
+      `).join("") + `<div class="picker-divider" hidden>or</div><div class="picker-item" data-value="" role="button" tabindex="0"><span class="picker-item-text">Add new course</span></div>`;
+      // Add click handlers to picker items
+      learningPickerWrap.querySelectorAll(".picker-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const value = item.getAttribute("data-value");
+          if (value) {
+            learningCourseSelect.querySelector(".picker-value").textContent = item.querySelector(".picker-item-text").textContent;
+            learningCourseSelect.setAttribute("data-selected-enrolment", value);
+            learningPickerWrap.classList.remove("open");
+            learningCourseSelect.setAttribute("aria-expanded", "false");
+            renderLearningPath(value);
+          } else {
+            // Handle "Add new course" action
+            if (learnedCourseSelect) learnedCourseSelect.selectedIndex = 0;
+            learningPickerWrap.classList.remove("open");
+            learningCourseSelect.setAttribute("aria-expanded", "false");
+          }
+        });
+        // Keyboard navigation
+        item.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            item.click();
+          }
+        });
+      });
+      // Keyboard handler for the picker button
+      if (learningCourseSelect) {
+        learningCourseSelect.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            learningPickerWrap.classList.add("open");
+            learningCourseSelect.setAttribute("aria-expanded", "true");
+          }
+          if (e.key === "Escape") {
+            learningPickerWrap.classList.remove("open");
+            learningCourseSelect.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+    }
+
+    if (selectedProjectEnrolment()) renderProjectSubmission(selected?.project_submission || null);
+    if (submitProjectBtn) submitProjectBtn.disabled = !selectedProjectEnrolment();
   }
 
   function selectedProjectEnrolment() {
@@ -954,6 +1083,11 @@
         subFileName.textContent = subFileInput.files[0].name;
         subFileName.classList.remove("hidden");
       }
+      // Enable submit button if file is selected and form is ready
+      if (submitProjectBtn) {
+        const hasValidEnrolment = selectedProjectEnrolment() !== null;
+        submitProjectBtn.disabled = !hasValidEnrolment;
+      }
     }
   }
 
@@ -1132,10 +1266,34 @@
   }
 
   function populateAttendanceStats(att) {
-    if (!att) att = { total_classes: 0, attended_classes: 0, percentage: 0, logs: [] };
-    if (attTotalClasses) attTotalClasses.textContent = att.total_classes || 0;
-    if (attAttendedClasses) attAttendedClasses.textContent = att.attended_classes || 0;
-    if (attRatePct) attRatePct.textContent = att.total_classes > 0 ? `${att.percentage || 0}%` : "—";
+    if (!att) att = { total_classes: 0, attended_classes: 0, percentage: 0, logs: [], streak: 0 };
+    const total = att.total_classes || 0;
+    const attended = att.attended_classes || 0;
+    const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
+
+    if (attTotalClasses) attTotalClasses.textContent = total;
+    if (attAttendedClasses) attAttendedClasses.textContent = attended;
+    if (attRatePct) {
+      attRatePct.textContent = `${pct}%`;
+      attRatePct.className = pct >= 75 ? "att-rate-pct att-good" : pct >= 50 ? "att-rate-pct att-moderate" : "att-rate-pct att-needs-improvement";
+    }
+
+    // Attendance progress bar
+    if (attendanceProgressBar) {
+      attendanceProgressBar.style.width = `${pct}%`;
+      attendanceProgressBar.setAttribute("aria-valuenow", pct);
+      attendanceProgressBar.setAttribute("aria-valuemin", 0);
+      attendanceProgressBar.setAttribute("aria-valuemax", 100);
+    }
+
+    // Streak badge
+    if (attendanceStreakBadge && att.streak > 0) {
+      attendanceStreakBadge.textContent = `${att.streak} day${att.streak !== 1 ? "s" : ""} streak`;
+      attendanceStreakBadge.className = `att-streak-badge${att.streak >= 10 ? "-excellent" : ""}`;
+      attendanceStreakBadge.classList.remove("hidden");
+    } else if (attendanceStreakBadge) {
+      attendanceStreakBadge.classList.add("hidden");
+    }
 
     if (attLogBody) {
       const logs = Array.isArray(att.logs) ? att.logs : [];
@@ -1155,6 +1313,11 @@
           `;
         }).join("");
       }
+    }
+
+    // Render simple sparkline chart if we have enough data points
+    if (attendanceSparklineCanvas && logs.length > 2) {
+      renderSparkline(attendanceSparklineCanvas, logs.map((l) => l.status === "present"));
     }
   }
 
@@ -1723,6 +1886,33 @@
       }
     };
   })();
+
+  // ---- Simple sparkline chart for attendance trend ----
+  function renderSparkline(canvas, data) {
+    if (!canvas || data.length === 0) return;
+    const width = canvas.width || 120;
+    const height = canvas.height || 30;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, width, height);
+    if (!ctx) return;
+    ctx.fillStyle = "#071125";
+    ctx.strokeStyle = "#071125";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const pointCount = data.length;
+    const stepX = width / (pointCount - 1 || 1);
+    let y0 = height / 2;
+    ctx.moveTo(0, y0);
+    for (let i = 0; i < pointCount; i++) {
+      const y = y0 - (data[i] ? (data[i] / 100) * (height * 0.4) : 0);
+      if (i === 0) ctx.moveTo(i * stepX, y); else ctx.lineTo(i * stepX, y);
+    }
+    ctx.lineTo(width, height / 2);
+    ctx.lineTo(0, height / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   function escapeHtml(str) {
     if (!str) return "";

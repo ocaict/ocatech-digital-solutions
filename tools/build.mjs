@@ -2624,6 +2624,21 @@ function renderPortalDashboard() {
               <strong id="att-rate-pct">—</strong>
             </div>
           </div>
+          <div class="attendance-visualisations">
+            <canvas id="attendance-sparkline-canvas" width="120" height="30" aria-label="Attendance trend sparkline" class="attendance-sparkline"></canvas>
+            <div class="attendance-progress">
+              <div class="progress-bar-wrapper">
+                <svg width="100%" height="12" viewBox="0 0 100 12" class="progress-bg">
+                  <rect width="100" height="12" rx="6" ry="6" fill="#1e2e4b"/>
+                  <rect id="attendance-progress-bar" width="0" height="12" rx="6" ry="6" fill="#00d4aa"/>
+                </svg>
+              </div>
+              <div class="progress-percentage" id="attendance-percentage-display">—%</div>
+            </div>
+            <div class="attendance-streak" id="attendance-streak-display" hidden>
+              <span class="streak-badge" id="attendance-streak-badge">0 day streak</span>
+            </div>
+          </div>
           <div class="statement-table-wrap">
             <h4 class="statement-table-heading">Roll-Call Log</h4>
             <table class="attendance-log-table">
