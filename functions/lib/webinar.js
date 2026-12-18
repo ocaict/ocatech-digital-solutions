@@ -19,7 +19,7 @@ export const WEBINAR_OTP_COOLDOWN_SECONDS = 60;
 
 // Long enough for a full class, short enough that a leaked token expires.
 export const WEBINAR_TOKEN_TTL_SECONDS = 4 * 60 * 60;
-export const WEBINAR_AUTO_END_SECONDS = 5 * 60;
+export const WEBINAR_AUTO_END_SECONDS = 15 * 60;
 
 // Default length of a scheduled class. The host may change it in the dashboard.
 export const WEBINAR_DEFAULT_DURATION_MINUTES = 90;

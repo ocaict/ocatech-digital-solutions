@@ -54,6 +54,7 @@
   let api = null;
   let activeTitle = urlTitle || frame.dataset.fallbackTitle || "OCATECH live webinar";
   const participants = new Map(); // id -> { id, name, isMuted, handRaised }
+  let currentConcurrent = 0;
   let peakConcurrent = 0;
   let inConference = false;
   let sessionEnded = false;
@@ -532,8 +533,6 @@
       note("Could not connect to the room.", { href: "/instructor/dashboard/", label: "Back to the dashboard" });
     }
   }
-
-  let currentConcurrent = 0;
 
   window.addEventListener("beforeunload", (event) => {
     if (inConference && !sessionEnded) {

@@ -252,6 +252,9 @@ function courseJsonLd(course) {
         provider: { "@type": "EducationalOrganization", name: site.brand.name, url: urls.home },
         courseLevel: course.level,
         courseMode: course.onlineAvailable ? ["Onsite", "Online"] : ["Onsite"],
+        ...(Array.isArray(course.modules) && course.modules.length
+          ? { syllabusSections: course.modules.map((item) => ({ "@type": "Syllabus", name: item.title })) }
+          : {}),
         inLanguage: "en",
       },
       breadcrumbJsonLd([["Home", urls.home], ["Courses", urls.for("/courses/")], [course.title, url]]),
@@ -553,7 +556,7 @@ function renderCourses() {
 }
 
 function renderPaths() {
-  const stepLabels = ["Starter", "Core", "Focus", "Advanced", "Final project"];
+  const stepLabels = ["Foundation", "Core skill", "Specialisation", "Expansion", "Capstone"];
 
   const pathCards = site.paths.map((path) => {
     const meta = pathsPage.meta[path.id] || {};
@@ -688,6 +691,27 @@ function renderCourse(course) {
         <span class="price-val">₦${formatNaira(course.fee)}</span>
       </div>`;
 
+  const modules = Array.isArray(course.modules)
+    ? course.modules.filter((item) => item && item.title && Array.isArray(item.topics) && item.topics.length)
+    : [];
+  const modulesHtml = modules.length
+    ? `<section class="course-modules" aria-labelledby="modules-heading">
+<h2 id="modules-heading">${esc(courseTemplate.modules)}</h2>
+<ol class="modules-list">
+  ${modules.map((item, idx) => `
+  <li class="module-card">
+    <span class="module-num">${String(idx + 1).padStart(2, "0")}</span>
+    <div class="module-body">
+      <h3>${esc(item.title)}</h3>
+      <ul class="module-topics">
+        ${item.topics.map((topic) => `<li>${esc(topic)}</li>`).join("\n        ")}
+      </ul>
+    </div>
+  </li>`).join("")}
+</ol>
+</section>`
+    : "";
+
   const inner = `<article>
 ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/courses/${course.slug}/`]])}
 <header class="page-head wrap">
@@ -764,6 +788,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     <p>${esc(item)}</p>
   </div>`).join("")}
 </div>
+${modulesHtml}
 <div class="syllabus-download-banner">
   <div class="syllabus-banner-info">
     <span class="syllabus-badge">${svgIcons.award} Course outline</span>
@@ -857,6 +882,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
       <a class="button button-block" href="/apply/?course=${esc(course.slug)}">Apply with 2 payments ${svgIcons.arrowRight}</a>
     </div>
   </div>
+  <p class="tuition-note tuition-deposit-note">You can also reserve a seat with a ₦10,000 seat reservation deposit. It counts toward your tuition and is non-refundable. <a href="/refund-policy/">Read the refund policy</a>.</p>
   ` : `
   <div class="tuition-card">
     <div class="tuition-content">

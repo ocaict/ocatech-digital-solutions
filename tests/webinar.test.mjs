@@ -904,7 +904,7 @@ test("a silent live session is ended by the cleanup tick", async () => {
   assert.equal(startData.status, "live");
 
   await env.DB.prepare(
-    "UPDATE webinar_sessions SET last_activity_at = datetime('now', '-10 minutes') WHERE id = ?",
+    "UPDATE webinar_sessions SET last_activity_at = datetime('now', '-20 minutes') WHERE id = ?",
   )
     .bind(startData.sessionId)
     .run();

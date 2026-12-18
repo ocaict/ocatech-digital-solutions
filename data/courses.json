@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per course page. fee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available.",
+  "_readme": "One entry per course page. fee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available. modules is optional: add an array of { title, topics: [..] } to show a Course modules list on that course page. Leave modules out or empty to hide it.",
   "courses": [
     {
       "slug": "certificate-in-computer-application",
@@ -30,6 +30,56 @@
         "Web browsers"
       ],
       "finalProject": "Prepare a CV, a price-list spreadsheet and a short presentation for a small business.",
+      "modules": [
+        {
+          "title": "Computer basics and Windows",
+          "topics": [
+            "Parts of a computer and how to start it safely",
+            "Mouse and keyboard practice",
+            "Desktop, files, folders and settings"
+          ]
+        },
+        {
+          "title": "Typing and Word documents",
+          "topics": [
+            "Typing practice for speed and accuracy",
+            "Write and format letters, CVs and notices in Microsoft Word",
+            "Save, open and print documents"
+          ]
+        },
+        {
+          "title": "Excel spreadsheets",
+          "topics": [
+            "Enter and arrange data in rows and columns",
+            "Simple formulas for totals and price lists",
+            "Turn data into simple charts"
+          ]
+        },
+        {
+          "title": "PowerPoint presentations",
+          "topics": [
+            "Plan a short, clear slide presentation",
+            "Add text, pictures and simple design",
+            "Present and save your slides"
+          ]
+        },
+        {
+          "title": "Email, internet and cloud storage",
+          "topics": [
+            "Send and reply to email with Gmail",
+            "Search the internet and check what is safe",
+            "Keep files in Google Drive"
+          ]
+        },
+        {
+          "title": "Everyday computer care",
+          "topics": [
+            "Spot and fix common computer problems",
+            "Keep files, accounts and passwords safe",
+            "Revision and practice for the final project"
+          ]
+        }
+      ],
       "prerequisites": "None. You do not need any computer experience.",
       "nextSteps": [
         "ai-tools-for-business-and-productivity",

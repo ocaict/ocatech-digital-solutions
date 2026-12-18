@@ -1,27 +1,9 @@
 // OCATECH Student Portal — Service Worker
-// Caches portal shell pages and static assets for offline and fast repeat visits.
+// Caches only build-hashed CSS/JS. Pages, API calls and images always use the
+// network, so private portal HTML is never stored on the device.
 // Scope: / (registered from /portal-sw.js at the root)
 
-const CACHE = 'ocatech-portal-v2';
-
-// Resources we always want cached after the first visit
-const STATIC_SHELL = [
-  '/portal/',
-  '/portal/login/',
-  '/portal/admin/',
-];
-
-// On install: pre-cache the portal shells
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      cache.addAll(STATIC_SHELL).catch(() => {
-        // Non-fatal: network may be unavailable during install
-      })
-    )
-  );
-  self.skipWaiting();
-});
+const CACHE = 'ocatech-portal-v3';
 
 // On activate: remove old caches
 self.addEventListener('activate', (event) => {
@@ -36,11 +18,8 @@ self.addEventListener('activate', (event) => {
 });
 
 // Fetch strategy:
-// - API calls (/api/*)                 → Network only (always fresh, never cache)
-// - Portal HTML shells                 → Network first, fall back to cache
-// - Build-hashed CSS/JS (/assets/*.abc123.css) → Cache first (immutable by hash)
-// - Everything else, including images  → Network first, fall back to cache
-//   (images, fonts and video keep stable names, so they must not be cache-first)
+// - Build-hashed CSS/JS (/assets/*.abc123.css) → cache first (immutable by hash)
+// - Everything else, including portal HTML, API calls and images → not handled
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -48,11 +27,6 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin GET requests
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // API: always network only
-  if (url.pathname.startsWith('/api/')) return;
-
-  // Build-hashed CSS/JS only: cache first. Stable image/font/video URLs fall
-  // through to the network-first branch below so owner updates reach visitors.
   if (/^\/assets\/[^/]+\.[0-9a-f]{12}\.(?:css|js)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -65,18 +39,5 @@ self.addEventListener('fetch', (event) => {
         });
       })
     );
-    return;
   }
-
-  // Portal shells and other pages: network first, fall back to cache
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          caches.open(CACHE).then((cache) => cache.put(request, response.clone()));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request))
-  );
 });

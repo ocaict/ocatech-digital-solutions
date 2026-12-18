@@ -228,7 +228,7 @@
     renderProjectSubmission(s.project_submission);
   }
 
-  // â”€â”€ One card per course on the student account â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── One card per course on the student account ───────────────────────────────
   function renderEnrolments(list) {
     if (!enrolmentsList) return;
 
@@ -284,7 +284,7 @@
     }).join("");
   }
 
-  // â”€â”€ Course pickers for attendance and capstone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Course pickers for attendance and capstone ────────────────────────────────
   function populateCoursePickers() {
     if (attCourseSelect) {
       attCourseSelect.innerHTML = currentEnrolments.map((e) => `
@@ -333,7 +333,7 @@
     });
   }
 
-  // â”€â”€ One learning path at a time, per course â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── One learning path at a time, per course ──────────────────────────────────
   function learningStorageKey() {
     return currentStudent ? `ocatech_learning_course_${currentStudent.student_id}` : "";
   }
@@ -393,7 +393,7 @@
     });
   }
 
-  // â”€â”€ Official Course Software & Developer Toolkit â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Official Course Software & Developer Toolkit ──────────────────────────────
   function renderSoftwareToolkit(courseSlug = "") {
     if (!softwareList) return;
 
@@ -468,7 +468,7 @@
           badge: "Official Python.org",
           desc: "Core programming language for data analysis, automation scripts, and machine learning models.",
           url: "https://www.python.org/downloads/",
-          tip: "âš ï¸ Important: Check 'Add python.exe to PATH' during install",
+          tip: "⚠️ Important: Check 'Add python.exe to PATH' during install",
         },
         {
           name: "Visual Studio Code",
@@ -1186,7 +1186,7 @@
             ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
             : "Confirmed";
           const amountText = p.amount < 0
-            ? `âˆ’₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            ? `−₦${Math.abs(p.amount).toLocaleString("en-NG")}`
             : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>

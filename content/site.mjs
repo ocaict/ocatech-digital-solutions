@@ -235,6 +235,7 @@ export const courseTemplate = {
   duration: "Duration: confirmed when you enrol",
   whoFor: "Who this course is for",
   outcomes: "What you will learn",
+  modules: "Course modules",
   tools: "Tools you will use",
   finalProject: "Your final project",
   prerequisites: "Before you start",

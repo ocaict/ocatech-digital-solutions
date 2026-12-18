@@ -1480,7 +1480,7 @@
             ? new Date(p.at).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })
             : "Confirmed";
           const amountText = p.amount < 0
-            ? `âˆ’₦${Math.abs(p.amount).toLocaleString("en-NG")}`
+            ? `−₦${Math.abs(p.amount).toLocaleString("en-NG")}`
             : `₦${p.amount.toLocaleString("en-NG")}`;
           return `
             <tr>
@@ -1513,7 +1513,7 @@
     });
   }
 
-  // â”€â”€ Daily Lab Attendance Register â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Daily Lab Attendance Register ───────────────────────────────────────────
   async function loadAttendance() {
     if (!attTableBody) return;
     const date = attDateInput?.value || new Date().toISOString().slice(0, 10);
@@ -1620,7 +1620,7 @@
     });
   }
 
-  // â”€â”€ Capstone Project Defenses â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Capstone Project Defenses ────────────────────────────────────────────────
   async function loadProjectSubmissions() {
     if (!projectsTableBody) return;
     try {
@@ -1660,7 +1660,7 @@
             <td>
               <div><strong>${escapeHtml(p.project_title)}</strong></div>
               <a href="${escapeHtml(p.project_url)}" target="_blank" rel="noopener noreferrer" class="link-external">
-                Open Deliverable â†—
+                Open Deliverable ↗
               </a>
               ${p.notes ? `<div class="sub-notes-preview text-muted">${escapeHtml(p.notes)}</div>` : ""}
             </td>
@@ -1732,7 +1732,7 @@
     });
   }
 
-  // â”€â”€ Class Announcement & Bulk WhatsApp Broadcast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Class Announcement & Bulk WhatsApp Broadcast ────────────────────────────
   function getBroadcastStudents() {
     const target = broadcastBatch?.value || "all";
     if (target === "all") return allStudents;
@@ -1799,7 +1799,7 @@
     el.classList.remove("hidden");
   }
 
-  // â”€â”€ Staff Accounts & Audit Log (Owner Only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Staff Accounts & Audit Log (Owner Only) ─────────────────────────────────
   async function loadStaffList() {
     if (!staffTableBody || !isOwner()) return;
     try {

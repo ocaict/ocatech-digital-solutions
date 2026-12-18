@@ -5,7 +5,7 @@
 
   let data = { courses: [], choices: [] };
   let selected = null;
-  const names = new Map(data.courses.map((course) => [course.slug, course.name]));
+  const names = new Map();
 
   const makeLink = (slug) => {
     const link = document.createElement("a");

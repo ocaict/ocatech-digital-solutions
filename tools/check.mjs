@@ -394,7 +394,7 @@ for (const file of allFiles.filter((item) => /\.(?:html|css|js|json|xml|txt)$/i.
   for (const pattern of secretPatterns) if (pattern.test(contents)) fail(`${relative(file)}: possible secret found.`);
 }
 
-const mojibakePattern = /\u00e2\u20ac|\u00c2\u00b7|\u00c2\u00a9|\u00c2\u00ae|\u00f0\u0178|\ufffd/;
+const mojibakePattern = /\u00e2[\u0080-\u00bf\u0152-\u0161\u0178\u017d-\u017e\u0192\u02c6\u02dc\u2013-\u203a\u20ac\u2122]|\u00c2[\u0080-\u00bf]|\u00f0\u0178|\ufffd/;
 const sourceTextExtensions = /\.(?:html|css|js|mjs|json|xml|txt)$/i;
 const mojibakeFiles = new Set([
   ...allFiles.filter((item) => sourceTextExtensions.test(item)),

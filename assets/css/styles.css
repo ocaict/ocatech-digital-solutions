@@ -984,6 +984,81 @@ button, input, select, textarea { font: inherit; }
 
 .curriculum-card p { margin: 0; color: var(--text); font-size: .95rem; line-height: 1.45; }
 
+/* Course Modules */
+.course-modules {
+  margin-top: 2rem;
+}
+
+.course-modules h2 {
+  font-size: 1.35rem;
+  margin: 0 0 1rem;
+  color: var(--text);
+}
+
+.modules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 700px) {
+  .modules-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.module-card {
+  display: flex;
+  align-items: flex-start;
+  gap: .85rem;
+  padding: 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.module-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  background: rgba(70, 206, 255, 0.1);
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: .85rem;
+  flex-shrink: 0;
+}
+
+.module-body { min-width: 0; }
+
+.module-body h3 {
+  margin: 0 0 .45rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.module-topics {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.45;
+  display: grid;
+  gap: .25rem;
+}
+
+.tuition-deposit-note {
+  margin: 1.25rem auto 0;
+  max-width: 62ch;
+  text-align: center;
+}
+
+.tuition-deposit-note a { color: var(--cyan); text-decoration: underline; }
+
 /* Syllabus Download / Outline Banner */
 .syllabus-download-banner {
   display: flex;
@@ -7415,6 +7490,28 @@ a.testimonial-course:hover {
   border-radius: 8px;
   color: var(--muted);
   font-size: .9rem;
+}
+
+/* ── Prospectus mobile layout ─────────────────────────────────────────── */
+@media screen and (max-width: 759px) {
+  .prospectus-wrap { padding: 1rem .6rem 3rem; }
+  .prospectus-sheet { padding: 1.1rem; border-radius: 10px; }
+  .prospectus-brand-row { flex-direction: column; gap: .75rem; }
+  .prospectus-head-badge { text-align: left; }
+  .prospectus-org-title { font-size: 1.25rem; }
+  .prospectus-org-tagline { font-size: .75rem; }
+  .prospectus-toolbar { padding: .75rem .9rem; }
+  .prospectus-highlights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prospectus-tracks-grid { grid-template-columns: minmax(0, 1fr); }
+  .prospectus-info-grid { grid-template-columns: minmax(0, 1fr); }
+  .prospectus-track-block { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .prospectus-course-table { font-size: .72rem; }
+  .prospectus-course-table th,
+  .prospectus-course-table td { padding: .35rem .4rem; }
+  .prospectus-qr-section { flex-direction: column; align-items: flex-start; gap: .75rem; }
+  .prospectus-bottom-bar { flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; }
+  .prospectus-page-break { margin: 1.25rem 0; }
+  .prospectus-page-break::after { font-size: .6rem; padding: 0 .4rem; top: -8px; white-space: nowrap; }
 }
 
 .id-qr-empty {
