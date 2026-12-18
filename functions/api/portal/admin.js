@@ -224,6 +224,25 @@ export async function onRequestPost(context) {
       console.error("admin throttle check failed:", error);
     }
 
+    // The shared password is only a bootstrap login. Once an active named owner
+    // can sign in, shared-password login must stop so one leaked secret cannot
+    // bypass staff attribution or a disabled account.
+    let hasActiveOwner = false;
+    try {
+      const ownerRow = await env.DB.prepare(
+        "SELECT staff_id FROM staff WHERE lower(trim(role)) = 'owner' AND active = 1 AND password_hash IS NOT NULL AND password_hash <> '' LIMIT 1",
+      ).first();
+      hasActiveOwner = Boolean(ownerRow);
+    } catch (error) {
+      console.error("owner account lookup failed:", error);
+    }
+    if (hasActiveOwner) {
+      return jsonResponse({
+        ok: false,
+        message: "Sign in with your staff email. The shared password is disabled while an owner account is active.",
+      }, 403);
+    }
+
     const expectedPassword = String(env.ADMIN_PASSWORD || "").trim();
     if (!expectedPassword) {
       console.error("ADMIN_PASSWORD is not configured; shared admin login is disabled.");

@@ -78,6 +78,30 @@ test("shared ADMIN_PASSWORD login works as owner and can create desk & owner sta
   assert.equal("password_hash" in list.staff[0], false);
 });
 
+test("shared ADMIN_PASSWORD login stops once an active named owner exists", async () => {
+  const env = freshEnv();
+  const bootstrap = await post(env, "login", { password: env.ADMIN_PASSWORD });
+  assert.equal(bootstrap.status, 302);
+  const bootstrapCookie = cookieFrom(bootstrap);
+
+  const created = await post(env, "create-staff", {
+    name: "Chigozie Oluegwu",
+    email: "owner@ocatech.com.ng",
+    role: "owner",
+    password: "MangoLamp!8",
+  }, bootstrapCookie);
+  assert.equal(created.status, 200);
+
+  const namedLogin = await post(env, "login", { email: "owner@ocatech.com.ng", password: "MangoLamp!8" });
+  assert.equal(namedLogin.status, 302);
+  assert.ok(cookieFrom(namedLogin));
+
+  const sharedAgain = await post(env, "login", { password: env.ADMIN_PASSWORD });
+  assert.equal(sharedAgain.status, 403);
+  assert.equal(cookieFrom(sharedAgain), "");
+  assert.match((await sharedAgain.json()).message, /staff email/i);
+});
+
 test("desk staff actions are attributed by name, and owner-only actions return 403", async () => {
   const env = freshEnv();
   const ownerLogin = await post(env, "login", { password: env.ADMIN_PASSWORD });

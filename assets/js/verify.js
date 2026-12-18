@@ -36,14 +36,9 @@
   };
 
   const params = new URLSearchParams(location.search);
-  const result = params.get('result');
   const errorKey = params.get('error');
 
-  if (result === 'found') {
-    showFound(params.get('name'), params.get('course'), params.get('issued'));
-  } else if (result === 'not-found') {
-    showError('No certificate found with that number. Please check the number and try again, or contact us on WhatsApp.');
-  } else if (errorKey === 'limit') {
+  if (errorKey === 'limit') {
     showError('Too many attempts. Please try again later.');
   } else if (errorKey === 'empty') {
     showError('Please enter a certificate number.');

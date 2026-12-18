@@ -251,6 +251,8 @@
     const originalContent = button.innerHTML;
     button.textContent = messages.sending || "Processing...";
     const payload = Object.fromEntries(new FormData(form).entries());
+    const turnstileToken = form.querySelector('[name="cf-turnstile-response"]')?.value || "";
+    if (turnstileToken) payload.turnstileToken = turnstileToken;
     try {
       ["utm_source", "utm_medium", "utm_campaign", "referrer"].forEach((k) => {
         if (!payload[k]) {
@@ -299,7 +301,16 @@
         errors.hidden = false;
         return;
       }
-      if (!response.ok) throw new Error("apply failed");
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 400 && result.message === "Verification failed.") {
+          errors.textContent = "Please complete the security check and try again.";
+          errors.hidden = false;
+          window.turnstile?.reset();
+          return;
+        }
+        throw new Error("apply failed");
+      }
       const result = await response.json().catch(() => ({}));
       showSuccess(name.value.trim().split(/\s+/)[0], result.whatsappUrl);
     } catch {

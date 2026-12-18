@@ -101,6 +101,9 @@
     "enableCloudflareAnalytics": false,
     "enableTurnstile": false
   },
+  "turnstile": {
+    "siteKey": null
+  },
   "jaas": {
     "enabled": true,
     "domain": "8x8.vc",

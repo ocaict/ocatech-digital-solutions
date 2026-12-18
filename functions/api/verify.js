@@ -70,15 +70,12 @@ export async function onRequestPost(context) {
     ).bind(rawCode).first();
 
     if (!row || row.revoked) {
-      if (wantsHtml) return htmlRedirect("/verify/?result=not-found");
+      if (wantsHtml) return htmlRedirect(`/verify/?code=${encodeURIComponent(rawCode)}`);
       return jsonResponse({ ok: false, message: "No certificate found with that number." });
     }
 
     const result = { ok: true, name: row.name, course: row.course, issuedOn: row.issued_on };
-    if (wantsHtml) {
-      const q = new URLSearchParams({ result: "found", name: row.name, course: row.course, issued: row.issued_on });
-      return htmlRedirect(`/verify/?${q.toString()}`);
-    }
+    if (wantsHtml) return htmlRedirect(`/verify/?code=${encodeURIComponent(rawCode)}`);
     return jsonResponse(result);
   } catch {
     if (wantsHtml) return htmlRedirect("/verify/?error=unavailable");

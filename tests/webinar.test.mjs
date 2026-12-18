@@ -516,6 +516,19 @@ async function hostLoginFor(env) {
   return login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
 }
 
+async function deskLoginFor(env, ownerCookie) {
+  const email = "desk@ocatech.com.ng";
+  const created = await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Desk Person", email, role: "desk", password: HOST_PASSWORD },
+      cookie: ownerCookie,
+    }),
+    env,
+  });
+  assert.equal(created.status, 200);
+  return login(env, { email, password: HOST_PASSWORD });
+}
+
 test("the host can revoke a registration access, and only then is it refused", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
@@ -527,9 +540,9 @@ test("the host can revoke a registration access, and only then is it refused", a
   assert.equal((await before.json()).status, "scheduled");
 
   // A non-host staff member cannot revoke.
-  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  const deskLogin = await deskLoginFor(env, hostLogin.cookie);
   const denied = await revokePost({
-    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: sharedLogin.cookie }),
+    request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: deskLogin.cookie }),
     env,
   });
   assert.equal(denied.status, 403);
@@ -640,12 +653,12 @@ test("the host can schedule the next session and visitors can add it to a calend
   assert.match(ics, /DTSTART:/);
   assert.match(ics, /SUMMARY:Excel formulas/);
 
-  // A shared-password login cannot change the schedule.
-  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  // A non-host staff member cannot change the schedule.
+  const deskLogin = await deskLoginFor(env, hostLogin.cookie);
   const denied = await schedulePost({
     request: makeRequest("/api/instructor/class/schedule", {
       body: { scheduledAt: start.toISOString() },
-      cookie: sharedLogin.cookie,
+      cookie: deskLogin.cookie,
     }),
     env,
   });
@@ -1548,13 +1561,13 @@ test("ended session clears stale scheduledAt, status reports roomReady, and revo
 test("host can add/pre-confirm walk-in registrants, send reminder notes, and read past session settings", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
-  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
+  const deskLogin = await deskLoginFor(env, hostLogin.cookie);
 
-  // Non-host shared password cannot add registrants.
+  // A non-host staff member cannot add registrants.
   const denied = await worker.fetch(
     makeRequest("/api/instructor/class/registrant", {
       body: { email: "walkin@example.com" },
-      cookie: sharedLogin.cookie,
+      cookie: deskLogin.cookie,
     }),
     env,
     {},

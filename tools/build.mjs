@@ -127,6 +127,14 @@ const urls = {
 };
 
 const whatsapp = (text) => `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(text)}`;
+const TURNSTILE_FORM_PAGES = new Set(["apply/index.html", "quote/index.html", "corporate-training/index.html", "contact/index.html"]);
+const turnstileSiteKey = site.flags.enableTurnstile ? String(site.turnstile?.siteKey || "").trim() : "";
+const turnstileWidget = () => turnstileSiteKey
+  ? `<div class="cf-turnstile" data-sitekey="${esc(turnstileSiteKey)}" data-theme="dark" data-action="apply"></div>`
+  : "";
+const formScripts = () => turnstileSiteKey
+  ? [assets.form, "https://challenges.cloudflare.com/turnstile/v0/api.js"]
+  : [assets.form];
 const titleFor = (title) => `${title} | OCATECH`;
 const trackName = (id) => trackById.get(id)?.name || id;
 
@@ -1324,6 +1332,7 @@ function renderApply() {
               </label>
             </p>
 
+            ${turnstileWidget()}
             <button class="button button-full" type="submit">${esc(sharedCopy.buttons.send)} ${svgIcons.arrowRight}</button>
           </div>
         </form>
@@ -1338,7 +1347,7 @@ function renderApply() {
     canonical: urls.for("/apply/"),
     inner,
     jsonLd: [],
-    extraScripts: [assets.form],
+    extraScripts: formScripts(),
   };
 }
 
@@ -1457,6 +1466,7 @@ function renderQuote() {
               </label>
             </p>
 
+            ${turnstileWidget()}
             <button class="button button-full" type="submit">Send quote request ${svgIcons.arrowRight}</button>
             <p class="form-guarantee-note">We check the job before giving a final price.</p>
           </div>
@@ -1472,7 +1482,7 @@ function renderQuote() {
     canonical: urls.for("/quote/"),
     inner,
     jsonLd: [],
-    extraScripts: [assets.form],
+    extraScripts: formScripts(),
   };
 }
 
@@ -1697,6 +1707,7 @@ function renderCorporateTraining() {
               </label>
             </p>
 
+            ${turnstileWidget()}
             <button class="button button-full" type="submit">${esc(corporate.form.submit)} ${svgIcons.arrowRight}</button>
             <p class="form-guarantee-note">${esc(corporate.form.note)}</p>
           </div>
@@ -1727,7 +1738,7 @@ function renderCorporateTraining() {
       faqJsonLd(faqs, pageUrl),
       breadcrumbJsonLd([["Home", urls.home], ["Corporate training", pageUrl]]),
     ],
-    extraScripts: [assets.form],
+    extraScripts: formScripts(),
   };
 }
 
@@ -1813,6 +1824,7 @@ function renderContact() {
         </div>
         <p><label for="contact-message">How can we help? *</label><textarea id="contact-message" name="message" required maxlength="600" placeholder="Ask about a course, schedule, fees or installation service..."></textarea></p>
         <p class="consent"><label><input type="checkbox" name="consent" value="true" required><span>I agree that OCATECH can contact me about this enquiry.</span></label></p>
+        ${turnstileWidget()}
         <p><button class="button contact-submit-btn" type="submit">Send message</button></p>
       </form>
     </div>
@@ -1839,7 +1851,7 @@ function renderContact() {
     </div>
   </div>
 </section>`;
-  return { title: contact.seoTitle, description: contact.seoDescription, canonical: urls.for("/contact/"), inner, jsonLd: [], extraScripts: [assets.form] };
+  return { title: contact.seoTitle, description: contact.seoDescription, canonical: urls.for("/contact/"), inner, jsonLd: [], extraScripts: formScripts() };
 }
 
 function renderPrivacy() {
@@ -4407,14 +4419,9 @@ const verifyJs = `(() => {
   };
 
   const params = new URLSearchParams(location.search);
-  const result = params.get('result');
   const errorKey = params.get('error');
 
-  if (result === 'found') {
-    showFound(params.get('name'), params.get('course'), params.get('issued'));
-  } else if (result === 'not-found') {
-    showError('No certificate found with that number. Please check the number and try again, or contact us on WhatsApp.');
-  } else if (errorKey === 'limit') {
+  if (errorKey === 'limit') {
     showError('Too many attempts. Please try again later.');
   } else if (errorKey === 'empty') {
     showError('Please enter a certificate number.');
@@ -4443,16 +4450,19 @@ const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-tra
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
+  const turnstileOnPage = Boolean(turnstileSiteKey) && TURNSTILE_FORM_PAGES.has(file);
   const frameSources = [
-    site.flags.enableTurnstile ? "https://challenges.cloudflare.com" : null,
+    turnstileOnPage ? "https://challenges.cloudflare.com" : null,
     file === "contact/index.html" ? "https://www.google.com https://maps.google.com" : null,
     file.startsWith("tutorials/") ? "https://www.youtube.com https://www.youtube-nocookie.com" : null,
     file === "meet/index.html" || file === "webinar/join/index.html" ? (site.jaas?.domain ? `https://${site.jaas.domain}` : "https://meet.jit.si") : null,
   ].filter(Boolean);
   const scriptSources = [
+    turnstileOnPage ? "https://challenges.cloudflare.com" : null,
     (file === "meet/index.html" || file === "webinar/join/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const connectSources = [
+    turnstileOnPage ? "https://challenges.cloudflare.com" : null,
     (file === "meet/index.html" || file === "webinar/join/index.html") ? (site.jaas?.domain ? `https://${site.jaas.domain} wss://${site.jaas.domain}` : null) : null,
   ].filter(Boolean);
   const csp = [
@@ -4464,7 +4474,7 @@ function emitPage(file, meta) {
     "style-src 'self'",
     "img-src 'self' data: https://i.ytimg.com",
     "font-src 'self'",
-    `connect-src 'self'${connectSources.length ? " " + connectSources.join(" ") : ""}${site.flags.enableTurnstile ? " https://challenges.cloudflare.com" : ""}`,
+    `connect-src 'self'${connectSources.length ? " " + connectSources.join(" ") : ""}`,
     "form-action 'self' https://wa.me https://checkout.paystack.com",
     `frame-src ${frameSources.length ? frameSources.join(" ") : "'none'"}`,
     "upgrade-insecure-requests",

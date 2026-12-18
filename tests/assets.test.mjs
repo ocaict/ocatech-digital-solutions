@@ -68,6 +68,44 @@ test("assets/js/verify.js renders as text, never HTML, and auto-checks a ?code= 
   assert.ok(textNodes.some((item) => item.textContent === "Name: <img src=x onerror=alert(1)>"));
 });
 
+test("assets/js/verify.js ignores ?result=found query claims", async () => {
+  const source = fs.readFileSync(path.join(jsDir, "verify.js"), "utf8");
+  const node = (tag = "") => ({
+    tag,
+    className: "",
+    textContent: "",
+    children: [],
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+  });
+  const resultBox = node("div");
+  const form = { elements: { code: { value: "" } }, addEventListener() {} };
+  let fetched = false;
+  const context = {
+    document: {
+      querySelector(selector) {
+        if (selector === "#verify-form") return form;
+        if (selector === "#verify-result") return resultBox;
+        return null;
+      },
+      createElement: (tag) => node(tag),
+      createTextNode: (text) => ({ textContent: text }),
+    },
+    location: { search: "?result=found&name=Fake%20Name&course=Fake&issued=Today" },
+    URLSearchParams,
+    fetch: async () => {
+      fetched = true;
+      return { ok: true, json: async () => ({ ok: true }) };
+    },
+  };
+
+  vm.runInNewContext(source, context);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(fetched, false);
+  assert.equal(resultBox.children.length, 0);
+});
+
 for (const name of fs.readdirSync(jsDir).filter((file) => file.endsWith(".js"))) {
   test(`assets/js/${name} parses as browser JavaScript`, async () => {
     const file = path.join(jsDir, name);
