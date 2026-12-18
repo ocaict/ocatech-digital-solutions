@@ -108,6 +108,26 @@ const courseSlugs = new Set(courses.map((course) => course.slug));
 const routes = new Set(htmlFiles.map((file) => routeFor(relative(file))));
 
 if (courses.length !== 17) fail(`Expected 17 courses, found ${courses.length}.`);
+for (const course of courses) {
+  if (course.modules === undefined) continue;
+  if (!Array.isArray(course.modules)) {
+    fail(`${course.slug}: modules must be an array.`);
+    continue;
+  }
+  course.modules.forEach((item, idx) => {
+    const where = `${course.slug} module ${idx + 1}`;
+    if (!item || typeof item !== "object") {
+      fail(`${where}: module must be an object.`);
+      return;
+    }
+    if (!Number.isInteger(item.week) || item.week < 1) fail(`${where}: week must be a positive whole number.`);
+    if (typeof item.title !== "string" || !item.title.trim()) fail(`${where}: title is required.`);
+    if (typeof item.lab !== "string" || !item.lab.trim()) fail(`${where}: lab is required.`);
+    if (!Array.isArray(item.topics) || item.topics.length === 0 || item.topics.some((topic) => typeof topic !== "string" || !topic.trim())) {
+      fail(`${where}: topics must be a non-empty list of text.`);
+    }
+  });
+}
 
 const expectedNavTop = ["Courses", "Tutorials", "Services", "Webinars", "Verify Certificate", "About & Contact"];
 const requiredFooterLinks = [

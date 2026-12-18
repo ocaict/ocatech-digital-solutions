@@ -158,6 +158,7 @@ export async function onRequestGet(context) {
         level: meta?.level || "Beginner",
         outcomes: meta?.outcomes || [],
         tools: meta?.tools || [],
+        modules: Array.isArray(meta?.modules) ? meta.modules : [],
         final_project: meta?.finalProject || "",
         certificate:
           certByEnrolment.get(row.enrolment_id) ||
@@ -218,6 +219,7 @@ export async function onRequestGet(context) {
       level: primaryMeta?.level || "Beginner",
       outcomes: primaryMeta?.outcomes || [],
       tools: primaryMeta?.tools || [],
+      modules: primaryMeta?.modules || [],
       final_project: primaryMeta?.final_project || "",
       enrolments,
       certificate,

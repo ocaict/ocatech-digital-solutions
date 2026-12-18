@@ -193,8 +193,8 @@
       "name": "Build with AI",
       "courses": [
         "frontend-development",
-        "ai-assisted-software-development",
         "python-programming",
+        "ai-assisted-software-development",
         "ai-engineering-and-automation"
       ]
     },
@@ -213,8 +213,8 @@
       "name": "Fix and connect computers",
       "courses": [
         "hardware-maintenance-and-wifi-networking",
-        "ccna-networking",
-        "cybersecurity"
+        "cybersecurity",
+        "ccna-networking"
       ]
     }
   ],

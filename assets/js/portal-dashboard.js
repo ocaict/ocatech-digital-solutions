@@ -29,6 +29,8 @@
 
   const materialsList = document.querySelector("#materials-list");
   const materialsEmpty = document.querySelector("#materials-empty");
+  const liveClassCard = document.querySelector("#live-class-card");
+  const liveClassList = document.querySelector("#live-class-list");
 
   const softwareList = document.querySelector("#software-list");
   const softwareCountBadge = document.querySelector("#software-count-badge");
@@ -648,6 +650,45 @@
     `).join("");
   }
 
+  function materialTypeLabel(type) {
+    const labels = {
+      pdf: "PDF",
+      zip: "ZIP",
+      software: "Software",
+      link: "Link",
+      live: "Live class",
+      video: "Video",
+    };
+    return labels[type] || type.toUpperCase();
+  }
+
+  function materialActionLabel(type) {
+    if (type === "live") return "Join live class";
+    if (type === "video") return "Watch video";
+    if (type === "link") return "Open link";
+    if (type === "software") return "Open software link";
+    return "Download resource";
+  }
+
+  function materialCardHtml(m) {
+    const type = String(m.file_type || "pdf").toLowerCase();
+    const weekBadge = m.week_num ? `<span class="material-week">Week ${escapeHtml(String(m.week_num))}</span>` : "";
+    const typeBadge = `<span class="material-type">${escapeHtml(materialTypeLabel(type))}</span>`;
+    const buttonClass = type === "live" ? "button" : "button button-quiet";
+    return `
+      <li class="material-card">
+        <div class="material-head">
+          <div class="material-badges">${weekBadge} ${typeBadge}</div>
+          <h4 class="material-title">${escapeHtml(m.title)}</h4>
+        </div>
+        ${m.description ? `<p class="material-desc">${escapeHtml(m.description)}</p>` : ""}
+        <a class="${buttonClass} button-small material-download" href="${escapeHtml(m.download_url)}" target="_blank" rel="noopener noreferrer">
+          ${escapeHtml(materialActionLabel(type))} <span class="sr-only">(opens in new tab)</span>
+        </a>
+      </li>
+    `;
+  }
+
   async function loadMaterials() {
     try {
       const res = await fetch("/api/portal/materials", { credentials: "same-origin" });
@@ -657,26 +698,24 @@
       }
       if (!res.ok) throw new Error("Materials failed");
       const data = await res.json();
+      const allMaterials = data.ok && Array.isArray(data.materials) ? data.materials : [];
+      const liveMaterials = allMaterials.filter((m) => String(m.file_type || "").toLowerCase() === "live" && m.download_url);
+      const otherMaterials = allMaterials.filter((m) => !(String(m.file_type || "").toLowerCase() === "live" && m.download_url));
 
-      if (data.ok && Array.isArray(data.materials) && data.materials.length > 0) {
+      if (liveClassCard && liveClassList) {
+        if (liveMaterials.length > 0) {
+          liveClassList.innerHTML = liveMaterials.map(materialCardHtml).join("");
+          liveClassCard.classList.remove("hidden");
+        } else {
+          liveClassList.innerHTML = "";
+          liveClassCard.classList.add("hidden");
+        }
+      }
+
+      if (otherMaterials.length > 0) {
         if (materialsEmpty) materialsEmpty.classList.add("hidden");
         if (materialsList) {
-          materialsList.innerHTML = data.materials.map((m) => {
-            const weekBadge = m.week_num ? `<span class="material-week">Week ${m.week_num}</span>` : "";
-            const typeBadge = m.file_type ? `<span class="material-type">${m.file_type.toUpperCase()}</span>` : "";
-            return `
-              <li class="material-card">
-                <div class="material-head">
-                  <div class="material-badges">${weekBadge} ${typeBadge}</div>
-                  <h4 class="material-title">${escapeHtml(m.title)}</h4>
-                </div>
-                ${m.description ? `<p class="material-desc">${escapeHtml(m.description)}</p>` : ""}
-                <a class="button button-small button-quiet material-download" href="${escapeHtml(m.download_url)}" target="_blank" rel="noopener noreferrer">
-                  Download Resource <span class="sr-only">(opens in new tab)</span>
-                </a>
-              </li>
-            `;
-          }).join("");
+          materialsList.innerHTML = otherMaterials.map(materialCardHtml).join("");
           materialsList.classList.remove("hidden");
         }
       } else {
@@ -685,6 +724,7 @@
       }
     } catch {
       if (materialsEmpty) materialsEmpty.classList.remove("hidden");
+      if (liveClassCard) liveClassCard.classList.add("hidden");
     }
   }
 

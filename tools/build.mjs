@@ -253,7 +253,13 @@ function courseJsonLd(course) {
         courseLevel: course.level,
         courseMode: course.onlineAvailable ? ["Onsite", "Online"] : ["Onsite"],
         ...(Array.isArray(course.modules) && course.modules.length
-          ? { syllabusSections: course.modules.map((item) => ({ "@type": "Syllabus", name: item.title })) }
+          ? {
+              syllabusSections: course.modules.map((item) => ({
+                "@type": "Syllabus",
+                name: item.title,
+                ...(item.lab ? { description: item.lab } : {}),
+              })),
+            }
           : {}),
         inLanguage: "en",
       },
@@ -697,18 +703,21 @@ function renderCourse(course) {
   const modulesHtml = modules.length
     ? `<section class="course-modules" aria-labelledby="modules-heading">
 <h2 id="modules-heading">${esc(courseTemplate.modules)}</h2>
-<ol class="modules-list">
+<div class="modules-list">
   ${modules.map((item, idx) => `
-  <li class="module-card">
-    <span class="module-num">${String(idx + 1).padStart(2, "0")}</span>
+  <details class="module-card"${idx === 0 ? " open" : ""}>
+    <summary class="module-summary">
+      <span class="module-num">${item.week ? `Week ${esc(String(item.week))}` : String(idx + 1).padStart(2, "0")}</span>
+      <span class="module-title">${esc(item.title)}</span>
+    </summary>
     <div class="module-body">
-      <h3>${esc(item.title)}</h3>
+      ${item.lab ? `<p class="module-lab"><strong>Lab:</strong> ${esc(item.lab)}</p>` : ""}
       <ul class="module-topics">
         ${item.topics.map((topic) => `<li>${esc(topic)}</li>`).join("\n        ")}
       </ul>
     </div>
-  </li>`).join("")}
-</ol>
+  </details>`).join("")}
+</div>
 </section>`
     : "";
 
@@ -789,7 +798,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
   </div>`).join("")}
 </div>
 ${modulesHtml}
-<div class="syllabus-download-banner">
+${modules.length ? "" : `<div class="syllabus-download-banner">
   <div class="syllabus-banner-info">
     <span class="syllabus-badge">${svgIcons.award} Course outline</span>
     <h3>Want the full weekly topic list?</h3>
@@ -798,7 +807,7 @@ ${modulesHtml}
   <div class="syllabus-banner-action">
     <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
   </div>
-</div>
+</div>`}
 </div>
 </section>
 
@@ -2340,6 +2349,16 @@ function renderPortalDashboard() {
         </div>
       </div>
 
+      <div class="portal-section-card hidden" id="live-class-card">
+        <div class="portal-card-header-flex">
+          <div>
+            <h2 class="portal-card-heading">Live classes</h2>
+            <p class="text-muted">Join your live class when your instructor shares the link here.</p>
+          </div>
+        </div>
+        <ul id="live-class-list" class="materials-grid" aria-label="Live class links"></ul>
+      </div>
+
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
@@ -2815,7 +2834,7 @@ function renderPortalAdmin() {
       <!-- Section 3: Upload Course Materials -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Add class materials</h2>
-        <p class="text-muted">Share notes, slides, practice files, or software links for students to download.</p>
+        <p class="text-muted">Share notes, practice files, live class links, or recorded videos with students.</p>
         <div id="mat-msg" class="alert-box hidden" role="alert"></div>
 
         <form id="mat-form" class="admin-form-grid">
@@ -2831,15 +2850,17 @@ function renderPortalAdmin() {
           </div>
           <div class="form-group">
             <label for="mat-title">Title *</label>
-            <input type="text" id="mat-title" placeholder="e.g. Week 1 notes and practice guide" required>
+            <input type="text" id="mat-title" placeholder="e.g. Week 1 live class or notes" required>
           </div>
           <div class="form-group">
-            <label for="mat-type">File type</label>
+            <label for="mat-type">Resource type</label>
             <select id="mat-type">
               <option value="pdf">PDF Document / Slides</option>
               <option value="zip">ZIP Practice Project / Code</option>
               <option value="software">Software Setup Tool</option>
               <option value="link">Reference Guide / Link</option>
+              <option value="live">Live class link</option>
+              <option value="video">Recorded video</option>
             </select>
           </div>
           <!-- Upload mode toggle -->
@@ -2851,8 +2872,8 @@ function renderPortalAdmin() {
           </div>
           <!-- URL mode (default) -->
           <div class="form-group form-col-full" id="mat-url-mode">
-            <label for="mat-url">Download link *</label>
-            <input type="url" id="mat-url" placeholder="https://drive.google.com/... or https://github.com/...">
+            <label for="mat-url">Resource link *</label>
+            <input type="url" id="mat-url" placeholder="https://meet.example.com/... or https://drive.google.com/...">
           </div>
           <!-- File upload mode -->
           <div class="form-group form-col-full hidden" id="mat-file-mode">
@@ -4582,6 +4603,10 @@ write("assets/pretest-data.json", json({
   questions: pretestData.questions.map(({ id, topic, level, prompt, options }) => ({ id, topic, level, prompt, options })),
 }));
 
+const moduleFact = (course) => {
+  if (!Array.isArray(course.modules) || !course.modules.length) return "";
+  return ` Modules: ${course.modules.map((item) => `${item.week ? `Week ${item.week}: ` : ""}${item.title}${item.lab ? ` (Lab: ${item.lab})` : ""}`).join("; ")}.`;
+};
 const facts = [
   `- Business: OCATECH Digital Solutions, ICT Hub & Training Center. Tagline: ${site.brand.tagline}. Registered business BN 9677251.`,
   "- Address: 62 New Market Road, Onitsha, Anambra State, Nigeria.",
@@ -4596,7 +4621,7 @@ const facts = [
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
   `- Live webinars: anyone can verify their email once with a 6-digit code at [Live webinars](/webinar/) without leaving the page, stay signed in on that browser, and enter the webinar room whenever class is live. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
-  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}. Course page: /courses/${course.slug}/`),
+  ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}.${moduleFact(course)} Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
 ].filter(Boolean).join("\n");
 
@@ -4619,6 +4644,7 @@ export const config = ${json({
         outcomes: course.outcomes || [],
         tools: course.tools || [],
         finalProject: course.finalProject || "",
+        modules: Array.isArray(course.modules) ? course.modules : [],
       }
     ])
   ),

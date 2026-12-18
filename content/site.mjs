@@ -186,7 +186,7 @@ export const pathsPage = {
       outcome: "Use Python, AI coding tools and model APIs to build useful assistants",
       targetRoles: "Software builders, automation helpers, Python developers",
       icon: "bot",
-      description: "Combine web pages and Python with AI coding tools and language model APIs so you can build chatbots and automate repetitive tasks.",
+      description: "Start with web pages, learn Python, build apps faster with AI coding tools, then connect AI model APIs to build chatbots and automate repetitive tasks.",
     },
     "data-analyst": {
       category: "ai-data",
@@ -199,17 +199,17 @@ export const pathsPage = {
     },
     "it-support-networking": {
     pricing: {
-      individualSum: 400000,
+      individualSum: 450000,
       bundleFee: 250000,
-          note: "Individual sum ₦400,000. Bundle (₦250,000) covers all 3 courses + a network–capstone project."
+          note: "Individual sum ₦450,000. Bundle (₦250,000) covers all 3 courses + a network–capstone project."
       },
       category: "hardware-it",
       badge: "Hardware & Networking",
-      tagline: "Repair laptops and PCs, set up office Wi-Fi and protect systems",
-      outcome: "Fix computer faults, wire office networks and secure devices",
+      tagline: "Repair laptops and PCs, protect systems and set up office networks",
+      outcome: "Fix computer faults, secure devices and wire office networks",
       targetRoles: "Computer technicians, network installers, IT support staff",
       icon: "tool",
-      description: "Open and repair desktop and laptop hardware, set up routers and switches, prepare for Cisco CCNA networking topics and keep devices safe from common attacks.",
+      description: "Open and repair desktop and laptop hardware, secure devices against common attacks, then prepare for Cisco CCNA routing and switching topics.",
     },
   },
   howItWorks: {

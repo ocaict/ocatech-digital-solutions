@@ -1063,7 +1063,10 @@ export async function onRequestPost(context) {
     const title = clean(body.title, 120);
     const description = clean(body.description, 400);
     const downloadUrl = clean(body.download_url, 400);
-    const fileType = clean(body.file_type, 20) || "pdf";
+    const requestedType = clean(body.file_type, 20).toLowerCase();
+    const fileType = ["pdf", "zip", "software", "link", "live", "video"].includes(requestedType)
+      ? requestedType
+      : "pdf";
 
     if (!title || !downloadUrl) {
       return jsonResponse({ ok: false, message: "Title and download link are required." }, 400);

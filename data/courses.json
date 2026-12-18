@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per course page. fee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available. modules is optional: add an array of { title, topics: [..] } to show a Course modules list on that course page. Leave modules out or empty to hide it.",
+  "_readme": "One entry per course page. fee and duration are owner-confirmed values and appear on the site; change them here and in the chat facts will follow on the next build. onlineAvailable marks courses that run live online; leave it false for courses that need physical equipment. Do not invent values. Tool names may change over time, so teach current free versions where available. modules is optional: add an array of { week, title, lab, topics: [..] } to show Course modules on that course page. week is a whole number, lab is one practical task sentence, and topics is a non-empty list. Leave modules out or empty to hide it.",
   "courses": [
     {
       "slug": "certificate-in-computer-application",
@@ -32,7 +32,9 @@
       "finalProject": "Prepare a CV, a price-list spreadsheet and a short presentation for a small business.",
       "modules": [
         {
+          "week": 1,
           "title": "Computer basics and Windows",
+          "lab": "Start a lab computer, practise mouse and keyboard tasks, and organise a set of practice files into folders.",
           "topics": [
             "Parts of a computer and how to start it safely",
             "Mouse and keyboard practice",
@@ -40,7 +42,9 @@
           ]
         },
         {
+          "week": 2,
           "title": "Typing and Word documents",
+          "lab": "Type a short letter, format a CV in Word, and save and print a practice document.",
           "topics": [
             "Typing practice for speed and accuracy",
             "Write and format letters, CVs and notices in Microsoft Word",
@@ -48,7 +52,9 @@
           ]
         },
         {
+          "week": 3,
           "title": "Excel spreadsheets",
+          "lab": "Build a simple price-list spreadsheet with totals and turn the figures into a chart.",
           "topics": [
             "Enter and arrange data in rows and columns",
             "Simple formulas for totals and price lists",
@@ -56,7 +62,9 @@
           ]
         },
         {
+          "week": 4,
           "title": "PowerPoint presentations",
+          "lab": "Create a short business presentation with text, pictures and a simple design, then save it.",
           "topics": [
             "Plan a short, clear slide presentation",
             "Add text, pictures and simple design",
@@ -64,7 +72,9 @@
           ]
         },
         {
+          "week": 5,
           "title": "Email, internet and cloud storage",
+          "lab": "Send and reply to practice emails, save a file to Google Drive and check a website for safety.",
           "topics": [
             "Send and reply to email with Gmail",
             "Search the internet and check what is safe",
@@ -72,7 +82,9 @@
           ]
         },
         {
+          "week": 6,
           "title": "Everyday computer care",
+          "lab": "Find and fix common computer problems, review safe password habits and practise the final project tasks.",
           "topics": [
             "Spot and fix common computer problems",
             "Keep files, accounts and passwords safe",
@@ -129,7 +141,7 @@
         "ai-assisted-software-development"
       ],
       "duration": "4 weeks",
-      "fee": 90000,
+      "fee": 80000,
       "isPopular": true,
       "image": "/assets/img/courses/ai-tools-for-business-and-productivity.svg",
       "onlineAvailable": true
@@ -209,7 +221,7 @@
         "wordpress"
       ],
       "duration": "8 weeks",
-      "fee": 60000,
+      "fee": 80000,
       "isPopular": true,
       "image": "/assets/img/courses/graphic-design.svg",
       "onlineAvailable": true
@@ -247,7 +259,7 @@
         "digital-marketing"
       ],
       "duration": "6 weeks",
-      "fee": 120000,
+      "fee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/video-editing-and-content-creation.svg",
       "onlineAvailable": true
@@ -285,7 +297,7 @@
         "ai-engineering-and-automation"
       ],
       "duration": "10 weeks",
-      "fee": 110000,
+      "fee": 120000,
       "isPopular": true,
       "image": "/assets/img/courses/data-analysis.svg",
       "onlineAvailable": true
@@ -324,7 +336,7 @@
         "ccna-networking"
       ],
       "duration": "12 weeks",
-      "fee": 120000,
+      "fee": 150000,
       "isPopular": true,
       "image": "/assets/img/courses/cybersecurity.svg",
       "onlineAvailable": true
@@ -360,8 +372,8 @@
       "finalProject": "Repair and restore a faulty computer and set up a small office network.",
       "prerequisites": "None.",
       "nextSteps": [
-        "ccna-networking",
-        "cybersecurity"
+        "cybersecurity",
+        "ccna-networking"
       ],
       "duration": "6 weeks",
       "fee": 150000,
@@ -397,11 +409,9 @@
       "finalProject": "Design, configure and troubleshoot a multi-office network in Packet Tracer.",
       "prerequisites": "Basic networking knowledge. The Hardware Maintenance & Wi-Fi Networking course is the recommended starting point.",
       "note": "The CCNA exam is booked and paid for separately with Cisco’s exam provider. We prepare you for it and do not guarantee a pass.",
-      "nextSteps": [
-        "cybersecurity"
-      ],
+      "nextSteps": [],
       "duration": "10 weeks",
-      "fee": 130000,
+      "fee": 150000,
       "isPopular": false,
       "image": "/assets/img/courses/ccna-networking.svg",
       "onlineAvailable": false
@@ -444,7 +454,7 @@
         "backend-development"
       ],
       "duration": "10 weeks",
-      "fee": 80000,
+      "fee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/frontend-development.svg",
       "onlineAvailable": true
@@ -485,7 +495,7 @@
         "full-stack-web-development"
       ],
       "duration": "6 weeks",
-      "fee": 80000,
+      "fee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/react-js.svg",
       "onlineAvailable": true
@@ -644,7 +654,7 @@
         "backend-development"
       ],
       "duration": "8 weeks",
-      "fee": 120000,
+      "fee": 100000,
       "isPopular": false,
       "image": "/assets/img/courses/python-programming.svg",
       "onlineAvailable": true
@@ -680,7 +690,7 @@
       "prerequisites": "Python Programming, or equal coding skills.",
       "nextSteps": [],
       "duration": "12 weeks",
-      "fee": 70000,
+      "fee": 180000,
       "isPopular": true,
       "image": "/assets/img/courses/ai-engineering-and-automation.svg",
       "onlineAvailable": true
@@ -719,7 +729,7 @@
         "ai-engineering-and-automation"
       ],
       "duration": "8 weeks",
-      "fee": 90000,
+      "fee": 110000,
       "isPopular": false,
       "image": "/assets/img/courses/ai-assisted-software-development.svg",
       "onlineAvailable": true

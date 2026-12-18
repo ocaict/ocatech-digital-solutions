@@ -37,6 +37,7 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 | Skills check instructor note | Review one AI note and fallback wording before wider promotion | Groq writes 70–110 words from topic counts only; written fallback used if Groq is slow/down/timeout |
 | Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
 | Photo consent | Confirmation that everyone pictured agreed to appear on the website | Supplied photos are used with factual alt text only |
+| Portal module ticks | Before grouping portal topic ticks by module, choose whether to reset existing Course topics ticks or map them to the new module topics | Existing flat Course topics checklist and saved ticks are unchanged |
 
 ## Owner-run checks
 
@@ -50,7 +51,10 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - Address/landmark/maps: 62 New Market Road, Onitsha; beside Glo Office and Mr Bigg’s at Ogbommanu; Maps link set.
 - Socials: Facebook and YouTube set.
 - Site URL: https://ict.ocatech.workers.dev.
-- Fees/durations: values set in `data/courses.json` (`flags.showFees=true`).
+- Fees/durations: values set in `data/courses.json` (`flags.showFees=true`). Course fees were reviewed in December 2026 and stay within ₦30,000–₦250,000.
+- Path order (December 2026): Build with AI runs Frontend Development → Python Programming → AI-Assisted Software Development → AI Engineering & Automation. Fix and connect computers runs Hardware Maintenance & Wi-Fi Networking → Cybersecurity → CCNA Networking.
+- Course modules: Certificate in Computer Application has 6 modules with week, title, lab and topics. Other courses wait for owner-approved module content.
+- Live classes: staff can add a `live` link or `video` resource in the admin materials form. The portal shows a Live classes card only when a live link exists, with action labels for live class, video and downloads.
 - Discount: 75% discount badge removed; current + strikethrough prices shown.
 - Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
 - Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/fees/` and receipt emails.
