@@ -573,6 +573,17 @@ export const contact = {
   h1: "Contact OCATECH",
   intro: "Visit the center, call, or message us. Ask about in-person classes in Onitsha or live online training. WhatsApp is the fastest way to get an answer.",
   closing: "Prefer to write it down?",
+  messages: {
+    sending: "Sending message…",
+    success: "Message received",
+    successText: "We have your note and will reply on WhatsApp or call you back. For a faster answer, continue on WhatsApp.",
+    name: "Enter your full name.",
+    phone: "Enter a phone number we can reach, for example 0816 532 1429.",
+    email: "Enter a valid email address, or leave it empty.",
+    consent: "Tick the box to agree before sending.",
+    error: "Your message was not sent. Check your connection and try again, or message us on WhatsApp.",
+    limit: "You have sent several requests. Please wait a few minutes or message us on WhatsApp.",
+  },
 };
 
 export const faq = [

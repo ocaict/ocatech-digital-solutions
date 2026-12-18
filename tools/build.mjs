@@ -1760,14 +1760,16 @@ function renderContact() {
     <div class="contact-form-card">
       <h2>Have a question? Let’s talk</h2>
       <p class="contact-panel-intro">Send a quick note and our team will reply on WhatsApp or call you back.</p>
-      <form class="contact-quick-form" action="/api/apply" method="post">
+      <form class="contact-quick-form" id="apply-form" action="/api/apply" method="post" data-success="/success/" data-whatsapp="${esc(whatsapp(sharedCopy.whatsappPresets.general))}" data-messages="${esc(json(contact.messages))}">
+        <div id="form-errors" class="form-errors" role="alert" hidden></div>
         <input type="hidden" name="type" value="learn">
         <input type="hidden" name="course" value="not-sure-yet">
-        <input type="hidden" name="sourcePage" value="/contact/">
+        <input type="hidden" name="sourcePage" id="source-page" value="/contact/">
         <input type="hidden" name="utm_source" value="">
         <input type="hidden" name="utm_medium" value="">
         <input type="hidden" name="utm_campaign" value="">
         <input type="hidden" name="referrer" value="">
+        <input type="hidden" name="policy_version" value="${esc(privacy.effectiveDate || "2026-12-05")}">
         <p class="honeypot" aria-hidden="true"><label>Leave this blank <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
         <p><label for="contact-name">Your name *</label><input id="contact-name" type="text" name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Enter your full name"></p>
         <div class="contact-form-row">
@@ -1775,7 +1777,7 @@ function renderContact() {
           <p><label for="contact-email">Email (optional)</label><input id="contact-email" type="email" name="email" autocomplete="email" placeholder="you@example.com"></p>
         </div>
         <p><label for="contact-message">How can we help? *</label><textarea id="contact-message" name="message" required maxlength="600" placeholder="Ask about a course, schedule, fees or installation service..."></textarea></p>
-        <p class="consent"><label><input type="checkbox" name="consent" required><span>I agree that OCATECH can contact me about this enquiry.</span></label></p>
+        <p class="consent"><label><input type="checkbox" name="consent" value="true" required><span>I agree that OCATECH can contact me about this enquiry.</span></label></p>
         <p><button class="button contact-submit-btn" type="submit">Send message</button></p>
       </form>
     </div>
@@ -1802,7 +1804,7 @@ function renderContact() {
     </div>
   </div>
 </section>`;
-  return { title: contact.seoTitle, description: contact.seoDescription, canonical: urls.for("/contact/"), inner, jsonLd: [] };
+  return { title: contact.seoTitle, description: contact.seoDescription, canonical: urls.for("/contact/"), inner, jsonLd: [], extraScripts: [assets.form] };
 }
 
 function renderPrivacy() {

@@ -171,6 +171,27 @@ if (!headers.includes("X-Frame-Options: DENY")) fail("_headers is missing X-Fram
 if (!headers.includes("Permissions-Policy")) fail("_headers is missing Permissions-Policy.");
 if (!headers.includes("Cache-Control: public, max-age=31536000, immutable")) fail("_headers is missing immutable asset caching.");
 if (headers.includes("challenges.cloudflare.com") && !site.flags.enableTurnstile) fail("Turnstile is allowed in CSP but disabled in site.json.");
+if (site.flags.enableTurnstile) {
+  const siteKey = site.turnstile?.siteKey || "";
+  if (!siteKey) fail("Turnstile is enabled but data/site.json has no turnstile.siteKey.");
+  for (const rel of ["apply/index.html", "quote/index.html", "corporate-training/index.html", "contact/index.html"]) {
+    const file = path.join(dist, rel);
+    if (!fs.existsSync(file)) {
+      fail(`Turnstile is enabled but ${rel} is missing.`);
+      continue;
+    }
+    const html = fs.readFileSync(file, "utf8");
+    if (!html.includes('class="cf-turnstile"')) fail(`Turnstile is enabled but ${rel} has no widget.`);
+    else if (siteKey && !html.includes(`data-sitekey="${siteKey}"`)) fail(`Turnstile is enabled but ${rel} uses a different site key.`);
+  }
+  const applySource = fs.readFileSync(path.join(root, "functions/api/apply.js"), "utf8");
+  if (!applySource.includes("TURNSTILE_SECRET") || !applySource.includes("siteverify") || !applySource.includes("turnstileToken")) {
+    fail("Turnstile is enabled but functions/api/apply.js does not verify the token.");
+  }
+  const formSource = fs.readFileSync(path.join(root, "assets/js/form.js"), "utf8");
+  if (!formSource.includes("cf-turnstile-response")) fail("Turnstile is enabled but assets/js/form.js does not send the token.");
+  note("Turnstile is enabled. Set TURNSTILE_SECRET in the Worker variables before deploy.");
+}
 if (!robots.includes("Sitemap:")) fail("robots.txt has no sitemap line.");
 
 for (const route of ["/", "/courses/", "/services/", "/about/", "/apply/", "/contact/", "/computer-skills-check/", "/privacy/", "/refund-policy/", "/terms/", "/success/", "/404.html", ...[...courseSlugs].map((slug) => `/courses/${slug}/`)]) {
@@ -189,6 +210,10 @@ for (const file of htmlFiles) {
   if ((html.match(/<title\b/gi) || []).length !== 1) fail(`${rel}: expected one title.`);
   if ((html.match(/<h1\b/gi) || []).length !== 1) fail(`${rel}: expected one H1.`);
   if (!metaTag(metaTags, "description")) fail(`${rel}: missing meta description.`);
+  if (html.includes('action="/api/apply"')) {
+    if (!html.includes('name="policy_version"')) fail(`${rel}: apply form is missing policy_version.`);
+    if (!/<script[^>]+src="\/assets\/form\.[^"]+\.js"/.test(html)) fail(`${rel}: apply form is missing its form script.`);
+  }
 
   const canonicalTag = html.match(/<link\b[^>]*\brel=["']canonical["'][^>]*>/i)?.[0];
   if (!canonicalTag) fail(`${rel}: missing canonical link.`);
