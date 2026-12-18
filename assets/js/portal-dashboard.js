@@ -695,7 +695,7 @@
 
     const origText = button.textContent;
     button.disabled = true;
-    button.textContent = "Connecting to Paystackâ€¦";
+    button.textContent = "Connecting to Paystack…";
 
     try {
       const res = await fetch("/api/portal/pay-balance", {
@@ -789,7 +789,7 @@
 
       if (passwordSubmitBtn) {
         passwordSubmitBtn.disabled = true;
-        passwordSubmitBtn.textContent = "Updating passwordâ€¦";
+        passwordSubmitBtn.textContent = "Updating password…";
       }
 
       try {
@@ -947,10 +947,10 @@
           setProjectMsg("Please choose a file to upload.", "error"); return;
         }
 
-        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Uploading fileâ€¦"; }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Uploading file…"; }
         if (subUploadProgress) subUploadProgress.classList.remove("hidden");
         if (subProgressBar) subProgressBar.style.width = "30%";
-        if (subUploadStatus) { subUploadStatus.textContent = "Uploading to storageâ€¦"; subUploadStatus.classList.remove("hidden"); }
+        if (subUploadStatus) { subUploadStatus.textContent = "Uploading to storage…"; subUploadStatus.classList.remove("hidden"); }
 
         try {
           const fd = new FormData();
@@ -963,7 +963,7 @@
           if (!upRes.ok || !upData.ok) throw new Error(upData.message || "File upload failed.");
           project_url = upData.url;
           if (subProgressBar) subProgressBar.style.width = "100%";
-          if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting projectâ€¦";
+          if (subUploadStatus) subUploadStatus.textContent = "File uploaded. Submitting project…";
         } catch (err) {
           setProjectMsg(err.message, "error");
           if (submitProjectBtn) { submitProjectBtn.disabled = false; submitProjectBtn.textContent = "Submit project"; }
@@ -977,7 +977,7 @@
         if (!project_url) {
           setProjectMsg("Enter your project link.", "error"); return;
         }
-        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submittingâ€¦"; }
+        if (submitProjectBtn) { submitProjectBtn.disabled = true; submitProjectBtn.textContent = "Submitting…"; }
       }
 
       try {
@@ -1172,7 +1172,7 @@
           at: a.created_at,
           reference: a.reference || "OCA-ADJ",
           receipt: "",
-          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` Â· ${a.course_title}` : ""}`,
+          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` · ${a.course_title}` : ""}`,
           amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
           balance: null,
         })),
@@ -1197,7 +1197,7 @@
               </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
-              <td>${p.balance === null ? "â€”" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
+              <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");
@@ -1219,8 +1219,8 @@
 
   function renderSyllabus(enrolment) {
     if (!enrolment) {
-      if (syllabusDuration) syllabusDuration.textContent = "â€”";
-      if (syllabusLevel) syllabusLevel.textContent = "â€”";
+      if (syllabusDuration) syllabusDuration.textContent = "—";
+      if (syllabusLevel) syllabusLevel.textContent = "—";
       if (syllabusToolsWrap) syllabusToolsWrap.innerHTML = "";
       if (syllabusOutcomesList) {
         syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Choose a course to see its topics.</li>`;

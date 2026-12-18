@@ -81,7 +81,7 @@ else {
   if (!/"name"\s*:\s*"ict"/.test(config)) fail('wrangler.jsonc: Worker name should be "ict".');
   if (!/"main"\s*:\s*"\.\/functions\/worker\.js"/.test(config)) fail("wrangler.jsonc: main should point to functions/worker.js.");
   const workerFirst = (config.match(/"run_worker_first"\s*:\s*\[([^\]]*)\]/) || [])[1] || "";
-  for (const required of ["/api/*", "/online-classroom", "/online-classroom/*", "/instructor/meet", "/instructor/meet/*"]) {
+  for (const required of ["/api/*", "/portal", "/online-classroom*", "/instructor/meet*"]) {
     if (!workerFirst.includes(`"${required}"`)) {
       fail(`wrangler.jsonc: run_worker_first must include ${required}.`);
     }
@@ -367,6 +367,21 @@ const secretPatterns = [
 for (const file of allFiles.filter((item) => /\.(?:html|css|js|json|xml|txt)$/i.test(item))) {
   const contents = fs.readFileSync(file, "utf8");
   for (const pattern of secretPatterns) if (pattern.test(contents)) fail(`${relative(file)}: possible secret found.`);
+}
+
+const mojibakePattern = /\u00e2\u20ac|\u00c2\u00b7|\u00c2\u00a9|\u00c2\u00ae|\u00f0\u0178|\ufffd/;
+const sourceTextExtensions = /\.(?:html|css|js|mjs|json|xml|txt)$/i;
+const mojibakeFiles = new Set([
+  ...allFiles.filter((item) => sourceTextExtensions.test(item)),
+  ...["assets", "content", "data", "functions"].flatMap((dir) => walk(path.join(root, dir))),
+]);
+for (const file of mojibakeFiles) {
+  if (!sourceTextExtensions.test(file)) continue;
+  const contents = fs.readFileSync(file, "utf8");
+  if (mojibakePattern.test(contents)) {
+    const label = file.startsWith(dist) ? relative(file) : path.relative(root, file).split(path.sep).join("/");
+    fail(`${label}: possible text encoding damage (mojibake) found.`);
+  }
 }
 
 if (errors.length) {

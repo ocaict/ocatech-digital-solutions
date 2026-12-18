@@ -15,8 +15,10 @@ import { onRequestPost as activate } from "../functions/api/auth/activate.js";
 import { onRequestPost as forgot } from "../functions/api/auth/forgot.js";
 import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
+import { onRequestPost as logout } from "../functions/api/portal/logout.js";
 import {
   ADMIN_COOKIE_NAME,
+  COOKIE_NAME,
   createAdminSession,
   createSession,
   createSessionCookie,
@@ -526,4 +528,33 @@ test("the student dashboard page requires a session and sends visitors to sign i
   );
   assert.equal(admin.status, 302);
   assert.equal(new URL(admin.headers.get("location")).pathname, "/portal/admin/");
+});
+
+test("signing out deletes the hashed session row and clears the cookie", async () => {
+  const env = freshEnv();
+  const studentId = enrol(env);
+  const token = await createSession(env.DB, studentId);
+  assert.equal(
+    env.DB.raw.prepare("SELECT COUNT(*) AS n FROM portal_sessions").get().n,
+    1,
+  );
+
+  const res = await logout({
+    request: new Request("https://example.test/api/portal/logout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `${COOKIE_NAME}=${token}`,
+      },
+      body: "{}",
+    }),
+    env,
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Set-Cookie") || "", /Max-Age=0/);
+  assert.equal(
+    env.DB.raw.prepare("SELECT COUNT(*) AS n FROM portal_sessions").get().n,
+    0,
+    "the session row must be deleted by its stored hash",
+  );
 });

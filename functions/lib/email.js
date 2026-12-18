@@ -87,7 +87,7 @@ async function sendViaAppsScript(env, { toList, fromName, replyTo, subject, text
   // Only the updated relay script reads these; older scripts ignore them and
   // the unsubscribe link still works from the email body.
   if (headers && typeof headers === "object") payload.headers = headers;
-  const response = await fetch(String(env.APPS_SCRIPT_URL).trim(), {
+  const response = await fetch(normalizeAppsScriptUrl(env.APPS_SCRIPT_URL), {
     method: "POST",
     redirect: "follow",
     headers: {

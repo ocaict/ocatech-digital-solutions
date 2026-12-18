@@ -289,7 +289,7 @@ export async function onRequestPost(context) {
     const email = normalizeEmail(body.email);
     const courseSlug = clean(body.course_slug, 80);
     const amountPaid = Number(body.amount_paid) || 0;
-    const batchSchedule = clean(body.batch_schedule, 80) || "Morning (10AMâ€“12PM)";
+    const batchSchedule = clean(body.batch_schedule, 80) || "Morning (10AM–12PM)";
     const channel = clean(body.channel, 40) || "cash_at_center";
 
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter student name." }, 400);
@@ -973,7 +973,7 @@ export async function onRequestPost(context) {
   // 6c. Remove a student from active lists.
   // Financial records (payments, ledger, certificates) are kept: deleting them would
   // destroy the audit trail. The account is archived and its sessions are revoked.
-  if (action === "delete-student") {
+  if (action === "delete-student" || action === "archive-student") {
     const studentId = clean(body.student_id, 40);
     if (!studentId) return jsonResponse({ ok: false, message: "Missing student ID." }, 400);
 

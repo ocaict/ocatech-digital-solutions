@@ -7336,3 +7336,96 @@ a.testimonial-course:hover {
   border-radius: var(--radius);
   padding: 1rem;
 }
+
+/* ── Missing component styles & utilities ─────────────────────────────── */
+.icon-arrow,
+.icon-arrow-ne { flex-shrink: 0; }
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: .4rem;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--cyan);
+}
+
+.section-head { margin-bottom: 2rem; }
+
+.section-lead {
+  max-width: 62ch;
+  margin: 0 0 .5rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+.page-head.text-center .section-lead { margin-inline: auto; }
+
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.text-cyan { color: var(--cyan); }
+.text-orange { color: var(--orange); }
+.text-lead { color: var(--text-soft); font-size: 1.05rem; }
+.small-text { font-size: .875rem; }
+.py-2 { padding-block: .5rem; }
+.py-4 { padding-block: 1rem; }
+.py-8 { padding-block: 2rem; }
+
+.apply-benefits-col,
+.apply-form-col,
+.home-services-right { min-width: 0; }
+
+@media (min-width: 900px) {
+  .apply-benefits-col { position: sticky; top: 6rem; }
+  .apply-benefits-col .apply-benefits-card { position: static; top: auto; }
+}
+
+.banner-actions,
+.fees-actions-row,
+.instructor-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.instructor-export { margin-bottom: 1rem; }
+
+.password-form-grid { display: grid; gap: 1.25rem; max-width: 480px; }
+.portal-small-note { margin: .35rem 0 0; font-size: .85rem; color: var(--muted); }
+.badge-due { color: var(--muted); font-weight: 700; }
+.capstone-content { flex: 1; min-width: 0; }
+
+.path-pricing-note {
+  padding: .75rem 2rem;
+  background: rgba(255, 102, 0, .08);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.statement-footer { display: flex; justify-content: flex-end; }
+
+.syllabus-meta-item { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.syllabus-meta-item .stmt-lbl { color: var(--muted); }
+.syllabus-meta-item .stmt-val { color: var(--text); }
+.syllabus-empty-item {
+  padding: .75rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.id-qr-empty {
+  padding: .5rem;
+  color: var(--navy-text);
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tutorial-main-col,
+.tutorial-sidebar-col,
+.webinar-register-copy { min-width: 0; }
+.tutorials-yt-subscribe { flex-shrink: 0; }

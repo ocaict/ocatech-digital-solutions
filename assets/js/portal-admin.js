@@ -210,7 +210,7 @@
       if (loginError) loginError.classList.add("hidden");
       if (loginBtn) {
         loginBtn.disabled = true;
-        loginBtn.textContent = "Signing inâ€¦";
+        loginBtn.textContent = "Signing in…";
       }
 
       try {
@@ -361,9 +361,9 @@
             <div class="admin-table-actions">
               ${bal > 0 ? `<button class="btn-action btn-pay" data-action="pay" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}" data-bal="${bal}">Record Cash/POS</button>` : ""}
               <button class="btn-action btn-statement" data-action="statement" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Statement</button>
-              <button class="btn-action btn-courses" data-action="courses" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Courses</button>
+              <button class="btn-action" data-action="courses" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Courses</button>
               <button class="btn-action btn-edit" data-action="edit" data-id="${escapeHtml(s.student_id)}">Edit</button>
-              <button class="btn-action btn-reset" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
+              <button class="btn-action" data-action="reset-pin" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">${activated ? "Reset password" : "Activation code"}</button>
               ${!isGrad ? `<button class="btn-action btn-grad" data-action="grad" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Graduate</button>` : `<a class="btn-action btn-view-cert" href="/verify/?code=${encodeURIComponent(s.certificate_code || s.student_id)}" target="_blank" rel="noopener noreferrer">Cert</a>`}
               ${isOwner() ? `<button class="btn-action btn-danger" data-action="archive" data-id="${escapeHtml(s.student_id)}" data-name="${escapeHtml(s.name)}">Archive</button>` : ""}
             </div>
@@ -491,7 +491,7 @@
 
   async function loadCourses() {
     if (!coursesModalList || !coursesStudentId) return;
-    coursesModalList.innerHTML = `<p class="text-muted">Loading coursesâ€¦</p>`;
+    coursesModalList.innerHTML = `<p class="text-muted">Loading courses…</p>`;
 
     try {
       const res = await fetch(
@@ -574,7 +574,7 @@
     coursesStudentId = studentId;
     coursesStudentName = name || "";
     if (coursesModalTitle) coursesModalTitle.textContent = `Courses for ${coursesStudentName}`;
-    if (coursesModalSub) coursesModalSub.textContent = `${studentId} Â· each course has its own fee, batch and balance.`;
+    if (coursesModalSub) coursesModalSub.textContent = `${studentId} · each course has its own fee, batch and balance.`;
     setCoursesMessage("");
     resetCourseForm();
     if (coursesModal) coursesModal.classList.remove("hidden");
@@ -665,7 +665,7 @@
     const amount = Number(maxAmount || 0);
 
     if (adjustmentTitle) adjustmentTitle.textContent = isRefund ? "Record refund" : "Record waiver";
-    if (adjustmentCourse) adjustmentCourse.textContent = `${courseTitle} Â· ${coursesStudentName} (${coursesStudentId})`;
+    if (adjustmentCourse) adjustmentCourse.textContent = `${courseTitle} · ${coursesStudentName} (${coursesStudentId})`;
     if (adjustmentKind) adjustmentKind.value = kind;
     if (adjustmentEnrolmentId) adjustmentEnrolmentId.value = enrolmentId;
     if (adjustmentAmount) {
@@ -728,7 +728,7 @@
 
       if (adjustmentSubmit) {
         adjustmentSubmit.disabled = true;
-        adjustmentSubmit.textContent = "Savingâ€¦";
+        adjustmentSubmit.textContent = "Saving…";
       }
       setAdjustmentMessage("");
 
@@ -820,7 +820,7 @@
 
       if (courseFormSubmit) {
         courseFormSubmit.disabled = true;
-        courseFormSubmit.textContent = editing ? "Savingâ€¦" : "Addingâ€¦";
+        courseFormSubmit.textContent = editing ? "Saving…" : "Adding…";
       }
       setCoursesMessage("");
 
@@ -1253,7 +1253,7 @@
         const files = Array.from(matFileInput.files);
         const total = files.length;
 
-        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = `Uploading 0 of ${total}â€¦`; }
+        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = `Uploading 0 of ${total}…`; }
         if (matUploadProgress) matUploadProgress.classList.remove("hidden");
         if (matProgressBar) matProgressBar.style.width = "0%";
         if (matUploadStatus) { matUploadStatus.classList.remove("hidden"); }
@@ -1273,10 +1273,10 @@
 
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
-          const fileTitle = total === 1 ? title : `${title} â€” ${fileToTitle(file.name)}`;
+          const fileTitle = total === 1 ? title : `${title} — ${fileToTitle(file.name)}`;
           const pct = Math.round(((i) / total) * 90);
 
-          if (matSubmitBtn) matSubmitBtn.textContent = `Uploading ${i + 1} of ${total}â€¦`;
+          if (matSubmitBtn) matSubmitBtn.textContent = `Uploading ${i + 1} of ${total}…`;
           if (matProgressBar) matProgressBar.style.width = `${pct}%`;
           if (matUploadStatus) matUploadStatus.textContent = `Uploading: ${file.name}`;
 
@@ -1373,7 +1373,7 @@
     if (quickWaBtn) {
       const paidAt = receipt.paid_at ? new Date(receipt.paid_at).toLocaleDateString("en-NG") : "Today";
       const msg = [
-        "Official Payment Receipt â€” OCATECH Digital Solutions.",
+        "Official Payment Receipt — OCATECH Digital Solutions.",
         "",
         `Student: ${receipt.name}`,
         `Student ID: ${receipt.student_id}`,
@@ -1466,7 +1466,7 @@
           at: a.created_at,
           reference: a.reference || "OCA-ADJ",
           receipt: "",
-          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` Â· ${a.course_title}` : ""}`,
+          label: `${a.kind === "refund" ? "Refund paid out" : "Fee waiver"}${a.course_title ? ` · ${a.course_title}` : ""}`,
           amount: a.kind === "refund" ? -Math.round(Number(a.amount_kobo || 0) / 100) : Math.round(Number(a.amount_kobo || 0) / 100),
           balance: null,
         })),
@@ -1491,7 +1491,7 @@
               </td>
               <td>${escapeHtml(p.label)}</td>
               <td><strong>${amountText}</strong></td>
-              <td>${p.balance === null ? "â€”" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
+              <td>${p.balance === null ? "—" : `₦${p.balance.toLocaleString("en-NG")}`}</td>
             </tr>
           `;
         }).join("");
@@ -1575,7 +1575,7 @@
       }).join("");
 
       if (attSummaryPill) {
-        attSummaryPill.textContent = `${presentCount} Present Â· ${absentCount} Absent (${records.length} Total)`;
+        attSummaryPill.textContent = `${presentCount} Present · ${absentCount} Absent (${records.length} Total)`;
       }
     } catch (err) {
       attTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-orange">Could not load attendance: ${escapeHtml(err.message)}</td></tr>`;
@@ -1651,7 +1651,7 @@
           <tr data-student-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}">
             <td>
               <div class="student-cell-name">${escapeHtml(p.name)}</div>
-              <div class="student-cell-sub">${escapeHtml(p.student_id)} Â· ${escapeHtml(p.phone)}</div>
+              <div class="student-cell-sub">${escapeHtml(p.student_id)} · ${escapeHtml(p.phone)}</div>
             </td>
             <td>
               <div>${escapeHtml(p.course_title)}</div>
@@ -1668,7 +1668,7 @@
             <td>
               <div class="admin-table-actions">
                 ${!isApproved ? `<button class="btn-action btn-pay" data-action="approve-project" data-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}" data-name="${escapeHtml(p.name)}" data-course="${escapeHtml(p.course_title)}">Approve Defense</button>` : `<span class="badge-paid">Cleared</span>`}
-                <button class="btn-action btn-reset" data-action="feedback-project" data-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}" data-name="${escapeHtml(p.name)}" data-course="${escapeHtml(p.course_title)}">Give Feedback</button>
+                <button class="btn-action" data-action="feedback-project" data-id="${escapeHtml(p.student_id)}" data-enrolment-id="${escapeHtml(p.enrolment_id || "")}" data-name="${escapeHtml(p.name)}" data-course="${escapeHtml(p.course_title)}">Give Feedback</button>
               </div>
             </td>
           </tr>
@@ -1770,8 +1770,8 @@
         "",
         body,
         "",
-        "ðŸ“ 62 New Market Road, Onitsha Â· Tel: 0816 532 1429",
-        "ðŸŒ Student Portal: https://ict.ocatech.workers.dev/portal/login/",
+        "📍 62 New Market Road, Onitsha · Tel: 0816 532 1429",
+        "🌐 Student Portal: https://ict.ocatech.workers.dev/portal/login/",
       ].join("\n");
 
       try {
@@ -1818,7 +1818,7 @@
           <tr>
             <td>
               <div class="student-cell-name">${escapeHtml(m.name)}</div>
-              <div class="student-cell-sub">${escapeHtml(m.staff_id)} Â· ${escapeHtml(m.email)}</div>
+              <div class="student-cell-sub">${escapeHtml(m.staff_id)} · ${escapeHtml(m.email)}</div>
             </td>
             <td><span class="badge-count">${escapeHtml(m.role)}</span></td>
             <td>${active ? '<span class="badge-paid">Active</span>' : '<span class="badge-due">Disabled</span>'}</td>
@@ -1851,7 +1851,7 @@
           <td>${escapeHtml((e.at || "").slice(0, 16).replace("T", " "))}</td>
           <td>${escapeHtml(e.actor || "system")}</td>
           <td><code>${escapeHtml(e.action || "")}</code></td>
-          <td>${escapeHtml(e.target || "â€”")}</td>
+          <td>${escapeHtml(e.target || "—")}</td>
         </tr>
       `).join("");
     } catch {}

@@ -155,3 +155,35 @@ test("desk staff actions are attributed by name, and owner-only actions return 4
   });
   assert.equal(relogin.status, 403);
 });
+
+test("owner can archive a student with the archive-student action sent by the admin screen", async () => {
+  const env = freshEnv();
+  const ownerCookie = cookieFrom(await post(env, "login", { password: env.ADMIN_PASSWORD }));
+
+  const walkin = await post(env, "new-student", {
+    name: "Emeka Obi",
+    phone: "08031234567",
+    email: "emeka@example.com",
+    course_slug: "digital-marketing",
+    amount_paid: 0,
+  }, ownerCookie);
+  assert.equal(walkin.status, 200);
+  const studentId = (await walkin.json()).student.student_id;
+
+  await env.DB.prepare("INSERT INTO portal_sessions (token, student_id, expires_at) VALUES (?, ?, ?)")
+    .bind("session-hash", studentId, new Date(Date.now() + 86400000).toISOString()).run();
+
+  const archived = await post(env, "archive-student", { student_id: studentId }, ownerCookie);
+  assert.equal(archived.status, 200);
+  const data = await archived.json();
+  assert.equal(data.ok, true);
+  assert.match(data.message, /archived/i);
+
+  const row = env.DB.raw.prepare("SELECT status, password_hash FROM students WHERE student_id = ?").get(studentId);
+  assert.equal(row.status, "archived");
+  assert.equal(row.password_hash, "");
+  assert.equal(
+    env.DB.raw.prepare("SELECT COUNT(*) AS n FROM portal_sessions WHERE student_id = ?").get(studentId).n,
+    0,
+  );
+});

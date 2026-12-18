@@ -113,6 +113,31 @@ test("email transport priority prefers verified Resend domain, then Apps Script,
   }
 });
 
+test("Apps Script URL with an account index is normalised before the request", async () => {
+  const env = {
+    APPS_SCRIPT_URL: "https://script.google.com/macros/u/2/s/abc/exec",
+    APPS_SCRIPT_SECRET: "relay-secret-123",
+  };
+  let calledUrl = "";
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calledUrl = String(url);
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+
+  try {
+    const sent = await sendTransactionalEmail(env, {
+      to: "student@example.com",
+      subject: "Receipt",
+      text: "Body",
+    });
+    assert.equal(sent, true);
+    assert.equal(calledUrl, "https://script.google.com/macros/s/abc/exec");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 test("Apps Script rejects bad secrets or non-JSON responses safely", async () => {
   const env = {
     APPS_SCRIPT_URL: "https://script.google.com/macros/s/abc/exec",

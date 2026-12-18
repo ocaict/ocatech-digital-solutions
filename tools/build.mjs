@@ -688,7 +688,7 @@ function renderCourse(course) {
         <span class="price-val">₦${formatNaira(course.fee)}</span>
       </div>`;
 
-  const inner = `<article class="course-page">
+  const inner = `<article>
 ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/courses/${course.slug}/`]])}
 <header class="page-head wrap">
 <span class="course-track-pill">${esc(trackName(course.track))}</span>
@@ -706,7 +706,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
 
 <section class="section" aria-labelledby="specs-heading">
 <div class="wrap">
-<h2 id="specs-heading" class="section-title">Course details</h2>
+<h2 id="specs-heading">Course details</h2>
 <div class="specs-grid">
   <div class="spec-card">
     <span class="spec-icon" aria-hidden="true">${svgIcons.clock}</span>
@@ -821,7 +821,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
   ${site.flags.showFees && course.fee ? `
   <div class="installments-grid">
     <div class="installment-plan-card">
-      <div class="plan-header">
+      <div>
         <span class="plan-tier-badge">Option 1 · Full payment</span>
         <h3 class="plan-title">Full tuition</h3>
         <p class="plan-desc">Pay once when you register and settle your fees in full from day one.</p>
@@ -839,7 +839,7 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
     </div>
 
     <div class="installment-plan-card featured-plan">
-      <div class="plan-header">
+      <div>
         <span class="plan-tier-badge">Option 2 · 2-part split</span>
         <h3 class="plan-title">50 / 50 installment</h3>
         <p class="plan-desc">Start with a 50% first payment, then pay the remaining balance halfway through.</p>
@@ -1076,7 +1076,7 @@ function renderAbout() {
   </div>
 </section>
 
-<section class="section section-pillars" aria-labelledby="pillars-heading">
+<section class="section" aria-labelledby="pillars-heading">
   <div class="wrap">
     <div class="section-title-wrap text-center">
       <p class="hero-kicker">How we work</p>
@@ -2387,7 +2387,7 @@ function renderPortalDashboard() {
           </div>
         </div>
 
-        <div class="syllabus-checklist-wrap">
+        <div>
           <h3 class="syllabus-subhead">Topics covered</h3>
           <ul id="syllabus-outcomes-list" class="syllabus-checklist" aria-label="Course learning milestones">
             <li class="syllabus-empty-item">Loading curriculum topics…</li>
@@ -2579,7 +2579,7 @@ function renderPortalDashboard() {
 
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Security &amp; password</h2>
-        <div class="change-password-wrap">
+        <div>
           <form id="change-password-form" class="password-form-grid">
             <div id="password-msg-box" class="alert-box hidden" role="alert"></div>
             <div class="form-group">
@@ -2753,7 +2753,7 @@ function renderPortalAdmin() {
         </div>
 
         <div id="admin-receipt-alert" class="receipt-success-banner hidden">
-          <div class="receipt-success-content">
+          <div>
             <h3 class="receipt-success-title">Payment Recorded Successfully</h3>
             <p id="admin-receipt-text">Details…</p>
           </div>
@@ -3549,7 +3549,7 @@ function renderWebinar() {
   </div>
 </section>
 
-<section class="section webinar-register-section section-alt" id="register">
+<section class="section section-alt" id="register">
   <div class="wrap webinar-register-wrap">
     <div class="webinar-register-copy">
       <h2 class="section-heading">${esc(w.form.heading)}</h2>
@@ -3616,14 +3616,14 @@ function renderWebinar() {
   </div>
 </section>
 
-<section class="section webinar-how-section">
+<section class="section">
   <div class="wrap">
     <h2 class="section-heading">${esc(w.how.heading)}</h2>
     <ol class="webinar-steps">${steps}</ol>
   </div>
 </section>
 
-<section class="section webinar-help-section">
+<section class="section">
   <div class="wrap webinar-help-wrap">
     <div>
       <h2 class="section-heading">${esc(w.contact.heading)}</h2>
@@ -3840,7 +3840,7 @@ function renderInstructorDashboard() {
   <p class="page-head-links"><a class="text-link" href="/portal/admin/">${esc(id.staffArea)}</a></p>
 </section>
 
-<section class="section instructor-status-section">
+<section class="section">
   <div class="wrap">
     <div class="instructor-status-card" data-webinar-dashboard
       data-start="${esc(id.startButton)}"
@@ -3921,7 +3921,7 @@ function renderInstructorDashboard() {
       <div class="instructor-panel-group">
         <h3 class="instructor-group-title">${esc(id.scheduleGroupTitle)}</h3>
         <div class="instructor-schedule-grid">
-          <div class="form-field schedule-field">
+          <div class="form-field">
             <label for="schedule-at">${esc(id.scheduleLabel)}</label>
             <input type="datetime-local" id="schedule-at" autocomplete="off">
             <p class="field-hint" id="schedule-at-hint">${esc(id.scheduleHint)}</p>
@@ -4030,10 +4030,10 @@ function renderPretest() {
   <h1>${esc(pretest.h1)}</h1>
   <p class="course-lead-copy">${esc(pretest.intro)}</p>
 </section>
-<section class="section pretest-section" data-pretest>
+<section class="section" data-pretest>
   <div class="wrap pretest-wrap">
     <div id="pretest-intro" class="pretest-intro">
-      <div class="pretest-card pretest-start-card">
+      <div class="pretest-card">
         <h2>${esc(pretest.coversHeading)}</h2>
         <p>${esc(pretest.coversIntro)}</p>
         <ul class="pretest-topics">${topics}</ul>
@@ -4052,8 +4052,8 @@ function renderPretest() {
       <noscript><p class="pretest-small">${esc(pretest.noscript)}</p></noscript>
     </div>
     <div id="pretest-status" class="pretest-status" role="status"></div>
-    <div id="pretest-quiz" class="pretest-quiz" hidden></div>
-    <div id="pretest-result" class="pretest-result" tabindex="-1" hidden></div>
+    <div id="pretest-quiz" hidden></div>
+    <div id="pretest-result" tabindex="-1" hidden></div>
     <p class="sr-only" id="pretest-announce" aria-live="polite"></p>
   </div>
 </section>`;
@@ -4166,7 +4166,7 @@ function renderTutorialsIndex() {
     </div>
   </section>
 
-  <section class="section tutorial-hub-cta wrap">
+  <section class="section wrap">
     <div class="paths-cta-card">
       <div class="paths-cta-text">
         <span class="path-badge">Learn in person or online</span>
@@ -4324,36 +4324,67 @@ const verifyJs = `(() => {
   const form = document.querySelector('#verify-form');
   const resultBox = document.querySelector('#verify-result');
   if (!form || !resultBox) return;
-  const params = new URLSearchParams(location.search);
-  const result = params.get('result');
-  const errorKey = params.get('error');
-  if (result === 'found') {
-    const name = params.get('name') || '';
-    const course = params.get('course') || '';
-    const issued = params.get('issued') || '';
-    resultBox.innerHTML = '<p class="verify-found"><strong>Certificate verified.</strong><br>Name: ' + name + '<br>Course: ' + course + '<br>Issued: ' + issued + '</p>';
-  } else if (result === 'not-found') {
-    resultBox.innerHTML = '<p class="verify-error">No certificate found with that number. Please check the number and try again, or contact us on WhatsApp.</p>';
-  } else if (errorKey === 'limit') {
-    resultBox.innerHTML = '<p class="verify-error">Too many attempts. Please try again later.</p>';
-  } else if (errorKey) {
-    resultBox.innerHTML = '<p class="verify-error">Verification is not available right now. Please try again shortly.</p>';
-  }
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const code = form.elements.code?.value?.trim();
-    if (!code) return;
-    resultBox.innerHTML = '<p>Checking…</p>';
+
+  const make = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+
+  const showFound = (name, course, issued) => {
+    const p = make('p', 'verify-found');
+    p.append(make('strong', '', 'Certificate verified.'));
+    p.append(document.createElement('br'), document.createTextNode('Name: ' + (name || '')));
+    p.append(document.createElement('br'), document.createTextNode('Course: ' + (course || '')));
+    p.append(document.createElement('br'), document.createTextNode('Issued: ' + (issued || '')));
+    resultBox.replaceChildren(p);
+  };
+
+  const showError = (message) => {
+    resultBox.replaceChildren(make('p', 'verify-error', message));
+  };
+
+  const check = async (code) => {
+    resultBox.replaceChildren(make('p', '', 'Checking…'));
     try {
       const res = await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ code }) });
       const data = await res.json().catch(() => ({}));
-      if (data.ok) {
-        resultBox.innerHTML = '<p class="verify-found"><strong>Certificate verified.</strong><br>Name: ' + (data.name || '') + '<br>Course: ' + (data.course || '') + '<br>Issued: ' + (data.issuedOn || '') + '</p>';
-      } else {
-        resultBox.innerHTML = '<p class="verify-error">' + (data.message || 'No certificate found with that number.') + '</p>';
-      }
-    } catch { resultBox.innerHTML = '<p class="verify-error">Could not connect. Please try again.</p>'; }
+      if (data.ok) showFound(data.name, data.course, data.issuedOn);
+      else showError(data.message || 'No certificate found with that number.');
+    } catch {
+      showError('Could not connect. Please try again.');
+    }
+  };
+
+  const params = new URLSearchParams(location.search);
+  const result = params.get('result');
+  const errorKey = params.get('error');
+
+  if (result === 'found') {
+    showFound(params.get('name'), params.get('course'), params.get('issued'));
+  } else if (result === 'not-found') {
+    showError('No certificate found with that number. Please check the number and try again, or contact us on WhatsApp.');
+  } else if (errorKey === 'limit') {
+    showError('Too many attempts. Please try again later.');
+  } else if (errorKey === 'empty') {
+    showError('Please enter a certificate number.');
+  } else if (errorKey) {
+    showError('Verification is not available right now. Please try again shortly.');
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const code = form.elements.code?.value?.trim();
+    if (!code) return;
+    check(code);
   });
+
+  const prefillCode = (params.get('code') || '').trim();
+  if (prefillCode && form.elements.code) {
+    form.elements.code.value = prefillCode;
+    check(prefillCode);
+  }
 })();`;
 const verifyJsPath = "assets/js/verify.js";
 fs.writeFileSync(path.join(root, verifyJsPath), verifyJs, "utf8");

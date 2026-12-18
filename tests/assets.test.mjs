@@ -11,6 +11,63 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jsDir = path.join(root, "assets", "js");
 
+test("assets/js/verify.js renders as text, never HTML, and auto-checks a ?code= link", async () => {
+  const source = fs.readFileSync(path.join(jsDir, "verify.js"), "utf8");
+  assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML/);
+
+  const node = (tag = "") => ({
+    tag,
+    className: "",
+    textContent: "",
+    children: [],
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+  });
+  const resultBox = node("div");
+  const input = { value: "" };
+  const form = { elements: { code: input }, addEventListener() {} };
+  const fetchCalls = [];
+
+  const context = {
+    document: {
+      querySelector(selector) {
+        if (selector === "#verify-form") return form;
+        if (selector === "#verify-result") return resultBox;
+        return null;
+      },
+      createElement: (tag) => node(tag),
+      createTextNode: (text) => ({ textContent: text }),
+    },
+    location: { search: "?code=OCA-2026-001" },
+    URLSearchParams,
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, body: JSON.parse(init.body) });
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          name: "<img src=x onerror=alert(1)>",
+          course: "Web Development",
+          issuedOn: "2026-01-01",
+        }),
+      };
+    },
+  };
+
+  vm.runInNewContext(source, context);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(input.value, "OCA-2026-001");
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, "/api/verify");
+  assert.deepEqual(fetchCalls[0].body, { code: "OCA-2026-001" });
+
+  const result = resultBox.children[0];
+  assert.equal(result.className, "verify-found");
+  const textNodes = result.children.flatMap((item) => (item.children ? item.children : [item]));
+  assert.ok(textNodes.some((item) => item.textContent === "Name: <img src=x onerror=alert(1)>"));
+});
+
 for (const name of fs.readdirSync(jsDir).filter((file) => file.endsWith(".js"))) {
   test(`assets/js/${name} parses as browser JavaScript`, async () => {
     const file = path.join(jsDir, name);
