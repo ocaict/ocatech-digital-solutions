@@ -4972,6 +4972,52 @@ p.about-reg {
   cursor: pointer;
 }
 
+.syllabus-module-group {
+  list-style: none;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: .9rem;
+}
+
+.syllabus-module-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .55rem;
+}
+
+.syllabus-module-week {
+  font-size: .75rem;
+  font-weight: 700;
+  background: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .15rem .5rem;
+  color: var(--cyan);
+}
+
+.syllabus-module-title {
+  margin: 0;
+  font-size: .98rem;
+  color: #fff;
+}
+
+.syllabus-module-lab {
+  margin: 0 0 .65rem;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.45;
+}
+
+.syllabus-module-lab strong { color: var(--cyan); }
+
+.syllabus-checklist-nested {
+  margin: 0;
+  gap: .4rem;
+}
+
 .syllabus-checkbox {
   margin-top: .25rem;
   width: 1.15rem;

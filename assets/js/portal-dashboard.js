@@ -1282,7 +1282,12 @@
 
     if (!syllabusOutcomesList) return;
     const outcomes = Array.isArray(enrolment.outcomes) ? enrolment.outcomes : [];
-    if (outcomes.length === 0) {
+    const modules = (Array.isArray(enrolment.modules) ? enrolment.modules : [])
+      .filter((item) => item && Array.isArray(item.topics) && item.topics.length > 0);
+    const topicCount = modules.length > 0
+      ? modules.reduce((total, item) => total + item.topics.length, 0)
+      : outcomes.length;
+    if (topicCount === 0) {
       syllabusOutcomesList.innerHTML = `<li class="syllabus-empty-item">Weekly hands-on lab practicals are assigned by your trainer during class.</li>`;
       syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
       updateSyllabusProgressBadge();
@@ -1294,22 +1299,51 @@
     const completedMap = {};
     if (rawProgress && typeof rawProgress === "object" && !Array.isArray(rawProgress)) {
       for (const [idx, done] of Object.entries(rawProgress)) {
-        if (done) completedMap[idx] = true;
+        const numericIndex = Number(idx);
+        if (done && Number.isInteger(numericIndex) && numericIndex >= 0 && numericIndex < topicCount) {
+          completedMap[numericIndex] = true;
+        }
       }
     }
 
-    syllabusSelection = { enrolmentId: enrolment.enrolment_id || "", map: completedMap, total: outcomes.length };
-    syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => {
+    const checklistItem = (text, idx) => {
       const isChecked = !!completedMap[idx];
       return `
         <li class="syllabus-checklist-item">
           <label class="syllabus-item-label">
             <input type="checkbox" class="syllabus-checkbox" data-index="${idx}" ${isChecked ? "checked" : ""}>
-            <span class="syllabus-item-text">${escapeHtml(item)}</span>
+            <span class="syllabus-item-text">${escapeHtml(text)}</span>
           </label>
         </li>
       `;
-    }).join("");
+    };
+
+    syllabusSelection = { enrolmentId: enrolment.enrolment_id || "", map: completedMap, total: topicCount };
+    if (modules.length > 0) {
+      let flatIndex = 0;
+      syllabusOutcomesList.innerHTML = modules.map((item) => {
+        const weekBadge = item.week
+          ? `<span class="syllabus-module-week">Week ${escapeHtml(String(item.week))}</span>`
+          : "";
+        const topicsHtml = item.topics.map((topic) => {
+          const idx = flatIndex;
+          flatIndex += 1;
+          return checklistItem(topic, idx);
+        }).join("");
+        return `
+          <li class="syllabus-module-group">
+            <div class="syllabus-module-head">
+              ${weekBadge}
+              <h4 class="syllabus-module-title">${escapeHtml(item.title || "")}</h4>
+            </div>
+            ${item.lab ? `<p class="syllabus-module-lab"><strong>Lab:</strong> ${escapeHtml(item.lab)}</p>` : ""}
+            <ul class="syllabus-checklist syllabus-checklist-nested">${topicsHtml}</ul>
+          </li>
+        `;
+      }).join("");
+    } else {
+      syllabusOutcomesList.innerHTML = outcomes.map((item, idx) => checklistItem(item, idx)).join("");
+    }
 
     updateSyllabusProgressBadge();
   }

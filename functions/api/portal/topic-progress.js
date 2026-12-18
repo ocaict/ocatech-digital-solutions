@@ -56,7 +56,13 @@ export async function onRequestPost(context) {
 
   const meta = config.courseCatalog ? config.courseCatalog[enrolment.course_slug] : null;
   const outcomes = Array.isArray(meta?.outcomes) ? meta.outcomes : [];
-  if (outcomes.length === 0 || topicIndex >= outcomes.length) {
+  const modules = Array.isArray(meta?.modules) ? meta.modules : [];
+  const moduleTopicCount = modules.reduce(
+    (total, item) => total + (Array.isArray(item?.topics) ? item.topics.length : 0),
+    0,
+  );
+  const topicCount = moduleTopicCount > 0 ? moduleTopicCount : outcomes.length;
+  if (topicCount === 0 || topicIndex >= topicCount) {
     return jsonResponse({ ok: false, message: "Invalid topic." }, 400);
   }
 
