@@ -183,7 +183,7 @@
     if (handRaiseCount) handRaiseCount.textContent = String(raised.length);
     if (handsPillEl) {
       if (raised.length > 0) {
-        handsPillEl.textContent = `✋ ${raised.length}`;
+        handsPillEl.textContent = `Hands: ${raised.length}`;
         handsPillEl.hidden = false;
       } else {
         handsPillEl.hidden = true;

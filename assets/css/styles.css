@@ -5173,6 +5173,10 @@ p.about-reg {
   grid-column: 1 / -1;
 }
 
+@media (max-width: 759px) {
+  .project-submit-grid { grid-template-columns: 1fr; }
+}
+
 /* ── Daily Lab Attendance Register (Admin) ────────────────────────────────────── */
 .attendance-filter-bar {
   display: flex;
@@ -7552,7 +7556,7 @@ a.testimonial-course:hover {
 
 .password-form-grid { display: grid; gap: 1.25rem; max-width: 480px; }
 .portal-small-note { margin: .35rem 0 0; font-size: .85rem; color: var(--muted); }
-.badge-due { color: var(--muted); font-weight: 700; }
+.badge-due { color: var(--orange); font-weight: 700; }
 .capstone-content { flex: 1; min-width: 0; }
 
 .path-pricing-note {
@@ -7600,6 +7604,10 @@ a.testimonial-course:hover {
 }
 
 .id-qr-empty {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
   padding: .5rem;
   color: var(--navy-text);
   font-size: .78rem;
