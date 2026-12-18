@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { shell } from "../templates/layout.mjs";
+import { systemPrompt } from "../functions/generated/chat-facts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jsDir = path.join(root, "assets", "js");
@@ -19,6 +20,14 @@ test("built pages use the google-site-verification value from data/site.json", (
   const tags = [...html.matchAll(/<meta name="google-site-verification" content="([^"]*)">/g)];
   assert.equal(tags.length, 1);
   assert.equal(tags[0][1], site.googleSiteVerification);
+});
+
+test("chat prompt uses the generated FACTS instead of hard-coded fees or power claims", () => {
+  const [instructions] = systemPrompt.split("\n\nFACTS:\n");
+  assert.match(instructions, /exact figures from the FACTS/i);
+  assert.doesNotMatch(instructions, /₦\s?[\d,]+/, "do not hard-code fees in the chat prompt instructions");
+  assert.doesNotMatch(instructions, /generator/i, "do not claim a generator that is not in site data");
+  assert.match(instructions, /stable power supply/i);
 });
 
 test("shell omits the google-site-verification tag when no value is set", () => {

@@ -16,6 +16,7 @@ import { onRequestPost as forgot } from "../functions/api/auth/forgot.js";
 import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
 import { onRequestPost as logout } from "../functions/api/portal/logout.js";
+import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
 import {
   ADMIN_COOKIE_NAME,
   COOKIE_NAME,
@@ -528,6 +529,33 @@ test("the student dashboard page requires a session and sends visitors to sign i
   );
   assert.equal(admin.status, 302);
   assert.equal(new URL(admin.headers.get("location")).pathname, "/portal/admin/");
+});
+
+test("a cookie reused after logout is refused with 401", async () => {
+  const env = freshEnv();
+  const studentId = enrol(env);
+  const token = await createSession(env.DB, studentId);
+
+  const out = await logout({
+    request: new Request("https://example.test/api/portal/logout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `${COOKIE_NAME}=${token}`,
+      },
+      body: "{}",
+    }),
+    env,
+  });
+  assert.equal(out.status, 200);
+
+  const reused = await portalMe({
+    request: new Request("https://example.test/api/portal/me", {
+      headers: { Cookie: `${COOKIE_NAME}=${token}` },
+    }),
+    env,
+  });
+  assert.equal(reused.status, 401);
 });
 
 test("signing out deletes the hashed session row and clears the cookie", async () => {
