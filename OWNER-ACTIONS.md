@@ -1,6 +1,6 @@
 # Owner decisions and assets
 
-Updated 17 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+Updated 18 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
 Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 
@@ -67,6 +67,11 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - Webinar hosting verified: 8x8 room, host controls and guest seats verified live on 2026-12-11 and again on 2026-12-12; a scheduled class ran end to end.
 - Webinar reminders: manual host sends only; automatic reminder, nudge and summary emails are off. Verification/OTP email remains active.
 - Cloudflare chat/form/email setup: `GROQ_API_KEY`, `GROQ_MODEL`, `IP_SALT`, D1 binding `DB` and email delivery are configured, and the enquiry form saves to D1 and sends notification email.
+- AI model picker: after migration `026-ai-settings.sql`, the owner can choose a free Groq chat model in `/portal/admin/` → **AI model**. The choice is saved in D1 and overrides `GROQ_MODEL`. Paid and enterprise models are not listed.
+- AI budget: chat and the computer skills check share 80 Groq calls per day. When the cap is full, chat gives the WhatsApp limit reply and the skills check still grades with the written note.
+- Email budget: every successful Gmail relay send counts toward a soft cap of 90 per day. This includes receipts, activation codes, password resets, owner alerts, verification messages and webinar mail. Resend sends do not use this cap. If the Gmail relay fails for an owner alert and `RESEND_API_KEY` is set, the alert falls back to Resend’s free test sender.
+- Provider free limits checked on 18 December 2026: Workers Free 100,000 requests/day and 10 ms CPU; D1 Free 5M reads/day, 100k writes/day, 500 MB per database and 5 GB total; R2 Free 10 GB/month, 1M Class A and 10M Class B operations; Groq Free 10 requests/min, 100 requests/day, 8,000 tokens/min and 200,000 tokens/day per organization and model; Resend Free 100 emails/day and 3,000/month; JaaS Developer 25 monthly active users free, then $0.99 per extra user.
+- Paystack fees checked on 18 December 2026: local cards 1.5% + ₦100 (₦100 waived under ₦2,500, capped at ₦2,000); international cards 3.9% + ₦100; Amex 4.5%. Paystack deducts the fee from the payment; the site does not add it to tuition.
 
 ## Assets
 

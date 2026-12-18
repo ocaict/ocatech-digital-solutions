@@ -8,9 +8,9 @@
 //
 // All work is free-tier: D1 reads, the existing email relay, and one cron event.
 
-import { canEmailStudents, sendTransactionalEmail } from "./email.js";
+import { canEmailStudents, sendTransactionalEmail, usesAppsScriptRelay } from "./email.js";
 import { webinarReminderEmail } from "./email-templates.js";
-import { RELAY_DAILY_CAP, recordRelaySends, relayRemaining } from "./relay-budget.js";
+import { RELAY_DAILY_CAP, relayRemaining } from "./relay-budget.js";
 import {
   currentWebinarSession,
   formatWebinarWhen,
@@ -54,10 +54,14 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
   if (registrations.length === 0) return { sent: 0, failed: 0, skipped: true };
   if (!canEmailStudents(env)) return { sent: 0, failed: 0, skipped: true };
 
-  // Reminders, nudges and summaries share one daily relay budget.
-  const capacity = await relayRemaining(env.DB);
-  if (capacity <= 0) return { sent: 0, failed: 0, skipped: true, reason: "budget" };
-  const batch = registrations.slice(0, capacity);
+  // Reminders, nudges and summaries share one daily relay budget when Gmail
+  // is the sender. Verified Resend sends do not use that budget.
+  let batch = registrations;
+  if (usesAppsScriptRelay(env)) {
+    const capacity = await relayRemaining(env.DB);
+    if (capacity <= 0) return { sent: 0, failed: 0, skipped: true, reason: "budget" };
+    batch = registrations.slice(0, capacity);
+  }
 
   const start = parseSqlUtc(session.scheduled_at);
   const when = start ? formatWhen(start) : "";
@@ -110,7 +114,6 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
     else failed += 1;
   }
 
-  await recordRelaySends(env.DB, sent);
   const capped = Math.max(0, registrations.length - batch.length);
   return { sent, failed, capped, skipped: false };
 }

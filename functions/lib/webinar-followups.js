@@ -11,9 +11,9 @@
 // join token: the nudge points at the confirm link and the public page, the
 // summary points at the dashboard.
 
-import { canEmailStudents, sendTransactionalEmail } from "./email.js";
+import { canEmailStudents, sendTransactionalEmail, usesAppsScriptRelay } from "./email.js";
 import { webinarNudgeEmail, webinarSummaryEmail } from "./email-templates.js";
-import { recordRelaySends, relayRemaining } from "./relay-budget.js";
+import { relayRemaining } from "./relay-budget.js";
 import {
   currentWebinarSession,
   formatWebinarWhen,
@@ -56,12 +56,11 @@ export async function sendNudgeEmails(env) {
 
   let rows = [];
   try {
-    // Leave room for a reminder round: a nudge must never eat the budget a
-    // scheduled class needs.
-    const capacity = Math.min(
-      NUDGE_MAX_PER_RUN,
-      Math.max(0, (await relayRemaining(db)) - REMINDER_RESERVE),
-    );
+    // Leave room for a reminder round when Gmail is the sender: a nudge must
+    // never eat the budget a scheduled class needs. Resend has its own quota.
+    const capacity = usesAppsScriptRelay(env)
+      ? Math.min(NUDGE_MAX_PER_RUN, Math.max(0, (await relayRemaining(db)) - REMINDER_RESERVE))
+      : NUDGE_MAX_PER_RUN;
     if (capacity <= 0) return { ok: true, sent: 0, reason: "budget" };
     const res = await db
       .prepare(
@@ -134,7 +133,6 @@ export async function sendNudgeEmails(env) {
     }
   }
 
-  await recordRelaySends(db, sent);
   if (failed > 0) console.error("webinar nudge: some emails failed", { failed });
   return { ok: true, sent, failed };
 }
@@ -244,7 +242,6 @@ export async function sendSessionSummaries(env) {
 
   if (!ok) return { ok: false, sent: 0, reason: "send-failed" };
 
-  await recordRelaySends(db, 1);
   await db
     .prepare("UPDATE webinar_sessions SET summary_sent_at = datetime('now') WHERE id = ?")
     .bind(session.id)

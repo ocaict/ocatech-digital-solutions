@@ -1,9 +1,11 @@
 // Shared daily send budget for the free email relay.
 //
 // A consumer Gmail account (`ocatechskill@gmail.com`) may send to roughly 100
-// recipients per rolling 24 hours. Webinar reminders, nudges and session
-// summaries all draw from the same counter, so one busy class cannot silently
-// starve the receipts and password resets that students need.
+// recipients per rolling 24 hours. Every successful Apps Script email adds one
+// to this counter: receipts, activation codes, password resets, owner alerts,
+// verification messages and webinar mail. Resend sends do not use this budget.
+// Webinar reminders, nudges and summaries leave room for transactional email,
+// so one busy class cannot silently starve receipts and password resets.
 //
 // The counter lives in `relay_usage` (migration 021). If the table has not been
 // applied yet every call degrades to a no-op and the cap is treated as free,
@@ -23,7 +25,7 @@ export async function relayUsedToday(db) {
   }
 }
 
-/** How many more webinar emails may go out today. */
+/** How many more Apps Script emails may go out today. */
 export async function relayRemaining(db) {
   const used = await relayUsedToday(db);
   return Math.max(0, RELAY_DAILY_CAP - used);

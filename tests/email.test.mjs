@@ -113,6 +113,148 @@ test("email transport priority prefers verified Resend domain, then Apps Script,
   }
 });
 
+test("Apps Script sends count once, Resend sends do not, and a failed owner alert falls back to Resend sandbox", async () => {
+  const env = freshEnv({
+    APPS_SCRIPT_URL: "https://script.google.com/macros/s/relay/exec",
+    APPS_SCRIPT_SECRET: "relay-secret-123",
+    RESEND_API_KEY: "re_test",
+    RESEND_FROM: "OCATECH <onboarding@resend.dev>",
+    NOTIFY_EMAIL: "owner@example.com",
+  });
+  const { relayUsedToday } = await import("../functions/lib/relay-budget.js");
+
+  const calls = [];
+  let failScripts = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    calls.push({ url: target, body: JSON.parse(init.body) });
+    if (target === env.APPS_SCRIPT_URL) {
+      return failScripts
+        ? new Response(JSON.stringify({ ok: false, error: "relay down" }), { status: 200 })
+        : new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    if (target === "https://api.resend.com/emails") {
+      return new Response(JSON.stringify({ id: "email-test" }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${target}`);
+  };
+
+  try {
+    // 1. Apps Script success uses the Gmail budget once.
+    const scripted = await sendTransactionalEmail(env, {
+      to: "owner@example.com",
+      subject: "Owner alert",
+      text: "Relay body",
+      allowSandboxResend: true,
+    });
+    assert.equal(scripted, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, env.APPS_SCRIPT_URL);
+    assert.equal(await relayUsedToday(env.DB), 1);
+
+    // 2. A verified domain uses Resend and does not touch the Gmail budget.
+    const resendEnv = { ...env, RESEND_FROM: "OCATECH <no-reply@ocatech.com.ng>" };
+    const viaResend = await sendTransactionalEmail(resendEnv, {
+      to: "owner@example.com",
+      subject: "Owner alert",
+      text: "Resend body",
+      allowSandboxResend: true,
+    });
+    assert.equal(viaResend, true);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url, "https://api.resend.com/emails");
+    assert.equal(calls[1].body.from, "OCATECH <no-reply@ocatech.com.ng>");
+    assert.equal(await relayUsedToday(env.DB), 1, "Resend must not consume the Gmail cap");
+
+    // 3. Apps Script failure on an owner alert falls back to Resend's sandbox sender.
+    failScripts = true;
+    const fallback = await sendTransactionalEmail(env, {
+      to: "owner@example.com",
+      subject: "Owner alert fallback",
+      text: "Fallback body",
+      from: "OCATECH Payments <onboarding@resend.dev>",
+      allowSandboxResend: true,
+    });
+    assert.equal(fallback, true);
+    assert.equal(calls.length, 4, "one failed relay call and one sandbox Resend call");
+    assert.equal(calls[2].url, env.APPS_SCRIPT_URL);
+    assert.equal(calls[3].url, "https://api.resend.com/emails");
+    assert.match(calls[3].body.from, /onboarding@resend\.dev/);
+    assert.equal(calls[3].body.to[0], "owner@example.com");
+    assert.equal(await relayUsedToday(env.DB), 1, "the failed relay send and sandbox fallback add no Gmail sends");
+
+    // 4. Student mail with no sandbox permission does not fall back.
+    const noFallback = await sendTransactionalEmail(env, {
+      to: "student@example.com",
+      subject: "Receipt",
+      text: "Receipt body",
+    });
+    assert.equal(noFallback, false);
+    assert.equal(calls.length, 5, "only the failed relay call was made");
+    assert.equal(calls[4].url, env.APPS_SCRIPT_URL);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("a failed owner alert from the apply form still reaches the owner through Resend sandbox", async () => {
+  const env = freshEnv({
+    APPS_SCRIPT_URL: "https://script.google.com/macros/s/relay/exec",
+    APPS_SCRIPT_SECRET: "relay-secret-123",
+    RESEND_API_KEY: "re_test",
+    RESEND_FROM: "OCATECH <onboarding@resend.dev>",
+    NOTIFY_EMAIL: "owner@example.com",
+  });
+
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  const origError = console.error;
+  console.error = () => {};
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    calls.push({ url: target, body: JSON.parse(init.body) });
+    if (target === env.APPS_SCRIPT_URL) {
+      return new Response(JSON.stringify({ ok: false, error: "relay down" }), { status: 200 });
+    }
+    if (target === "https://api.resend.com/emails") {
+      return new Response(JSON.stringify({ id: "email-test" }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${target}`);
+  };
+
+  try {
+    const response = await applyPost({
+      request: new Request("https://example.test/api/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          type: "learn",
+          name: "Amaka Eze",
+          phone: "08165321429",
+          email: "amaka@example.com",
+          course: "digital-marketing",
+          mode: "In person",
+          start: "As soon as possible",
+          consent: true,
+        }),
+      }),
+      env,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, env.APPS_SCRIPT_URL);
+    assert.equal(calls[1].url, "https://api.resend.com/emails");
+    assert.equal(calls[1].body.to[0], "owner@example.com");
+    assert.match(calls[1].body.subject, /Amaka Eze/);
+    const { relayUsedToday } = await import("../functions/lib/relay-budget.js");
+    assert.equal(await relayUsedToday(env.DB), 0, "sandbox fallback uses no Gmail sends");
+  } finally {
+    console.error = origError;
+    globalThis.fetch = origFetch;
+  }
+});
+
 test("Apps Script URL with an account index is normalised before the request", async () => {
   const env = {
     APPS_SCRIPT_URL: "https://script.google.com/macros/u/2/s/abc/exec",

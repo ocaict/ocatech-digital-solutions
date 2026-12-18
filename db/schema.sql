@@ -397,3 +397,10 @@ CREATE TABLE IF NOT EXISTS relay_usage (
   sent INTEGER NOT NULL DEFAULT 0
 );
 
+
+-- Owner-editable settings, such as the free Groq model used by chat and pretest.
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

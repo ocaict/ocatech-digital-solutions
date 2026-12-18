@@ -5,9 +5,14 @@
  *   1. Resend with a verified custom-domain sender (`RESEND_API_KEY` + non-`resend.dev` `RESEND_FROM`)
  *   2. Google Apps Script Gmail Web App (`APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET`)
  *   3. Resend sandbox (`onboarding@resend.dev`) only when `allowSandboxResend` is true (owner inbox alerts)
+ *
+ * Every successful Apps Script send is counted against the daily Gmail relay
+ * budget. Resend sends do not use that budget. When an owner alert fails on
+ * Apps Script, the sandbox Resend sender is tried before giving up.
  */
 
 import { normalizeEmail, isValidEmail } from "./auth.js";
+import { recordRelaySends } from "./relay-budget.js";
 
 /** Return true when RESEND_FROM is configured with a verified domain rather than resend.dev. */
 export function hasVerifiedResendSender(env) {
@@ -42,6 +47,27 @@ export function canEmailStudents(env) {
 /** Owner alerts can also fall back to Resend's sandbox sender when NOTIFY_EMAIL is set. */
 export function canEmailOwner(env) {
   return Boolean(env?.NOTIFY_EMAIL && (canEmailStudents(env) || env?.RESEND_API_KEY));
+}
+
+/** Which provider sendTransactionalEmail will try first. */
+export function emailTransport(env) {
+  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) return "resend";
+  if (hasAppsScriptEmail(env)) return "apps-script";
+  if (env?.RESEND_API_KEY) return "resend-sandbox";
+  return "none";
+}
+
+/** True only when the Gmail relay is the primary sender and its daily cap applies. */
+export function usesAppsScriptRelay(env) {
+  return emailTransport(env) === "apps-script";
+}
+
+function sandboxFrom(env, requested) {
+  const candidates = [requested, env?.RESEND_FROM]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean);
+  return candidates.find((value) => /onboarding@resend\.dev/i.test(value))
+    || "OCATECH website <onboarding@resend.dev>";
 }
 
 function cleanRecipients(to) {
@@ -140,7 +166,7 @@ export async function sendTransactionalEmail(env, {
   }
 
   if (hasAppsScriptEmail(env)) {
-    return sendViaAppsScript(env, {
+    const sent = await sendViaAppsScript(env, {
       toList,
       fromName,
       replyTo,
@@ -149,12 +175,31 @@ export async function sendTransactionalEmail(env, {
       htmlBody: html,
       headers,
     });
+    if (sent) {
+      await recordRelaySends(env.DB, 1);
+      return true;
+    }
+
+    // Owner alerts can still arrive through Resend's free test sender when
+    // the Gmail relay is down. These sends do not use the Gmail budget.
+    if (allowSandboxResend && env?.RESEND_API_KEY) {
+      return sendViaResend(env, {
+        toList,
+        from: sandboxFrom(env, from),
+        replyTo,
+        subject,
+        text,
+        html,
+        headers,
+      });
+    }
+    return false;
   }
 
   if (allowSandboxResend && env?.RESEND_API_KEY) {
     return sendViaResend(env, {
       toList,
-      from: String(from || env.RESEND_FROM || "OCATECH website <onboarding@resend.dev>").trim(),
+      from: sandboxFrom(env, from),
       replyTo,
       subject,
       text,

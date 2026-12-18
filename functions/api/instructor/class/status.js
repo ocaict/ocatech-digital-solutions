@@ -2,6 +2,7 @@
 // Reports whether the signed-in account is the host and how many people registered.
 
 import { verifyAdminSession } from "../../../lib/auth.js";
+import { usesAppsScriptRelay } from "../../../lib/email.js";
 import { RELAY_DAILY_CAP, relayRemaining } from "../../../lib/relay-budget.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
@@ -59,7 +60,7 @@ export async function onRequestGet(context) {
           .first();
         attendanceCount = Number(attendance?.total || 0);
       }
-      emailRemaining = await relayRemaining(env.DB);
+      emailRemaining = usesAppsScriptRelay(env) ? await relayRemaining(env.DB) : RELAY_DAILY_CAP;
     } catch {}
 
     return jsonResponse({

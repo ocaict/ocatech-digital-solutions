@@ -17,6 +17,14 @@
   const auditTableBody = document.querySelector("#audit-table-body");
   const refreshAuditBtn = document.querySelector("#refresh-audit-btn");
 
+  // Free Groq model picker (owner only)
+  const aiTabButton = document.querySelector("#admin-tab-ai");
+  const aiTabPanel = document.querySelector("#admin-panel-ai");
+  const aiModelForm = document.querySelector("#ai-model-form");
+  const aiModelSelect = document.querySelector("#ai-model-select");
+  const aiModelMsg = document.querySelector("#ai-model-msg");
+  const aiModelSubmit = document.querySelector("#ai-model-submit");
+
   // Search & List
   const searchInput = document.querySelector("#admin-search-input");
   const studentsTbody = document.querySelector("#students-table-body");
@@ -219,11 +227,16 @@
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
     if (staffTabButton) staffTabButton.classList.toggle("hidden", !owner);
     if (staffTabPanel && !owner) staffTabPanel.classList.add("hidden");
+    if (aiTabButton) aiTabButton.classList.toggle("hidden", !owner);
+    if (aiTabPanel && !owner) aiTabPanel.classList.add("hidden");
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
-    if (!owner && staffTabButton?.classList.contains("active")) activateAdminTab("students");
+    if (!owner && (staffTabButton?.classList.contains("active") || aiTabButton?.classList.contains("active"))) {
+      activateAdminTab("students");
+    }
     if (owner) {
       loadStaffList();
       loadAuditLog();
+      loadAiSettings();
     }
   }
 
@@ -2211,6 +2224,67 @@
     el.textContent = msg;
     el.className = `alert-box alert-${type}`;
     el.classList.remove("hidden");
+  }
+
+  // ── Free Groq Model Picker (Owner Only) ────────────────────────────────────
+  async function loadAiSettings() {
+    if (!aiModelForm || !aiModelSelect || !isOwner()) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=ai-settings", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const models = Array.isArray(data.models) ? data.models : [];
+      if (!models.length) {
+        aiModelSelect.innerHTML = '<option value="">No free models available</option>';
+        if (aiModelSubmit) aiModelSubmit.disabled = true;
+        return;
+      }
+      aiModelSelect.innerHTML = "";
+      for (const item of models) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = `${item.label} (${item.id})`;
+        aiModelSelect.append(option);
+      }
+      if (models.some((item) => item.id === data.current)) {
+        aiModelSelect.value = data.current;
+      }
+      if (aiModelSubmit) aiModelSubmit.disabled = false;
+    } catch {
+      // Keep the selector as it is if the list cannot be loaded.
+    }
+  }
+
+  if (aiModelForm) {
+    aiModelForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const model = aiModelSelect ? aiModelSelect.value : "";
+      if (!model) return;
+      if (aiModelMsg) { aiModelMsg.textContent = ""; aiModelMsg.className = "alert-box hidden"; }
+      if (aiModelSubmit) {
+        aiModelSubmit.disabled = true;
+        aiModelSubmit.textContent = "Saving…";
+      }
+      try {
+        const res = await fetch("/api/portal/admin?action=update-ai-model", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ model }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not save the model.");
+        setMsg(aiModelMsg, data.message, "success");
+        loadAuditLog();
+      } catch (err) {
+        setMsg(aiModelMsg, err.message, "error");
+      } finally {
+        if (aiModelSubmit) {
+          aiModelSubmit.disabled = false;
+          aiModelSubmit.textContent = "Save model";
+        }
+      }
+    });
   }
 
   // ── Staff Accounts & Audit Log (Owner Only) ─────────────────────────────────

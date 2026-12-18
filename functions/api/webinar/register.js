@@ -3,10 +3,10 @@
 // The token is never returned in the response.
 
 import { isValidEmail, normalizeEmail } from "../../lib/auth.js";
-import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
+import { canEmailStudents, sendTransactionalEmail, usesAppsScriptRelay } from "../../lib/email.js";
 import { webinarInviteEmail } from "../../lib/email-templates.js";
 import { hashIp, jsonResponse, overDailyLimit } from "../../lib/seminar-verify.js";
-import { recordRelaySends, relayRemaining } from "../../lib/relay-budget.js";
+import { relayRemaining } from "../../lib/relay-budget.js";
 import {
   WEBINAR_OTP_TTL_MINUTES,
   currentWebinarSession,
@@ -143,9 +143,11 @@ export async function onRequestPost(context) {
     }
   }
 
-  const remainingRelay = await relayRemaining(env.DB).catch(() => 90);
-  if (remainingRelay <= 0) {
-    return fail("Daily email limit reached. Please message us on WhatsApp and we will send your link.", 503);
+  if (usesAppsScriptRelay(env)) {
+    const remainingRelay = await relayRemaining(env.DB).catch(() => 90);
+    if (remainingRelay <= 0) {
+      return fail("Daily email limit reached. Please message us on WhatsApp and we will send your link.", 503);
+    }
   }
 
   const { hash } = await makeWebinarToken();
@@ -197,10 +199,6 @@ export async function onRequestPost(context) {
     });
   } catch (error) {
     console.error("webinar invite email failed:", error);
-  }
-
-  if (emailSent) {
-    await recordRelaySends(env.DB, 1);
   }
 
   if (!emailSent) {

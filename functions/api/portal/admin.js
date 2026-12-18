@@ -7,6 +7,14 @@ import {
   sendDailyPaymentDigest,
 } from "../../lib/payments.js";
 import {
+  GROQ_CHAT_MODELS,
+  GROQ_MODEL_SETTING,
+  DEFAULT_GROQ_MODEL,
+  isAllowedGroqModel,
+  groqModelLabel,
+  resolveGroqModel,
+} from "../../lib/groq-models.js";
+import {
   ADMIN_COOKIE_NAME,
   jsonResponse,
   clean,
@@ -38,10 +46,10 @@ import {
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
-  "refund", "waiver", "archive-student", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest",
+  "refund", "waiver", "archive-student", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest", "update-ai-model",
 ]);
 const OWNER_ONLY_GET = new Set([
-  "export-student", "staff-list", "audit-log",
+  "export-student", "staff-list", "audit-log", "ai-settings",
 ]);
 const LEAD_UPDATE_STATUSES = new Set(["new", "contacted", "enrolled"]);
 const DESK_PAYMENT_CHANNELS = new Set(["cash_at_center", "pos_at_center", "bank_transfer"]);
@@ -1320,7 +1328,39 @@ export async function onRequestPost(context) {
     });
   }
 
-  // 12. Send daily payment alert digest on demand (owner only)
+  // 12. Choose the free Groq model used by chat and the computer skills check.
+  if (action === "update-ai-model") {
+    const model = clean(body.model, 80);
+    if (!isAllowedGroqModel(model)) {
+      return jsonResponse({ ok: false, message: "Choose one of the free Groq models in the list." }, 400);
+    }
+
+    const previous = await resolveGroqModel(env);
+    try {
+      await env.DB.prepare(`
+        INSERT INTO app_settings (key, value, updated_at)
+        VALUES (?, ?, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+      `).bind(GROQ_MODEL_SETTING, model).run();
+    } catch (error) {
+      console.error("save ai model failed:", error);
+      return jsonResponse({
+        ok: false,
+        message: "Could not save the model. The database migration may not have been run.",
+      }, 503);
+    }
+
+    await audit(env, adminActor, "update-ai-model", model, { from: previous, to: model });
+
+    return jsonResponse({
+      ok: true,
+      message: `Chatbot and skills check will now use ${groqModelLabel(model)}.`,
+      model,
+      previous,
+    });
+  }
+
+  // 13. Send daily payment alert digest on demand (owner only)
   if (action === "send-digest") {
     const result = await sendDailyPaymentDigest(env);
     await audit(env, adminActor, "send-digest", null, result);
@@ -1365,6 +1405,16 @@ export async function onRequestGet(context) {
         role: isOwnerRole(isAdmin) ? "owner" : "desk",
         actor: adminActor,
       },
+    });
+  }
+
+  // Free Groq chat models for the owner-only model picker.
+  if (action === "ai-settings") {
+    return jsonResponse({
+      ok: true,
+      current: await resolveGroqModel(env),
+      default: DEFAULT_GROQ_MODEL,
+      models: GROQ_CHAT_MODELS,
     });
   }
 

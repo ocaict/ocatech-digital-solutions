@@ -2733,7 +2733,6 @@ function renderPortalAdmin() {
     </div>
 
     <div id="admin-dashboard-section" class="hidden">
-      <!-- Operations & Financial Reconciliation Summary -->
       <div class="metrics-grid admin-metrics-grid">
         <div class="metric-card">
           <span class="metric-label">Total Tuition Billed</span>
@@ -2759,11 +2758,11 @@ function renderPortalAdmin() {
         <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
         <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
         <button type="button" class="admin-tab" id="admin-tab-projects" role="tab" aria-selected="false" aria-controls="admin-panel-projects" data-admin-tab="projects">Projects</button>
+        <button type="button" class="admin-tab hidden" id="admin-tab-ai" role="tab" aria-selected="false" aria-controls="admin-panel-ai" data-admin-tab="ai">AI model</button>
         <button type="button" class="admin-tab hidden" id="admin-tab-staff" role="tab" aria-selected="false" aria-controls="admin-panel-staff" data-admin-tab="staff">Staff</button>
       </div>
 
       <div id="admin-panel-students" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-students" data-admin-panel="students">
-      <!-- Section 1: Walk-in Quick Enrolment -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Register walk-in student</h2>
         <p class="text-muted">Add a student who paid at the front desk. This creates their Student ID and one-time activation code.</p>
@@ -2816,7 +2815,6 @@ function renderPortalAdmin() {
         </form>
       </div>
 
-      <!-- Section 2: Student Directory & Search -->
       <div class="portal-section-card">
         <div id="auth-status-banner" class="alert-box hidden" role="status"></div>
         <div class="portal-card-header-flex">
@@ -2914,7 +2912,6 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-panel-classes" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-classes" data-admin-panel="classes">
-      <!-- Section 3: Upload Course Materials -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Add class materials</h2>
         <p class="text-muted">Share notes, practice files, live class links, or recorded videos with students.</p>
@@ -3013,7 +3010,6 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-panel-attendance" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-attendance" data-admin-panel="attendance">
-      <!-- Section 4: Daily Lab Attendance Register -->
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
@@ -3065,7 +3061,6 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-panel-projects" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-projects" data-admin-panel="projects">
-      <!-- Section 5: Student Capstone Project Defenses -->
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
@@ -3094,6 +3089,8 @@ function renderPortalAdmin() {
       </div>
 
       </div>
+
+      <div id="admin-panel-ai" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-ai" data-admin-panel="ai"><div class="portal-section-card"><h2 class="portal-card-heading">AI model</h2><div id="ai-model-msg" class="alert-box hidden" role="alert"></div><form id="ai-model-form" class="admin-form-grid"><div class="form-group form-col-full"><label for="ai-model-select">Free Groq model</label><select id="ai-model-select" required></select><small class="form-help">Only free Groq chat models are listed. Paid and enterprise models are hidden.</small></div><div class="form-group-btn"><button type="submit" id="ai-model-submit" class="button">Save model</button></div></form></div></div>
 
       <div id="admin-panel-staff" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-staff" data-admin-panel="staff">
       <!-- Section 7: Staff Accounts & Audit Log (Owner Only) -->
@@ -3166,7 +3163,6 @@ function renderPortalAdmin() {
       </div>
       </div>
 
-      <!-- Printable Statement of Account Sheet for Admin -->
       <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
         <div class="statement-sheet">
           <div class="statement-sheet-actions no-print">
@@ -3264,7 +3260,6 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <!-- Edit Student Details Modal -->
       <div id="edit-student-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-student-title">
         <div class="admin-edit-modal-sheet">
           <div class="modal-head-row">
@@ -3305,7 +3300,6 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <!-- Manage Courses Modal -->
       <div id="courses-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="courses-modal-title">
         <div class="admin-edit-modal-sheet courses-modal-sheet">
           <div class="modal-head-row">
@@ -3360,7 +3354,6 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <!-- Record Desk Payment Modal -->
       <div id="deskpay-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deskpay-title">
         <div class="admin-edit-modal-sheet">
           <div class="modal-head-row">
@@ -3400,7 +3393,6 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <!-- Refund / Waiver Modal -->
       <div id="adjustment-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adjustment-title">
         <div class="admin-edit-modal-sheet">
           <div class="modal-head-row">

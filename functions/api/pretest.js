@@ -2,9 +2,10 @@ import {
   key as answerKey, questions, meta, bandHeadings, bandReasons, systemPrompt, fallback,
 } from "../generated/pretest-key.mjs";
 import { config } from "../generated/chat-facts.mjs";
+import { resolveGroqModel } from "../lib/groq-models.js";
+import { consumeAiCall } from "../lib/ai-budget.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_MODEL = "llama-3.3-70b-versatile";
 const DAILY_LIMIT = 40;
 const CERTIFICATE = "certificate-in-computer-application";
 const BANNED_REPLY = /₦|\bnaira\b|\b(?:fees?|prices?|pricing|discounts?|salar(?:y|ies)|placement|guarantee[ds]?)\b|\bjobs?\b/i;
@@ -111,11 +112,13 @@ function whatsappUrl(percent) {
 
 async function instructorNote({ env, correct, total, percent, topics, chosen, timedOut, weak }) {
   if (timedOut || !env.GROQ_API_KEY) return null;
+  if (!(await consumeAiCall(env))) return null;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
     const topicLines = topics.map((topic) => `${topic.label}: ${topic.correct} of ${topic.total} correct`).join("\n");
     const userMessage = `Student result\nScore: ${correct} of ${total} (${percent}%).\nChosen course: ${chosen ? chosen.title : "not chosen"}.\nWeakest topic: ${weak}.\nTopic results:\n${topicLines}`;
+    const model = await resolveGroqModel(env);
     const response = await fetch(GROQ_URL, {
       method: "POST",
       headers: {
@@ -123,7 +126,7 @@ async function instructorNote({ env, correct, total, percent, topics, chosen, ti
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: env.GROQ_MODEL || DEFAULT_MODEL,
+        model,
         messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
         temperature: 0.55,
         max_tokens: 220,

@@ -35,7 +35,7 @@ The chat and form routes are live now. A 404 means the deploy did not include `w
 | Name | Value |
 |---|---|
 | `GROQ_API_KEY` | The key from Groq |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` (free default; the owner can change it in **AI model**) |
 | `IP_SALT` | A long random phrase; keep it private |
 
 4. Click **Save and Deploy**, or retry the latest deployment.
@@ -44,9 +44,11 @@ The chat can now answer questions. Without the key it shows a friendly WhatsApp 
 
 To change `GROQ_API_KEY` from a variable to a secret, first remove the variable, then click **Add**, choose type **Secret**, use the same name, paste the key, and click **Deploy**. Cloudflare does not allow a variable and a secret with the same name at the same time. `GROQ_MODEL` can stay a variable. `IP_SALT` can be a variable or a secret.
 
+After the database migration in section 4 is applied, the owner can sign in at `/portal/admin/`, open the **AI model** tab, and choose the free Groq model used by the chatbot and the computer skills check. The saved choice overrides `GROQ_MODEL`. Only free chat models are listed; paid and enterprise models are hidden.
+
 ## 4. Check the D1 database
 
-D1 stores enquiries and limits chat use to about 30 questions per visitor per day. The chat can answer before this step, but the form needs either D1 or the Resend email below to succeed. Without both, it shows an error.
+D1 stores enquiries and limits chat use to about 30 questions per visitor per day. Chat and the computer skills check also share a total cap of 80 Groq calls per day. When that cap is reached, chat shows its WhatsApp limit message and the skills check still grades with the written note. The chat can answer before this step, but the form needs either D1 or the Resend email below to succeed. Without both, it shows an error.
 
 **The live database already exists and is already connected.** `wrangler.jsonc` contains its `database_id`, so do not create a new database during normal setup — a new one starts empty and will not match the live data.
 
@@ -58,7 +60,7 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ALTER TABLE leads ADD COLUMN utm_source TEXT; ALTER TABLE leads ADD COLUMN utm_medium TEXT; ALTER TABLE leads ADD COLUMN utm_campaign TEXT; ALTER TABLE leads ADD COLUMN referrer TEXT;
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
-   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`, then `019-webinar-schedule.sql`, then `020-webinar-optin.sql`, then `021-webinar-followups.sql`.
+   `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`, then `019-webinar-schedule.sql`, then `020-webinar-optin.sql`, then `021-webinar-followups.sql`, then `022-webinar-max-registrants.sql`, then `023-webinar-otp.sql`, then `024-topic-progress.sql`, then `025-reset-certificate-topic-progress.sql`, then `026-ai-settings.sql`. `026` adds the table that saves the owner’s AI model choice.
    015 makes the student row a person only. Export a backup first: it drops the old course and fee columns after copying anything missing onto the course records.
    `018` adds the public webinar tables (`webinar_sessions`, `webinar_registrations`, `webinar_attendance`). It is additive and safe to run twice.
    `019` adds the webinar schedule, reminder flags and `last_activity_at` column. Run it once. The daily payment digest and the webinar reminders run automatically from the cron triggers already in `wrangler.jsonc`; no extra service is needed.
@@ -106,7 +108,7 @@ Without a custom domain, Resend’s test sender can only email your own inbox (`
 | `APPS_SCRIPT_SECRET` | The exact same long password you put in `Code.gs` |
 | `NOTIFY_EMAIL` | `ocatechskill@gmail.com` (receives enquiry, payment, and daily alert notices) |
 
-> **Free limit:** Free `@gmail.com` accounts allow up to **100 email recipients per rolling 24 hours** (plenty for daily student receipts, password resets, and owner alerts). Never share `APPS_SCRIPT_SECRET`. If you ever change `Code.gs`, deploy a **New version** under **Deploy → Manage deployments → Edit**.
+> **Free limit:** Free `@gmail.com` accounts allow up to **100 email recipients per rolling 24 hours** (plenty for daily student receipts, password resets, and owner alerts). Every successful Apps Script send counts toward this limit, including receipts, activation codes, password resets, owner alerts, verification messages and webinar mail. The site soft-caps automated Gmail sends at 90 per day in `relay_usage`. Resend sends do not use this Gmail budget. Never share `APPS_SCRIPT_SECRET`. If you ever change `Code.gs`, deploy a **New version** under **Deploy → Manage deployments → Edit**.
 
 > **One-click unsubscribe:** webinar reminders ask the relay to add a `List-Unsubscribe` header. In the Apps Script editor, choose `testSendToSelf` from the function list and click **Run** once, then allow the Gmail permission when Google asks (it sends one short test message to your own address only). If you skip this, reminders still arrive and the unsubscribe link still works from inside the email.
 
@@ -122,6 +124,8 @@ Without a custom domain, Resend’s test sender can only email your own inbox (`
 | `RESEND_FROM` | Leave blank at first (`OCATECH <enquiries@your-domain>` once verified) |
 
 3. Save and deploy. If both a verified `RESEND_FROM` domain and `APPS_SCRIPT_URL` are present, Resend is used automatically; otherwise Google Apps Script handles all student and owner emails. If keys are already in `.env` locally, copy the same values here; Cloudflare does not read `.env`.
+
+When the Gmail relay fails on an owner alert and `RESEND_API_KEY` is set, the site tries Resend’s free test sender (`onboarding@resend.dev`) before giving up. That fallback can only reach the owner’s own Resend account email. Student emails never use the test sender.
 
 A live test was received on 26 Nov 2026. The test enquiries named **Route Test** and **Resend Test** can be deleted from the D1 `leads` table.
 
@@ -140,6 +144,8 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 
 > **Note on Callback URLs**: You do NOT need to change your existing Paystack dashboard callback URL! The OCATECH payment system sends its own dynamic callback URL with every payment request, automatically overriding the dashboard setting without interfering with any other app connected to your Paystack account.
 > Students can pay **Full Tuition**, a **50% 1st Installment**, or a **₦10,000 Seat Reservation Deposit**, or choose **In-person / Bank Transfer**. All payments are verified server-side and recorded in the D1 `payments` table with instant email alerts.
+
+**Paystack fees (checked 18 Dec 2026):** Paystack deducts its fee from the payment before it reaches OCATECH. It is not added to the student’s tuition. Local cards cost **1.5% + ₦100** per successful charge. The ₦100 part is waived when the charge is under ₦2,500, and the fee is capped at ₦2,000. International cards cost **3.9% + ₦100**. Amex costs **4.5%**. Check https://paystack.com/ng/pricing before you change prices or plans.
 
 ## 7. Student Portal & Center Desk Back-Office
 
@@ -308,13 +314,17 @@ Send this WhatsApp message to students after their practical class or when they 
 
 A printable QR code is also available at `assets/img/review-qr.svg` to print and display at the center reception desk.
 
-## Free-plan limits checked on 26 Nov 2026
+## Free-plan limits checked on 18 Dec 2026
 
-- Workers: 100,000 requests per day. Static asset requests are free; chat and form requests use the Worker allowance.
-- Static assets: 25 MiB per file and 20,000 files per version. The video is about 4.1 MB.
-- D1 Free: 500 MB per database and 5 GB total storage.
-- Groq Free: `llama-3.3-70b-versatile` is the active model; limits can change, so check https://console.groq.com/docs/rate-limits if traffic grows.
-- Resend Free: 100 emails per day and 3,000 per month, with the test-sender restriction above.
+- **Workers Free:** 100,000 requests per day and 10 ms CPU time per request. Static asset requests are free; chat, form, portal and API requests use the Worker allowance.
+- **Static assets:** 25 MiB per file and 20,000 files per version. The video is about 4.1 MB.
+- **D1 Free:** 5 million rows read per day, 100,000 rows written per day, 500 MB per database and 5 GB total storage.
+- **R2 Free:** 10 GB storage per month, 1 million Class A operations and 10 million Class B operations per month.
+- **Groq Free:** 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day per organization and model. These limits apply to each free model. The site caps chat and the skills check together at 80 Groq calls per day. Free chat models are `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`; the owner picks one in **AI model**. Check https://console.groq.com/docs/rate-limits if traffic grows.
+- **Resend Free:** 100 emails per day and 3,000 per month, with the test-sender restriction above.
+- **Gmail via Apps Script:** a free `@gmail.com` account can send to about 100 recipients per rolling 24 hours. The site soft-caps automated Gmail sends at 90 per day.
+- **JaaS Developer:** 25 monthly active users (MAU) per month free. Extra MAU cost $0.99 each. Watch the 8x8 console before large live classes.
+- **Paystack:** local cards 1.5% + ₦100 (₦100 waived under ₦2,500, capped at ₦2,000); international cards 3.9% + ₦100; Amex 4.5%. See section 6.
 
 Recheck these limits if the site grows.
 

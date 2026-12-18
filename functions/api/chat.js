@@ -1,7 +1,8 @@
 import { systemPrompt, config } from "../generated/chat-facts.mjs";
+import { resolveGroqModel } from "../lib/groq-models.js";
+import { consumeAiCall } from "../lib/ai-budget.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_MODEL = "llama-3.3-70b-versatile";
 const WHATSAPP_TEXT = config.whatsappText || "Hello OCATECH, I would like to know more about your courses.";
 const RISKY_REPLY = /\b(?:100%\s*(?:job|placement|pass|hire)|job\s+guarantee|guaranteed\s+(?:employment|job|salary|income|placement))\b/i;
 
@@ -97,6 +98,12 @@ export async function onRequestPost(context) {
     return friendlyError(502, config.error, "missing-key");
   }
 
+  if (!(await consumeAiCall(env))) {
+    log("shared-limit");
+    return friendlyError(429, config.limit, "shared-limit");
+  }
+
+  const model = await resolveGroqModel(env);
   let response;
   try {
     response = await fetch(GROQ_URL, {
@@ -106,7 +113,7 @@ export async function onRequestPost(context) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: env.GROQ_MODEL || DEFAULT_MODEL,
+        model,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
         temperature: 0.55,
         max_tokens: 450,
