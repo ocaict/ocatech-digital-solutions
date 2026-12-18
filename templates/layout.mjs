@@ -16,9 +16,12 @@ export function markExternalLinks(html) {
   });
 }
 
-export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], moduleScripts = [], chatSrc = "", extraHead = "" }) {
+export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], moduleScripts = [], chatSrc = "", extraHead = "", googleSiteVerification = "" }) {
   const ld = jsonLd.map((item) => `<script type="application/ld+json">${json(item)}</script>`).join("\n");
   const robots = noindex ? "noindex, nofollow" : "index, follow";
+  const verification = googleSiteVerification
+    ? `<meta name="google-site-verification" content="${esc(googleSiteVerification)}">\n`
+    : "";
   return markExternalLinks(`<!doctype html>
 <html lang="en">
 <head>
@@ -27,8 +30,7 @@ export function shell({ title, description, canonical, body, assets, jsonLd = []
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="robots" content="${robots}">
-<meta name="google-site-verification" content="X4wu9MJh9bKsta3_t3elWPtAvpn-7Ew40b0o3Yv528o">
-<meta name="chat-src" content="${esc(chatSrc)}">
+${verification}<meta name="chat-src" content="${esc(chatSrc)}">
 <link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OCATECH Digital Solutions">
@@ -231,5 +233,5 @@ ${inner}
 ${footer(site, shared)}
 ${chatEnabled ? chatButton(shared.chat) : ""}
 ${mobileActionBar(site, shared)}`;
-  return shell({ ...meta, assets, body, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "", extraHead: meta.extraHead || "" });
+  return shell({ ...meta, assets, body, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
 }

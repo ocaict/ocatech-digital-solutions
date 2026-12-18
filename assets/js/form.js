@@ -18,6 +18,9 @@
   const source = document.querySelector("#source-page");
   const modeInputs = [...form.querySelectorAll("input[name='mode']")];
   const modeHint = document.querySelector("#mode-hint");
+  const bundleNote = document.querySelector("#bundle-payment-note");
+  const paystackInput = form.querySelector("input[name='payment_method'][value='paystack']");
+  const inPersonInput = form.querySelector("input[name='payment_method'][value='in_person']");
 
   const type = () => form.elements.type?.value || "learn";
 
@@ -71,9 +74,13 @@
   const preselect = () => {
     const params = new URLSearchParams(location.search);
     const selectedCourse = params.get("course");
+    const selectedBundle = params.get("bundle");
     const selectedService = params.get("service");
     if (course && selectedCourse && [...course.options].some((option) => option.value === selectedCourse)) {
       course.value = selectedCourse;
+    }
+    if (course && selectedBundle && [...course.options].some((option) => option.value === selectedBundle && option.dataset.bundle === "true")) {
+      course.value = selectedBundle;
     }
     if (service && selectedService && [...service.options].some((option) => option.value === selectedService)) {
       service.value = selectedService;
@@ -161,8 +168,15 @@
   const arrowSvg = '<svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
   const updatePaymentPreview = () => {
+    const selectedOpt = course?.options[course.selectedIndex];
+    const isBundle = selectedOpt?.dataset?.bundle === "true";
+    if (bundleNote) bundleNote.classList.toggle("hidden", !isBundle);
+    if (paystackInput) {
+      paystackInput.disabled = isBundle;
+      if (isBundle && inPersonInput) inPersonInput.checked = true;
+    }
     if (email && form.elements.payment_method) {
-      const payOnline = form.elements.payment_method.value === "paystack";
+      const payOnline = form.elements.payment_method.value === "paystack" && !isBundle;
       email.required = payOnline;
       if (!payOnline) email.setCustomValidity("");
       if (emailLabel) emailLabel.textContent = payOnline ? "Email address" : "Email (optional)";
@@ -170,9 +184,8 @@
       if (emailHint) emailHint.hidden = !payOnline;
     }
     if (!amountDisplay || !course) return;
-    const selectedOpt = course.options[course.selectedIndex];
     const fee = Number(selectedOpt?.dataset?.fee || 0);
-    const isPaystack = form.elements.payment_method?.value === "paystack";
+    const isPaystack = form.elements.payment_method?.value === "paystack" && !isBundle;
 
     if (instOptions) instOptions.hidden = !isPaystack;
     if (payPreview) payPreview.hidden = !isPaystack;
@@ -262,7 +275,10 @@
       });
     } catch {}
 
-    const isPaystack = type() === "learn" && payload.payment_method === "paystack";
+    const selectedOpt = course?.options[course.selectedIndex];
+    const isBundle = selectedOpt?.dataset?.bundle === "true";
+    if (isBundle) payload.payment_method = "in_person";
+    const isPaystack = type() === "learn" && payload.payment_method === "paystack" && !isBundle;
 
     if (isPaystack) {
       button.textContent = "Connecting to Paystack...";

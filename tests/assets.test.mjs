@@ -7,9 +7,37 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shell } from "../templates/layout.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jsDir = path.join(root, "assets", "js");
+const distDir = path.join(root, "dist");
+const site = JSON.parse(fs.readFileSync(path.join(root, "data", "site.json"), "utf8"));
+
+test("built pages use the google-site-verification value from data/site.json", () => {
+  const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const tags = [...html.matchAll(/<meta name="google-site-verification" content="([^"]*)">/g)];
+  assert.equal(tags.length, 1);
+  assert.equal(tags[0][1], site.googleSiteVerification);
+});
+
+test("shell omits the google-site-verification tag when no value is set", () => {
+  const html = shell({
+    title: "Title",
+    description: "Description",
+    canonical: "https://example.com/",
+    body: "",
+    assets: { font: "/font.woff2", css: "/styles.css", main: "/main.js" },
+  });
+  assert.doesNotMatch(html, /google-site-verification/);
+});
+
+test("contact page wires the quick form to form.js", () => {
+  const html = fs.readFileSync(path.join(distDir, "contact", "index.html"), "utf8");
+  assert.match(html, /<form[^>]*id="apply-form"[^>]*action="\/api\/apply"/);
+  assert.match(html, /<script[^>]*src="\/assets\/form\.[a-f0-9]+\.js"[^>]*defer/);
+  assert.match(html, /id="form-errors"/);
+});
 
 test("assets/js/verify.js renders as text, never HTML, and auto-checks a ?code= link", async () => {
   const source = fs.readFileSync(path.join(jsDir, "verify.js"), "utf8");

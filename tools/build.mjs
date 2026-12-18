@@ -21,8 +21,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const readJSON = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const site = readJSON("data/site.json");
-const courseData = readJSON("data/courses.json").courses;
+const courseFile = readJSON("data/courses.json");
+const courseData = courseFile.courses;
+const bundleData = Array.isArray(courseFile.bundles) ? courseFile.bundles : [];
 const courseBySlug = new Map(courseData.map((course) => [course.slug, course]));
+const bundleBySlug = new Map(bundleData.map((bundle) => [bundle.slug, bundle]));
+const bundleOnlineAvailable = (bundle) => {
+  const slugs = Array.isArray(bundle?.courseSlugs) ? bundle.courseSlugs : [];
+  const courses = slugs.map((slug) => courseBySlug.get(slug)).filter(Boolean);
+  return slugs.length > 0 && courses.length === slugs.length && courses.every((course) => course.onlineAvailable === true);
+};
 const sharedCopy = { ...shared, chat };
 const trackById = new Map(site.tracks.map((track) => [track.id, track]));
 const serviceBySlug = new Map(site.services.map((service) => [service.slug, service]));
@@ -576,7 +584,9 @@ function renderPaths() {
     const meta = pathsPage.meta[path.id] || {};
     const courses = path.courses.map((slug) => courseBySlug.get(slug)).filter(Boolean);
     const startCourse = courses[0];
-    const applyUrl = `/apply/?course=${esc(startCourse?.slug || "")}`;
+    const bundle = bundleBySlug.get(path.id);
+    const applyUrl = bundle ? `/apply/?bundle=${esc(bundle.slug)}` : `/apply/?course=${esc(startCourse?.slug || "")}`;
+    const applyLabel = bundle ? "Apply for bundle" : "Apply for step 1";
     const waUrl = whatsapp(`Hello OCATECH, I want to learn more about the ${path.name} learning path.`);
 
     const steps = courses.map((course, idx) => {
@@ -585,7 +595,7 @@ function renderPaths() {
       return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">₦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
     }).join("");
 
-    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header>${meta.pricing ? `<div class="path-pricing-note">${meta.pricing.note}</div>` : ''}<div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">Apply for this path ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">${esc(meta.duration || "Start any time · Learn at your pace")}</span></footer></article>`;
+    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header>${meta.pricing ? `<div class="path-pricing-note">${meta.pricing.note}</div>` : ''}<div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">${applyLabel} ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">${esc(meta.duration || "Start any time · Learn at your pace")}</span></footer></article>`;
   }).join("");
 
   const howPoints = (pathsPage.howItWorks.points || []).map(([title, desc], idx) => `
@@ -1172,7 +1182,10 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("");
+  const bundleOptions = bundleData.length
+    ? `<optgroup label="Learning path bundles">${bundleData.map((bundle) => `<option value="${esc(bundle.slug)}" data-fee="${Number(bundle.fee) || 0}" data-online="${bundleOnlineAvailable(bundle) ? "true" : "false"}" data-bundle="true" data-title="${esc(bundle.title)}">${esc(bundle.title)} — ₦${formatNaira(bundle.fee)}</option>`).join("")}</optgroup>`
+    : "";
+  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("") + bundleOptions;
 
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
@@ -1246,6 +1259,7 @@ function renderApply() {
                 <option value="" disabled selected>Select a course...</option>
                 ${groups}
               </select>
+              <span class="field-hint hidden" id="bundle-payment-note">Bundle payment is arranged at the center desk. Submit your application and we will contact you to confirm your place.</span>
             </p>
 
             <fieldset class="form-fieldset">
@@ -2739,6 +2753,16 @@ function renderPortalAdmin() {
         </div>
       </div>
 
+      <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" class="admin-tab active" id="admin-tab-students" role="tab" aria-selected="true" aria-controls="admin-panel-students" data-admin-tab="students">Students</button>
+        <button type="button" class="admin-tab" id="admin-tab-enquiries" role="tab" aria-selected="false" aria-controls="admin-panel-enquiries" data-admin-tab="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></button>
+        <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
+        <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
+        <button type="button" class="admin-tab" id="admin-tab-projects" role="tab" aria-selected="false" aria-controls="admin-panel-projects" data-admin-tab="projects">Projects</button>
+        <button type="button" class="admin-tab hidden" id="admin-tab-staff" role="tab" aria-selected="false" aria-controls="admin-panel-staff" data-admin-tab="staff">Staff</button>
+      </div>
+
+      <div id="admin-panel-students" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-students" data-admin-panel="students">
       <!-- Section 1: Walk-in Quick Enrolment -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Register walk-in student</h2>
@@ -2842,7 +2866,54 @@ function renderPortalAdmin() {
           </table>
         </div>
       </div>
+      </div>
 
+      <div id="admin-panel-enquiries" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-enquiries" data-admin-panel="enquiries">
+        <div class="portal-section-card">
+          <div class="portal-card-header-flex">
+            <div>
+              <h2 class="portal-card-heading">New enquiries and quotes</h2>
+              <p class="text-muted">Follow up course applications, service quote requests and corporate training enquiries.</p>
+            </div>
+            <button type="button" id="refresh-leads-btn" class="button button-small button-quiet">Refresh Enquiries</button>
+          </div>
+          <div id="leads-msg" class="alert-box hidden" role="alert"></div>
+          <div class="instructor-filter-tabs" id="lead-status-tabs" role="group" aria-label="Filter enquiries by status">
+            <button type="button" class="filter-tab active" data-lead-status="all" aria-pressed="true">All (<span data-lead-count="all">0</span>)</button>
+            <button type="button" class="filter-tab" data-lead-status="new" aria-pressed="false">New (<span data-lead-count="new">0</span>)</button>
+            <button type="button" class="filter-tab" data-lead-status="contacted" aria-pressed="false">Contacted (<span data-lead-count="contacted">0</span>)</button>
+            <button type="button" class="filter-tab" data-lead-status="enrolled" aria-pressed="false">Enrolled (<span data-lead-count="enrolled">0</span>)</button>
+          </div>
+          <div class="admin-lead-filters">
+            <input type="search" id="lead-search-input" placeholder="Search name, phone, email or course…" aria-label="Search enquiries">
+            <select id="lead-type-filter" aria-label="Filter enquiries by type">
+              <option value="">All enquiry types</option>
+              <option value="learn">Course applications</option>
+              <option value="service">Service quotes</option>
+              <option value="team">Corporate training</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table leads-table">
+              <thead>
+                <tr>
+                  <th scope="col">Received</th>
+                  <th scope="col">Person</th>
+                  <th scope="col">Request</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leads-table-body">
+                <tr><td colspan="6" class="text-center py-4">Loading enquiries…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-panel-classes" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-classes" data-admin-panel="classes">
       <!-- Section 3: Upload Course Materials -->
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Add class materials</h2>
@@ -2908,6 +2979,40 @@ function renderPortalAdmin() {
         </form>
       </div>
 
+      <!-- Class WhatsApp notice -->
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Class WhatsApp notice</h2>
+        <p class="text-muted">Prepare a message and copy phone numbers for a class batch.</p>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="broadcast-batch">Student group</label>
+            <select id="broadcast-batch">
+              <option value="all">All Enrolled Students</option>
+              <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
+              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon Batch (1PM–4PM)</option>
+              <option value="Evening (4:00 PM – 6:00 PM)">Evening Batch (4PM–6PM)</option>
+              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend Batch (Saturdays)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="broadcast-prefix">Announcement Heading</label>
+            <input type="text" id="broadcast-prefix" value="Notice from OCATECH Digital Solutions">
+          </div>
+          <div class="form-group form-col-full">
+            <label for="broadcast-body">Announcement Message *</label>
+            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to class…"></textarea>
+          </div>
+          <div class="form-group form-col-full broadcast-actions-row">
+            <button type="button" id="copy-broadcast-phones-btn" class="button button-small">Copy Phone Numbers for Broadcast</button>
+            <button type="button" id="copy-broadcast-text-btn" class="button button-small button-outline">Copy Formatted Text</button>
+            <span id="broadcast-result-badge" class="badge-count hidden">Copied!</span>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div id="admin-panel-attendance" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-attendance" data-admin-panel="attendance">
       <!-- Section 4: Daily Lab Attendance Register -->
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
@@ -2957,7 +3062,9 @@ function renderPortalAdmin() {
           </table>
         </div>
       </div>
+      </div>
 
+      <div id="admin-panel-projects" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-projects" data-admin-panel="projects">
       <!-- Section 5: Student Capstone Project Defenses -->
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
@@ -2986,38 +3093,9 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <!-- Section 6: Bulk WhatsApp Announcement Formatter -->
-      <div class="portal-section-card">
-        <h2 class="portal-card-heading">Class WhatsApp notice</h2>
-        <p class="text-muted">Prepare a message and copy phone numbers for a class batch.</p>
-
-        <div class="admin-form-grid">
-          <div class="form-group">
-            <label for="broadcast-batch">Student group</label>
-            <select id="broadcast-batch">
-              <option value="all">All Enrolled Students</option>
-              <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
-              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon Batch (1PM–4PM)</option>
-              <option value="Evening (4:00 PM – 6:00 PM)">Evening Batch (4PM–6PM)</option>
-              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend Batch (Saturdays)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="broadcast-prefix">Announcement Heading</label>
-            <input type="text" id="broadcast-prefix" value="Notice from OCATECH Digital Solutions">
-          </div>
-          <div class="form-group form-col-full">
-            <label for="broadcast-body">Announcement Message *</label>
-            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to class…"></textarea>
-          </div>
-          <div class="form-group form-col-full broadcast-actions-row">
-            <button type="button" id="copy-broadcast-phones-btn" class="button button-small">Copy Phone Numbers for Broadcast</button>
-            <button type="button" id="copy-broadcast-text-btn" class="button button-small button-outline">Copy Formatted Text</button>
-            <span id="broadcast-result-badge" class="badge-count hidden">Copied!</span>
-          </div>
-        </div>
       </div>
 
+      <div id="admin-panel-staff" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-staff" data-admin-panel="staff">
       <!-- Section 7: Staff Accounts & Audit Log (Owner Only) -->
       <div id="admin-staff-card" class="portal-section-card hidden">
         <h2 class="portal-card-heading">Staff Accounts &amp; Activity Log</h2>
@@ -3085,6 +3163,7 @@ function renderPortalAdmin() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       <!-- Printable Statement of Account Sheet for Admin -->
@@ -3276,6 +3355,46 @@ function renderPortalAdmin() {
             <div class="form-group-btn">
               <button type="submit" id="course-form-submit" class="button">Add course</button>
               <button type="button" id="course-form-cancel" class="button button-quiet hidden">Cancel edit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Record Desk Payment Modal -->
+      <div id="deskpay-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deskpay-title">
+        <div class="admin-edit-modal-sheet">
+          <div class="modal-head-row">
+            <div>
+              <h3 id="deskpay-title" class="modal-head-title">Record desk payment</h3>
+              <p id="deskpay-student" class="text-muted"></p>
+            </div>
+            <button type="button" id="close-deskpay-btn" class="button button-quiet button-small">Close</button>
+          </div>
+
+          <div id="deskpay-msg" class="alert-box hidden" role="alert"></div>
+
+          <form id="deskpay-form" class="admin-form-grid">
+            <input type="hidden" id="deskpay-student-id">
+            <div class="form-group form-col-full">
+              <label for="deskpay-course">Course *</label>
+              <select id="deskpay-course" required></select>
+              <small class="form-help" id="deskpay-balance-hint"></small>
+            </div>
+            <div class="form-group">
+              <label for="deskpay-amount">Amount paid (₦) *</label>
+              <input type="number" id="deskpay-amount" min="1" step="1" inputmode="numeric" required>
+            </div>
+            <div class="form-group">
+              <label for="deskpay-channel">Payment method *</label>
+              <select id="deskpay-channel" required>
+                <option value="cash_at_center">Cash at center desk</option>
+                <option value="pos_at_center">POS at center</option>
+                <option value="bank_transfer">Bank transfer</option>
+              </select>
+            </div>
+            <div class="form-group form-col-full modal-action-row">
+              <button type="submit" id="deskpay-submit" class="button button-small">Record payment</button>
+              <button type="button" id="deskpay-cancel" class="button button-quiet button-small">Cancel</button>
             </div>
           </form>
         </div>
@@ -4633,6 +4752,11 @@ const facts = [
   `- Live webinars: anyone can verify their email once with a 6-digit code at [Live webinars](/webinar/) without leaving the page, stay signed in on that browser, and enter the webinar room whenever class is live. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}.${moduleFact(course)} Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
+  ...bundleData.map((bundle) => {
+    const titles = (bundle.courseSlugs || []).map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ");
+    const online = bundleOnlineAvailable(bundle);
+    return `- Bundle: ${bundle.title}. Tuition: ₦${Number(bundle.fee || 0).toLocaleString("en-NG")}. Includes: ${titles}. ${bundle.note || ""} Online: ${online ? "available" : "not available; this bundle runs in person"}. Apply: /apply/?bundle=${bundle.slug}.`;
+  }),
 ].filter(Boolean).join("\n");
 
 const generated = `// Generated by tools/build.mjs. Do not edit by hand.
@@ -4656,6 +4780,19 @@ export const config = ${json({
         finalProject: course.finalProject || "",
         modules: Array.isArray(course.modules) ? course.modules : [],
       }
+    ])
+  ),
+  bundleSlugs: bundleData.map((bundle) => bundle.slug),
+  bundleCatalog: Object.fromEntries(
+    bundleData.map((bundle) => [
+      bundle.slug,
+      {
+        title: bundle.title,
+        fee: bundle.fee || 0,
+        courseSlugs: bundle.courseSlugs || [],
+        onlineAvailable: bundleOnlineAvailable(bundle),
+        note: bundle.note || "",
+      },
     ])
   ),
   serviceSlugs: site.services.map((service) => service.slug),

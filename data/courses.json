@@ -734,5 +734,18 @@
       "image": "/assets/img/courses/ai-assisted-software-development.svg",
       "onlineAvailable": true
     }
+  ],
+  "bundles": [
+    {
+      "slug": "it-support-networking",
+      "title": "Hardware, CCNA & Cybersecurity Bundle",
+      "fee": 250000,
+      "courseSlugs": [
+        "hardware-maintenance-and-wifi-networking",
+        "cybersecurity",
+        "ccna-networking"
+      ],
+      "note": "Covers all 3 courses plus a network–capstone project."
+    }
   ]
 }

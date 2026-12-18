@@ -78,6 +78,13 @@ export async function onRequestPost(context) {
   const consentAt = consented ? new Date().toISOString() : null;
   const policyVersion = consented ? (clean(body.policy_version, 24) || POLICY_VERSION) : null;
 
+  if (config.bundleCatalog && config.bundleCatalog[courseSlug]) {
+    return jsonResponse({
+      ok: false,
+      message: "Bundle payment is arranged at the center desk. Please choose Pay Later / In Person or contact us on WhatsApp.",
+    }, 400);
+  }
+
   const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
   if (!course) {
     return jsonResponse({ ok: false, message: "Please select a valid course." }, 400);

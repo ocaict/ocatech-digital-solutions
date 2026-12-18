@@ -43,6 +43,8 @@ const OWNER_ONLY_POST = new Set([
 const OWNER_ONLY_GET = new Set([
   "export-student", "staff-list", "audit-log",
 ]);
+const LEAD_UPDATE_STATUSES = new Set(["new", "contacted", "enrolled"]);
+const DESK_PAYMENT_CHANNELS = new Set(["cash_at_center", "pos_at_center", "bank_transfer"]);
 const isOwnerRole = (session) => session?.role === "owner" || session?.role === "admin";
 
 let dummyAdminHash = null;
@@ -301,6 +303,27 @@ export async function onRequestPost(context) {
     body = await request.json().catch(() => ({}));
   } catch {}
 
+  // 2b. Update one lead's follow-up status.
+  if (action === "update-lead") {
+    const id = Number(body.id);
+    const status = clean(body.status, 20).toLowerCase();
+    if (!Number.isInteger(id) || id < 1) {
+      return jsonResponse({ ok: false, message: "Choose a valid enquiry." }, 400);
+    }
+    if (!LEAD_UPDATE_STATUSES.has(status)) {
+      return jsonResponse({ ok: false, message: "Choose a valid enquiry status." }, 400);
+    }
+
+    const existing = await env.DB.prepare("SELECT id, status FROM leads WHERE id = ?").bind(id).first();
+    if (!existing) return jsonResponse({ ok: false, message: "Enquiry not found." }, 404);
+
+    await env.DB.prepare("UPDATE leads SET status = ? WHERE id = ?").bind(status, id).run();
+    await audit(env, adminActor, "update-lead", String(id), { from: existing.status, to: status });
+
+    const labels = { new: "New", contacted: "Contacted", enrolled: "Enrolled" };
+    return jsonResponse({ ok: true, message: `Enquiry marked as ${labels[status]}.`, lead: { id, status } });
+  }
+
   // 3. Quick Walk-In Enrolment (Cash/POS at desk)
   if (action === "new-student") {
     const name = clean(body.name, 80);
@@ -431,12 +454,16 @@ export async function onRequestPost(context) {
   if (action === "record-payment") {
     const studentId = clean(body.student_id, 40);
     const amount = Number(body.amount) || 0;
-    const channel = clean(body.channel, 40) || "cash_at_center";
+    const requestedChannel = clean(body.channel, 40) || "cash_at_center";
     const requestedEnrolmentId = clean(body.enrolment_id, 60);
 
     if (!studentId || amount <= 0) {
-      return jsonResponse({ ok: false, message: "Select student and enter valid amount." }, 400);
+      return jsonResponse({ ok: false, message: "Select student and enter a valid amount." }, 400);
     }
+    if (!DESK_PAYMENT_CHANNELS.has(requestedChannel)) {
+      return jsonResponse({ ok: false, message: "Choose cash, POS or bank transfer." }, 400);
+    }
+    const channel = requestedChannel;
 
     const student = await env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
@@ -470,6 +497,14 @@ export async function onRequestPost(context) {
     const courseSlug = enrolment.course_slug;
     const courseTitle = enrolment.course_title;
     const totalFee = Math.round(Number(enrolment.total_fee_kobo || 0) / 100);
+    const beforePayment = await recomputeEnrolmentBalance(env.DB, enrolment.enrolment_id);
+    const outstanding = Math.round(beforePayment.balanceKobo / 100);
+    if (amount > outstanding) {
+      return jsonResponse({
+        ok: false,
+        message: `Amount is more than the ${courseTitle} balance of ₦${outstanding.toLocaleString("en-NG")}.`,
+      }, 400);
+    }
     const ref = `OCA-DESK-${Date.now().toString(36).toUpperCase()}`;
 
     // Ledger entry and receipt row land together, or not at all.
@@ -1331,6 +1366,71 @@ export async function onRequestGet(context) {
         actor: adminActor,
       },
     });
+  }
+
+  // Follow-up inbox for course applications, service quotes and team enquiries.
+  if (action === "leads") {
+    const statusFilter = clean(url.searchParams.get("status"), 20).toLowerCase();
+    const typeFilter = clean(url.searchParams.get("type"), 20).toLowerCase();
+    const q = clean(url.searchParams.get("q"), 80);
+
+    const where = [];
+    const params = [];
+    if (statusFilter === "new") {
+      where.push("status IN ('new', 'payment_pending')");
+    } else if (statusFilter === "contacted") {
+      where.push("status = 'contacted'");
+    } else if (statusFilter === "enrolled") {
+      where.push("status IN ('enrolled', 'paid')");
+    } else if (statusFilter && statusFilter !== "all") {
+      return jsonResponse({ ok: false, message: "Unknown enquiry filter." }, 400);
+    }
+    if (['learn', 'service', 'team'].includes(typeFilter)) {
+      where.push("type = ?");
+      params.push(typeFilter);
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      where.push("(name LIKE ? OR phone LIKE ? OR email LIKE ? OR course LIKE ? OR service LIKE ? OR message LIKE ?)");
+      params.push(pattern, pattern, pattern, pattern, pattern, pattern);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+    const { results } = await env.DB.prepare(`
+      SELECT id, created_at, type, name, phone, email, course, service, mode,
+             start_pref, message, source_page, status,
+             utm_source, utm_medium, utm_campaign, referrer
+      FROM leads
+      ${whereSql}
+      ORDER BY created_at DESC, id DESC
+      LIMIT 200
+    `).bind(...params).all();
+
+    const { results: statusRows } = await env.DB.prepare(
+      "SELECT status, COUNT(*) AS total FROM leads GROUP BY status",
+    ).all();
+    const counts = { all: 0, new: 0, contacted: 0, enrolled: 0 };
+    for (const row of statusRows || []) {
+      const total = Number(row.total || 0);
+      const status = String(row.status || "").toLowerCase();
+      counts.all += total;
+      if (status === "new" || status === "payment_pending") counts.new += total;
+      else if (status === "contacted") counts.contacted += total;
+      else if (status === "enrolled" || status === "paid") counts.enrolled += total;
+    }
+
+    const leads = (results || []).map((lead) => {
+      const course = lead.course || "";
+      const bundle = config.bundleCatalog ? config.bundleCatalog[course] : null;
+      const courseMeta = config.courseCatalog ? config.courseCatalog[course] : null;
+      return {
+        ...lead,
+        course_title: courseMeta?.title || bundle?.title || course || null,
+        is_bundle: Boolean(bundle),
+      };
+    });
+
+    return jsonResponse({ ok: true, leads, counts });
   }
 
   // Named staff directory (owner only)

@@ -108,14 +108,18 @@ function validate(data) {
   out.utm_campaign = clean(data.utm_campaign, 100);
   out.referrer = clean(data.referrer, 500);
 
+  const bundleCatalog = config.bundleCatalog || {};
+  const bundle = out.course ? bundleCatalog[out.course] || null : null;
+
   if (out.name.length < 2) return { error: "name" };
   if (!out.phone) return { error: "phone" };
   if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return { error: "email" };
-  if (out.type === "learn" && out.course !== "not-sure-yet" && !config.courseSlugs.includes(out.course)) return { error: "course" };
+  if (out.type === "learn" && out.course !== "not-sure-yet" && !config.courseSlugs.includes(out.course) && !bundle) return { error: "course" };
   if (out.type === "service" && !config.serviceSlugs.includes(out.service) && out.service !== "custom-setup") return { error: "service" };
   if (!["In person", "At your premises", "Online", "Not sure", ""].includes(out.mode)) return { error: "mode" };
-  if (out.mode === "Online" && out.type === "learn" && out.course !== "not-sure-yet" && !onlineCourseSlugs.includes(out.course)) {
-    return { error: "mode" };
+  if (out.mode === "Online" && out.type === "learn" && out.course !== "not-sure-yet") {
+    const onlineAllowed = bundle ? bundle.onlineAvailable === true : onlineCourseSlugs.includes(out.course);
+    if (!onlineAllowed) return { error: "mode" };
   }
   if (!["As soon as possible", "Within a month", "Just exploring", ""].includes(out.start)) return { error: "start" };
   if (!out.consent) return { error: "consent" };

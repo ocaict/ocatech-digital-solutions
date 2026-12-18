@@ -137,13 +137,77 @@
   const adjustmentCancel = document.querySelector("#adjustment-cancel");
   const closeAdjustmentBtn = document.querySelector("#close-adjustment-btn");
 
+  // Desk payment modal elements
+  const deskPayModal = document.querySelector("#deskpay-modal");
+  const deskPayStudent = document.querySelector("#deskpay-student");
+  const deskPayMsg = document.querySelector("#deskpay-msg");
+  const deskPayForm = document.querySelector("#deskpay-form");
+  const deskPayStudentIdInput = document.querySelector("#deskpay-student-id");
+  const deskPayCourse = document.querySelector("#deskpay-course");
+  const deskPayBalanceHint = document.querySelector("#deskpay-balance-hint");
+  const deskPayAmount = document.querySelector("#deskpay-amount");
+  const deskPayChannel = document.querySelector("#deskpay-channel");
+  const deskPaySubmit = document.querySelector("#deskpay-submit");
+  const deskPayCancel = document.querySelector("#deskpay-cancel");
+  const closeDeskPayBtn = document.querySelector("#close-deskpay-btn");
+
+  // Admin tabs and enquiry inbox elements
+  const adminTabButtons = [...document.querySelectorAll("[data-admin-tab]")];
+  const adminTabPanels = [...document.querySelectorAll("[data-admin-panel]")];
+  const staffTabButton = document.querySelector("#admin-tab-staff");
+  const staffTabPanel = document.querySelector("#admin-panel-staff");
+  const leadsTbody = document.querySelector("#leads-table-body");
+  const refreshLeadsBtn = document.querySelector("#refresh-leads-btn");
+  const leadsMsg = document.querySelector("#leads-msg");
+  const leadSearchInput = document.querySelector("#lead-search-input");
+  const leadTypeFilter = document.querySelector("#lead-type-filter");
+  const leadStatusTabs = document.querySelector("#lead-status-tabs");
+  const adminLeadsCount = document.querySelector("#admin-leads-count");
+
   let allStudents = [];
   const studentsMap = new Map();
   let currentStaff = { role: "owner", actor: "Owner" };
+  let leadStatus = "all";
+  let leadSearchTimer = null;
+  let deskPayEnrolments = [];
+  let deskPayStudentId = "";
 
   function isOwner() {
     return currentStaff?.role === "owner" || currentStaff?.role === "admin";
   }
+
+  function activateAdminTab(name, moveFocus = false) {
+    const target = adminTabButtons.find((button) => button.getAttribute("data-admin-tab") === name);
+    if (!target || target.classList.contains("hidden")) return;
+    for (const button of adminTabButtons) {
+      const active = button === target;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+      button.tabIndex = active ? 0 : -1;
+    }
+    for (const panel of adminTabPanels) {
+      panel.classList.toggle("hidden", panel.getAttribute("data-admin-panel") !== name);
+    }
+    if (moveFocus) target.focus();
+  }
+
+  for (const button of adminTabButtons) {
+    button.addEventListener("click", () => activateAdminTab(button.getAttribute("data-admin-tab")));
+    button.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const visible = adminTabButtons.filter((item) => !item.classList.contains("hidden"));
+      const current = visible.indexOf(button);
+      if (current < 0) return;
+      event.preventDefault();
+      let next = current;
+      if (event.key === "ArrowRight") next = (current + 1) % visible.length;
+      if (event.key === "ArrowLeft") next = (current - 1 + visible.length) % visible.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = visible.length - 1;
+      activateAdminTab(visible[next].getAttribute("data-admin-tab"), true);
+    });
+  }
+  activateAdminTab("students");
 
   function applyStaffPermissions(staff) {
     currentStaff = staff || { role: "owner", actor: "Owner" };
@@ -153,7 +217,10 @@
     }
     const owner = isOwner();
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
+    if (staffTabButton) staffTabButton.classList.toggle("hidden", !owner);
+    if (staffTabPanel && !owner) staffTabPanel.classList.add("hidden");
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
+    if (!owner && staffTabButton?.classList.contains("active")) activateAdminTab("students");
     if (owner) {
       loadStaffList();
       loadAuditLog();
@@ -197,6 +264,7 @@
     }
     loadAttendance();
     loadProjectSubmissions();
+    loadLeads();
   }
 
   // Admin / Staff Login
@@ -371,6 +439,217 @@
         </tr>
       `;
     }).join("");
+  }
+
+  // ── Enquiry inbox ──────────────────────────────────────────────────────────
+  function setLeadsMessage(text, kind = "success") {
+    if (!leadsMsg) return;
+    if (!text) {
+      leadsMsg.className = "alert-box hidden";
+      leadsMsg.textContent = "";
+      return;
+    }
+    leadsMsg.className = `alert-box alert-${kind}`;
+    leadsMsg.textContent = text;
+  }
+
+  function leadStatusLabel(status) {
+    const labels = {
+      new: "New",
+      payment_pending: "Payment pending",
+      contacted: "Contacted",
+      enrolled: "Enrolled",
+      paid: "Enrolled",
+    };
+    return labels[status] || status || "New";
+  }
+
+  function leadStatusBadge(status) {
+    const classes = {
+      new: "badge-due",
+      payment_pending: "badge-due",
+      contacted: "badge-count",
+      enrolled: "badge-paid",
+      paid: "badge-paid",
+    };
+    return `<span class="${classes[status] || "badge-count"}">${escapeHtml(leadStatusLabel(status))}</span>`;
+  }
+
+  function readableSlug(value) {
+    return String(value || "")
+      .replace(/-/g, " ")
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  function leadRequestLabel(lead) {
+    const type = String(lead.type || "learn");
+    if (type === "learn") {
+      if (lead.is_bundle) return `Bundle: ${lead.course_title || readableSlug(lead.course) || "Not supplied"}`;
+      return lead.course_title || readableSlug(lead.course) || "Course not supplied";
+    }
+    if (type === "service") return `Quote: ${readableSlug(lead.service) || "Service not supplied"}`;
+    if (type === "team") return "Corporate training";
+    return readableSlug(lead.course || lead.service) || "General enquiry";
+  }
+
+  function leadTypeLabel(type) {
+    if (type === "service") return "Service quote";
+    if (type === "team") return "Corporate training";
+    return "Course application";
+  }
+
+  function renderLeads(leads, counts = {}) {
+    for (const el of document.querySelectorAll("[data-lead-count]")) {
+      const key = el.getAttribute("data-lead-count");
+      el.textContent = String(Number(counts[key] || 0));
+    }
+    if (adminLeadsCount) adminLeadsCount.textContent = String(Number(counts.new || 0));
+    if (!leadsTbody) return;
+
+    if (!leads.length) {
+      leadsTbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No enquiries match this filter.</td></tr>`;
+      return;
+    }
+
+    leadsTbody.innerHTML = leads.map((lead) => {
+      const status = String(lead.status || "new").toLowerCase();
+      const type = String(lead.type || "learn");
+      const created = lead.created_at ? String(lead.created_at).slice(0, 16).replace("T", " ") : "—";
+      const phone = String(lead.phone || "");
+      const email = String(lead.email || "");
+      const metaParts = [];
+      if (lead.mode) metaParts.push(lead.mode);
+      if (lead.start_pref) metaParts.push(lead.start_pref);
+      if (lead.source_page) metaParts.push(`Page: ${lead.source_page}`);
+
+      const actions = [];
+      if (["new", "payment_pending"].includes(status)) {
+        actions.push(`<button type="button" class="btn-action btn-pay" data-lead-action="contacted" data-lead-id="${Number(lead.id)}">Mark contacted</button>`);
+        actions.push(`<button type="button" class="btn-action btn-grad" data-lead-action="enrolled" data-lead-id="${Number(lead.id)}">Mark enrolled</button>`);
+      } else if (status === "contacted") {
+        actions.push(`<button type="button" class="btn-action btn-grad" data-lead-action="enrolled" data-lead-id="${Number(lead.id)}">Mark enrolled</button>`);
+      }
+      if (["contacted", "enrolled"].includes(status)) {
+        actions.push(`<button type="button" class="btn-action" data-lead-action="new" data-lead-id="${Number(lead.id)}">Reopen</button>`);
+      }
+
+      return `
+        <tr>
+          <td>${escapeHtml(created)}</td>
+          <td>
+            <div class="lead-person">
+              <span class="student-cell-name">${escapeHtml(lead.name || "—")}</span>
+              ${phone ? `<a class="lead-contact-link" href="tel:${escapeHtml(phone.replace(/[^\d+]/g, ""))}">${escapeHtml(phone)}</a>` : ""}
+              ${email ? `<a class="lead-contact-link" href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : ""}
+            </div>
+          </td>
+          <td>
+            <div class="lead-request">
+              <span>${escapeHtml(leadTypeLabel(type))}</span>
+              <span>${escapeHtml(leadRequestLabel(lead))}</span>
+              ${metaParts.length ? `<span class="lead-meta">${escapeHtml(metaParts.join(" · "))}</span>` : ""}
+            </div>
+          </td>
+          <td>${lead.message ? `<div class="lead-message">${escapeHtml(lead.message)}</div>` : "<span class=\"text-muted\">No message</span>"}</td>
+          <td>${leadStatusBadge(status)}</td>
+          <td><div class="admin-table-actions">${actions.join("") || "<span class=\"text-muted\">No action needed</span>"}</div></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function loadLeads() {
+    if (!leadsTbody) return;
+    const params = new URLSearchParams();
+    if (leadStatus && leadStatus !== "all") params.set("status", leadStatus);
+    if (leadTypeFilter?.value) params.set("type", leadTypeFilter.value);
+    if (leadSearchInput?.value.trim()) params.set("q", leadSearchInput.value.trim());
+    const extra = params.toString() ? `&${params.toString()}` : "";
+
+    try {
+      const res = await fetch(`/api/portal/admin?action=leads${extra}`, { credentials: "same-origin" });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not load enquiries.");
+      renderLeads(data.leads || [], data.counts || {});
+    } catch (err) {
+      setLeadsMessage(err.message || "Could not load enquiries.", "error");
+      leadsTbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-orange">${escapeHtml(err.message || "Could not load enquiries.")}</td></tr>`;
+    }
+  }
+
+  if (leadStatusTabs) {
+    leadStatusTabs.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-lead-status]");
+      if (!button) return;
+      leadStatus = button.getAttribute("data-lead-status") || "all";
+      for (const item of leadStatusTabs.querySelectorAll("button[data-lead-status]")) {
+        const active = item === button;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      setLeadsMessage("");
+      loadLeads();
+    });
+  }
+
+  if (refreshLeadsBtn) {
+    refreshLeadsBtn.addEventListener("click", () => {
+      setLeadsMessage("");
+      loadLeads();
+    });
+  }
+
+  if (leadTypeFilter) {
+    leadTypeFilter.addEventListener("change", () => {
+      setLeadsMessage("");
+      loadLeads();
+    });
+  }
+
+  if (leadSearchInput) {
+    leadSearchInput.addEventListener("input", () => {
+      clearTimeout(leadSearchTimer);
+      leadSearchTimer = setTimeout(() => {
+        setLeadsMessage("");
+        loadLeads();
+      }, 300);
+    });
+  }
+
+  if (leadsTbody) {
+    leadsTbody.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-lead-action]");
+      if (!button) return;
+      const id = Number(button.getAttribute("data-lead-id"));
+      const nextStatus = button.getAttribute("data-lead-action");
+      if (!Number.isInteger(id) || !nextStatus) return;
+
+      button.disabled = true;
+      setLeadsMessage("");
+      try {
+        const res = await fetch("/api/portal/admin?action=update-lead", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ id, status: nextStatus }),
+        });
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not update the enquiry.");
+        setLeadsMessage(data.message || "Enquiry updated.", "success");
+        await loadLeads();
+      } catch (err) {
+        setLeadsMessage(err.message || "Could not update the enquiry.", "error");
+        button.disabled = false;
+      }
+    });
   }
 
   // Search filter
@@ -658,6 +937,171 @@
     }
   }
 
+  // ---- Desk Payment Modal ----
+  function setDeskPayMessage(text, kind = "error") {
+    if (!deskPayMsg) return;
+    if (!text) {
+      deskPayMsg.className = "alert-box hidden";
+      deskPayMsg.textContent = "";
+      return;
+    }
+    deskPayMsg.className = `alert-box alert-${kind}`;
+    deskPayMsg.textContent = text;
+  }
+
+  function deskPaySelectedBalance() {
+    const option = deskPayCourse?.options[deskPayCourse.selectedIndex];
+    return Number(option?.getAttribute("data-balance") || 0);
+  }
+
+  function syncDeskPayCourse() {
+    if (!deskPayAmount) return;
+    const balance = deskPaySelectedBalance();
+    if (deskPayBalanceHint) {
+      deskPayBalanceHint.textContent = balance > 0
+        ? `Outstanding balance for this course: ${naira(balance)}.`
+        : "This course is paid in full.";
+    }
+    deskPayAmount.max = balance > 0 ? String(balance) : "";
+    deskPayAmount.value = balance > 0 ? String(balance) : "";
+    if (deskPaySubmit) deskPaySubmit.disabled = balance <= 0;
+  }
+
+  async function openDeskPay(studentId, studentName) {
+    if (!deskPayModal) return;
+    deskPayStudentId = studentId;
+    deskPayEnrolments = [];
+    setDeskPayMessage("");
+    if (deskPayStudent) deskPayStudent.textContent = `${studentName || "Student"} (${studentId})`;
+    if (deskPayStudentIdInput) deskPayStudentIdInput.value = studentId;
+    if (deskPayCourse) deskPayCourse.innerHTML = `<option value="">Loading courses…</option>`;
+    if (deskPayBalanceHint) deskPayBalanceHint.textContent = "";
+    if (deskPayAmount) deskPayAmount.value = "";
+    if (deskPaySubmit) {
+      deskPaySubmit.disabled = true;
+      deskPaySubmit.textContent = "Record payment";
+    }
+    if (deskPayChannel) deskPayChannel.value = "cash_at_center";
+    deskPayModal.classList.remove("hidden");
+
+    try {
+      const res = await fetch(
+        `/api/portal/admin?action=student-enrolments&student_id=${encodeURIComponent(studentId)}`,
+        { credentials: "same-origin" },
+      );
+      if (res.status === 401) {
+        closeDeskPay();
+        showLogin();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not load courses.");
+
+      deskPayEnrolments = (data.enrolments || []).filter((row) => row.status !== "withdrawn");
+      if (!deskPayEnrolments.length) {
+        if (deskPayCourse) deskPayCourse.innerHTML = `<option value="">No courses on this account</option>`;
+        throw new Error("This student has no course. Add a course first.");
+      }
+
+      if (deskPayCourse) {
+        deskPayCourse.innerHTML = deskPayEnrolments.map((row) => {
+          const balance = Number(row.balance_due || 0);
+          const status = row.status === "completed" ? " (completed)" : "";
+          return `<option value="${escapeHtml(row.enrolment_id)}" data-balance="${balance}">${escapeHtml(row.course_title)}${status} — Balance ${naira(balance)}</option>`;
+        }).join("");
+        const firstOpen = deskPayEnrolments.findIndex((row) => Number(row.balance_due || 0) > 0);
+        if (firstOpen > 0) deskPayCourse.selectedIndex = firstOpen;
+      }
+      syncDeskPayCourse();
+      deskPayCourse?.focus();
+    } catch (err) {
+      setDeskPayMessage(err.message || "Could not load courses.");
+    }
+  }
+
+  function closeDeskPay() {
+    if (deskPayModal) deskPayModal.classList.add("hidden");
+    setDeskPayMessage("");
+    deskPayEnrolments = [];
+    deskPayStudentId = "";
+  }
+
+  if (deskPayCourse) {
+    deskPayCourse.addEventListener("change", syncDeskPayCourse);
+  }
+
+  if (deskPayForm) {
+    deskPayForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const enrolmentId = deskPayCourse?.value || "";
+      const amount = Number(deskPayAmount?.value || 0);
+      const balance = deskPaySelectedBalance();
+      const channel = deskPayChannel?.value || "cash_at_center";
+
+      if (!deskPayStudentId || !enrolmentId) {
+        setDeskPayMessage("Choose a course first.");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setDeskPayMessage("Enter an amount greater than zero.");
+        return;
+      }
+      if (amount > balance) {
+        setDeskPayMessage(`Amount is more than the balance of ${naira(balance)}.`);
+        return;
+      }
+
+      if (deskPaySubmit) {
+        deskPaySubmit.disabled = true;
+        deskPaySubmit.textContent = "Saving…";
+      }
+      setDeskPayMessage("");
+
+      try {
+        const res = await fetch("/api/portal/admin?action=record-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id: deskPayStudentId, enrolment_id: enrolmentId, amount, channel }),
+        });
+        if (res.status === 401) {
+          closeDeskPay();
+          showLogin();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Failed to record payment.");
+
+        closeDeskPay();
+        if (data.receipt) {
+          showReceiptAlert(data.receipt);
+        } else {
+          window.alert(data.message || "Payment recorded successfully!");
+        }
+        loadStudents(searchInput ? searchInput.value.trim() : "");
+      } catch (err) {
+        setDeskPayMessage(err.message || "Failed to record payment.");
+        if (deskPaySubmit) {
+          deskPaySubmit.disabled = false;
+          deskPaySubmit.textContent = "Record payment";
+        }
+      }
+    });
+  }
+
+  if (deskPayCancel) deskPayCancel.addEventListener("click", closeDeskPay);
+  if (closeDeskPayBtn) closeDeskPayBtn.addEventListener("click", closeDeskPay);
+  if (deskPayModal) {
+    deskPayModal.addEventListener("click", (event) => {
+      if (event.target === deskPayModal) closeDeskPay();
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && deskPayModal && !deskPayModal.classList.contains("hidden")) {
+      closeDeskPay();
+    }
+  });
+
   function openAdjustment(kind, enrolmentId, courseTitle, maxAmount) {
     if (!adjustmentModal) return;
     const isRefund = kind === "refund";
@@ -892,37 +1336,7 @@
 
       // Record offline payment
       if (action === "pay") {
-        const bal = btn.getAttribute("data-bal");
-        const amountStr = window.prompt(`Record Desk Payment for ${studentName} (${studentId}):\nCurrent Balance: ₦${Number(bal).toLocaleString()}\nEnter amount paid (in Naira):`, bal);
-        if (!amountStr) return;
-
-        const amount = Number(amountStr.replace(/[^0-9.]/g, ""));
-        if (!amount || amount <= 0) {
-          alert("Please enter a valid payment amount.");
-          return;
-        }
-
-        const channel = window.prompt("Payment Channel:\n1. cash_at_center\n2. pos_at_center\n3. bank_transfer", "cash_at_center") || "cash_at_center";
-
-        try {
-          const res = await fetch("/api/portal/admin?action=record-payment", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({ student_id: studentId, amount, channel }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) throw new Error(data.message || "Failed to record payment.");
-
-          if (data.receipt) {
-            showReceiptAlert(data.receipt);
-          } else {
-            alert(data.message || "Payment recorded successfully!");
-          }
-          loadStudents(searchInput ? searchInput.value.trim() : "");
-        } catch (err) {
-          alert(err.message);
-        }
+        openDeskPay(studentId, studentName);
       }
 
       // View Statement

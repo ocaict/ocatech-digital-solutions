@@ -6571,6 +6571,100 @@ p.about-reg {
   background: rgba(70, 206, 255, .14);
   color: var(--text);
 }
+
+/* Admin section tabs and enquiry inbox */
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0 0 1.25rem;
+  padding: .35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.admin-tab {
+  min-height: 44px;
+  padding: .55rem .85rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+.admin-tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.admin-tab.active {
+  color: #071125;
+  background: var(--orange);
+}
+.admin-tab:focus-visible,
+.admin-tab-panel:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.admin-tab .badge-count {
+  background: rgba(7, 17, 37, .16);
+  border-color: transparent;
+  color: inherit;
+  padding: .1rem .45rem;
+}
+.admin-tab-panel {
+  outline: none;
+}
+.admin-lead-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.admin-lead-filters input,
+.admin-lead-filters select {
+  min-height: 44px;
+  padding: .6rem .75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: .9rem;
+}
+.admin-lead-filters input {
+  flex: 1 1 14rem;
+}
+.leads-table td {
+  vertical-align: top;
+}
+.lead-person,
+.lead-request {
+  display: grid;
+  gap: .2rem;
+}
+.lead-message {
+  max-width: 32ch;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lead-meta {
+  color: var(--muted);
+  font-size: .78rem;
+}
+.lead-contact-link {
+  color: var(--cyan);
+  text-decoration: none;
+}
+.lead-contact-link:hover {
+  text-decoration: underline;
+}
 .instructor-add-registrant {
   display: flex;
   flex-wrap: wrap;
