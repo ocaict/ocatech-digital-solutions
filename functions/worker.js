@@ -18,6 +18,7 @@ import { onRequestPost as webinarLogoutPost } from "./api/webinar/logout.js";
 import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
 import { onRequestPost as webinarRevokePost } from "./api/webinar/revoke.js";
 import { onRequestPost as webinarPayInitPost } from "./api/webinar/pay/init.js";
+import { onRequestPost as webinarPayClaimPost } from "./api/webinar/pay/claim.js";
 import { onRequestPost as webinarPayWebhookPost } from "./api/webinar/pay/webhook.js";
 import { onRequestGet as webinarPayVerifyGet } from "./api/webinar/pay/verify.js";
 import { onRequestGet as webinarCalendarGet } from "./api/webinar/calendar.ics.js";
@@ -144,6 +145,7 @@ export default {
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
     if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
     if (pathname === "/api/webinar/pay/init") return postOnly(request, env, ctx, webinarPayInitPost);
+    if (pathname === "/api/webinar/pay/claim") return postOnly(request, env, ctx, webinarPayClaimPost);
     if (pathname === "/api/webinar/pay/webhook") return secure(await webinarPayWebhookPost({ request, env, ctx, params: {} }));
     if (pathname === "/api/webinar/pay/verify") return secure(await webinarPayVerifyGet({ request, env, ctx, params: {} }));
     if (pathname === "/api/webinar/calendar.ics") {

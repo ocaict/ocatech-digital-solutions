@@ -126,6 +126,24 @@ export function webinarInviteEmail({
   `, `Your OCATECH webinar code: ${otpCode}`);
 }
 
+export function webinarSeatConfirmedEmail({
+  name = "",
+  title = "",
+  when = "",
+  amount = "",
+  joinPageUrl = `${BRAND_URL}/webinar/`,
+} = {}) {
+  const sessionTitle = title || "OCATECH live webinar";
+  return wrapper("Your webinar seat is confirmed", `
+    <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your seat is confirmed</h2>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">We confirmed your payment${amount ? ` of <strong>${esc(amount)}</strong>` : ""} for <strong>${esc(sessionTitle)}</strong>${when ? `, ${esc(when)}` : ""}.</p>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">When the class is live, open the webinar page on this browser. Your verified email takes you straight to the room.</p>
+    ${button(joinPageUrl, "Open the webinar page")}
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">Keep this email for your records. If you need help, reply to this message or contact us on WhatsApp.</p>
+  `, `Seat confirmed for ${sessionTitle}`);
+}
+
 export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl, live = false, note = "", unsubscribeUrl }) {
   const sessionTitle = title || "OCATECH live webinar";
   const lead = live ? "is live now" : (startsIn ? `starts in about ${startsIn}` : "is coming up");

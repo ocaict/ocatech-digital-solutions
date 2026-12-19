@@ -6,6 +6,7 @@
 
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import { currentWebinarSession } from "../../../lib/webinar.js";
+import { sendWebinarSeatConfirmation } from "../../../lib/webinar-payment.js";
 
 const redirect = (location) => new Response(null, {
   status: 303,
@@ -124,14 +125,35 @@ export async function onRequestGet(context) {
       )
       .run();
 
-    // Mark the payment as completed.
-    await env.DB.prepare(
+    // Mark the payment as completed. Only one request wins the pending row,
+    // so the confirmation email is sent once even if the webhook races us.
+    const completed = await env.DB.prepare(
       `UPDATE webinar_payments
        SET status = 'completed', payment_method = 'paystack', paid_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'pending'`,
     )
       .bind(data.paid_at || new Date().toISOString(), payment.id)
       .run();
+
+    if (Number(completed?.meta?.changes || 0) > 0) {
+      try {
+        const registration = await env.DB.prepare(
+          "SELECT id, email, name FROM webinar_registrations WHERE id = ?",
+        ).bind(payment.registration_id).first();
+        const session = sessionId
+          ? await env.DB.prepare(
+              "SELECT id, title, scheduled_at, currency, price_cents FROM webinar_sessions WHERE id = ?",
+            ).bind(sessionId).first()
+          : await currentWebinarSession(env.DB).catch(() => null);
+        await sendWebinarSeatConfirmation(env, {
+          registration,
+          session,
+          amountCents: expectedKobo,
+        });
+      } catch (emailError) {
+        console.error("webinar/pay/verify: confirmation email failed", { message: emailError?.message });
+      }
+    }
 
     return redirect(successUrl());
   } catch (error) {

@@ -3728,6 +3728,20 @@ function renderWebinar() {
       data-payment-success="${esc(w.paid.successMessage)}"
       data-payment-error="${esc(w.paid.errorMessage)}"
       data-account-copied="${esc(w.paid.accountCopied)}"
+      data-paid-help="${esc(w.paid.help)}"
+      data-paid-help-unverified="${esc(w.paid.helpUnverified)}"
+      data-paid-help-paid="${esc(w.paid.helpPaid)}"
+      data-paid-help-review="${esc(w.paid.helpReview)}"
+      data-claim="${esc(w.paid.claimButton)}"
+      data-claim-sending="${esc(w.paid.claimSending)}"
+      data-claim-done="${esc(w.paid.claimDone)}"
+      data-claim-error="${esc(w.paid.claimError)}"
+      data-under-review="${esc(w.paid.underReview)}"
+      data-ready-payment="${esc(w.form.readyPayment)}"
+      data-ready-payment-review="${esc(w.form.readyPaymentReview)}"
+      data-badge-paid="${esc(w.paymentStatus.paid)}"
+      data-badge-unpaid="${esc(w.paymentStatus.unpaid)}"
+      data-badge-review="${esc(w.paymentStatus.underReview)}"
       data-submit="${esc(w.form.submit)}"
       data-verify="${esc(w.form.verifyButton)}"
       data-resend="${esc(w.form.resend)}"
@@ -3764,12 +3778,13 @@ function renderWebinar() {
     <div class="webinar-register-card">
       <div id="webinar-paid-notice" class="paid-webinar-notice" hidden>
         <p class="paid-notice-title">${esc(w.paid.title)} <strong id="webinar-price-amount"></strong></p>
-        <p class="paid-notice-help">${esc(w.paid.help)}</p>
-        <div class="paid-actions">
+        <p class="paid-notice-help" id="webinar-paid-help">${esc(w.paid.helpUnverified)}</p>
+        <div class="paid-actions" id="webinar-pay-actions" hidden>
           <button type="button" class="button button-small pay-stack-btn" id="webinar-pay-stack-btn">${esc(w.paid.payButton)}</button>
           <a class="button button-small button-quiet pay-now-btn" id="webinar-pay-now-btn" href="${esc(paidWa)}" target="_blank" rel="noopener noreferrer">${esc(w.paid.button)}</a>
         </div>
         <div id="webinar-pay-msg" class="alert-box hidden" role="alert"></div>
+        <p id="webinar-under-review" class="manual-payment-instructions" hidden>${esc(w.paid.underReview)}</p>
         <div id="manual-payment-details" class="manual-payment-details" hidden>
           <h3 class="manual-payment-title">${esc(w.paid.manualTitle)}</h3>
           <dl class="manual-payment-list">
@@ -3779,6 +3794,7 @@ function renderWebinar() {
           </dl>
           <p id="manual-payment-instructions" class="manual-payment-instructions" hidden></p>
           <button type="button" class="button button-small button-quiet" id="manual-copy-btn">${esc(w.paid.copyAccountButton)}</button>
+          <button type="button" class="button button-small button-quiet" id="webinar-bank-claim-btn">${esc(w.paid.claimButton)}</button>
           <p class="field-hint">${esc(w.paid.manualNote)}</p>
         </div>
       </div>
@@ -3828,6 +3844,7 @@ function renderWebinar() {
           <a class="button button-full" id="webinar-enter-room" href="/webinar/join/">${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
         </div>
         <p id="webinar-ready-nosession" class="webinar-ready-note" hidden>${esc(w.form.readyNoWebinar)}</p>
+        <p id="webinar-ready-payment-note" class="webinar-ready-note" hidden></p>
         <div id="webinar-ready-calendar" class="webinar-sent-calendar" hidden>
           <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
           <div class="webinar-calendar-actions">
@@ -3902,7 +3919,11 @@ function renderWebinarJoin() {
       data-unavailable-title="${esc(j.unavailableTitle)}"
       data-unavailable-text="${esc(j.unavailableText)}"
       data-resend-title="${esc(j.resendTitle)}"
-      data-resend-done="${esc(j.resendDone)}">
+      data-resend-done="${esc(j.resendDone)}"
+      data-payment-title="${esc(j.paymentTitle)}"
+      data-payment-text="${esc(j.paymentText)}"
+      data-no-session-title="${esc(j.noSessionTitle)}"
+      data-no-session-text="${esc(j.noSessionText)}">
       <p id="join-loading" class="text-muted">${esc(j.loading)}</p>
       <h2 id="join-title" class="webinar-room-title" aria-live="polite">${esc(j.loading)}</h2>
       <p id="join-text" class="text-muted" aria-live="polite"></p>
@@ -3929,6 +3950,7 @@ function renderWebinarJoin() {
         <div id="join-resend-msg" class="alert-box hidden" role="alert"></div>
       </div>
       <div class="join-actions">
+        <a class="button button-small" id="join-pay" href="/webinar/#register" hidden>${esc(j.payButton)}</a>
         <button class="button button-quiet" id="join-retry" type="button" hidden>${esc(j.retry)}</button>
         <a class="button button-quiet" id="join-back" href="/webinar/">${esc(j.back)}</a>
         <a class="button button-quiet" id="join-help" href="${helpWa}">${esc(j.help)}</a>

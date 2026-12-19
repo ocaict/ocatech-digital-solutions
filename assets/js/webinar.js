@@ -17,7 +17,13 @@
   const manualInstructionsEl = document.querySelector("#manual-payment-instructions");
   const manualCopyBtn = document.querySelector("#manual-copy-btn");
   const payNowBtn = document.querySelector("#webinar-pay-now-btn");
+  const payActionsEl = document.querySelector("#webinar-pay-actions");
+  const paidHelpEl = document.querySelector("#webinar-paid-help");
+  const underReviewEl = document.querySelector("#webinar-under-review");
+  const claimBtn = document.querySelector("#webinar-bank-claim-btn");
+  const readyPaymentNote = document.querySelector("#webinar-ready-payment-note");
   let manualAccountNumber = "";
+  let claimPending = false;
 
   function paidPriceLabel(data) {
     // Always return a proper naira-prefixed price. The naira sign ₦ is
@@ -70,6 +76,33 @@
     }
   });
 
+  claimBtn?.addEventListener("click", async () => {
+    if (claimPending || claimBtn.disabled) return;
+    claimPending = true;
+    claimBtn.disabled = true;
+    claimBtn.textContent = root.dataset.claimSending || "Sending…";
+    try {
+      const res = await fetch("/api/webinar/pay/claim", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: "{}",
+      });
+      const result = await res.json().catch(() => ({}));
+      if (res.ok && result.ok) {
+        showPayMessage(result.message || root.dataset.claimDone || "Payment under review.", "success");
+        await fetchStatus();
+      } else {
+        showPayMessage(result.message || root.dataset.claimError || "Could not send your payment notice. Please try again.", "error");
+      }
+    } catch {
+      showPayMessage(root.dataset.claimError || "Could not send your payment notice. Please try again.", "error");
+    }
+    claimPending = false;
+    claimBtn.disabled = false;
+    claimBtn.textContent = root.dataset.claim || "I have paid by bank transfer";
+  });
+
   const badge = document.querySelector("#webinar-status");
   const statusHeading = document.querySelector("#webinar-status-heading");
   const statusText = document.querySelector("#webinar-status-text");
@@ -101,6 +134,7 @@
   const readyEmailEl = document.querySelector("#webinar-ready-email");
   const readyActions = document.querySelector("#webinar-ready-actions");
   const readyNoWebinarEl = document.querySelector("#webinar-ready-nosession");
+  const enterRoomBtn = document.querySelector("#webinar-enter-room");
   const readyCalendar = document.querySelector("#webinar-ready-calendar");
   const readyIcs = document.querySelector("#webinar-ready-ics");
   const readyGoogle = document.querySelector("#webinar-ready-google");
@@ -191,12 +225,43 @@
     if (readyPanel) readyPanel.hidden = panel !== "ready";
   }
 
+  function canEnterRoomNow() {
+    const data = latestStatus;
+    if (!data) return false;
+    const status = data.status;
+    const hasScheduledSession = data.hasScheduledSession === true || Boolean(data.scheduledAt);
+    const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const paidActive = activeSession && data.isPaid === true && priceCentsFromData(data) > 0;
+    const verified = Boolean(data.verified && data.signedInEmail);
+    const paid = data.paymentStatus === "paid" || data.paymentRequired === false;
+    if (!activeSession || !verified) return false;
+    if (paidActive && !paid) return false;
+    return true;
+  }
+
   function showReady(email, schedule = lastSchedule) {
     if (readyEmailEl) readyEmailEl.textContent = email || "";
-    if (readyActions) readyActions.hidden = !canJoinCurrentSession;
-    if (readyNoWebinarEl) readyNoWebinarEl.hidden = canJoinCurrentSession;
+    const canEnter = canEnterRoomNow();
+    const data = latestStatus;
+    const status = data?.status;
+    const hasScheduledSession = data?.hasScheduledSession === true || Boolean(data?.scheduledAt);
+    const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const paidActive = Boolean(activeSession && data?.isPaid === true && priceCentsFromData(data) > 0);
+    const paymentStatus = data?.paymentStatus || "";
+    const waitingForPayment = Boolean(data?.verified && paidActive && !canEnter);
+    if (readyActions) readyActions.hidden = !canEnter;
+    if (enterRoomBtn) enterRoomBtn.hidden = !canEnter;
+    if (readyNoWebinarEl) readyNoWebinarEl.hidden = canEnter || waitingForPayment;
+    if (readyPaymentNote) {
+      readyPaymentNote.hidden = !waitingForPayment;
+      if (waitingForPayment) {
+        readyPaymentNote.textContent = paymentStatus === "under_review"
+          ? (root.dataset.readyPaymentReview || root.dataset.underReview || "")
+          : (root.dataset.readyPayment || "");
+      }
+    }
     if (readyCalendar) {
-      if (canJoinCurrentSession && schedule?.scheduledAt) showCalendar(schedule.scheduledAt, schedule.scheduledEndAt, schedule.title, readyCalendar, readyIcs, readyGoogle);
+      if (canEnter && schedule?.scheduledAt) showCalendar(schedule.scheduledAt, schedule.scheduledEndAt, schedule.title, readyCalendar, readyIcs, readyGoogle);
       else readyCalendar.hidden = true;
     }
     showPanel("ready");
@@ -218,14 +283,32 @@
         ? `${root.dataset.priceLabel || "Price:"} ${data.priceDisplay || paidPriceLabel(data)}`
         : "";
     }
-    renderManualPayment(paidActive ? data.manualPayment : null);
-    const alreadyPaid = paidActive && data.verified && data.paymentRequired === false;
-    if (manualDetailsEl && (!paidActive || alreadyPaid)) manualDetailsEl.hidden = true;
-    if (payNowBtn) payNowBtn.hidden = !paidActive || alreadyPaid;
+    const verified = Boolean(data.verified && data.signedInEmail);
+    const paymentStatus = data.paymentStatus || (paidActive && data.paymentRequired === false ? "paid" : "unpaid");
+    const alreadyPaid = paidActive && verified && paymentStatus === "paid";
+    const underReview = paidActive && verified && paymentStatus === "under_review";
+    const canPay = paidActive && verified && !alreadyPaid && !underReview;
+    const paystackAvailable = data.paystackAvailable !== false;
+    renderManualPayment(canPay ? data.manualPayment : null);
+    if (payActionsEl) payActionsEl.hidden = !canPay;
+    if (manualDetailsEl && (!canPay || !data.manualPayment?.available)) manualDetailsEl.hidden = true;
+    if (underReviewEl) underReviewEl.hidden = !underReview;
+    if (payNowBtn) payNowBtn.hidden = !canPay || !data.manualPayment?.available;
+    if (claimBtn) claimBtn.hidden = !canPay || !data.manualPayment?.available;
+    if (paidHelpEl) {
+      paidHelpEl.textContent = !paidActive
+        ? ""
+        : !verified
+          ? (root.dataset.paidHelpUnverified || "")
+          : alreadyPaid
+            ? (root.dataset.paidHelpPaid || "")
+            : underReview
+              ? (root.dataset.paidHelpReview || "")
+              : (root.dataset.paidHelp || "");
+    }
     if (payStackBtn) {
-      const paystackAvailable = data.paystackAvailable !== false;
-      payStackBtn.hidden = !paidActive || !paystackAvailable || alreadyPaid;
-      if (paidActive && paystackAvailable && !payStackBtn.dataset.listener) {
+      payStackBtn.hidden = !canPay || !paystackAvailable;
+      if (canPay && paystackAvailable && !payStackBtn.dataset.listener) {
         payStackBtn.dataset.listener = "1";
         payStackBtn.addEventListener("click", async () => {
           if (payStackBtn.disabled) return;
@@ -304,12 +387,13 @@
 
     // Payment status badge for verified users on active paid sessions
     if (paymentStatusEl && paymentBadgeEl && paidActive) {
-      if (data.verified && data.signedInEmail) {
-        const paid = data.paymentRequired === false;
-        paymentBadgeEl.textContent = paid
-          ? "Your seat is paid — you can join the room"
-          : `Seat not paid yet (${paidPriceLabel(data)})`;
-        paymentBadgeEl.className = `payment-badge ${paid ? "payment-paid" : "payment-unpaid"}`;
+      if (verified) {
+        paymentBadgeEl.textContent = alreadyPaid
+          ? (root.dataset.badgePaid || "Seat confirmed.")
+          : underReview
+            ? (root.dataset.badgeReview || root.dataset.underReview || "Payment under review.")
+            : String(root.dataset.badgeUnpaid || "Seat not paid yet ({price}).").replace("{price}", () => paidPriceLabel(data));
+        paymentBadgeEl.className = `payment-badge ${alreadyPaid ? "payment-paid" : underReview ? "payment-review" : "payment-unpaid"}`;
         paymentStatusEl.hidden = false;
       } else {
         paymentStatusEl.hidden = true;
@@ -596,5 +680,5 @@
   } catch {}
 
   fetchStatus();
-  setInterval(fetchStatus, 60000);
+  setInterval(fetchStatus, 30000);
 })();

@@ -371,6 +371,7 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_joined_at TEXT,
   confirmed_at TEXT,
+  verified_at TEXT,
   unsubscribed_at TEXT,
   nudge_sent_at TEXT,
   revoked_at TEXT,

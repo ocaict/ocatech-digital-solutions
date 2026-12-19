@@ -3,6 +3,7 @@
 
 import { jsonResponse } from "../../lib/seminar-verify.js";
 import {
+  countWebinarSeats,
   currentWebinarSession,
   formatWebinarPrice,
   getWebinarManualPaymentSettings,
@@ -41,22 +42,33 @@ export async function onRequestGet(context) {
     const maxRegistrants = activeSession ? Math.max(0, Number(session?.max_registrants || 0)) : 0;
     let activeCount = 0;
     if (maxRegistrants > 0) {
-      try {
-        const count = session?.id
-          ? await env.DB.prepare(
-              "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND (webinar_session_id = ? OR webinar_session_id IS NULL)",
-            ).bind(session.id).first()
-          : await env.DB.prepare(
-              "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
-            ).first();
-        activeCount = Number(count?.n || 0);
-      } catch {}
+      activeCount = await countWebinarSeats(env.DB, session);
     }
     const isPaid = activeSession && isPaidWebinarSession(session);
     const priceCents = activeSession ? Math.max(0, Math.round(Number(session?.price_cents || 0))) : 0;
     const priceDisplay = activeSession
       ? formatWebinarPrice(session?.price_cents, session?.currency)
       : "";
+    const paidSeat = Boolean(attendee && isPaid && registrationPaidForSession(attendee, session));
+    let paymentStatus = "not_required";
+    if (isPaid) {
+      if (!attendee) {
+        paymentStatus = "unverified";
+      } else if (paidSeat) {
+        paymentStatus = "paid";
+      } else {
+        paymentStatus = "unpaid";
+        try {
+          const reference = `BANK-S${session.id}-R${attendee.id}`;
+          const claim = await env.DB.prepare(
+            "SELECT id FROM webinar_payments WHERE registration_id = ? AND status = 'pending' AND payment_method = 'bank_transfer' AND reference = ?",
+          )
+            .bind(attendee.id, reference)
+            .first();
+          if (claim) paymentStatus = "under_review";
+        } catch {}
+      }
+    }
 
     const payload = {
       ok: true,
@@ -76,7 +88,9 @@ export async function onRequestGet(context) {
       priceCents,
       currency: activeSession ? session?.currency || "NGN" : "NGN",
       priceDisplay,
-      paymentRequired: Boolean(attendee && isPaid && !registrationPaidForSession(attendee, session)),
+      paymentRequired: Boolean(attendee && isPaid && !paidSeat),
+      paymentStatus,
+      paymentUnderReview: paymentStatus === "under_review",
       paystackAvailable: Boolean(String(env.PAYSTACK_SECRET_KEY || "").trim()),
       manualPayment: manualPublicPayload(await getWebinarManualPaymentSettings(env.DB)),
     };

@@ -12,6 +12,7 @@ import {
   isWebinarHost,
   webinarHostEmail,
 } from "../../../lib/webinar.js";
+import { sendWebinarSeatConfirmation } from "../../../lib/webinar-payment.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -79,15 +80,27 @@ export async function onRequestPost(context) {
       .run();
 
     // Keep an audit row, but a bookkeeping failure must not undo the host's
-    // decision that this person has paid.
+    // decision that this person has paid. If the attendee already sent a bank
+    // transfer notice, complete that row instead of adding a second one.
     try {
-      await env.DB.prepare(
-        `INSERT INTO webinar_payments
-           (registration_id, amount_cents, currency, status, payment_method, paid_at)
-         VALUES (?, ?, ?, 'completed', ?, datetime('now'))`,
+      const reference = `BANK-S${current?.id}-R${registrationId}`;
+      const completed = await env.DB.prepare(
+        `UPDATE webinar_payments
+         SET status = 'completed', payment_method = ?, paid_at = datetime('now')
+         WHERE registration_id = ? AND status = 'pending'
+           AND payment_method = 'bank_transfer' AND reference = ?`,
       )
-        .bind(registrationId, amountCents, currency, paymentMethod)
+        .bind(paymentMethod, registrationId, reference)
         .run();
+      if (Number(completed?.meta?.changes || 0) === 0) {
+        await env.DB.prepare(
+          `INSERT INTO webinar_payments
+             (registration_id, amount_cents, currency, status, payment_method, paid_at)
+           VALUES (?, ?, ?, 'completed', ?, datetime('now'))`,
+        )
+          .bind(registrationId, amountCents, currency, paymentMethod)
+          .run();
+      }
     } catch (error) {
       console.error("webinar payment audit insert failed:", error);
     }
@@ -99,6 +112,13 @@ export async function onRequestPost(context) {
       currency,
       paymentMethod,
     });
+
+    await sendWebinarSeatConfirmation(env, {
+      registration,
+      session: current,
+      amountCents,
+    });
+
     return jsonResponse({
       ok: true,
       email: registration.email,

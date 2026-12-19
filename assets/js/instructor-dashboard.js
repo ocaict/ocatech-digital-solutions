@@ -845,10 +845,6 @@
         window.location.href = `/meet/?token=${encodeURIComponent(data.token)}${title ? `&title=${encodeURIComponent(title)}` : ""}`;
         return;
       }
-      if (data.reason === "unpaid" && data.unpaidCount) {
-        show("Cannot start: " + data.unpaidCount + " registrant" + (data.unpaidCount === 1 ? " has" : "s have") + " not paid for this paid webinar.", "error");
-        return;
-      }
       show(data.message || "Could not start the webinar.", "error");
     } catch {
       show("Could not connect. Please try again.", "error");

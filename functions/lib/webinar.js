@@ -306,11 +306,37 @@ export function isWebinarPaid(session) {
   return isPaidWebinarSession(session);
 }
 
+/** True when a confirmed registration holds a seat for this session. */
+export function registrationOccupiesSeat(registration, session) {
+  if (!registration || registration.revoked_at) return false;
+  if (!registration.confirmed_at) return false;
+  if (isPaidWebinarSession(session)) {
+    if (Number(registration.is_paid || 0) !== 1) return false;
+  } else if (!registration.verified_at) {
+    return false;
+  }
+  const rowSession = Number(registration.webinar_session_id || 0);
+  const currentSession = Number(session?.id || 0);
+  return !rowSession || !currentSession || rowSession === currentSession;
+}
+
+/** Count seats for a session. Free seats need a verified email; paid seats need payment. */
+export async function countWebinarSeats(db, session) {
+  if (!db || !session?.id) return 0;
+  const paid = isPaidWebinarSession(session);
+  const query = db.prepare(
+    `SELECT COUNT(*) AS n FROM webinar_registrations
+     WHERE revoked_at IS NULL AND confirmed_at IS NOT NULL
+       ${paid ? "AND is_paid = 1" : "AND verified_at IS NOT NULL"}
+       AND (webinar_session_id = ? OR webinar_session_id IS NULL)`,
+  ).bind(session.id);
+  const row = await query.first().catch(() => null);
+  return Number(row?.n || 0);
+}
+
 /**
- * Count unpaid registrants for the current session. Used by the start gate so
- * a paid class cannot begin while people still owe the seat price. Only
- * confirmed people who registered for this session (or legacy rows with no
- * session link) count; old sessions must not block a new class.
+ * Count unpaid registrants for the current session. Kept for dashboard and
+ * reporting use; it no longer blocks the host from starting a class.
  */
 export async function countUnpaidRegistrants(db, sessionId = null) {
   const query = sessionId
@@ -425,20 +451,8 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
 
   if (current && current.status === "live") return current;
 
-  // A paid class cannot start while seats are still unpaid. Free classes are
-  // unaffected. This is the server-side gate; the dashboard mirrors it.
-  if (current && current.status === "scheduled" && isPaidWebinarSession(current)) {
-    const unpaidCount = await countUnpaidRegistrants(db, current.id);
-    if (unpaidCount > 0) {
-      return {
-        ok: false,
-        reason: "unpaid",
-        unpaidCount,
-        message: unpaidCount + " registrant" + (unpaidCount === 1 ? "" : "s") + " have not paid for this paid webinar. Mark them as paid or ask them to pay before starting.",
-      };
-    }
-  }
-
+  // Unpaid registrants never block the host from starting a paid webinar.
+  // The join endpoint still refuses every unpaid attendee on its own.
   if (current && current.status === "scheduled") {
     await db
       .prepare(

@@ -24,6 +24,7 @@ import { onRequestPost as remindPost } from "../functions/api/instructor/class/r
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import { onRequestPost as markPaidPost } from "../functions/api/instructor/class/mark-paid.js";
 import { onRequestPost as payInitPost } from "../functions/api/webinar/pay/init.js";
+import { onRequestPost as payClaimPost } from "../functions/api/webinar/pay/claim.js";
 import { onRequestGet as payVerifyGet } from "../functions/api/webinar/pay/verify.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
@@ -214,6 +215,7 @@ test("a visitor joins only when live, and a new session can start after one ends
   const earlyData = await early.json();
   assert.equal(earlyData.ok, true);
   assert.equal(earlyData.status, "scheduled");
+  assert.equal(earlyData.hasScheduledSession, false, "the join page can tell there is no scheduled session");
   assert.equal("token" in earlyData, false);
 
   // The shared owner password has no email, so it cannot host.
@@ -451,6 +453,9 @@ test("a failed resend keeps the visitor's previous verified session working", as
 
   const { cookie: oldCookie } = await register(env, "Ada Obi", "ada@example.com");
   assert.ok(oldCookie);
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("ada@example.com")
+    .run();
 
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response("relay down", { status: 500 });
@@ -1230,7 +1235,17 @@ test("max_registrants caps new registrations while letting active registrants re
   assert.match(secondData.message, /maximum of 1/);
   assert.equal(second.sent.length, 0);
 
-  // Existing active registrant can still resend their own personal link.
+  // A second code within 60 seconds is refused.
+  const tooSoon = await registerPost({
+    request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+    env,
+  });
+  assert.equal(tooSoon.status, 429);
+
+  // Existing active registrant can resend after the cooldown.
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("ada@example.com")
+    .run();
   const resend = await register(env, "Ada Obi", "ada@example.com");
   assert.equal(resend.res.status, 200);
 
@@ -1297,8 +1312,13 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
     .bind("ngozi@example.com")
     .first();
   assert.ok(rowAfterReg.confirmed_at);
+  const ngoziCode = otpFromEmail(reg.sent[0]);
+  assert.ok(await verifyCodeCookie(env, "ngozi@example.com", ngoziCode), "the opt-in attendee enters the code");
 
   // Returning registrant recovers OTP code with email only (empty name), preserving name & confirmed state.
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("ngozi@example.com")
+    .run();
   const recovery = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { name: "", email: "ngozi@example.com" } }),
@@ -1326,6 +1346,8 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
     .bind("chidi.eze@example.com")
     .first();
   assert.equal(derivedRow.name, "Chidi Eze");
+  const chidiCode = emailOnly.sent[0] ? otpFromEmail(emailOnly.sent[0]) : "";
+  assert.ok(await verifyCodeCookie(env, "chidi.eze@example.com", chidiCode), "the second attendee verifies their code");
 
   // Public status reflects 0 spots remaining when capacity (2) is filled (ngozi + chidi.eze), with no personal fields exposed.
   const fullStatus = await (await publicStatusGet({ request: makeRequest("/api/webinar/status", { method: "GET" }), env })).json();
@@ -1334,6 +1356,9 @@ test("registration includes scheduled date/calendar links, tracks relay budget, 
   assert.equal("email" in fullStatus, false);
 
   // When relay budget is exhausted, code resends fail cleanly without writing dead tokens.
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("ngozi@example.com")
+    .run();
   await recordRelaySends(env.DB, RELAY_DAILY_CAP);
   const capped = await captureEmail(() =>
     registerPost({
@@ -1381,6 +1406,9 @@ test("6-digit OTP verification sets 90-day HttpOnly cookie, locks brute-force at
   );
   assert.equal(afterLockout.status, 400);
 
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("femi.ade@example.com")
+    .run();
   const reg2 = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { email: "femi.ade@example.com" } }),
@@ -1755,22 +1783,26 @@ test("a paid webinar blocks unpaid seats until the host confirms payment", async
   assert.match(deniedData.message, /₦2,000/);
   assert.equal("token" in deniedData, false);
 
-  // A paid class cannot start while seats are unpaid. Mark the registrant as
-  // paid first, then start.
-  const marked = await markPaidPost({
-    request: makeRequest("/api/instructor/class/mark-paid", {
-      body: { registrationId: registration.id, paymentMethod: "transfer" },
-      cookie: host.cookie,
-    }),
-    env,
-  });
-  assert.equal(marked.status, 200);
-
+  // Unpaid registrants never block the host from starting the paid webinar.
   const started = await startPost({
     request: makeRequest("/api/instructor/class/start", { body: {}, cookie: host.cookie }),
     env,
   });
   assert.equal(started.status, 200);
+  assert.equal((await started.json()).status, "live");
+
+  // The host can still mark the transfer as paid, and the attendee gets a confirmation email.
+  const markedEmail = await captureEmail(() => markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id, paymentMethod: "transfer" },
+      cookie: host.cookie,
+    }),
+    env,
+  }));
+  const marked = markedEmail.result;
+  assert.equal(marked.status, 200);
+  assert.equal(markedEmail.sent.length, 1, "a paid seat sends one confirmation email");
+  assert.equal(JSON.parse(markedEmail.sent[0].init.body).to, "ada@example.com");
 
   const deskCreated = await adminPost({
     request: makeRequest("/api/portal/admin?action=create-staff", {
@@ -1882,14 +1914,14 @@ test("free webinars still work and a new paid session clears earlier payments", 
   const registration = await env.DB.prepare(
     "SELECT id FROM webinar_registrations WHERE email = ?",
   ).bind("ada@example.com").first();
-  const marked = await markPaidPost({
+  const marked = await captureEmail(() => markPaidPost({
     request: makeRequest("/api/instructor/class/mark-paid", {
       body: { registrationId: registration.id },
       cookie: host.cookie,
     }),
     env,
-  });
-  assert.equal(marked.status, 200);
+  }));
+  assert.equal(marked.result.status, 200);
 
   const paidFuture = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
   const paid = await schedulePost({
@@ -2098,4 +2130,127 @@ test("Paystack verification links the paid seat to the session and closes ended 
   });
   assert.equal(closed.status, 400);
   assert.match((await closed.json()).message, /ended/i);
+});
+
+test("a bank transfer claim shows payment under review until the host confirms it", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Paid bank class", scheduledAt: future, durationMinutes: 60, isPaid: true, priceCents: 200000 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  const settings = await worker.fetch(
+    makeRequest("/api/instructor/class/payment-settings", {
+      body: { enabled: true, bankName: "Test Bank", accountName: "OCATECH", accountNumber: "0123456789" },
+      cookie: host.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(settings.status, 200);
+
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+  const registration = await env.DB.prepare(
+    "SELECT id FROM webinar_registrations WHERE email = ?",
+  ).bind("ada@example.com").first();
+
+  const before = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
+    env,
+  })).json();
+  assert.equal(before.paymentStatus, "unpaid");
+  assert.equal(before.paymentRequired, true);
+
+  const claim = await payClaimPost({
+    request: makeRequest("/api/webinar/pay/claim", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(claim.status, 200);
+  assert.equal((await claim.json()).paymentStatus, "under_review");
+
+  // The claim does not unlock the room.
+  const denied = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(denied.status, 403);
+
+  const review = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
+    env,
+  })).json();
+  assert.equal(review.paymentStatus, "under_review");
+  assert.equal(review.paymentUnderReview, true);
+  assert.equal(review.paymentRequired, true);
+
+  // Claiming twice does not create a second pending payment.
+  await payClaimPost({
+    request: makeRequest("/api/webinar/pay/claim", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+
+  const confirmed = await captureEmail(() => markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id, paymentMethod: "transfer" },
+      cookie: host.cookie,
+    }),
+    env,
+  }));
+  assert.equal(confirmed.result.status, 200);
+  assert.equal(confirmed.sent.length, 1);
+
+  const paid = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
+    env,
+  })).json();
+  assert.equal(paid.paymentStatus, "paid");
+  assert.equal(paid.paymentRequired, false);
+
+  const payments = await env.DB.prepare(
+    "SELECT status FROM webinar_payments WHERE registration_id = ?",
+  ).bind(registration.id).all();
+  assert.equal(payments.results.length, 1, "the pending claim is completed, not duplicated");
+  assert.equal(payments.results[0].status, "completed");
+});
+
+test("unverified registrations do not fill capacity", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Limited free class", scheduledAt: future, durationMinutes: 60, maxRegistrants: 1 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+
+  const first = await captureEmail(() => registerPost({
+    request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
+    env,
+  }));
+  assert.equal(first.result.status, 200);
+
+  const open = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(open.spotsRemaining, 1, "an unverified email holds no seat");
+  assert.equal(open.isFull, false);
+
+  const second = await register(env, "Bola Eze", "bola@example.com");
+  assert.equal(second.res.status, 200);
+
+  const full = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(full.spotsRemaining, 0);
+  assert.equal(full.isFull, true);
 });

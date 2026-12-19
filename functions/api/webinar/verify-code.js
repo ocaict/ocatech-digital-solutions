@@ -156,6 +156,7 @@ export async function onRequestPost(context) {
            otp_attempts = 0,
            revoked_at = NULL,
            confirmed_at = COALESCE(confirmed_at, datetime('now')),
+           verified_at = COALESCE(verified_at, datetime('now')),
            unsubscribed_at = CASE WHEN ? = 1 THEN NULL ELSE unsubscribed_at END
        WHERE id = ?`,
     )

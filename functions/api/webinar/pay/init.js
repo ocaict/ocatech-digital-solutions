@@ -40,6 +40,9 @@ export async function onRequestPost(context) {
   if (session.status === "ended") {
     return json({ ok: false, message: "This webinar has ended. Payments are closed." }, 400);
   }
+  if (session.status === "scheduled" && !session.scheduled_at) {
+    return json({ ok: false, message: "No paid webinar is scheduled right now." }, 400);
+  }
 
   const priceCents = Math.max(0, Math.round(Number(session.price_cents || 0)));
   if (priceCents <= 0) {

@@ -31,6 +31,7 @@
   const sessionTitleEl = document.querySelector("#join-session-title");
   const container = document.querySelector("#jaas-container");
   const retryEl = document.querySelector("#join-retry");
+  const payEl = document.querySelector("#join-pay");
   const resendPanel = document.querySelector("#join-resend");
   const resendForm = document.querySelector("#join-resend-form");
   const otpForm = document.querySelector("#join-otp-form");
@@ -59,6 +60,7 @@
     if (loadingEl) loadingEl.hidden = true;
     if (titleEl) titleEl.textContent = title;
     if (textEl) textEl.textContent = text;
+    if (payEl) payEl.hidden = true;
     root.dataset.state = state || "info";
   }
 
@@ -179,6 +181,15 @@
         return;
       }
 
+      if (res.status === 403 && data.status === "payment_required") {
+        const price = String(data.priceDisplay || "");
+        const message = String(copy.paymentText || "Go to the webinar page to pay.").replace("{price}", () => price);
+        show(copy.paymentTitle || "Payment needed", message, "payment");
+        if (retryEl) retryEl.hidden = true;
+        if (payEl) payEl.hidden = false;
+        return;
+      }
+
       if (!res.ok || !data.ok) {
         show(copy.unavailableTitle || "The room is unavailable", data.message || copy.unavailableText || "", "error");
         showRetry("error");
@@ -222,7 +233,7 @@
         inRoom = true;
         listen(api, "readyToClose", () => endViewing("left"));
         // The host may end the class while people are already inside.
-        startPolling(30000);
+        startPolling(10000);
         return;
       }
 
@@ -232,7 +243,14 @@
         return;
       }
 
-      // Not live yet: wait here instead of asking the visitor to press a button.
+      // No session exists yet: do not poll forever. Wait for the next scheduled class.
+      if (!data.hasScheduledSession) {
+        show(copy.noSessionTitle || "No webinar is scheduled right now", copy.noSessionText || "", "info");
+        if (retryEl) retryEl.hidden = true;
+        return;
+      }
+
+      // Scheduled but not live yet: wait here and open when the host starts.
       show(copy.scheduledTitle || "The webinar has not started yet", copy.scheduledText || "", "scheduled");
       showRetry("scheduled");
       startPolling(20000);

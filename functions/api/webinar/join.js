@@ -75,9 +75,28 @@ export async function onRequestPost(context) {
 
   const session = await currentWebinarSession(env.DB).catch(() => null);
 
+  // An ended class never asks for payment; it just says the class ended.
+  if (session && session.status === "ended") {
+    return jsonResponse({
+      ok: true,
+      status: "ended",
+      name: registration.name,
+      title: session.title,
+      endedAt: session.ended_at,
+      // NOTE: this session ended, but the same link works for the next scheduled session
+      note: "This session has ended. The same link works for the next OCATECH webinar.",
+    });
+  }
+
   // A paid seat is checked on the server, on every join attempt. The browser
-  // never decides who has paid, so hiding a button cannot bypass this.
-  if (isPaidWebinarSession(session) && !registrationPaidForSession(registration, session)) {
+  // never decides who has paid, so hiding a button cannot bypass this. A paid
+  // setting with no scheduled date is not an active session.
+  const paidActive = Boolean(
+    session
+    && isPaidWebinarSession(session)
+    && (session.status === "live" || (session.status === "scheduled" && session.scheduled_at)),
+  );
+  if (paidActive && !registrationPaidForSession(registration, session)) {
     console.log("WEBINAR: join blocked - payment required", {
       registrationId: registration.id,
       email: registration.email,
@@ -102,21 +121,10 @@ export async function onRequestPost(context) {
       status: "scheduled",
       name: registration.name,
       title: session?.title || "OCATECH live webinar",
+      hasScheduledSession: Boolean(session?.scheduled_at),
       scheduledAt: session?.scheduled_at || null,
       when: when,
       action: action,
-    });
-  }
-
-  if (session.status === "ended") {
-    return jsonResponse({
-      ok: true,
-      status: "ended",
-      name: registration.name,
-      title: session.title,
-      endedAt: session.ended_at,
-      // NOTE: this session ended, but the same link works for the next scheduled session
-      note: "This session has ended. The same link works for the next OCATECH webinar.",
     });
   }
 

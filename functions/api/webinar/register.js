@@ -8,13 +8,16 @@ import { webinarInviteEmail } from "../../lib/email-templates.js";
 import { hashIp, jsonResponse, overDailyLimit } from "../../lib/seminar-verify.js";
 import { relayRemaining } from "../../lib/relay-budget.js";
 import {
+  WEBINAR_OTP_COOLDOWN_SECONDS,
   WEBINAR_OTP_TTL_MINUTES,
+  countWebinarSeats,
   currentWebinarSession,
   deriveNameFromEmail,
   formatWebinarWhen,
   makeWebinarOtp,
   makeWebinarToken,
   parseSqlUtc,
+  registrationOccupiesSeat,
 } from "../../lib/webinar.js";
 
 async function readBody(request) {
@@ -117,28 +120,42 @@ export async function onRequestPost(context) {
   let previous = null;
   try {
     previous = await env.DB.prepare(
-      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at, is_paid, webinar_session_id FROM webinar_registrations WHERE email = ?",
+      "SELECT token_hash, name, revoked_at, confirmed_at, verified_at, unsubscribed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at, is_paid, webinar_session_id FROM webinar_registrations WHERE email = ?",
     )
       .bind(email)
       .first();
   } catch {}
 
+  // Do not send a second code within the cooldown window.
+  if (previous?.otp_sent_at) {
+    const sentAt = parseSqlUtc(previous.otp_sent_at);
+    if (sentAt) {
+      const elapsed = Math.floor((Date.now() - sentAt.getTime()) / 1000);
+      if (elapsed >= 0 && elapsed < WEBINAR_OTP_COOLDOWN_SECONDS) {
+        const wait = WEBINAR_OTP_COOLDOWN_SECONDS - elapsed;
+        return fail(`Please wait ${wait} seconds before asking for a new code.`, 429);
+      }
+    }
+  }
+
   const savedName = name.length >= 2
     ? name
     : (String(previous?.name || "").trim().slice(0, 80) || deriveNameFromEmail(email));
 
-  // Enforce the per-session registration cap for new or previously revoked registrants.
+  // Only confirmed seats fill the room. Unverified and unpaid rows do not count.
   const maxRegistrants = Math.max(0, Math.floor(Number(session?.max_registrants || 0)));
-  if (maxRegistrants > 0 && (!previous || previous.revoked_at)) {
+  const previousHoldsSeat = Boolean(
+    previous
+    && registrationOccupiesSeat(previous, session)
+    && (!Number(previous.webinar_session_id || 0) || Number(previous.webinar_session_id) === Number(session?.id || 0)),
+  );
+  if (maxRegistrants > 0 && !previousHoldsSeat) {
     try {
-      const count = session?.id
-        ? await env.DB.prepare(
-            "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND (webinar_session_id = ? OR webinar_session_id IS NULL)",
-          ).bind(session.id).first()
-        : await env.DB.prepare(
-            "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
-          ).first();
-      const currentCount = Number(count?.n || 0);
+      const currentCount = session?.id
+        ? await countWebinarSeats(env.DB, session)
+        : Number((await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND confirmed_at IS NOT NULL",
+          ).first())?.n || 0);
       if (currentCount >= maxRegistrants) {
         return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);
       }
