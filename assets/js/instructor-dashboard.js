@@ -33,6 +33,9 @@
   const sessionTitleInput = document.querySelector("#session-title");
   const sessionField = document.querySelector("#schedule-session-field");
   const sessionSelect = document.querySelector("#schedule-session-select");
+  const publicSessionGroup = document.querySelector("#public-session-group");
+  const publicSessionSelect = document.querySelector("#public-session-select");
+  const savePublicSessionBtn = document.querySelector("#save-public-session-btn");
   const scheduleAtInput = document.querySelector("#schedule-at");
   const scheduleDurationInput = document.querySelector("#schedule-duration");
   const scheduleMaxRegistrantsInput = document.querySelector("#schedule-max-registrants");
@@ -74,6 +77,7 @@
     isPaid: false,
     priceCents: 0,
     sessionId: null,
+    publicSessionId: null,
     scheduledSessions: [],
     paystackAvailable: false,
     manualPayment: { enabled: false, bankName: "", accountName: "", accountNumber: "", instructions: "" },
@@ -284,6 +288,23 @@
     sessionSelect.disabled = !state.isHost || state.status === "live";
   }
 
+  function renderPublicSessionPicker(scheduled) {
+    if (!publicSessionSelect) return;
+    if (publicSessionGroup) publicSessionGroup.hidden = scheduled.length === 0;
+    const chosen = typeof state.publicSessionId === "number" ? state.publicSessionId : "";
+    const signature = `${chosen}|` + scheduled.map((s) => `${s.id}:${s.title || ""}:${s.scheduled_at || ""}:${s.booked_count || 0}`).join("|");
+    if (publicSessionSelect.dataset.signature !== signature) {
+      const auto = escapeHtml(root.dataset.publicSessionAuto || "Automatic (earliest scheduled webinar)");
+      publicSessionSelect.innerHTML = `<option value="">${auto}</option>`
+        + scheduled.map((s) => `<option value="${Number(s.id)}">${escapeHtml(sessionOptionLabel(s))}</option>`).join("");
+      publicSessionSelect.dataset.signature = signature;
+    }
+    const value = chosen === "" ? "" : String(chosen);
+    if (publicSessionSelect.value !== value) publicSessionSelect.value = value;
+    publicSessionSelect.disabled = !state.isHost;
+    if (savePublicSessionBtn) savePublicSessionBtn.disabled = !state.isHost;
+  }
+
   function applySessionSelection() {
     const scheduled = state.scheduledSessions || [];
     if (selectedSession === "new") {
@@ -326,6 +347,7 @@
       isPaid: data.isPaid === true,
       priceCents: Math.max(0, Math.round(Number(data.priceCents || 0))),
       sessionId: data.sessionId ? Number(data.sessionId) : null,
+      publicSessionId: data.publicSessionId ? Number(data.publicSessionId) : null,
       scheduledSessions: Array.isArray(data.scheduledSessions) ? data.scheduledSessions : [],
       paystackAvailable: data.paystackAvailable === true,
       manualPayment: {
@@ -350,6 +372,7 @@
       ? scheduled.find((s) => Number(s.id) === selectedSession) || null
       : null;
     renderSessionPicker(scheduled, picked);
+    renderPublicSessionPicker(scheduled);
     const source = picked
       ? {
           title: picked.title || "",
@@ -1071,6 +1094,33 @@
     }
   }
 
+  async function savePublicSession() {
+    if (!state.isHost || !publicSessionSelect) return;
+    const chosen = publicSessionSelect.value ? Number(publicSessionSelect.value) : 0;
+    if (savePublicSessionBtn) {
+      savePublicSessionBtn.disabled = true;
+      savePublicSessionBtn.textContent = "Saving…";
+    }
+    try {
+      const { res, data } = await request("/api/instructor/class/public-session", {
+        method: "POST",
+        body: JSON.stringify({ sessionId: chosen }),
+      });
+      if (res.ok && data.ok) {
+        show(data.message || root.dataset.publicSessionSaved || "Public page updated.", "success");
+        await loadStatus();
+      } else {
+        show(data.message || "Could not save the public webinar choice.", "error");
+      }
+    } catch {
+      show("Could not connect. Please try again.", "error");
+    }
+    if (savePublicSessionBtn) {
+      savePublicSessionBtn.textContent = root.dataset.savePublicSession || "Save public webinar";
+      savePublicSessionBtn.disabled = !state.isHost;
+    }
+  }
+
   async function clearSchedule() {
     if (clearScheduleBtn) {
       clearScheduleBtn.disabled = true;
@@ -1288,6 +1338,7 @@
   copyEmailsBtn?.addEventListener("click", copyEmails);
   saveScheduleBtn?.addEventListener("click", saveSchedule);
   savePaymentSettingsBtn?.addEventListener("click", savePaymentSettings);
+  savePublicSessionBtn?.addEventListener("click", savePublicSession);
   clearScheduleBtn?.addEventListener("click", clearSchedule);
   remindNowBtn?.addEventListener("click", remindNow);
 

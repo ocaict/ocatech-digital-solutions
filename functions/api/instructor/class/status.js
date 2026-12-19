@@ -8,6 +8,7 @@ import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
   formatWebinarPrice,
+  getPublicWebinarSessionId,
   getWebinarManualPaymentSettings,
   isPaidWebinarSession,
   isWebinarHost,
@@ -55,6 +56,7 @@ export async function onRequestGet(context) {
     let unpaidCount = 0;
     let emailRemaining = RELAY_DAILY_CAP;
     let scheduledSessions = [];
+    let publicSessionId = null;
     try {
       const identities = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL").first();
       identityCount = Number(identities?.total || 0);
@@ -94,6 +96,7 @@ export async function onRequestGet(context) {
         attendanceCount = Number(attendance?.total || 0);
       }
       scheduledSessions = await listScheduledSessions(env.DB);
+      publicSessionId = await getPublicWebinarSessionId(env.DB);
       emailRemaining = usesAppsScriptRelay(env) ? await relayRemaining(env.DB) : RELAY_DAILY_CAP;
     } catch {}
 
@@ -128,6 +131,7 @@ export async function onRequestGet(context) {
       bookedCount: registrationCount,
       attendanceCount,
       scheduledSessions,
+      publicSessionId,
       relayRemaining: emailRemaining,
       relayDailyCap: RELAY_DAILY_CAP,
       sessionId: live?.id || null,

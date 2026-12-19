@@ -16,6 +16,7 @@ import { onRequestGet as attendanceGet } from "../functions/api/instructor/class
 import { onRequestGet as pastSessionsGet } from "../functions/api/instructor/class/past-sessions.js";
 import { onRequestPost as revokePost } from "../functions/api/webinar/revoke.js";
 import { onRequestPost as schedulePost } from "../functions/api/instructor/class/schedule.js";
+import { onRequestPost as publicSessionPost } from "../functions/api/instructor/class/public-session.js";
 import { onRequestGet as calendarGet } from "../functions/api/webinar/calendar.ics.js";
 import { onRequestGet as confirmGet } from "../functions/api/webinar/confirm.js";
 import { onRequestGet as unsubscribeGet, onRequestPost as unsubscribePost } from "../functions/api/webinar/unsubscribe.js";
@@ -2368,4 +2369,112 @@ test("each webinar keeps its own bookings, capacity and reminder list", async ()
   });
   assert.equal(bolaJoin.status, 403);
   assert.equal((await bolaJoin.json()).status, "not_booked");
+});
+
+test("host can choose which scheduled webinar the public page shows", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+
+  const sooner = new Date(Date.now() + 30 * 60 * 1000);
+  const later = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+  const freeRes = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Free Webinar A", scheduledAt: sooner.toISOString(), durationMinutes: 60 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  const freeData = await freeRes.json();
+  assert.equal(freeRes.status, 200);
+  const paidRes = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: {
+        title: "Paid Webinar B",
+        scheduledAt: later.toISOString(),
+        durationMinutes: 60,
+        isPaid: true,
+        priceCents: 250000,
+        createNew: true,
+      },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  const paidData = await paidRes.json();
+  assert.equal(paidRes.status, 200);
+
+  // Automatic order shows the earliest scheduled webinar.
+  const before = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(before.title, "Free Webinar A");
+
+  // Only the host can change the choice.
+  const anon = await publicSessionPost({
+    request: makeRequest("/api/instructor/class/public-session", { body: { sessionId: paidData.sessionId } }),
+    env,
+  });
+  assert.equal(anon.status, 401);
+
+  // Pick the later paid webinar for the public page.
+  const pick = await publicSessionPost({
+    request: makeRequest("/api/instructor/class/public-session", {
+      body: { sessionId: paidData.sessionId },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(pick.status, 200);
+  assert.equal((await pick.json()).publicSessionId, paidData.sessionId);
+
+  const picked = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(picked.title, "Paid Webinar B");
+  assert.equal(picked.isPaid, true);
+  assert.equal(picked.priceCents, 250000);
+
+  // Staff view and attendance follow the selected webinar.
+  const staff = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: host.cookie }),
+    env,
+  })).json();
+  assert.equal(staff.title, "Paid Webinar B");
+  assert.equal(staff.publicSessionId, paidData.sessionId);
+
+  // A verified visitor books the selected paid webinar.
+  const { cookie: buyerCookie } = await register(env, "Buyer Ada", "buyer@example.com");
+  const book = await bookPost({
+    request: makeRequest("/api/webinar/book", { body: {}, cookie: buyerCookie }),
+    env,
+  });
+  const bookData = await book.json();
+  assert.equal(book.status, 200);
+  assert.equal(bookData.sessionId, paidData.sessionId);
+
+  const attendance = await (await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: host.cookie }),
+    env,
+  })).json();
+  assert.equal(attendance.session.id, paidData.sessionId);
+  assert.equal(attendance.registrations.length, 1);
+  assert.equal(attendance.registrations[0].email, "buyer@example.com");
+
+  // Back to automatic order.
+  const auto = await publicSessionPost({
+    request: makeRequest("/api/instructor/class/public-session", {
+      body: { sessionId: 0 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(auto.status, 200);
+  assert.equal((await auto.json()).publicSessionId, null);
+  const after = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(after.title, "Free Webinar A");
 });

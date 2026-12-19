@@ -4143,6 +4143,9 @@ function renderInstructorDashboard() {
       data-schedule-session-label="${esc(id.scheduleSessionLabel)}"
       data-schedule-session-hint="${esc(id.scheduleSessionHint)}"
       data-new-session-option="${esc(id.newSessionOption)}"
+      data-public-session-auto="${esc(id.publicSessionAuto)}"
+      data-public-session-saved="${esc(id.publicSessionSaved)}"
+      data-save-public-session="${esc(id.savePublicSessionButton)}"
       data-verified-label="${esc(id.verifiedLabel)}"
       data-quota-hint="${esc(id.quotaHint)}"
       data-schedule-saved="${esc(id.scheduleSaved)}"
@@ -4239,6 +4242,18 @@ function renderInstructorDashboard() {
         <div class="instructor-actions">
           <button class="button button-small" id="save-schedule-btn" type="button" disabled>${esc(id.saveScheduleButton)}</button>
           <button class="button button-small button-quiet" id="clear-schedule-btn" type="button" disabled>${esc(id.clearScheduleButton)}</button>
+        </div>
+      </div>
+
+      <div class="instructor-panel-group" id="public-session-group" hidden>
+        <h3 class="instructor-group-title">${esc(id.publicGroupTitle)}</h3>
+        <div class="form-field">
+          <label for="public-session-select">${esc(id.publicSessionLabel)}</label>
+          <select id="public-session-select" class="button-small"></select>
+          <p class="field-hint">${esc(id.publicSessionHint)}</p>
+        </div>
+        <div class="instructor-actions">
+          <button class="button button-small" id="save-public-session-btn" type="button" disabled>${esc(id.savePublicSessionButton)}</button>
         </div>
       </div>
 

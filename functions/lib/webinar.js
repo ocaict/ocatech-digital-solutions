@@ -244,10 +244,46 @@ export async function resolveWebinarCookie(db, request) {
   }
 }
 
+// Host choice for the public page, stored in app_settings so no schema change
+// is needed. Empty or missing means the automatic order below.
+const PUBLIC_SESSION_KEY = "webinar_public_session_id";
+
+export async function getPublicWebinarSessionId(db) {
+  if (!db) return null;
+  try {
+    const row = await db
+      .prepare("SELECT value FROM app_settings WHERE key = ?")
+      .bind(PUBLIC_SESSION_KEY)
+      .first();
+    const id = Number(row?.value || 0);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePublicWebinarSessionId(db, sessionId) {
+  const id = Number(sessionId || 0);
+  if (Number.isSafeInteger(id) && id > 0) {
+    await db
+      .prepare(
+        `INSERT INTO app_settings (key, value, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+      )
+      .bind(PUBLIC_SESSION_KEY, String(id))
+      .run();
+    return id;
+  }
+  await db.prepare("DELETE FROM app_settings WHERE key = ?").bind(PUBLIC_SESSION_KEY).run();
+  return null;
+}
+
 /**
- * The session visitors see now: a live session first, then the next scheduled
- * session (earliest date first), then a scheduled row without a date, then the
- * latest ended session. Many future sessions may exist at the same time.
+ * The session visitors see now: a live session first, then the webinar the host
+ * picked for the public page, then the next scheduled session (earliest date
+ * first), then a scheduled row without a date, then the latest ended session.
+ * Many future sessions may exist at the same time.
  */
 export async function currentWebinarSession(db) {
   const select = `SELECT id, title, status, host_email, started_at, ended_at,
@@ -264,6 +300,20 @@ export async function currentWebinarSession(db) {
            id DESC
          LIMIT 1`;
   try {
+    // A live webinar always shows first, whatever is selected.
+    const live = await db
+      .prepare(`${select} WHERE status = 'live' ORDER BY id DESC LIMIT 1`)
+      .first();
+    if (live) return live;
+    // The host's pick applies while it is still a dated, scheduled webinar.
+    const chosenId = await getPublicWebinarSessionId(db);
+    if (chosenId) {
+      const chosen = await db
+        .prepare(`${select} WHERE id = ? AND status = 'scheduled' AND scheduled_at IS NOT NULL`)
+        .bind(chosenId)
+        .first();
+      if (chosen) return chosen;
+    }
     return await db.prepare(`${select} ${order}`).first();
   } catch {
     // A deploy can briefly run this code before migration 019 or 020 has been

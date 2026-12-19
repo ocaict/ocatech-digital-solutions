@@ -30,6 +30,7 @@ import { onRequestGet as classStatusGet } from "./api/instructor/class/status.js
 import { onRequestPost as classStartPost } from "./api/instructor/class/start.js";
 import { onRequestPost as classEndPost } from "./api/instructor/class/end.js";
 import { onRequestPost as classSchedulePost } from "./api/instructor/class/schedule.js";
+import { onRequestPost as classPublicSessionPost } from "./api/instructor/class/public-session.js";
 import { onRequestPost as classPaymentSettingsPost } from "./api/instructor/class/payment-settings.js";
 import { onRequestPost as classRemindPost } from "./api/instructor/class/remind.js";
 import { onRequestGet as classAttendanceGet } from "./api/instructor/class/attendance.js";
@@ -172,6 +173,7 @@ export default {
     if (pathname === "/api/instructor/class/start") return postOnly(request, env, ctx, classStartPost);
     if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
     if (pathname === "/api/instructor/class/schedule") return postOnly(request, env, ctx, classSchedulePost);
+    if (pathname === "/api/instructor/class/public-session") return postOnly(request, env, ctx, classPublicSessionPost);
     if (pathname === "/api/instructor/class/payment-settings") return postOnly(request, env, ctx, classPaymentSettingsPost);
     if (pathname === "/api/instructor/class/remind") return postOnly(request, env, ctx, classRemindPost);
     if (pathname === "/api/instructor/class/registrant") return postOnly(request, env, ctx, classRegistrantPost);
