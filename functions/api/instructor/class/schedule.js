@@ -43,19 +43,30 @@ export async function onRequestPost(context) {
   const isPaid = body.isPaid === true || body.isPaid === 1 || body.isPaid === "1";
   const priceCents = Number.isFinite(Number(body.priceCents)) ? Math.max(0, Math.round(Number(body.priceCents))) : 0;
   const currency = String(body.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
+  const sessionId = Number(body.sessionId || 0) > 0 ? Number(body.sessionId) : null;
+  const createNew = body.createNew === true || body.createNew === 1 || body.createNew === "1";
 
   if (isPaid && priceCents <= 0) {
     return jsonResponse({ ok: false, message: "Enter a price greater than zero for a paid webinar." }, 400);
   }
 
-  // An empty start clears the schedule.
+  // An empty start clears the date on the chosen (or next) scheduled webinar.
   if (!rawStart) {
     try {
-      const cleared = await scheduleWebinarSession(env.DB, { scheduledAt: null });
+      const cleared = await scheduleWebinarSession(env.DB, { sessionId, scheduledAt: null });
       if (!cleared.ok) {
+        if (cleared.reason === "not-scheduled") {
+          return jsonResponse({ ok: false, message: "That webinar is not scheduled." }, 404);
+        }
         return jsonResponse({ ok: false, message: "End the live webinar before changing the schedule." }, 409);
       }
-      return jsonResponse({ ok: true, message: "Schedule cleared.", scheduledAt: null, scheduledEndAt: null });
+      return jsonResponse({
+        ok: true,
+        message: "Schedule cleared.",
+        sessionId: cleared.session?.id || null,
+        scheduledAt: null,
+        scheduledEndAt: null,
+      });
     } catch (error) {
       console.error("webinar schedule clear failed:", error);
       return jsonResponse({ ok: false, message: "Scheduling is unavailable right now. Please try again later." }, 503);
@@ -75,6 +86,8 @@ export async function onRequestPost(context) {
     : WEBINAR_DEFAULT_DURATION_MINUTES;
 
   const result = await scheduleWebinarSession(env.DB, {
+    sessionId,
+    createNew,
     title,
     scheduledAt: start,
     durationMinutes: minutes,
@@ -94,12 +107,16 @@ export async function onRequestPost(context) {
     if (result.reason === "unavailable") {
       return jsonResponse({ ok: false, message: "Scheduling is unavailable right now. Please try again later." }, 503);
     }
+    if (result.reason === "not-scheduled") {
+      return jsonResponse({ ok: false, message: "That webinar is not scheduled." }, 404);
+    }
     return jsonResponse({ ok: false, message: "Choose a valid date and time." }, 400);
   }
 
   return jsonResponse({
     ok: true,
-    message: "Schedule saved.",
+    message: createNew ? "New webinar scheduled." : "Schedule saved.",
+    sessionId: result.session?.id || null,
     scheduledAt: result.session?.scheduled_at || null,
     scheduledEndAt: result.session?.scheduled_end_at || null,
     title: result.session?.title || "",

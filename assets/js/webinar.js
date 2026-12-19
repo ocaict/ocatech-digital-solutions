@@ -135,6 +135,9 @@
   const readyActions = document.querySelector("#webinar-ready-actions");
   const readyNoWebinarEl = document.querySelector("#webinar-ready-nosession");
   const enterRoomBtn = document.querySelector("#webinar-enter-room");
+  const bookBtn = document.querySelector("#webinar-book-btn");
+  const readyMsgEl = document.querySelector("#webinar-ready-msg");
+  const readyBookNote = document.querySelector("#webinar-ready-book-note");
   const readyCalendar = document.querySelector("#webinar-ready-calendar");
   const readyIcs = document.querySelector("#webinar-ready-ics");
   const readyGoogle = document.querySelector("#webinar-ready-google");
@@ -142,6 +145,7 @@
 
   const labels = { scheduled: "Not started", live: "Live now", ended: "Ended" };
   let lastEntry = { email: "", reminders: false, website: "" };
+  let booking = false;
   let sending = false;
   let verifying = false;
   let activePanel = "form";
@@ -233,10 +237,18 @@
     const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
     const paidActive = activeSession && data.isPaid === true && priceCentsFromData(data) > 0;
     const verified = Boolean(data.verified && data.signedInEmail);
+    const booked = data.booked === true;
     const paid = data.paymentStatus === "paid" || data.paymentRequired === false;
-    if (!activeSession || !verified) return false;
+    if (!activeSession || !verified || !booked) return false;
     if (paidActive && !paid) return false;
     return true;
+  }
+
+  function showReadyMessage(text, type) {
+    if (!readyMsgEl) return;
+    readyMsgEl.textContent = text;
+    readyMsgEl.className = `alert-box ${type === "error" ? "alert-error" : "alert-success"}`;
+    readyMsgEl.classList.remove("hidden");
   }
 
   function showReady(email, schedule = lastSchedule) {
@@ -246,12 +258,29 @@
     const status = data?.status;
     const hasScheduledSession = data?.hasScheduledSession === true || Boolean(data?.scheduledAt);
     const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const booked = data?.booked === true;
     const paidActive = Boolean(activeSession && data?.isPaid === true && priceCentsFromData(data) > 0);
     const paymentStatus = data?.paymentStatus || "";
-    const waitingForPayment = Boolean(data?.verified && paidActive && !canEnter);
-    if (readyActions) readyActions.hidden = !canEnter;
+    const needsBooking = Boolean(data?.verified && data?.signedInEmail && activeSession && !booked);
+    const waitingForPayment = Boolean(data?.verified && data?.signedInEmail && booked && paidActive && !canEnter);
+    if (readyActions) readyActions.hidden = !canEnter && !needsBooking;
+    if (bookBtn) bookBtn.hidden = !needsBooking;
     if (enterRoomBtn) enterRoomBtn.hidden = !canEnter;
-    if (readyNoWebinarEl) readyNoWebinarEl.hidden = canEnter || waitingForPayment;
+    if (readyNoWebinarEl) readyNoWebinarEl.hidden = activeSession;
+    if (readyBookNote) {
+      if (needsBooking) {
+        readyBookNote.hidden = false;
+        readyBookNote.textContent = paidActive
+          ? (root.dataset.notBookedPaidNote || "")
+          : (root.dataset.notBookedNote || "");
+      } else if (booked && activeSession && status === "scheduled" && !waitingForPayment) {
+        readyBookNote.hidden = false;
+        readyBookNote.textContent = root.dataset.bookedScheduledNote || "";
+      } else {
+        readyBookNote.hidden = true;
+        readyBookNote.textContent = "";
+      }
+    }
     if (readyPaymentNote) {
       readyPaymentNote.hidden = !waitingForPayment;
       if (waitingForPayment) {
@@ -284,10 +313,11 @@
         : "";
     }
     const verified = Boolean(data.verified && data.signedInEmail);
+    const booked = data.booked === true;
     const paymentStatus = data.paymentStatus || (paidActive && data.paymentRequired === false ? "paid" : "unpaid");
-    const alreadyPaid = paidActive && verified && paymentStatus === "paid";
-    const underReview = paidActive && verified && paymentStatus === "under_review";
-    const canPay = paidActive && verified && !alreadyPaid && !underReview;
+    const alreadyPaid = paidActive && verified && booked && paymentStatus === "paid";
+    const underReview = paidActive && verified && booked && paymentStatus === "under_review";
+    const canPay = paidActive && verified && booked && !alreadyPaid && !underReview;
     const paystackAvailable = data.paystackAvailable !== false;
     renderManualPayment(canPay ? data.manualPayment : null);
     if (payActionsEl) payActionsEl.hidden = !canPay;
@@ -300,11 +330,13 @@
         ? ""
         : !verified
           ? (root.dataset.paidHelpUnverified || "")
-          : alreadyPaid
-            ? (root.dataset.paidHelpPaid || "")
-            : underReview
-              ? (root.dataset.paidHelpReview || "")
-              : (root.dataset.paidHelp || "");
+          : !booked
+            ? (root.dataset.paidHelpBookFirst || "")
+            : alreadyPaid
+              ? (root.dataset.paidHelpPaid || "")
+              : underReview
+                ? (root.dataset.paidHelpReview || "")
+                : (root.dataset.paidHelp || "");
     }
     if (payStackBtn) {
       payStackBtn.hidden = !canPay || !paystackAvailable;
@@ -387,7 +419,7 @@
 
     // Payment status badge for verified users on active paid sessions
     if (paymentStatusEl && paymentBadgeEl && paidActive) {
-      if (verified) {
+      if (verified && booked) {
         paymentBadgeEl.textContent = alreadyPaid
           ? (root.dataset.badgePaid || "Seat confirmed.")
           : underReview
@@ -657,6 +689,34 @@
       emailField.focus();
       emailField.select?.();
     }
+  });
+
+  bookBtn?.addEventListener("click", async () => {
+    if (booking || bookBtn.disabled) return;
+    booking = true;
+    bookBtn.disabled = true;
+    bookBtn.textContent = root.dataset.booking || "Registering…";
+    if (readyMsgEl) readyMsgEl.classList.add("hidden");
+    try {
+      const res = await fetch("/api/webinar/book", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: "{}",
+      });
+      const result = await res.json().catch(() => ({}));
+      if (res.ok && result.ok) {
+        showReadyMessage(root.dataset.bookDone || "You are registered for this webinar.", "success");
+        await fetchStatus();
+      } else {
+        showReadyMessage(result.message || root.dataset.bookError || "Could not register for this webinar. Please try again.", "error");
+      }
+    } catch {
+      showReadyMessage(root.dataset.bookError || "Could not register for this webinar. Please try again.", "error");
+    }
+    booking = false;
+    bookBtn.disabled = false;
+    bookBtn.textContent = root.dataset.bookButton || "Register for this webinar";
   });
 
   logoutBtn?.addEventListener("click", async () => {

@@ -44,6 +44,7 @@ export async function onRequestPost(context) {
   } catch {}
 
   const title = String(body.title || "").trim().slice(0, 120);
+  const sessionId = Number(body.sessionId || 0) > 0 ? Number(body.sessionId) : null;
 
   try {
     // Sign first: if the key is unusable, do not mark the webinar live and leave
@@ -57,6 +58,7 @@ export async function onRequestPost(context) {
     const live = await startWebinarSession(env.DB, {
       hostEmail: webinarHostEmail(env),
       title,
+      sessionId,
     });
 
     const origin = new URL(request.url).origin;

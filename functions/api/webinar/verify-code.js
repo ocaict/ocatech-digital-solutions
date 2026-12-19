@@ -5,9 +5,12 @@ import { isValidEmail, jsonResponse, normalizeEmail, timingSafeEqualHex } from "
 import { hashIp, overDailyLimit } from "../../lib/seminar-verify.js";
 import {
   WEBINAR_OTP_MAX_ATTEMPTS,
+  bookVerifiedAttendee,
   createWebinarCookie,
+  currentWebinarSession,
   makeWebinarToken,
   parseSqlUtc,
+  sessionIsBookable,
   sha256Hex,
 } from "../../lib/webinar.js";
 
@@ -167,6 +170,24 @@ export async function onRequestPost(context) {
     return fail("Could not finish verification. Please try again.", 500);
   }
 
+  // Verify the seat for the current webinar. With no open webinar, the email
+  // is verified as an identity only.
+  let booked = false;
+  let sessionId = null;
+  try {
+    const session = await currentWebinarSession(env.DB).catch(() => null);
+    if (sessionIsBookable(session)) {
+      const result = await bookVerifiedAttendee(env.DB, { id: row.id }, session);
+      if (!result.ok && result.reason === "full") {
+        return fail("This webinar is now full. Please register for the next webinar.", 409);
+      }
+      booked = Boolean(result.ok);
+      sessionId = session.id;
+    }
+  } catch (bookingError) {
+    console.error("webinar verify booking failed:", bookingError);
+  }
+
   const setCookie = createWebinarCookie(token);
 
   if (isForm) {
@@ -185,6 +206,8 @@ export async function onRequestPost(context) {
     {
       ok: true,
       verified: true,
+      booked,
+      sessionId,
       email: row.email,
       name: row.name,
       joinUrl: "/webinar/join/",

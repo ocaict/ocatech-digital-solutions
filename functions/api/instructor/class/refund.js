@@ -8,6 +8,7 @@ import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
+  getWebinarBooking,
   getWebinarRegistration,
   isWebinarHost,
   webinarHostEmail,
@@ -48,36 +49,38 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "Registrant not found." }, 404);
     }
 
-    if (Number(registration.is_paid || 0) !== 1) {
+    const current = await currentWebinarSession(env.DB).catch(() => null);
+    const booking = current?.id
+      ? await getWebinarBooking(env.DB, current.id, registrationId).catch(() => null)
+      : null;
+
+    if (!booking || booking.cancelled_at || Number(booking.is_paid || 0) !== 1) {
       return jsonResponse({
         ok: false,
-        message: `${registration.email} is not marked as paid, so there is nothing to refund.`,
+        message: `${registration.email} is not marked as paid for this webinar, so there is nothing to refund.`,
       }, 400);
     }
 
-    const current = await currentWebinarSession(env.DB).catch(() => null);
-
-    // Revoke the paid seat: the registrant can no longer join until they pay again.
+    // Revoke the paid seat for this webinar only.
     await env.DB.prepare(
-      `UPDATE webinar_registrations
+      `UPDATE webinar_bookings
        SET is_paid = 0,
-           payment_token = NULL,
+           paid_at = NULL,
            payment_amount_cents = 0,
-           payment_method = NULL,
-           payment_verified_at = NULL
+           payment_method = NULL
        WHERE id = ?`,
     )
-      .bind(registrationId)
+      .bind(booking.id)
       .run();
 
     // Record the refund in the audit table.
     try {
       await env.DB.prepare(
         `INSERT INTO webinar_payments
-           (registration_id, amount_cents, currency, status, payment_method, paid_at)
-         VALUES (?, 0, ?, 'refunded', 'manual', datetime('now'))`,
+           (registration_id, booking_id, amount_cents, currency, status, payment_method, paid_at)
+         VALUES (?, ?, 0, ?, 'refunded', 'manual', datetime('now'))`,
       )
-        .bind(registrationId, String(current?.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN")
+        .bind(registrationId, booking.id, String(current?.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN")
         .run();
     } catch (error) {
       console.error("webinar refund audit insert failed:", error);
@@ -85,6 +88,7 @@ export async function onRequestPost(context) {
 
     console.log("WEBINAR: payment refunded", {
       registrationId,
+      bookingId: booking.id,
       email: registration.email,
     });
     return jsonResponse({

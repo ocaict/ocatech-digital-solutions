@@ -32,6 +32,7 @@
   const container = document.querySelector("#jaas-container");
   const retryEl = document.querySelector("#join-retry");
   const payEl = document.querySelector("#join-pay");
+  const registerEl = document.querySelector("#join-register");
   const resendPanel = document.querySelector("#join-resend");
   const resendForm = document.querySelector("#join-resend-form");
   const otpForm = document.querySelector("#join-otp-form");
@@ -61,6 +62,7 @@
     if (titleEl) titleEl.textContent = title;
     if (textEl) textEl.textContent = text;
     if (payEl) payEl.hidden = true;
+    if (registerEl) registerEl.hidden = true;
     root.dataset.state = state || "info";
   }
 
@@ -178,6 +180,13 @@
         show(copy.invalidTitle || "Verify your email to enter", copy.invalidText || "", "error");
         if (retryEl) retryEl.hidden = true;
         showResend(true);
+        return;
+      }
+
+      if (res.status === 403 && data.status === "not_booked") {
+        show(copy.notBookedTitle || "Register for this webinar first", data.message || copy.notBookedText || "", "notbooked");
+        if (retryEl) retryEl.hidden = true;
+        if (registerEl) registerEl.hidden = false;
         return;
       }
 

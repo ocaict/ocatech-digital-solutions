@@ -14,6 +14,7 @@ import { RELAY_DAILY_CAP, relayRemaining } from "./relay-budget.js";
 import {
   currentWebinarSession,
   formatWebinarWhen,
+  isPaidWebinarSession,
   parseSqlUtc,
   signWebinarAction,
   webinarActionUrl,
@@ -23,18 +24,25 @@ import { config } from "../generated/chat-facts.mjs";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-async function activeRegistrations(db) {
+// People to remind for this webinar: booked seats whose email has confirmed
+// webinar emails. Paid webinars only remind paid seats.
+async function activeRegistrations(db, session) {
   try {
+    if (!session?.id) return [];
+    const paid = isPaidWebinarSession(session);
     const res = await db
       .prepare(
-        `SELECT name, email FROM webinar_registrations
-         WHERE revoked_at IS NULL
-           AND unsubscribed_at IS NULL
-           AND confirmed_at IS NOT NULL
-         ORDER BY created_at ASC
+        `SELECT r.name, r.email FROM webinar_bookings b
+         JOIN webinar_registrations r ON r.id = b.registration_id
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL
+           AND r.revoked_at IS NULL
+           AND r.unsubscribed_at IS NULL
+           AND r.confirmed_at IS NOT NULL
+           AND ${paid ? "b.is_paid = 1" : "b.verified_at IS NOT NULL"}
+         ORDER BY b.created_at ASC
          LIMIT ?`,
       )
-      .bind(RELAY_DAILY_CAP)
+      .bind(session.id, RELAY_DAILY_CAP)
       .all();
     return res?.results || [];
   } catch {
@@ -91,7 +99,7 @@ async function sendRound(env, session, registrations, { kind, startsIn, live = f
           : `When the class starts, open ${joinPageUrl} to join directly on your verified browser.`,
         "Need a fresh 6-digit code on a new device? Enter your registered email on that page anytime.",
         "",
-        "You are receiving this because you confirmed your email for OCATECH webinar reminders.",
+        "You are receiving this because you registered for this webinar and confirmed webinar emails.",
         `Unsubscribe: ${unsubscribeUrl}`,
       ].join("\n"),
       html: webinarReminderEmail({
@@ -137,7 +145,7 @@ export async function sendWebinarReminders(env) {
   const msUntil = start.getTime() - Date.now();
   if (msUntil <= 0) return { ok: true, sent: 0, reason: "already-started" };
 
-  const registrations = await activeRegistrations(db);
+  const registrations = await activeRegistrations(db, session);
   const rounds = [];
 
   // The 24-hour reminder only fires inside a real day-ahead window, so a class
@@ -203,7 +211,7 @@ export async function sendWebinarReminderNow(env, { note = "" } = {}) {
     return { ok: false, reason: "too-soon", waitMinutes };
   }
 
-  const registrations = await activeRegistrations(db);
+  const registrations = await activeRegistrations(db, session);
   if (registrations.length === 0) {
     return { ok: true, sent: 0, reason: "no-recipients" };
   }
@@ -251,11 +259,15 @@ export async function sendWebinarReminderTo(env, { email = "", note = "" } = {})
   try {
     person = await db
       .prepare(
-        `SELECT name, email, confirmed_at, revoked_at, unsubscribed_at
-         FROM webinar_registrations
-         WHERE email = ?`,
+        `SELECT r.name, r.email, r.confirmed_at, r.revoked_at, r.unsubscribed_at,
+                b.id AS booking_id, b.cancelled_at,
+                b.is_paid AS seat_paid, b.verified_at AS seat_verified_at
+         FROM webinar_registrations r
+         LEFT JOIN webinar_bookings b
+           ON b.registration_id = r.id AND b.session_id = ?
+         WHERE r.email = ?`,
       )
-      .bind(target)
+      .bind(session.id, target)
       .first();
   } catch {
     return { ok: false, reason: "no-db" };
@@ -265,6 +277,13 @@ export async function sendWebinarReminderTo(env, { email = "", note = "" } = {})
   if (person.revoked_at) return { ok: false, reason: "revoked" };
   if (person.unsubscribed_at) return { ok: false, reason: "unsubscribed" };
   if (!person.confirmed_at) return { ok: false, reason: "not-confirmed" };
+  if (!person.booking_id || person.cancelled_at) return { ok: false, reason: "not-booked" };
+  if (isPaidWebinarSession(session) && Number(person.seat_paid || 0) !== 1) {
+    return { ok: false, reason: "unpaid-seat" };
+  }
+  if (!isPaidWebinarSession(session) && !person.seat_verified_at) {
+    return { ok: false, reason: "not-booked" };
+  }
 
   const cleanNote = String(note || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
   const timing = manualTiming(session);

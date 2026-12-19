@@ -49,6 +49,18 @@ export async function onRequestPost(context) {
             message: `${targetEmail} has not confirmed their email yet. Ask them to verify on the webinar page first.`,
           }, 400);
         }
+        if (result.reason === "not-booked") {
+          return jsonResponse({
+            ok: false,
+            message: `${targetEmail} is not registered for the current webinar. Ask them to register for this webinar first.`,
+          }, 400);
+        }
+        if (result.reason === "unpaid-seat") {
+          return jsonResponse({
+            ok: false,
+            message: `${targetEmail} has not paid for this webinar, so no reminder was sent.`,
+          }, 400);
+        }
         if (result.reason === "unsubscribed") {
           return jsonResponse({ ok: false, message: `${targetEmail} unsubscribed from webinar reminders.` }, 400);
         }
@@ -91,7 +103,7 @@ export async function onRequestPost(context) {
         }, 429);
       }
       if (result.reason === "no-recipients") {
-        return jsonResponse({ ok: true, message: "No confirmed registrations to remind yet.", sent: 0 });
+        return jsonResponse({ ok: true, message: "No one is registered for this webinar with reminders on.", sent: 0 });
       }
       return jsonResponse({ ok: false, message: "There is no scheduled or live webinar to remind people about." }, 400);
     }

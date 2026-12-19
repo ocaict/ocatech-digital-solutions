@@ -31,6 +31,8 @@
   const quotaCountEl = document.querySelector("#quota-count");
   const quotaNoteEl = document.querySelector("#reminder-quota-note");
   const sessionTitleInput = document.querySelector("#session-title");
+  const sessionField = document.querySelector("#schedule-session-field");
+  const sessionSelect = document.querySelector("#schedule-session-select");
   const scheduleAtInput = document.querySelector("#schedule-at");
   const scheduleDurationInput = document.querySelector("#schedule-duration");
   const scheduleMaxRegistrantsInput = document.querySelector("#schedule-max-registrants");
@@ -70,7 +72,9 @@
     scheduledEndAt: null,
     maxRegistrants: 0,
     isPaid: false,
+    priceCents: 0,
     sessionId: null,
+    scheduledSessions: [],
     paystackAvailable: false,
     manualPayment: { enabled: false, bankName: "", accountName: "", accountNumber: "", instructions: "" },
     confirmedCount: 0,
@@ -92,6 +96,7 @@
   webinarTypeSelect?.addEventListener("change", togglePriceField);
   let allRegistrations = [];
   let revokedRegistrations = [];
+  let selectedSession = null;
   let activeRegTab = "all";
   let activePayTab = "all";
   let liveTimerId = null;
@@ -252,6 +257,61 @@
     return hrs > 0 ? `${hrs} h ${rem} min` : `${rem} min`;
   }
 
+  function sessionOptionLabel(session) {
+    const name = session.title || "OCATECH live webinar";
+    const when = formatWhen(session.scheduled_at);
+    const count = Number(session.booked_count || 0);
+    return `${name} — ${when}${count > 0 ? ` (${count} booked)` : ""}`;
+  }
+
+  function renderSessionPicker(scheduled, picked) {
+    if (!sessionField || !sessionSelect) return;
+    const show = scheduled.length > 0;
+    sessionField.hidden = !show;
+    if (!show) {
+      selectedSession = null;
+      sessionSelect.innerHTML = "";
+      return;
+    }
+    const signature = scheduled.map((s) => `${s.id}:${s.title || ""}:${s.scheduled_at || ""}:${s.booked_count || 0}`).join("|");
+    if (sessionSelect.dataset.signature !== signature) {
+      const newOption = `<option value="new">${escapeHtml(root.dataset.newSessionOption || "New webinar (new bookings)")}</option>`;
+      sessionSelect.innerHTML = scheduled.map((s) => `<option value="${Number(s.id)}">${escapeHtml(sessionOptionLabel(s))}</option>`).join("") + newOption;
+      sessionSelect.dataset.signature = signature;
+    }
+    const value = selectedSession === "new" ? "new" : picked ? String(picked.id) : String(scheduled[0].id);
+    if (sessionSelect.value !== value) sessionSelect.value = value;
+    sessionSelect.disabled = !state.isHost || state.status === "live";
+  }
+
+  function applySessionSelection() {
+    const scheduled = state.scheduledSessions || [];
+    if (selectedSession === "new") {
+      if (sessionTitleInput) sessionTitleInput.value = "";
+      if (scheduleAtInput) scheduleAtInput.value = "";
+      if (scheduleDurationInput) scheduleDurationInput.value = "90";
+      if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.value = "0";
+      if (webinarTypeSelect) webinarTypeSelect.value = "free";
+      if (priceInput) priceInput.value = "0";
+      togglePriceField();
+      scheduleAtInput?.focus();
+      return;
+    }
+    const picked = typeof selectedSession === "number"
+      ? scheduled.find((s) => Number(s.id) === selectedSession) || null
+      : null;
+    if (picked) {
+      if (sessionTitleInput) sessionTitleInput.value = picked.title || "";
+      if (scheduleAtInput) scheduleAtInput.value = toLocalInputValue(picked.scheduled_at);
+      if (scheduleDurationInput) scheduleDurationInput.value = String(minutesBetween(picked.scheduled_at, picked.scheduled_end_at));
+      if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.value = String(Number(picked.max_registrants || 0));
+      const paid = picked.is_paid === true || Number(picked.is_paid) === 1;
+      if (webinarTypeSelect) webinarTypeSelect.value = paid ? "paid" : "free";
+      if (priceInput) priceInput.value = String(Math.max(0, Math.round(Number(picked.price_cents || 0))) / 100);
+      togglePriceField();
+    }
+  }
+
   function renderStatus(data) {
     state = {
       status: data.status || "scheduled",
@@ -264,7 +324,9 @@
       scheduledEndAt: data.scheduledEndAt || null,
       maxRegistrants: Number(data.maxRegistrants || 0),
       isPaid: data.isPaid === true,
+      priceCents: Math.max(0, Math.round(Number(data.priceCents || 0))),
       sessionId: data.sessionId ? Number(data.sessionId) : null,
+      scheduledSessions: Array.isArray(data.scheduledSessions) ? data.scheduledSessions : [],
       paystackAvailable: data.paystackAvailable === true,
       manualPayment: {
         enabled: data.manualPayment?.enabled === true,
@@ -279,29 +341,50 @@
     };
     updateLiveTimer();
 
-    if (sessionTitleInput && document.activeElement !== sessionTitleInput) {
-      sessionTitleInput.value = state.title;
+    const scheduled = state.scheduledSessions;
+    if (selectedSession === "new" && scheduled.length === 0) selectedSession = null;
+    if (typeof selectedSession === "number" && !scheduled.some((s) => Number(s.id) === selectedSession)) {
+      selectedSession = null;
+    }
+    const picked = typeof selectedSession === "number"
+      ? scheduled.find((s) => Number(s.id) === selectedSession) || null
+      : null;
+    renderSessionPicker(scheduled, picked);
+    const source = picked
+      ? {
+          title: picked.title || "",
+          scheduledAt: picked.scheduled_at || null,
+          scheduledEndAt: picked.scheduled_end_at || null,
+          maxRegistrants: Number(picked.max_registrants || 0),
+          isPaid: picked.is_paid === true || Number(picked.is_paid) === 1,
+          priceCents: Number(picked.price_cents || 0),
+        }
+      : state;
+    const editingNew = selectedSession === "new";
+
+    if (sessionTitleInput && !editingNew && document.activeElement !== sessionTitleInput) {
+      sessionTitleInput.value = source.title;
     }
     if (sessionTitleInput) {
       sessionTitleInput.disabled = !state.isHost || state.status === "live";
     }
     if (scheduleAtInput) {
       scheduleAtInput.min = toLocalInputValue(new Date().toISOString());
-      if (document.activeElement !== scheduleAtInput) {
-        scheduleAtInput.value = toLocalInputValue(state.scheduledAt);
+      if (!editingNew && document.activeElement !== scheduleAtInput) {
+        scheduleAtInput.value = toLocalInputValue(source.scheduledAt);
       }
     }
-    if (scheduleDurationInput && document.activeElement !== scheduleDurationInput) {
-      scheduleDurationInput.value = String(minutesBetween(state.scheduledAt, state.scheduledEndAt));
+    if (scheduleDurationInput && !editingNew && document.activeElement !== scheduleDurationInput) {
+      scheduleDurationInput.value = String(minutesBetween(source.scheduledAt, source.scheduledEndAt));
     }
-    if (scheduleMaxRegistrantsInput && document.activeElement !== scheduleMaxRegistrantsInput) {
-      scheduleMaxRegistrantsInput.value = String(state.maxRegistrants || 0);
+    if (scheduleMaxRegistrantsInput && !editingNew && document.activeElement !== scheduleMaxRegistrantsInput) {
+      scheduleMaxRegistrantsInput.value = String(source.maxRegistrants || 0);
     }
-    if (webinarTypeSelect && document.activeElement !== webinarTypeSelect) {
-      webinarTypeSelect.value = state.isPaid ? "paid" : "free";
+    if (webinarTypeSelect && !editingNew && document.activeElement !== webinarTypeSelect) {
+      webinarTypeSelect.value = source.isPaid ? "paid" : "free";
     }
-    if (priceInput && document.activeElement !== priceInput) {
-      priceInput.value = String(Math.max(0, Math.round(Number(data.priceCents || 0))) / 100);
+    if (priceInput && !editingNew && document.activeElement !== priceInput) {
+      priceInput.value = String(Math.max(0, Math.round(Number(source.priceCents || 0))) / 100);
     }
     if (manualEnabledInput && document.activeElement !== manualEnabledInput) {
       manualEnabledInput.checked = state.manualPayment.enabled;
@@ -391,7 +474,8 @@
     if (waShareBtn) waShareBtn.disabled = !state.joinUrl || !canHost;
     if (copyEmailsBtn) copyEmailsBtn.disabled = !canHost;
     if (saveScheduleBtn) saveScheduleBtn.disabled = !canHost || state.status === "live";
-    if (clearScheduleBtn) clearScheduleBtn.disabled = !canHost || state.status === "live" || !state.scheduledAt;
+    const hasScheduleTarget = picked ? Boolean(picked.scheduled_at) : Boolean(state.scheduledAt);
+    if (clearScheduleBtn) clearScheduleBtn.disabled = !canHost || state.status === "live" || selectedSession === "new" || !hasScheduleTarget;
     if (remindNowBtn) remindNowBtn.disabled = !canHost || !(state.status === "live" || (state.status === "scheduled" && Boolean(state.scheduledAt)));
 
     document.querySelectorAll(".instructor-panel-group").forEach((group) => {
@@ -542,6 +626,7 @@
         </div>
         <div class="attendance-times">
           <div class="attendance-joined">${escapeHtml(root.dataset.registeredLabel)}: ${escapeHtml(formatWhen(row.created_at))}</div>
+          ${row.seat_verified_at ? `<div class="attendance-left">${escapeHtml(root.dataset.verifiedLabel || "Email verified")}: ${escapeHtml(formatWhen(row.seat_verified_at))}</div>` : ""}
           ${row.last_joined_at ? `<div class="attendance-left">${escapeHtml(root.dataset.joinedLabel)}: ${escapeHtml(formatWhen(row.last_joined_at))}</div>` : ""}
         </div>
         <div class="attendance-actions">
@@ -830,7 +915,10 @@
 
   function startPayload() {
     const title = String(sessionTitleInput?.value || "").trim().slice(0, 120);
-    return JSON.stringify(title ? { title } : {});
+    const payload = {};
+    if (title) payload.title = title;
+    if (typeof selectedSession === "number") payload.sessionId = selectedSession;
+    return JSON.stringify(payload);
   }
 
   async function startClass() {
@@ -886,14 +974,17 @@
     const rawPrice = Number.parseFloat(String(priceInput?.value ?? "").replace(/,/g, ""));
     const priceCents = Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice * 100) : 0;
     const isPaid = webinarType === "paid";
-    return JSON.stringify({
+    const payload = {
       scheduledAt,
       title,
       durationMinutes: Number.isFinite(duration) ? duration : 90,
       maxRegistrants: Number.isFinite(maxCap) ? maxCap : 0,
       isPaid,
       priceCents,
-    });
+    };
+    if (selectedSession === "new") payload.createNew = true;
+    else if (typeof selectedSession === "number") payload.sessionId = selectedSession;
+    return JSON.stringify(payload);
   }
 
   async function saveSchedule() {
@@ -917,7 +1008,8 @@
         body: schedulePayload(when.toISOString()),
       });
       if (res.ok && data.ok) {
-        show(root.dataset.scheduleSaved || "Schedule saved.", "success");
+        if (data.sessionId) selectedSession = Number(data.sessionId);
+        show(data.message || root.dataset.scheduleSaved || "Schedule saved.", "success");
         await loadStatus();
       } else {
         show(data.message || root.dataset.scheduleLiveBlocked || "Could not save the schedule.", "error");
@@ -985,15 +1077,18 @@
       clearScheduleBtn.textContent = "Clearing…";
     }
     try {
+      const clearBody = typeof selectedSession === "number"
+        ? { scheduledAt: "", sessionId: selectedSession }
+        : { scheduledAt: "" };
       const { res, data } = await request("/api/instructor/class/schedule", {
         method: "POST",
-        body: JSON.stringify({ scheduledAt: "" }),
+        body: JSON.stringify(clearBody),
       });
       if (res.ok && data.ok) {
         if (scheduleAtInput) scheduleAtInput.value = "";
         if (scheduleDurationInput) scheduleDurationInput.value = "90";
         if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.value = "0";
-        show(root.dataset.scheduleCleared || "Schedule cleared.", "success");
+        show(data.message || root.dataset.scheduleCleared || "Schedule cleared.", "success");
         await loadStatus();
       } else {
         show(data.message || "Could not clear the schedule.", "error");
@@ -1177,6 +1272,11 @@
       activePayTab = tab.dataset.payTab || "all";
       renderRegistrations();
     });
+  });
+  sessionSelect?.addEventListener("change", () => {
+    const value = sessionSelect.value;
+    selectedSession = value === "new" ? "new" : value ? Number(value) : null;
+    applySessionSelection();
   });
   addRegistrantForm?.addEventListener("submit", addRegistrant);
   startBtn?.addEventListener("click", startClass);

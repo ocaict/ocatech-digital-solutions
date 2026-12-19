@@ -236,7 +236,7 @@ export async function resolveWebinarCookie(db, request) {
   try {
     const hash = await sha256Hex(rawToken);
     return await db
-      .prepare("SELECT id, email, name, is_paid, webinar_session_id FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL")
+      .prepare("SELECT id, email, name, verified_at, confirmed_at, unsubscribed_at FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL")
       .bind(hash)
       .first();
   } catch {
@@ -244,8 +244,43 @@ export async function resolveWebinarCookie(db, request) {
   }
 }
 
-/** The most recent session. `scheduled` means "no session has started yet". */
+/**
+ * The session visitors see now: a live session first, then the next scheduled
+ * session (earliest date first), then a scheduled row without a date, then the
+ * latest ended session. Many future sessions may exist at the same time.
+ */
 export async function currentWebinarSession(db) {
+  const select = `SELECT id, title, status, host_email, started_at, ended_at,
+                scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
+                last_activity_at, last_reminder_at, max_registrants,
+                is_paid, price_cents, currency, price_display, created_at, updated_at
+         FROM webinar_sessions`;
+  const order = `ORDER BY
+           CASE WHEN status = 'live' THEN 0
+                WHEN status = 'scheduled' AND scheduled_at IS NOT NULL THEN 1
+                WHEN status = 'scheduled' THEN 2
+                ELSE 3 END,
+           CASE WHEN status = 'scheduled' THEN COALESCE(scheduled_at, '9999') ELSE '' END ASC,
+           id DESC
+         LIMIT 1`;
+  try {
+    return await db.prepare(`${select} ${order}`).first();
+  } catch {
+    // A deploy can briefly run this code before migration 019 or 020 has been
+    // applied. Fall back to the old shape so the public page keeps working.
+    return db
+      .prepare(
+        `SELECT id, title, status, host_email, started_at, ended_at, created_at, updated_at
+         FROM webinar_sessions ${order}`,
+      )
+      .first();
+  }
+}
+
+/** Load any session row by id. */
+export async function getWebinarSessionById(db, id) {
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) return null;
   try {
     return await db
       .prepare(
@@ -253,18 +288,115 @@ export async function currentWebinarSession(db) {
                 scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
                 last_activity_at, last_reminder_at, max_registrants,
                 is_paid, price_cents, currency, price_display, created_at, updated_at
-         FROM webinar_sessions ORDER BY id DESC LIMIT 1`,
+         FROM webinar_sessions WHERE id = ?`,
       )
+      .bind(numericId)
       .first();
   } catch {
-    // A deploy can briefly run this code before migration 019 or 020 has been
-    // applied. Fall back to the old shape so the public page keeps working.
-    return db
-      .prepare(
-        "SELECT id, title, status, host_email, started_at, ended_at, created_at, updated_at FROM webinar_sessions ORDER BY id DESC LIMIT 1",
-      )
-      .first();
+    return null;
   }
+}
+
+/** All future scheduled sessions, earliest first, for the host dashboard. */
+export async function listScheduledSessions(db, limit = 20) {
+  try {
+    const res = await db
+      .prepare(
+        `SELECT id, title, status, scheduled_at, scheduled_end_at, max_registrants,
+                is_paid, price_cents, currency, price_display,
+                (SELECT COUNT(*) FROM webinar_bookings b
+                 WHERE b.session_id = webinar_sessions.id AND b.cancelled_at IS NULL) AS booked_count
+         FROM webinar_sessions
+         WHERE status = 'scheduled'
+         ORDER BY COALESCE(scheduled_at, '9999') ASC, id ASC
+         LIMIT ?`,
+      )
+      .bind(Math.max(1, Math.floor(Number(limit) || 20)))
+      .all();
+    return res?.results || [];
+  } catch {
+    return [];
+  }
+}
+
+/** A session accepts new bookings while it is live or scheduled with a date. */
+export function sessionIsBookable(session) {
+  if (!session) return false;
+  return session.status === "live" || (session.status === "scheduled" && Boolean(session.scheduled_at));
+}
+
+/** One booking row for an email registration and a session. */
+export async function getWebinarBooking(db, sessionId, registrationId) {
+  const sessionKey = Number(sessionId);
+  const registrationKey = Number(registrationId);
+  if (!db || !Number.isSafeInteger(sessionKey) || sessionKey <= 0) return null;
+  if (!Number.isSafeInteger(registrationKey) || registrationKey <= 0) return null;
+  try {
+    return await db
+      .prepare(
+        `SELECT id, session_id, registration_id, created_at, verified_at, is_paid,
+                paid_at, payment_method, payment_amount_cents, cancelled_at
+         FROM webinar_bookings WHERE session_id = ? AND registration_id = ?`,
+      )
+      .bind(sessionKey, registrationKey)
+      .first();
+  } catch {
+    return null;
+  }
+}
+
+/** True when a booking holds a seat (not cancelled and verified or paid). */
+export function bookingHoldsSeat(booking, session) {
+  if (!booking || booking.cancelled_at) return false;
+  const rowSession = Number(booking.session_id || 0);
+  const currentSession = Number(session?.id || 0);
+  if (rowSession && currentSession && rowSession !== currentSession) return false;
+  if (isPaidWebinarSession(session)) return Number(booking.is_paid || 0) === 1;
+  return Boolean(booking.verified_at);
+}
+
+/**
+ * Book a verified registration for a session. Counts seats first so the room
+ * limit holds. Returns { ok, reason, booking }.
+ */
+export async function bookVerifiedAttendee(db, registration, session, { verifiedAt = null } = {}) {
+  if (!registration?.id || !session?.id) return { ok: false, reason: "no-session" };
+  if (!sessionIsBookable(session)) return { ok: false, reason: "not-open" };
+  const existing = await getWebinarBooking(db, session.id, registration.id);
+  const stamp = verifiedAt || toSqlUtc(new Date());
+  if (existing && !existing.cancelled_at) {
+    if (!existing.verified_at) {
+      await db
+        .prepare("UPDATE webinar_bookings SET verified_at = ? WHERE id = ? AND verified_at IS NULL")
+        .bind(stamp, existing.id)
+        .run()
+        .catch(() => {});
+      return { ok: true, booking: await getWebinarBooking(db, session.id, registration.id) };
+    }
+    return { ok: true, booking: existing, alreadyBooked: true };
+  }
+  const maxRegistrants = Math.max(0, Math.floor(Number(session.max_registrants || 0)));
+  if (maxRegistrants > 0) {
+    const seats = await countWebinarSeats(db, session);
+    if (seats >= maxRegistrants) return { ok: false, reason: "full" };
+  }
+  try {
+    await db
+      .prepare(
+        `INSERT INTO webinar_bookings (session_id, registration_id, verified_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(session_id, registration_id) DO UPDATE SET
+           verified_at = COALESCE(webinar_bookings.verified_at, excluded.verified_at),
+           cancelled_at = NULL`,
+      )
+      .bind(session.id, registration.id, stamp)
+      .run();
+  } catch (error) {
+    console.error("webinar booking failed:", error);
+    return { ok: false, reason: "error" };
+  }
+  const booking = await getWebinarBooking(db, session.id, registration.id);
+  return { ok: true, booking };
 }
 
 /** True when the current session is a paid webinar. */
@@ -280,16 +412,16 @@ export function formatWebinarPrice(priceCents, currency = "NGN") {
 }
 
 /**
- * A paid seat is only valid for the session it was paid for. Older rows have no
- * session link, so an explicit paid flag is still honoured for those rows.
+ * A paid seat is only valid for the session it was paid for. `booking` is a
+ * webinar_bookings row; a missing booking never counts as paid.
  */
-export function registrationPaidForSession(registration, session) {
+export function registrationPaidForSession(booking, session) {
   if (!isPaidWebinarSession(session)) return true;
-  const paid = registration?.is_paid === true || Number(registration?.is_paid || 0) === 1;
-  if (!paid) return false;
-  const paidSessionId = Number(registration?.webinar_session_id || 0);
+  if (!booking || booking.cancelled_at) return false;
+  const paidSessionId = Number(booking.session_id || 0);
   const currentSessionId = Number(session?.id || 0);
-  return !paidSessionId || !currentSessionId || paidSessionId === currentSessionId;
+  if (paidSessionId && currentSessionId && paidSessionId !== currentSessionId) return false;
+  return booking.is_paid === true || Number(booking.is_paid || 0) === 1;
 }
 
 /** Look up a registration by id for host payment management. */
@@ -306,47 +438,39 @@ export function isWebinarPaid(session) {
   return isPaidWebinarSession(session);
 }
 
-/** True when a confirmed registration holds a seat for this session. */
-export function registrationOccupiesSeat(registration, session) {
-  if (!registration || registration.revoked_at) return false;
-  if (!registration.confirmed_at) return false;
-  if (isPaidWebinarSession(session)) {
-    if (Number(registration.is_paid || 0) !== 1) return false;
-  } else if (!registration.verified_at) {
-    return false;
-  }
-  const rowSession = Number(registration.webinar_session_id || 0);
-  const currentSession = Number(session?.id || 0);
-  return !rowSession || !currentSession || rowSession === currentSession;
+/** True when a booking row holds a seat for this session. */
+export function registrationOccupiesSeat(booking, session) {
+  return bookingHoldsSeat(booking, session);
 }
 
-/** Count seats for a session. Free seats need a verified email; paid seats need payment. */
+/** Count seats for a session from bookings. Free seats need verification; paid seats need payment. */
 export async function countWebinarSeats(db, session) {
   if (!db || !session?.id) return 0;
   const paid = isPaidWebinarSession(session);
   const query = db.prepare(
-    `SELECT COUNT(*) AS n FROM webinar_registrations
-     WHERE revoked_at IS NULL AND confirmed_at IS NOT NULL
-       ${paid ? "AND is_paid = 1" : "AND verified_at IS NOT NULL"}
-       AND (webinar_session_id = ? OR webinar_session_id IS NULL)`,
+    `SELECT COUNT(*) AS n FROM webinar_bookings b
+     JOIN webinar_registrations r ON r.id = b.registration_id
+     WHERE b.session_id = ? AND b.cancelled_at IS NULL AND r.revoked_at IS NULL
+       ${paid ? "AND b.is_paid = 1" : "AND b.verified_at IS NOT NULL"}`,
   ).bind(session.id);
   const row = await query.first().catch(() => null);
   return Number(row?.n || 0);
 }
 
 /**
- * Count unpaid registrants for the current session. Kept for dashboard and
- * reporting use; it no longer blocks the host from starting a class.
+ * Count unpaid bookings for a session. Kept for dashboard and reporting use;
+ * it no longer blocks the host from starting a class.
  */
 export async function countUnpaidRegistrants(db, sessionId = null) {
   const query = sessionId
     ? db.prepare(
-        `SELECT COUNT(*) AS n FROM webinar_registrations
-         WHERE revoked_at IS NULL AND is_paid = 0 AND confirmed_at IS NOT NULL
-           AND (webinar_session_id = ? OR webinar_session_id IS NULL)`,
+        `SELECT COUNT(*) AS n FROM webinar_bookings b
+         JOIN webinar_registrations r ON r.id = b.registration_id
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND r.revoked_at IS NULL
+           AND b.is_paid = 0`,
       ).bind(sessionId)
     : db.prepare(
-        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND is_paid = 0 AND confirmed_at IS NOT NULL",
+        "SELECT COUNT(*) AS n FROM webinar_bookings WHERE cancelled_at IS NULL AND is_paid = 0",
       );
   const row = await query.first().catch(() => null);
   return Number(row?.n || 0);
@@ -445,15 +569,28 @@ export async function saveWebinarManualPaymentSettings(db, input) {
  * Mark a session live. Reuses an already-live session, promotes a scheduled one,
  * and creates a fresh session after an ended one. The host can start any day.
  */
-export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
-  const current = await currentWebinarSession(db);
+export async function startWebinarSession(db, { hostEmail, title = "", sessionId = null } = {}) {
   const cleanTitle = String(title || "").trim().slice(0, 120);
+  const live = await db
+    .prepare("SELECT id FROM webinar_sessions WHERE status = 'live' ORDER BY id DESC LIMIT 1")
+    .first()
+    .catch(() => null);
+  if (live) return currentWebinarSession(db);
 
-  if (current && current.status === "live") return current;
+  // Start the chosen scheduled session, or the next one in line.
+  let target = null;
+  if (sessionId) {
+    target = await getWebinarSessionById(db, sessionId);
+    if (!target || target.status !== "scheduled") target = null;
+  }
+  if (!target) {
+    const current = await currentWebinarSession(db);
+    if (current && current.status === "scheduled") target = current;
+  }
 
-  // Unpaid registrants never block the host from starting a paid webinar.
-  // The join endpoint still refuses every unpaid attendee on its own.
-  if (current && current.status === "scheduled") {
+  // Unpaid bookings never block the host from starting a paid webinar.
+  // The join endpoint still refuses every unpaid booking on its own.
+  if (target) {
     await db
       .prepare(
         "UPDATE webinar_sessions " +
@@ -463,7 +600,7 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
         "updated_at = datetime('now') " +
         "WHERE id = ?",
       )
-      .bind(hostEmail || null, cleanTitle, cleanTitle, current.id)
+      .bind(hostEmail || null, cleanTitle, cleanTitle, target.id)
       .run();
     return currentWebinarSession(db);
   }
@@ -479,22 +616,41 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
 }
 
 /**
- * Set (or clear) the next scheduled webinar.
+ * Create, edit or clear a scheduled webinar.
  *
- * A schedule lives on the latest `scheduled` row. If the last session has
- * ended, a fresh row is created so the history stays intact. Scheduling while
- * live is refused by the API so the host cannot hide the running class.
+ * - `sessionId` edits that scheduled session (empty `scheduledAt` clears its date).
+ * - `createNew: true` always adds a new scheduled session, so the host can keep
+ *   several future webinars on the calendar.
+ * - Without either, an existing next scheduled session is edited (older flow);
+ *   otherwise a new scheduled row is created.
+ *
+ * A schedule is refused while a class is live. Payments live on bookings, so a
+ * new paid webinar never touches payments made for another one.
  */
-export async function scheduleWebinarSession(db, { title = "", scheduledAt, durationMinutes = WEBINAR_DEFAULT_DURATION_MINUTES, maxRegistrants = 0, isPaid = false, priceCents = 0, currency = "NGN" } = {}) {
+export async function scheduleWebinarSession(db, { sessionId = null, createNew = false, title = "", scheduledAt, durationMinutes = WEBINAR_DEFAULT_DURATION_MINUTES, maxRegistrants = 0, isPaid = false, priceCents = 0, currency = "NGN" } = {}) {
+  const live = await db
+    .prepare("SELECT id FROM webinar_sessions WHERE status = 'live' ORDER BY id DESC LIMIT 1")
+    .first()
+    .catch(() => null);
+  if (live) return { ok: false, reason: "live" };
+
   const current = await currentWebinarSession(db);
-  if (current && current.status === "live") {
-    return { ok: false, reason: "live" };
+  let target = null;
+  if (sessionId) {
+    target = await getWebinarSessionById(db, sessionId);
+    if (!target) return { ok: false, reason: "not-scheduled" };
+    if (target.status === "live") return { ok: false, reason: "live" };
+    if (target.status !== "scheduled") return { ok: false, reason: "not-scheduled" };
+  } else if (!createNew && current && current.status === "scheduled") {
+    target = current;
   }
 
-  // Clear the schedule when no start time is given. Works for both scheduled
-  // and ended rows so an old finished session date never stays stuck.
+  // Clear the date when no start time is given.
   if (!scheduledAt) {
-    if (current && current.status !== "live") {
+    // With no explicit session, clear the next scheduled row, or the latest
+    // ended row when nothing is scheduled (older flow).
+    if (!target && current) target = current;
+    if (target) {
       await db
         .prepare(
           `UPDATE webinar_sessions
@@ -502,10 +658,10 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
                reminder_24h_sent = 0, reminder_1h_sent = 0, updated_at = datetime('now')
            WHERE id = ?`,
         )
-        .bind(current.id)
+        .bind(target.id)
         .run();
     }
-    const session = await currentWebinarSession(db);
+    const session = target ? await getWebinarSessionById(db, target.id) : await currentWebinarSession(db);
     return { ok: true, session };
   }
 
@@ -523,12 +679,9 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
   const endText = toSqlUtc(end);
   const isPaidInt = isPaid ? 1 : 0;
   const priceDisplay = formatWebinarPrice(priceCents, currency);
-  // A new paid session, or a free session switched to paid, must not inherit
-  // payments made for an earlier webinar. Editing an already-paid session keeps
-  // its registrants' paid status.
-  const clearPriorPayments = isPaid && (!isPaidWebinarSession(current) || current?.status !== "scheduled");
 
-  if (current && current.status === "scheduled") {
+  let targetId = target?.id || 0;
+  if (target) {
     await db
       .prepare(
         `UPDATE webinar_sessions
@@ -539,10 +692,10 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
              updated_at = datetime('now')
          WHERE id = ?`,
       )
-      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, isPaidInt, priceCents, currency, priceDisplay, current.id)
+      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, isPaidInt, priceCents, currency, priceDisplay, target.id)
       .run();
   } else {
-    await db
+    const inserted = await db
       .prepare(
         `INSERT INTO webinar_sessions
            (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants, is_paid, price_cents, currency, price_display)
@@ -550,25 +703,16 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
       )
       .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap, isPaidInt, priceCents, currency, priceDisplay)
       .run();
+    targetId = Number(inserted?.meta?.last_row_id || 0);
   }
 
-  if (clearPriorPayments) {
-    await db
-      .prepare(
-        `UPDATE webinar_registrations
-         SET is_paid = 0, payment_token = NULL, payment_amount_cents = 0,
-             payment_method = NULL, payment_verified_at = NULL
-         WHERE is_paid = 1`,
-      )
-      .run()
-      .catch(() => {});
-  }
-
-  const session = await currentWebinarSession(db);
+  const session = targetId
+    ? await getWebinarSessionById(db, targetId)
+    : await currentWebinarSession(db);
   if (isPaid) {
     console.log("WEBINAR: paid session scheduled", {
-      sessionId: session.id,
-      title: session.title,
+      sessionId: session?.id,
+      title: session?.title,
       priceCents,
       currency,
       priceDisplay,
@@ -576,13 +720,15 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
   }
   return {
     ok: true,
-    session: {
-      ...session,
-      is_paid: session.is_paid ?? isPaidInt,
-      price_cents: session.price_cents ?? priceCents,
-      currency: session.currency ?? currency,
-      price_display: session.price_display ?? priceDisplay,
-    },
+    session: session
+      ? {
+          ...session,
+          is_paid: session.is_paid ?? isPaidInt,
+          price_cents: session.price_cents ?? priceCents,
+          currency: session.currency ?? currency,
+          price_display: session.price_display ?? priceDisplay,
+        }
+      : null,
   };
 }
 

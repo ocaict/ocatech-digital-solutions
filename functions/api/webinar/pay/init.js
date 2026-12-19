@@ -7,6 +7,7 @@ import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
   formatWebinarPrice,
+  getWebinarBooking,
   isPaidWebinarSession,
   resolveWebinarCookie,
 } from "../../../lib/webinar.js";
@@ -58,7 +59,14 @@ export async function onRequestPost(context) {
     }, 403);
   }
 
-  if (Number(registration.is_paid || 0) === 1) {
+  const booking = await getWebinarBooking(env.DB, session.id, registration.id).catch(() => null);
+  if (!booking || booking.cancelled_at || !booking.verified_at) {
+    return json({
+      ok: false,
+      message: "Register for this webinar before paying. Verify your email code first.",
+    }, 403);
+  }
+  if (Number(booking.is_paid || 0) === 1) {
     return json({ ok: false, message: "Your seat is already paid for. You can join the webinar now." }, 400);
   }
 
@@ -77,10 +85,10 @@ export async function onRequestPost(context) {
   try {
     await env.DB.prepare(
       `INSERT INTO webinar_payments
-         (registration_id, amount_cents, currency, status, payment_method, reference, created_at)
-       VALUES (?, ?, ?, 'pending', 'paystack', ?, datetime('now'))`,
+         (registration_id, booking_id, amount_cents, currency, status, payment_method, reference, created_at)
+       VALUES (?, ?, ?, ?, 'pending', 'paystack', ?, datetime('now'))`,
     )
-      .bind(registration.id, priceCents, "NGN", reference)
+      .bind(registration.id, booking.id, priceCents, "NGN", reference)
       .run();
 
     await env.DB.prepare(
@@ -114,6 +122,7 @@ export async function onRequestPost(context) {
           name: registration.name || "",
           email,
           registration_id: registration.id,
+          booking_id: booking.id,
           webinar_session_id: session.id,
           amount_naira: amountNaira,
           purpose: "webinar_seat",

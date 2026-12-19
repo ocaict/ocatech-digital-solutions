@@ -46,51 +46,65 @@ export async function onRequestPost(context) {
 
   try {
     const existing = await env.DB.prepare(
-      `SELECT id, confirmed_at, revoked_at, webinar_session_id FROM webinar_registrations WHERE email = ?`,
+      `SELECT id, confirmed_at, revoked_at FROM webinar_registrations WHERE email = ?`,
     )
       .bind(email)
       .first();
 
+    let registrationId = Number(existing?.id || 0);
     if (existing) {
       await env.DB.prepare(
         `UPDATE webinar_registrations
          SET name = CASE WHEN ? = '' THEN name ELSE ? END,
              confirmed_at = COALESCE(confirmed_at, datetime('now')),
+             verified_at = COALESCE(verified_at, datetime('now')),
              revoked_at = NULL,
-             unsubscribed_at = NULL,
-             webinar_session_id = COALESCE(?, webinar_session_id),
-             is_paid = CASE WHEN ? = 1 THEN 0 ELSE is_paid END
+             unsubscribed_at = NULL
          WHERE id = ?`,
       )
-        .bind(
-          rawName,
-          name,
-          current?.id ?? null,
-          current?.id && existing.webinar_session_id && Number(existing.webinar_session_id) !== Number(current.id) ? 1 : 0,
-          existing.id,
-        )
+        .bind(rawName, name, existing.id)
         .run();
+    } else {
+      const { hash } = await makeWebinarToken();
+      const inserted = await env.DB.prepare(
+        `INSERT INTO webinar_registrations (email, name, token_hash, confirmed_at, verified_at)
+         VALUES (?, ?, ?, datetime('now'), datetime('now'))`,
+      )
+        .bind(email, name, hash)
+        .run();
+      registrationId = Number(inserted?.meta?.last_row_id || 0);
+    }
 
+    // Give the person a verified seat for the current webinar when one exists.
+    let booked = false;
+    if (registrationId && current?.id && (current.status === "live" || current.status === "scheduled")) {
+      await env.DB.prepare(
+        `INSERT INTO webinar_bookings (session_id, registration_id, verified_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(session_id, registration_id) DO UPDATE SET
+           verified_at = COALESCE(webinar_bookings.verified_at, excluded.verified_at),
+           cancelled_at = NULL`,
+      )
+        .bind(current.id, registrationId)
+        .run();
+      booked = true;
+    }
+
+    if (existing) {
       return jsonResponse({
         ok: true,
         added: false,
+        booked,
         message: existing.revoked_at
           ? `Restored and confirmed ${email}.`
           : `Confirmed ${email}.`,
       });
     }
 
-    const { hash } = await makeWebinarToken();
-    await env.DB.prepare(
-      `INSERT INTO webinar_registrations (email, name, token_hash, confirmed_at, webinar_session_id)
-       VALUES (?, ?, ?, datetime('now'), ?)`,
-    )
-      .bind(email, name, hash, current?.id ?? null)
-      .run();
-
     return jsonResponse({
       ok: true,
       added: true,
+      booked,
       message: `Added and confirmed ${email}.`,
     });
   } catch (error) {

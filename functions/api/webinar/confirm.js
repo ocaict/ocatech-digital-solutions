@@ -56,7 +56,7 @@ export async function onRequestGet(context) {
 
   return webinarActionPage({
     title: "Reminders are on",
-    message: "We will email you before each OCATECH webinar. ✅ Your personal join link works for all our live webinars, now and in the future. Your join link still works.",
+    message: "We will email you before each webinar you register for. Register for the next webinar on the webinar page, and keep this email address confirmed for reminders.",
     linkLabel: "Open the webinar page",
   });
 }

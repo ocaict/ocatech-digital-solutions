@@ -392,9 +392,29 @@ CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrati
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_optin ON webinar_registrations(confirmed_at, unsubscribed_at);
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_session ON webinar_registrations(webinar_session_id, is_paid);
 
+-- One seat for one webinar. Registrations hold the email identity; bookings
+-- hold the seat, verification and payment state for a single session.
+CREATE TABLE IF NOT EXISTS webinar_bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES webinar_sessions(id) ON DELETE CASCADE,
+  registration_id INTEGER NOT NULL REFERENCES webinar_registrations(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  verified_at TEXT,
+  is_paid INTEGER NOT NULL DEFAULT 0,
+  paid_at TEXT,
+  payment_method TEXT,
+  payment_amount_cents INTEGER DEFAULT 0,
+  cancelled_at TEXT,
+  UNIQUE (session_id, registration_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_webinar_bookings_session ON webinar_bookings(session_id, is_paid);
+CREATE INDEX IF NOT EXISTS idx_webinar_bookings_registration ON webinar_bookings(registration_id);
+
 CREATE TABLE IF NOT EXISTS webinar_payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   registration_id INTEGER NOT NULL REFERENCES webinar_registrations(id) ON DELETE CASCADE,
+  booking_id INTEGER,
   amount_cents INTEGER NOT NULL,
   currency TEXT NOT NULL DEFAULT 'NGN',
   status TEXT NOT NULL DEFAULT 'pending', -- pending, completed, failed, refunded
@@ -406,6 +426,7 @@ CREATE TABLE IF NOT EXISTS webinar_payments (
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_payments_registration ON webinar_payments(registration_id);
+CREATE INDEX IF NOT EXISTS idx_webinar_payments_booking ON webinar_payments(booking_id);
 
 CREATE TABLE IF NOT EXISTS webinar_attendance (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

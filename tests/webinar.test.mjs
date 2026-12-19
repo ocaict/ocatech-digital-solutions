@@ -25,6 +25,7 @@ import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import { onRequestPost as markPaidPost } from "../functions/api/instructor/class/mark-paid.js";
 import { onRequestPost as payInitPost } from "../functions/api/webinar/pay/init.js";
 import { onRequestPost as payClaimPost } from "../functions/api/webinar/pay/claim.js";
+import { onRequestPost as bookPost } from "../functions/api/webinar/book.js";
 import { onRequestGet as payVerifyGet } from "../functions/api/webinar/pay/verify.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
@@ -134,10 +135,10 @@ async function signActionPath(env, email, action) {
   return `/api/webinar/${action}?e=${encodeURIComponent(email)}&s=${encodeURIComponent(signature)}`;
 }
 
-async function register(env, name = "Ada Obi", email = "ada@example.com") {
+async function register(env, name = "Ada Obi", email = "ada@example.com", { reminders = false } = {}) {
   const { result, sent } = await captureEmail(() =>
     registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name, email } }),
+      request: makeRequest("/api/webinar/register", { body: { name, email, reminders: Boolean(reminders) } }),
       env,
     }),
   );
@@ -204,6 +205,19 @@ test("registration stores only hashes and emails only the 6-digit verification c
 
 test("a visitor joins only when live, and a new session can start after one ends", async () => {
   const env = freshEnv();
+  const hostLogin = await hostLoginFor(env);
+
+  // The host schedules the next webinar, then a visitor registers and books a seat.
+  const when = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const scheduled = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Excel basics", scheduledAt: when.toISOString(), durationMinutes: 60 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+  assert.equal(scheduled.status, 200);
+  const scheduledData = await scheduled.json();
 
   const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
@@ -215,30 +229,8 @@ test("a visitor joins only when live, and a new session can start after one ends
   const earlyData = await early.json();
   assert.equal(earlyData.ok, true);
   assert.equal(earlyData.status, "scheduled");
-  assert.equal(earlyData.hasScheduledSession, false, "the join page can tell there is no scheduled session");
+  assert.equal(earlyData.hasScheduledSession, true, "the join page can tell a session is scheduled");
   assert.equal("token" in earlyData, false);
-
-  // The shared owner password has no email, so it cannot host.
-  const sharedLogin = await login(env, { password: env.ADMIN_PASSWORD });
-  assert.ok(sharedLogin.cookie);
-  const blocked = await startPost({
-    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: sharedLogin.cookie }),
-    env,
-  });
-  assert.equal(blocked.status, 403);
-
-  // Create and sign in the named host account.
-  const created = await adminPost({
-    request: makeRequest("/api/portal/admin?action=create-staff", {
-      body: { name: "Chigozie Oluegwu", email: HOST_EMAIL, role: "owner", password: HOST_PASSWORD },
-      cookie: sharedLogin.cookie,
-    }),
-    env,
-  });
-  assert.equal(created.status, 200);
-
-  const hostLogin = await login(env, { email: HOST_EMAIL, password: HOST_PASSWORD });
-  assert.ok(hostLogin.cookie);
 
   // Host status says this account can host.
   const statusRes = await staffStatusGet({
@@ -259,6 +251,7 @@ test("a visitor joins only when live, and a new session can start after one ends
   const startData = await started.json();
   assert.equal(startData.ok, true);
   assert.equal(startData.status, "live");
+  assert.equal(startData.sessionId, scheduledData.sessionId, "starting promotes the scheduled webinar");
   assert.ok(startData.token);
   const hostClaims = jwtPayload(startData.token);
   assert.equal(hostClaims.context.user.role, "moderator");
@@ -585,13 +578,13 @@ test("past sessions list ended sessions with their join counts", async () => {
   assert.equal(empty.status, 200);
   assert.deepEqual((await empty.json()).pastSessions, []);
 
-  // Start, join a visitor, end.
-  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+  // Start the webinar, register a visitor for it, join, end.
   const started = await startPost({
     request: makeRequest("/api/instructor/class/start", { body: { title: "Excel formulas" }, cookie: hostLogin.cookie }),
     env,
   });
   const startData = await started.json();
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
   await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   await endPost({
     request: makeRequest("/api/instructor/class/end", { body: {}, cookie: hostLogin.cookie }),
@@ -719,13 +712,6 @@ test("only confirmed people get the 1-hour reminder, and only once", async () =>
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const invite = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-
   const when = new Date(Date.now() + 30 * 60 * 1000);
   const saved = await schedulePost({
     request: makeRequest("/api/instructor/class/schedule", {
@@ -736,20 +722,34 @@ test("only confirmed people get the 1-hour reminder, and only once", async () =>
   });
   assert.equal(saved.status, 200);
 
-  // Before the visitor confirms, nothing is sent: this is double opt-in.
+  // The visitor books a verified seat. Unsubscribing turns reminders off.
+  await register(env, "Ada Obi", "ada@example.com");
+  const unsubPath = await signActionPath(env, "ada@example.com", "unsubscribe");
+  const unsubscribed = await unsubscribePost({
+    request: new Request(`https://ict.ocatech.workers.dev${unsubPath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "List-Unsubscribe=One-Click",
+    }),
+    env,
+  });
+  assert.equal(unsubscribed.status, 200);
+
+  // Unsubscribed people are skipped, and the round is retried after they opt back in.
   const beforeConfirm = await captureEmail(() => sendWebinarReminders(env));
   assert.equal(beforeConfirm.result.ok, true);
-  assert.equal(beforeConfirm.result.sent, 0, "unconfirmed emails are skipped");
+  assert.equal(beforeConfirm.result.sent, 0, "unsubscribed emails are skipped");
   assert.equal(beforeConfirm.result.rounds.length, 1);
   const stillUnsent = await env.DB.prepare(
     "SELECT reminder_1h_sent FROM webinar_sessions ORDER BY id DESC LIMIT 1",
   ).first();
-  assert.equal(Number(stillUnsent.reminder_1h_sent), 0, "the round is retried after confirmation");
+  assert.equal(Number(stillUnsent.reminder_1h_sent), 0, "the round is retried after opt-in");
 
-  const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
-  assert.ok(confirmPath);
-  const confirmed = await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
-  assert.equal(confirmed.status, 200);
+  // Register again with reminders on: the old code stays valid as a fresh OTP is pending.
+  await env.DB.prepare("UPDATE webinar_registrations SET otp_sent_at = datetime('now', '-2 minutes') WHERE email = ?")
+    .bind("ada@example.com")
+    .run();
+  await register(env, "Ada Obi", "ada@example.com", { reminders: true });
 
   const first = await captureEmail(() => sendWebinarReminders(env));
   assert.equal(first.result.sent, 1);
@@ -836,16 +836,10 @@ test("the host can remind people now, with a short cooldown", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const invite = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
+  await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
+  await register(env, "Ada Obi", "ada@example.com");
   const confirmPath = await signActionPath(env, "ada@example.com", "confirm");
   await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
-
-  await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
 
   const first = await captureEmail(() =>
     remindPost({ request: makeRequest("/api/instructor/class/remind", { body: {}, cookie: hostLogin.cookie }), env }),
@@ -865,20 +859,22 @@ test("the host can remind one specific confirmed person without blocking the lis
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  await captureEmail(async () => {
-    for (const [name, email] of [["Ada Obi", "ada@example.com"], ["Bola Eze", "bola@example.com"], ["Chi Uno", "chi@example.com"]]) {
-      await registerPost({
-        request: makeRequest("/api/webinar/register", { body: { name, email } }),
-        env,
-      });
-    }
-    for (const email of ["ada@example.com", "bola@example.com"]) {
-      const confirmPath = await signActionPath(env, email, "confirm");
-      await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
-    }
-  });
-
   await startPost({ request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }), env });
+
+  for (const [name, email] of [["Ada Obi", "ada@example.com"], ["Bola Eze", "bola@example.com"]]) {
+    await register(env, name, email);
+  }
+  // Chi registered but never entered the code, so the seat is not verified.
+  await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Chi Uno", email: "chi@example.com" } }),
+      env,
+    }),
+  );
+  for (const email of ["ada@example.com", "bola@example.com"]) {
+    const confirmPath = await signActionPath(env, email, "confirm");
+    await confirmGet({ request: makeRequest(confirmPath, { method: "GET" }), env });
+  }
 
   const targeted = await captureEmail(() =>
     remindPost({
@@ -1044,13 +1040,13 @@ test("the host gets one session summary after a class ends", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
-
   const started = await startPost({
     request: makeRequest("/api/instructor/class/start", { body: {}, cookie: hostLogin.cookie }),
     env,
   });
   const startData = await started.json();
+
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   await joinPost({ request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }), env });
   await endPost({
@@ -1068,9 +1064,15 @@ test("the host gets one session summary after a class ends", async () => {
     .bind(startData.sessionId)
     .run();
 
-  // The visitor registered before the class ran, as they would in real life.
+  // The visitor booked before the class ran, as they would in real life.
   await env.DB.prepare(
     "UPDATE webinar_registrations SET created_at = datetime('now', '-45 minutes') WHERE email = ?",
+  )
+    .bind("ada@example.com")
+    .run();
+  await env.DB.prepare(
+    `UPDATE webinar_bookings SET created_at = datetime('now', '-45 minutes')
+     WHERE registration_id = (SELECT id FROM webinar_registrations WHERE email = ?)`,
   )
     .bind("ada@example.com")
     .run();
@@ -1146,17 +1148,6 @@ test("worker routes /api/webinar/revoke and scheduled cron does not auto-email c
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
 
-  const invite = await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { name: "Ada Obi", email: "ada@example.com" } }),
-      env,
-    }),
-  );
-  await confirmGet({
-    request: new Request(`https://ict.ocatech.workers.dev${await signActionPath(env, "ada@example.com", "confirm")}`),
-    env,
-  });
-
   // Schedule a session outside reminder windows (+3 days). Cron must not blast confirmed registrants.
   const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
   await schedulePost({
@@ -1164,6 +1155,12 @@ test("worker routes /api/webinar/revoke and scheduled cron does not auto-email c
       body: { title: "Excel Clinic", scheduledAt: futureStart, durationMinutes: 60 },
       cookie: hostLogin.cookie,
     }),
+    env,
+  });
+
+  await register(env, "Ada Obi", "ada@example.com");
+  await confirmGet({
+    request: new Request(`https://ict.ocatech.workers.dev${await signActionPath(env, "ada@example.com", "confirm")}`),
     env,
   });
 
@@ -1375,6 +1372,12 @@ test("6-digit OTP verification sets 90-day HttpOnly cookie, locks brute-force at
   const hostLogin = await hostLoginFor(env);
   const { WEBINAR_COOKIE_NAME } = await import("../functions/lib/webinar.js");
 
+  // Start a live webinar so verification books a verified seat for it.
+  await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: { title: "Cookie Room" }, cookie: hostLogin.cookie }),
+    env,
+  });
+
   const reg = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { email: "femi.ade@example.com" } }),
@@ -1443,11 +1446,7 @@ test("6-digit OTP verification sets 90-day HttpOnly cookie, locks brute-force at
   assert.equal(authedStatus.verified, true);
   assert.equal(authedStatus.signedInEmail, "femi.ade@example.com");
 
-  // Start a live webinar and join using ONLY the browser cookie (no ?t= token needed).
-  await startPost({
-    request: makeRequest("/api/instructor/class/start", { body: { title: "Cookie Room" }, cookie: hostLogin.cookie }),
-    env,
-  });
+  // Join the live webinar using ONLY the browser cookie (no ?t= token needed).
   const joinRes = await worker.fetch(
     makeRequest("/api/webinar/join", { body: {}, cookie: cookiePair }),
     env,
@@ -1487,24 +1486,24 @@ test("instructor dashboard status/attendance report confirmed counts and daily e
   const hostLogin = await hostLoginFor(env);
   const { RELAY_DAILY_CAP, recordRelaySends } = await import("../functions/lib/relay-budget.js");
 
-  await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { email: "one@example.com", reminders: true } }),
-      env,
-    }),
-  );
-  await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { email: "two@example.com", reminders: false } }),
-      env,
-    }),
-  );
-
   const futureStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
   await schedulePost({
     request: makeRequest("/api/instructor/class/schedule", {
       body: { title: "Quota Check", scheduledAt: futureStart, durationMinutes: 60 },
       cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
+  await register(env, "One Person", "one@example.com", { reminders: true });
+  await register(env, "Two Person", "two@example.com");
+  // Two opts out of reminder emails.
+  const unsubPath = await signActionPath(env, "two@example.com", "unsubscribe");
+  await unsubscribePost({
+    request: new Request(`https://ict.ocatech.workers.dev${unsubPath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "List-Unsubscribe=One-Click",
     }),
     env,
   });
@@ -1525,7 +1524,7 @@ test("instructor dashboard status/attendance report confirmed counts and daily e
   const oneRow = attData.registrations.find((r) => r.email === "one@example.com");
   const twoRow = attData.registrations.find((r) => r.email === "two@example.com");
   assert.ok(oneRow.confirmed_at);
-  assert.equal(twoRow.confirmed_at, null);
+  assert.ok(twoRow.unsubscribed_at, "two unsubscribed from reminders");
 
   // Exhaust remaining relay quota and verify manual remind surfaces budget error without setting cooldown.
   await recordRelaySends(env.DB, RELAY_DAILY_CAP);
@@ -1585,13 +1584,16 @@ test("ended session clears stale scheduledAt, status reports roomReady, and revo
   assert.equal(missingStatus.roomReady, false);
   assert.ok(missingStatus.roomMissing.includes("JAAS_PRIVATE_KEY"));
 
-  // Register, revoke, check attendance lists revokedRegistrations + totals, then restore.
-  await captureEmail(() =>
-    registerPost({
-      request: makeRequest("/api/webinar/register", { body: { email: "restore@example.com", reminders: true } }),
-      env,
+  // Schedule the next webinar, register with reminders on, revoke, then restore.
+  const nextStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Restore Check", scheduledAt: nextStart, durationMinutes: 60 },
+      cookie: hostLogin.cookie,
     }),
-  );
+    env,
+  });
+  await register(env, "Restore Person", "restore@example.com", { reminders: true });
   await revokePost({
     request: makeRequest("/api/webinar/revoke", { body: { email: "restore@example.com" }, cookie: hostLogin.cookie }),
     env,
@@ -1646,6 +1648,15 @@ test("host can add/pre-confirm walk-in registrants, send reminder notes, and rea
   );
   assert.equal(invalid.status, 400);
 
+  const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Excel Bootcamp", scheduledAt: futureStart, durationMinutes: 75, maxRegistrants: 50 },
+      cookie: hostLogin.cookie,
+    }),
+    env,
+  });
+
   // Host adds walk-in without spending email relay quota, marked confirmed immediately.
   const added = await captureEmail(() =>
     worker.fetch(
@@ -1667,16 +1678,7 @@ test("host can add/pre-confirm walk-in registrants, send reminder notes, and rea
   assert.ok(row.confirmed_at);
   assert.equal(row.revoked_at, null);
 
-  // Schedule and verify manual remind passes escaped custom note in plain-text & HTML.
-  const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  await schedulePost({
-    request: makeRequest("/api/instructor/class/schedule", {
-      body: { title: "Excel Bootcamp", scheduledAt: futureStart, durationMinutes: 75, maxRegistrants: 50 },
-      cookie: hostLogin.cookie,
-    }),
-    env,
-  });
-
+  // Manual remind passes the escaped custom note in plain-text & HTML.
   const reminded = await captureEmail(() =>
     remindPost({
       request: makeRequest("/api/instructor/class/remind", {
@@ -1744,10 +1746,14 @@ test("a paid webinar blocks unpaid seats until the host confirms payment", async
 
   const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
   const registration = await env.DB.prepare(
-    "SELECT id, is_paid, webinar_session_id FROM webinar_registrations WHERE email = ?",
+    "SELECT id FROM webinar_registrations WHERE email = ?",
   ).bind("ada@example.com").first();
-  assert.equal(registration.is_paid, 0);
-  assert.equal(registration.webinar_session_id, session.id);
+  const booking = await env.DB.prepare(
+    "SELECT id, session_id, is_paid, verified_at FROM webinar_bookings WHERE registration_id = ?",
+  ).bind(registration.id).first();
+  assert.equal(booking.session_id, session.id);
+  assert.equal(booking.is_paid, 0);
+  assert.ok(booking.verified_at, "the email code verified the seat");
 
   const verifiedStatus = await (await publicStatusGet({
     request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
@@ -1840,20 +1846,21 @@ test("a paid webinar blocks unpaid seats until the host confirms payment", async
   assert.equal((await already.json()).alreadyPaid, true);
 
   const paidRow = await env.DB.prepare(
-    "SELECT is_paid, payment_method, payment_verified_at, payment_token, webinar_session_id FROM webinar_registrations WHERE id = ?",
+    "SELECT is_paid, payment_method, paid_at, verified_at, session_id FROM webinar_bookings WHERE registration_id = ?",
   ).bind(registration.id).first();
   assert.equal(paidRow.is_paid, 1);
   assert.equal(paidRow.payment_method, "transfer");
-  assert.ok(paidRow.payment_verified_at);
-  assert.match(paidRow.payment_token, /^pay_/);
-  assert.equal(paidRow.webinar_session_id, session.id);
+  assert.ok(paidRow.paid_at);
+  assert.ok(paidRow.verified_at);
+  assert.equal(paidRow.session_id, session.id);
 
   const payments = await env.DB.prepare(
-    "SELECT amount_cents, currency, status FROM webinar_payments WHERE registration_id = ?",
+    "SELECT amount_cents, currency, status, booking_id FROM webinar_payments WHERE registration_id = ?",
   ).bind(registration.id).all();
   assert.equal(payments.results.length, 1);
   assert.equal(payments.results[0].amount_cents, 200000);
   assert.equal(payments.results[0].status, "completed");
+  assert.equal(payments.results[0].booking_id, booking.id);
 
   const again = await markPaidPost({
     request: makeRequest("/api/instructor/class/mark-paid", {
@@ -1883,10 +1890,9 @@ test("a paid webinar blocks unpaid seats until the host confirms payment", async
   assert.equal(paidStatus.paymentRequired, false);
 });
 
-test("free webinars still work and a new paid session clears earlier payments", async () => {
+test("free webinars still work and a new paid session has its own unpaid booking", async () => {
   const env = freshEnv();
   const host = await hostLoginFor(env);
-  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
 
   const freeFuture = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
   const free = await schedulePost({
@@ -1897,13 +1903,15 @@ test("free webinars still work and a new paid session clears earlier payments", 
     env,
   });
   assert.equal(free.status, 200);
+  const freeData = await free.json();
   const freeStatus = await (await publicStatusGet({
     request: makeRequest("/api/webinar/status", { method: "GET" }),
     env,
   })).json();
   assert.equal(freeStatus.isPaid, false);
-  assert.equal(freeStatus.priceDisplay, "₦0");
 
+  // A visitor registers and books a seat for the free webinar.
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
   const freeJoin = await joinPost({
     request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
     env,
@@ -1923,20 +1931,43 @@ test("free webinars still work and a new paid session clears earlier payments", 
   }));
   assert.equal(marked.result.status, 200);
 
-  const paidFuture = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
+  // A second future webinar can exist at the same time. It starts sooner and is
+  // paid, so it becomes the current webinar.
+  const paidFuture = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
   const paid = await schedulePost({
     request: makeRequest("/api/instructor/class/schedule", {
-      body: { scheduledAt: paidFuture, isPaid: true, priceCents: 50000 },
+      body: { scheduledAt: paidFuture, isPaid: true, priceCents: 50000, createNew: true },
       cookie: host.cookie,
     }),
     env,
   });
   assert.equal(paid.status, 200);
-  const resetRow = await env.DB.prepare(
-    "SELECT is_paid, payment_verified_at FROM webinar_registrations WHERE id = ?",
-  ).bind(registration.id).first();
-  assert.equal(resetRow.is_paid, 0);
-  assert.equal(resetRow.payment_verified_at, null);
+  const paidData = await paid.json();
+  assert.ok(paidData.sessionId > freeData.sessionId, "a new scheduled webinar gets its own row");
+
+  // The earlier payment stays on the free webinar booking and never carries over.
+  const freeBooking = await env.DB.prepare(
+    "SELECT is_paid FROM webinar_bookings WHERE registration_id = ? AND session_id = ?",
+  )
+    .bind(registration.id, freeData.sessionId)
+    .first();
+  assert.equal(freeBooking.is_paid, 1);
+
+  // The visitor has no booking for the paid webinar yet.
+  const notBooked = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(notBooked.status, 403);
+  assert.equal((await notBooked.json()).status, "not_booked");
+
+  // The verified visitor books the paid webinar, then must pay for that seat.
+  const booked = await bookPost({
+    request: makeRequest("/api/webinar/book", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(booked.status, 200);
+  assert.equal((await booked.json()).sessionId, paidData.sessionId);
 
   const paidJoin = await joinPost({
     request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
@@ -2069,10 +2100,10 @@ test("Paystack verification links the paid seat to the session and closes ended 
     "SELECT id FROM webinar_registrations WHERE email = ?",
   ).bind("ada@example.com").first();
 
-  // Simulate an earlier session link so verify must overwrite it.
-  await env.DB.prepare("UPDATE webinar_registrations SET webinar_session_id = 999 WHERE id = ?")
-    .bind(registration.id)
-    .run();
+  const booking = await env.DB.prepare(
+    "SELECT id FROM webinar_bookings WHERE registration_id = ? AND session_id = ?",
+  ).bind(registration.id, session.id).first();
+  // An older pending payment row has no booking link yet.
   await env.DB.prepare(
     `INSERT INTO webinar_payments (registration_id, amount_cents, currency, status, payment_method, reference)
      VALUES (?, 200000, 'NGN', 'pending', 'paystack', 'WEB-TEST-1')`,
@@ -2098,16 +2129,18 @@ test("Paystack verification links the paid seat to the session and closes ended 
     assert.equal(verified.headers.get("Location"), "/webinar/?paid=1");
 
     const paidRow = await env.DB.prepare(
-      "SELECT is_paid, payment_method, webinar_session_id FROM webinar_registrations WHERE id = ?",
-    ).bind(registration.id).first();
+      "SELECT is_paid, payment_method, session_id, verified_at FROM webinar_bookings WHERE id = ?",
+    ).bind(booking.id).first();
     assert.equal(paidRow.is_paid, 1);
     assert.equal(paidRow.payment_method, "paystack");
-    assert.equal(paidRow.webinar_session_id, session.id);
+    assert.equal(paidRow.session_id, session.id);
+    assert.ok(paidRow.verified_at);
 
     const payment = await env.DB.prepare(
-      "SELECT status FROM webinar_payments WHERE reference = 'WEB-TEST-1'",
+      "SELECT status, booking_id FROM webinar_payments WHERE reference = 'WEB-TEST-1'",
     ).first();
     assert.equal(payment.status, "completed");
+    assert.equal(payment.booking_id, booking.id, "the payment is linked to the booking it paid for");
 
     // A second return after the webhook already completed the payment still succeeds.
     const again = await payVerifyGet({
@@ -2253,4 +2286,86 @@ test("unverified registrations do not fill capacity", async () => {
   })).json();
   assert.equal(full.spotsRemaining, 0);
   assert.equal(full.isFull, true);
+});
+
+test("each webinar keeps its own bookings, capacity and reminder list", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+
+  // Webinar B is further away. Bola books it first.
+  const startB = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const b = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Webinar B", scheduledAt: startB.toISOString(), durationMinutes: 60 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(b.status, 200);
+  const bData = await b.json();
+  const { cookie: bolaCookie } = await register(env, "Bola Eze", "bola@example.com", { reminders: true });
+
+  // Webinar A starts sooner and has one seat. It becomes the current webinar.
+  const startA = new Date(Date.now() + 30 * 60 * 1000);
+  const a = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: {
+        title: "Webinar A",
+        scheduledAt: startA.toISOString(),
+        durationMinutes: 60,
+        maxRegistrants: 1,
+        createNew: true,
+      },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(a.status, 200);
+  const aData = await a.json();
+  assert.notEqual(aData.sessionId, bData.sessionId);
+
+  const { cookie: adaCookie } = await register(env, "Ada Obi", "ada@example.com", { reminders: true });
+
+  // Staff counts cover the current webinar only.
+  const staff = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: host.cookie }),
+    env,
+  })).json();
+  assert.equal(staff.status, "scheduled");
+  assert.equal(staff.title, "Webinar A");
+  assert.equal(staff.registrationCount, 1);
+  assert.equal(staff.identityCount, 2);
+  assert.equal(staff.scheduledSessions.length, 2, "both future webinars are listed");
+
+  // Webinar A is full for a new email, even though Webinar B has room.
+  const third = await captureEmail(() =>
+    registerPost({
+      request: makeRequest("/api/webinar/register", { body: { name: "Chi Uno", email: "chi@example.com" } }),
+      env,
+    }),
+  );
+  assert.equal(third.result.status, 400);
+  assert.match((await third.result.json()).message, /maximum of 1/);
+
+  // The 1-hour reminder for Webinar A goes only to people booked for Webinar A.
+  const remind = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(remind.result.sent, 1);
+  assert.equal(JSON.parse(remind.sent[0].init.body).to, "ada@example.com");
+
+  // Booking the same seat again through the worker route is safe and idempotent.
+  const again = await worker.fetch(
+    makeRequest("/api/webinar/book", { body: {}, cookie: adaCookie }),
+    env,
+    {},
+  );
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).alreadyBooked, true);
+
+  // Bola is booked for B only, so joining the current webinar A asks Bola to register.
+  const bolaJoin = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: bolaCookie }),
+    env,
+  });
+  assert.equal(bolaJoin.status, 403);
+  assert.equal((await bolaJoin.json()).status, "not_booked");
 });

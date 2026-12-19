@@ -102,28 +102,44 @@ export async function onRequestGet(context) {
       return redirect(failureUrl("payment_review"));
     }
 
-    const sessionId = await resolvePaidSessionId(env.DB, data, payment);
-
-    // Mark the registration as paid for the session this payment belongs to.
-    await env.DB.prepare(
-      `UPDATE webinar_registrations
-       SET is_paid = 1,
-           payment_token = COALESCE(payment_token, ?),
-           payment_amount_cents = ?,
-           payment_method = 'paystack',
-           payment_verified_at = datetime('now'),
-           webinar_session_id = COALESCE(?, webinar_session_id),
-           paystack_reference = ?
-       WHERE id = ?`,
-    )
-      .bind(
-        `pay_${reference.slice(-12)}`,
-        expectedKobo,
-        sessionId,
-        reference,
-        payment.registration_id,
-      )
-      .run();
+    // Mark the booking for this payment as paid. Older payment rows have no
+    // booking_id, so find the session and create or reuse its booking.
+    let booking = null;
+    if (payment.booking_id) {
+      booking = await env.DB.prepare(
+        "SELECT id, session_id FROM webinar_bookings WHERE id = ?",
+      ).bind(payment.booking_id).first().catch(() => null);
+    }
+    const sessionId = Number(booking?.session_id || 0) || await resolvePaidSessionId(env.DB, data, payment);
+    let bookingId = Number(booking?.id || 0);
+    if (!bookingId && sessionId) {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO webinar_bookings (session_id, registration_id, verified_at)
+         VALUES (?, ?, datetime('now'))`,
+      ).bind(sessionId, payment.registration_id).run();
+      const created = await env.DB.prepare(
+        "SELECT id FROM webinar_bookings WHERE session_id = ? AND registration_id = ?",
+      ).bind(sessionId, payment.registration_id).first().catch(() => null);
+      bookingId = Number(created?.id || 0);
+    }
+    if (bookingId) {
+      await env.DB.prepare(
+        `UPDATE webinar_bookings
+         SET is_paid = 1,
+             paid_at = COALESCE(?, datetime('now')),
+             payment_method = 'paystack',
+             payment_amount_cents = ?,
+             verified_at = COALESCE(verified_at, datetime('now')),
+             cancelled_at = NULL
+         WHERE id = ?`,
+      ).bind(data.paid_at || null, expectedKobo, bookingId).run();
+      if (!payment.booking_id) {
+        await env.DB.prepare("UPDATE webinar_payments SET booking_id = ? WHERE id = ?")
+          .bind(bookingId, payment.id)
+          .run()
+          .catch(() => {});
+      }
+    }
 
     // Mark the payment as completed. Only one request wins the pending row,
     // so the confirmation email is sent once even if the webhook races us.

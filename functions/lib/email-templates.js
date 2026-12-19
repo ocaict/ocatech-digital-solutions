@@ -165,7 +165,7 @@ export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl,
     ${noteBlock}
     <p style="margin:0 0 24px;color:#333333;line-height:1.6;">${body}</p>
     ${button(joinPageUrl, "Open the webinar page")}
-    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">You are receiving this because you confirmed your email for OCATECH webinar reminders.</p>
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">You are receiving this because you registered for this webinar and confirmed webinar emails.</p>
     ${footer}
   `, live ? `We are live: ${sessionTitle}` : `Reminder: ${sessionTitle}`);
 }
@@ -177,15 +177,15 @@ export function webinarReminderEmail({ name, title, when, startsIn, joinPageUrl,
 export function webinarNudgeEmail({ name, title, joinPageUrl, confirmUrl, unsubscribeUrl }) {
   const sessionTitle = title || "OCATECH live webinars";
   const footer = unsubscribeUrl
-    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you would rather not hear from us, <a href="${esc(unsubscribeUrl)}" style="color:#012D96;">unsubscribe</a>. You can still join classes with your email.</p>`
+    ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.6;">If you would rather not hear from us, <a href="${esc(unsubscribeUrl)}" style="color:#012D96;">unsubscribe</a>. You can still register for classes with your email.</p>`
     : "";
   return wrapper("Your OCATECH webinar registration is saved", `
     <h2 style="margin:0 0 16px;font-size:20px;color:#071125;">Your webinar spot is saved</h2>
     <p style="margin:0 0 14px;color:#333333;line-height:1.6;">Hello ${esc(name) || "there"},</p>
-    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You registered for <strong>${esc(sessionTitle)}</strong>. If you want a short reminder before each class, confirm your email with the button below.</p>
+    <p style="margin:0 0 16px;color:#333333;line-height:1.6;">You started a registration for <strong>${esc(sessionTitle)}</strong>. If you want a short reminder before each webinar you register for, confirm your email with the button below.</p>
     ${button(confirmUrl, "Confirm my email")}
-    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">No confirmation is fine too: open the <a href="${esc(joinPageUrl)}" style="color:#012D96;">webinar page</a> when a class is live and verify with a 6-digit code.</p>
-    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">We only send reminders to people who confirm, so this is the only nudge you will get.</p>
+    <p style="margin:0 0 14px;color:#333333;line-height:1.6;">No confirmation is fine too: open the <a href="${esc(joinPageUrl)}" style="color:#012D96;">webinar page</a>, register for the webinar you want, and verify with a 6-digit code.</p>
+    <p style="margin:0;color:#666666;font-size:14px;line-height:1.6;">We only send reminders to people who book a seat and confirm webinar emails, so this is the only nudge you will get.</p>
     ${footer}
   `, `Confirm reminders for ${sessionTitle}`);
 }

@@ -7,6 +7,7 @@ import {
   currentWebinarSession,
   isPaidWebinarSession,
   manualPaymentReady,
+  getWebinarBooking,
   getWebinarManualPaymentSettings,
   registrationPaidForSession,
   resolveWebinarCookie,
@@ -39,7 +40,14 @@ export async function onRequestPost(context) {
   if (session.status === "scheduled" && !session.scheduled_at) {
     return json({ ok: false, message: "No paid webinar is scheduled right now." }, 400);
   }
-  if (registrationPaidForSession(registration, session)) {
+  const booking = await getWebinarBooking(env.DB, session.id, registration.id).catch(() => null);
+  if (!booking || booking.cancelled_at || !booking.verified_at) {
+    return json({
+      ok: false,
+      message: "Register for this webinar before sending a payment notice.",
+    }, 400);
+  }
+  if (registrationPaidForSession(booking, session)) {
     return json({ ok: true, paymentStatus: "paid", message: "Your seat is already confirmed." });
   }
 
@@ -59,15 +67,15 @@ export async function onRequestPost(context) {
   try {
     await env.DB.prepare(
       `INSERT INTO webinar_payments
-         (registration_id, amount_cents, currency, status, payment_method, reference, created_at)
-       SELECT ?, ?, ?, 'pending', 'bank_transfer', ?, datetime('now')
+         (registration_id, booking_id, amount_cents, currency, status, payment_method, reference, created_at)
+       SELECT ?, ?, ?, ?, 'pending', 'bank_transfer', ?, datetime('now')
        WHERE NOT EXISTS (
          SELECT 1 FROM webinar_payments
          WHERE registration_id = ? AND status = 'pending'
            AND payment_method = 'bank_transfer' AND reference = ?
        )`,
     )
-      .bind(registration.id, priceCents, currency, reference, registration.id, reference)
+      .bind(registration.id, booking.id, priceCents, currency, reference, registration.id, reference)
       .run();
 
     return json({

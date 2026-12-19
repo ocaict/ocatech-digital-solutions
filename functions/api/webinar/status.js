@@ -6,6 +6,7 @@ import {
   countWebinarSeats,
   currentWebinarSession,
   formatWebinarPrice,
+  getWebinarBooking,
   getWebinarManualPaymentSettings,
   isPaidWebinarSession,
   jaasReady,
@@ -49,7 +50,15 @@ export async function onRequestGet(context) {
     const priceDisplay = activeSession
       ? formatWebinarPrice(session?.price_cents, session?.currency)
       : "";
-    const paidSeat = Boolean(attendee && isPaid && registrationPaidForSession(attendee, session));
+    const booking = attendee && session
+      ? await getWebinarBooking(env.DB, session.id, attendee.id).catch(() => null)
+      : null;
+    const booked = Boolean(
+      booking
+      && !booking.cancelled_at
+      && (booking.verified_at || Number(booking.is_paid || 0) === 1),
+    );
+    const paidSeat = Boolean(isPaid && booked && registrationPaidForSession(booking, session));
     let paymentStatus = "not_required";
     if (isPaid) {
       if (!attendee) {
@@ -58,15 +67,17 @@ export async function onRequestGet(context) {
         paymentStatus = "paid";
       } else {
         paymentStatus = "unpaid";
-        try {
-          const reference = `BANK-S${session.id}-R${attendee.id}`;
-          const claim = await env.DB.prepare(
-            "SELECT id FROM webinar_payments WHERE registration_id = ? AND status = 'pending' AND payment_method = 'bank_transfer' AND reference = ?",
-          )
-            .bind(attendee.id, reference)
-            .first();
-          if (claim) paymentStatus = "under_review";
-        } catch {}
+        if (booking) {
+          try {
+            const reference = `BANK-S${session.id}-R${attendee.id}`;
+            const claim = await env.DB.prepare(
+              "SELECT id FROM webinar_payments WHERE registration_id = ? AND status = 'pending' AND payment_method = 'bank_transfer' AND reference = ?",
+            )
+              .bind(attendee.id, reference)
+              .first();
+            if (claim) paymentStatus = "under_review";
+          } catch {}
+        }
       }
     }
 
@@ -83,6 +94,9 @@ export async function onRequestGet(context) {
       spotsRemaining: maxRegistrants > 0 ? Math.max(0, maxRegistrants - activeCount) : null,
       isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
       verified: Boolean(attendee),
+      booked,
+      canBook: Boolean(attendee && activeSession && !booked),
+      bookingVerified: Boolean(booking && booking.verified_at && !booking.cancelled_at),
       configured: jaasReady(env),
       isPaid,
       priceCents,

@@ -3732,6 +3732,14 @@ function renderWebinar() {
       data-paid-help-unverified="${esc(w.paid.helpUnverified)}"
       data-paid-help-paid="${esc(w.paid.helpPaid)}"
       data-paid-help-review="${esc(w.paid.helpReview)}"
+      data-paid-help-book-first="${esc(w.paid.helpBookFirst)}"
+      data-book-button="${esc(w.form.bookButton)}"
+      data-booking="${esc(w.form.booking)}"
+      data-not-booked-note="${esc(w.form.notBookedNote)}"
+      data-not-booked-paid-note="${esc(w.form.notBookedPaidNote)}"
+      data-booked-scheduled-note="${esc(w.form.bookedScheduledNote)}"
+      data-book-done="${esc(w.form.bookDone)}"
+      data-book-error="${esc(w.form.bookError)}"
       data-claim="${esc(w.paid.claimButton)}"
       data-claim-sending="${esc(w.paid.claimSending)}"
       data-claim-done="${esc(w.paid.claimDone)}"
@@ -3840,10 +3848,13 @@ function renderWebinar() {
       <div id="webinar-ready" class="webinar-ready" aria-live="polite" hidden>
         <p class="webinar-verified-badge">${esc(w.form.readyTitle)}</p>
         <p class="webinar-ready-text">${esc(w.form.readyText)} <strong id="webinar-ready-email"></strong></p>
+        <div id="webinar-ready-msg" class="alert-box hidden" role="alert"></div>
         <div class="webinar-ready-actions" id="webinar-ready-actions">
-          <a class="button button-full" id="webinar-enter-room" href="/webinar/join/">${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
+          <button type="button" class="button button-full" id="webinar-book-btn" hidden>${esc(w.form.bookButton)}</button>
+          <a class="button button-full" id="webinar-enter-room" href="/webinar/join/" hidden>${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
         </div>
         <p id="webinar-ready-nosession" class="webinar-ready-note" hidden>${esc(w.form.readyNoWebinar)}</p>
+        <p id="webinar-ready-book-note" class="webinar-ready-note" hidden></p>
         <p id="webinar-ready-payment-note" class="webinar-ready-note" hidden></p>
         <div id="webinar-ready-calendar" class="webinar-sent-calendar" hidden>
           <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
@@ -3922,6 +3933,9 @@ function renderWebinarJoin() {
       data-resend-done="${esc(j.resendDone)}"
       data-payment-title="${esc(j.paymentTitle)}"
       data-payment-text="${esc(j.paymentText)}"
+      data-not-booked-title="${esc(j.notBookedTitle)}"
+      data-not-booked-text="${esc(j.notBookedText)}"
+      data-register-button="${esc(j.registerButton)}"
       data-no-session-title="${esc(j.noSessionTitle)}"
       data-no-session-text="${esc(j.noSessionText)}">
       <p id="join-loading" class="text-muted">${esc(j.loading)}</p>
@@ -3951,6 +3965,7 @@ function renderWebinarJoin() {
       </div>
       <div class="join-actions">
         <a class="button button-small" id="join-pay" href="/webinar/#register" hidden>${esc(j.payButton)}</a>
+        <a class="button button-small" id="join-register" href="/webinar/#register" hidden>${esc(j.registerButton)}</a>
         <button class="button button-quiet" id="join-retry" type="button" hidden>${esc(j.retry)}</button>
         <a class="button button-quiet" id="join-back" href="/webinar/">${esc(j.back)}</a>
         <a class="button button-quiet" id="join-help" href="${helpWa}">${esc(j.help)}</a>
@@ -4125,6 +4140,10 @@ function renderInstructorDashboard() {
       data-room-not-ready-missing="${esc(id.roomNotReadyMissing)}"
       data-past-export-label="${esc(id.pastExportLabel)}"
       data-reuse-settings-label="${esc(id.reuseSettingsLabel)}"
+      data-schedule-session-label="${esc(id.scheduleSessionLabel)}"
+      data-schedule-session-hint="${esc(id.scheduleSessionHint)}"
+      data-new-session-option="${esc(id.newSessionOption)}"
+      data-verified-label="${esc(id.verifiedLabel)}"
       data-quota-hint="${esc(id.quotaHint)}"
       data-schedule-saved="${esc(id.scheduleSaved)}"
       data-schedule-cleared="${esc(id.scheduleCleared)}"
@@ -4180,6 +4199,11 @@ function renderInstructorDashboard() {
 
       <div class="instructor-panel-group">
         <h3 class="instructor-group-title">${esc(id.scheduleGroupTitle)}</h3>
+        <div class="form-field" id="schedule-session-field" hidden>
+          <label for="schedule-session-select">${esc(id.scheduleSessionLabel)}</label>
+          <select id="schedule-session-select" class="button-small"></select>
+          <p class="field-hint">${esc(id.scheduleSessionHint)}</p>
+        </div>
         <div class="instructor-schedule-grid">
           <div class="form-field">
             <label for="schedule-at">${esc(id.scheduleLabel)}</label>

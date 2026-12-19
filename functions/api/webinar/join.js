@@ -10,6 +10,7 @@ import {
   currentWebinarSession,
   formatWebinarPrice,
   formatWebinarWhen,
+  getWebinarBooking,
   isPaidWebinarSession,
   parseSqlUtc,
   jaasMissing,
@@ -54,7 +55,7 @@ export async function onRequestPost(context) {
     const tokenHash = await sha256Hex(rawToken);
     try {
       registration = await env.DB.prepare(
-        "SELECT id, email, name, is_paid, webinar_session_id FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL",
+        "SELECT id, email, name FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL",
       )
         .bind(tokenHash)
         .first();
@@ -83,31 +84,49 @@ export async function onRequestPost(context) {
       name: registration.name,
       title: session.title,
       endedAt: session.ended_at,
-      // NOTE: this session ended, but the same link works for the next scheduled session
-      note: "This session has ended. The same link works for the next OCATECH webinar.",
+      // A booking only covers the session it was made for.
+      note: "This session has ended. Register for the next OCATECH webinar on the webinar page.",
     });
   }
 
-  // A paid seat is checked on the server, on every join attempt. The browser
-  // never decides who has paid, so hiding a button cannot bypass this. A paid
-  // setting with no scheduled date is not an active session.
-  const paidActive = Boolean(
+  // Every join needs a booking for this session. A paid booking also needs
+  // payment. The server always decides; the browser never does.
+  const booking = session
+    ? await getWebinarBooking(env.DB, session.id, registration.id).catch(() => null)
+    : null;
+  const activeBooking = booking && !booking.cancelled_at ? booking : null;
+  const bookable = Boolean(
     session
-    && isPaidWebinarSession(session)
     && (session.status === "live" || (session.status === "scheduled" && session.scheduled_at)),
   );
-  if (paidActive && !registrationPaidForSession(registration, session)) {
-    console.log("WEBINAR: join blocked - payment required", {
-      registrationId: registration.id,
-      email: registration.email,
-      sessionId: session.id,
-      priceCents: session.price_cents,
-    });
+  const paidActive = Boolean(bookable && isPaidWebinarSession(session));
+  if (bookable && paidActive) {
+    if (!activeBooking) {
+      return jsonResponse({
+        ok: false,
+        status: "not_booked",
+        message: "Register for this webinar first, then pay for your seat.",
+      }, 403);
+    }
+    if (!registrationPaidForSession(activeBooking, session)) {
+      console.log("WEBINAR: join blocked - payment required", {
+        registrationId: registration.id,
+        email: registration.email,
+        sessionId: session.id,
+        priceCents: session.price_cents,
+      });
+      return jsonResponse({
+        ok: false,
+        status: "payment_required",
+        priceDisplay: formatWebinarPrice(session.price_cents, session.currency),
+        message: `This is a paid webinar (${formatWebinarPrice(session.price_cents, session.currency)}). Open the webinar page to pay online with Paystack or by bank transfer, then try again.`,
+      }, 403);
+    }
+  } else if (bookable && (!activeBooking || !activeBooking.verified_at)) {
     return jsonResponse({
       ok: false,
-      status: "payment_required",
-      priceDisplay: formatWebinarPrice(session.price_cents, session.currency),
-      message: `This is a paid webinar (${formatWebinarPrice(session.price_cents, session.currency)}). Open the webinar page to pay online with Paystack or by bank transfer, then try again.`,
+      status: "not_booked",
+      message: "Register for this webinar first to enter the room.",
     }, 403);
   }
 

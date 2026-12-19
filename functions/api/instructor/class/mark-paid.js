@@ -12,7 +12,11 @@ import {
   isWebinarHost,
   webinarHostEmail,
 } from "../../../lib/webinar.js";
-import { sendWebinarSeatConfirmation } from "../../../lib/webinar-payment.js";
+import {
+  markWebinarBookingPaid,
+  recordWebinarPaymentAudit,
+  sendWebinarSeatConfirmation,
+} from "../../../lib/webinar-payment.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -49,7 +53,26 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "Registrant not found." }, 404);
     }
 
-    if (Number(registration.is_paid || 0) === 1) {
+    const current = await currentWebinarSession(env.DB).catch(() => null);
+    if (!current?.id) {
+      return jsonResponse({ ok: false, message: "No webinar is open right now." }, 400);
+    }
+    const amountCents = Number.isFinite(Number(body.amountCents))
+      ? Math.max(0, Math.round(Number(body.amountCents)))
+      : Math.max(0, Math.round(Number(current?.price_cents || 0)));
+    const currency = String(current?.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
+    const paymentMethod = String(body.paymentMethod || "manual").replace(/[<>\r\n]+/g, " ").trim().slice(0, 40) || "manual";
+
+    const marked = await markWebinarBookingPaid(env.DB, {
+      registrationId,
+      sessionId: current.id,
+      amountCents,
+      paymentMethod,
+    });
+    if (!marked) {
+      return jsonResponse({ ok: false, message: "Could not find a seat for this registrant." }, 500);
+    }
+    if (marked.alreadyPaid) {
       return jsonResponse({
         ok: true,
         alreadyPaid: true,
@@ -58,55 +81,21 @@ export async function onRequestPost(context) {
       });
     }
 
-    const current = await currentWebinarSession(env.DB).catch(() => null);
-    const amountCents = Number.isFinite(Number(body.amountCents))
-      ? Math.max(0, Math.round(Number(body.amountCents)))
-      : Math.max(0, Math.round(Number(current?.price_cents || 0)));
-    const currency = String(current?.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
-    const paymentMethod = String(body.paymentMethod || "manual").replace(/[<>\r\n]+/g, " ").trim().slice(0, 40) || "manual";
-    const paymentToken = `pay_${crypto.randomUUID()}`;
-
-    await env.DB.prepare(
-      `UPDATE webinar_registrations
-       SET is_paid = 1,
-           payment_token = ?,
-           payment_amount_cents = ?,
-           payment_method = ?,
-           payment_verified_at = datetime('now'),
-           webinar_session_id = COALESCE(?, webinar_session_id)
-       WHERE id = ?`,
-    )
-      .bind(paymentToken, amountCents, paymentMethod, current?.id ?? null, registrationId)
-      .run();
-
     // Keep an audit row, but a bookkeeping failure must not undo the host's
-    // decision that this person has paid. If the attendee already sent a bank
-    // transfer notice, complete that row instead of adding a second one.
-    try {
-      const reference = `BANK-S${current?.id}-R${registrationId}`;
-      const completed = await env.DB.prepare(
-        `UPDATE webinar_payments
-         SET status = 'completed', payment_method = ?, paid_at = datetime('now')
-         WHERE registration_id = ? AND status = 'pending'
-           AND payment_method = 'bank_transfer' AND reference = ?`,
-      )
-        .bind(paymentMethod, registrationId, reference)
-        .run();
-      if (Number(completed?.meta?.changes || 0) === 0) {
-        await env.DB.prepare(
-          `INSERT INTO webinar_payments
-             (registration_id, amount_cents, currency, status, payment_method, paid_at)
-           VALUES (?, ?, ?, 'completed', ?, datetime('now'))`,
-        )
-          .bind(registrationId, amountCents, currency, paymentMethod)
-          .run();
-      }
-    } catch (error) {
-      console.error("webinar payment audit insert failed:", error);
-    }
+    // decision that this person has paid.
+    await recordWebinarPaymentAudit(env.DB, {
+      registrationId,
+      bookingId: marked.booking.id,
+      sessionId: current.id,
+      amountCents,
+      currency,
+      paymentMethod,
+    });
 
     console.log("WEBINAR: registrant marked as paid", {
       registrationId,
+      bookingId: marked.booking.id,
+      sessionId: current.id,
       email: registration.email,
       amountCents,
       currency,

@@ -45,7 +45,7 @@ export async function onRequestGet(context) {
 
   return webinarActionPage({
     title: "Stop webinar reminders?",
-    message: "This stops reminder emails only. Your personal join link keeps working, so you can still attend any webinar.",
+    message: "This stops reminder emails only. Your seat for any webinar you already registered for is kept.",
     form: { action: path, label: "Stop reminder emails" },
   });
 }
@@ -88,6 +88,6 @@ export async function onRequestPost(context) {
 
   return webinarActionPage({
     title: "You are unsubscribed",
-    message: "We will not send you any more webinar reminders. Your personal join link still works if you want to attend. If you change your mind, register again and confirm the new email.",
+    message: "We will not send you any more webinar reminders. You can still register for a webinar and attend. If you change your mind, register again and confirm the new email.",
   });
 }

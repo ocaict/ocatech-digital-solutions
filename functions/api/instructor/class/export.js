@@ -77,13 +77,23 @@ export async function onRequestGet(context) {
       return csvResponse(`ocatech-attendance-${target.id}.csv`, body);
     }
 
+    const current = await currentWebinarSession(env.DB).catch(() => null);
+    const currentId = Number(current?.id || 0);
     const rows = await env.DB.prepare(
-      `SELECT name, email, created_at, confirmed_at, unsubscribed_at, last_joined_at, revoked_at
-       FROM webinar_registrations ORDER BY created_at DESC`,
-    ).all();
+      `SELECT r.name, r.email, r.created_at, r.confirmed_at, r.unsubscribed_at,
+              r.last_joined_at, r.revoked_at,
+              b.created_at AS booked_at, b.verified_at AS seat_verified_at,
+              b.is_paid AS seat_paid, b.paid_at AS seat_paid_at
+       FROM webinar_registrations r
+       LEFT JOIN webinar_bookings b
+         ON b.registration_id = r.id AND b.session_id = ?
+       ORDER BY r.created_at DESC`,
+    )
+      .bind(currentId)
+      .all();
 
     const body = csv([
-      ["name", "email", "registered_at", "confirmed", "unsubscribed", "last_joined_at", "link_revoked"],
+      ["name", "email", "registered_at", "confirmed", "unsubscribed", "last_joined_at", "link_revoked", "booked_for_current_webinar", "seat_verified", "seat_paid", "seat_paid_at"],
       ...(rows.results || []).map((row) => [
         row.name || "",
         row.email || "",
@@ -92,6 +102,10 @@ export async function onRequestGet(context) {
         row.unsubscribed_at ? "yes" : "no",
         row.last_joined_at || "",
         row.revoked_at ? "yes" : "no",
+        row.booked_at ? "yes" : "no",
+        row.seat_verified_at ? "yes" : "no",
+        Number(row.seat_paid || 0) === 1 ? "yes" : "no",
+        row.seat_paid_at || "",
       ]),
     ]);
     return csvResponse("ocatech-registrations.csv", body);

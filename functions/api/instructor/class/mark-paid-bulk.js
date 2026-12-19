@@ -1,4 +1,4 @@
-// POST /api/instructor/class/mark-paid-bulk — Mark multiple webinar registrants as paid.
+// POST /api/instructor/class/mark-paid-bulk — Mark multiple webinar bookings as paid.
 // Manual verification flow: the host confirms transfers outside the site, then records
 // them here. Only the configured webinar host may do this.
 // Body: { registrationIds: number[], amountCents?, paymentMethod? }
@@ -12,7 +12,11 @@ import {
   isWebinarHost,
   webinarHostEmail,
 } from "../../../lib/webinar.js";
-import { sendWebinarSeatConfirmation } from "../../../lib/webinar-payment.js";
+import {
+  markWebinarBookingPaid,
+  recordWebinarPaymentAudit,
+  sendWebinarSeatConfirmation,
+} from "../../../lib/webinar-payment.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -52,6 +56,9 @@ export async function onRequestPost(context) {
 
   try {
     const current = await currentWebinarSession(env.DB).catch(() => null);
+    if (!current?.id) {
+      return jsonResponse({ ok: false, message: "No webinar is open right now." }, 400);
+    }
     const amountCents = Number.isFinite(Number(body.amountCents))
       ? Math.max(0, Math.round(Number(body.amountCents)))
       : Math.max(0, Math.round(Number(current?.price_cents || 0)));
@@ -67,48 +74,30 @@ export async function onRequestPost(context) {
         skipped.push({ id: registrationId, reason: "not found" });
         continue;
       }
-      if (Number(registration.is_paid || 0) === 1) {
+
+      const result = await markWebinarBookingPaid(env.DB, {
+        registrationId,
+        sessionId: current.id,
+        amountCents,
+        paymentMethod,
+      });
+      if (!result) {
+        skipped.push({ id: registrationId, email: registration.email, reason: "no seat" });
+        continue;
+      }
+      if (result.alreadyPaid) {
         skipped.push({ id: registrationId, email: registration.email, reason: "already paid" });
         continue;
       }
 
-      const paymentToken = `pay_${crypto.randomUUID()}`;
-
-      await env.DB.prepare(
-        `UPDATE webinar_registrations
-         SET is_paid = 1,
-             payment_token = ?,
-             payment_amount_cents = ?,
-             payment_method = ?,
-             payment_verified_at = datetime('now'),
-             webinar_session_id = COALESCE(?, webinar_session_id)
-         WHERE id = ?`,
-      )
-        .bind(paymentToken, amountCents, paymentMethod, current?.id ?? null, registrationId)
-        .run();
-
-      try {
-        const reference = `BANK-S${current?.id}-R${registrationId}`;
-        const completed = await env.DB.prepare(
-          `UPDATE webinar_payments
-           SET status = 'completed', payment_method = ?, paid_at = datetime('now')
-           WHERE registration_id = ? AND status = 'pending'
-             AND payment_method = 'bank_transfer' AND reference = ?`,
-        )
-          .bind(paymentMethod, registrationId, reference)
-          .run();
-        if (Number(completed?.meta?.changes || 0) === 0) {
-          await env.DB.prepare(
-            `INSERT INTO webinar_payments
-               (registration_id, amount_cents, currency, status, payment_method, paid_at)
-             VALUES (?, ?, ?, 'completed', ?, datetime('now'))`,
-          )
-            .bind(registrationId, amountCents, currency, paymentMethod)
-            .run();
-        }
-      } catch (error) {
-        console.error("webinar payment audit insert failed:", error);
-      }
+      await recordWebinarPaymentAudit(env.DB, {
+        registrationId,
+        bookingId: result.booking.id,
+        sessionId: current.id,
+        amountCents,
+        currency,
+        paymentMethod,
+      });
 
       marked.push({ id: registrationId, email: registration.email });
       await sendWebinarSeatConfirmation(env, {

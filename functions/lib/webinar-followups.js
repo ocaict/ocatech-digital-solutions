@@ -102,13 +102,13 @@ export async function sendNudgeEmails(env) {
       text: [
         `Hello ${person.name || "there"},`,
         "",
-        "You registered for an OCATECH webinar. Once verified, you can join anytime from the webinar page.",
-        "If you want a short reminder before each class, confirm your email here:",
+        "You started a registration for an OCATECH webinar. Verify your email on the webinar page to book your seat.",
+        "If you want a short reminder before each webinar you register for, confirm your email here:",
         confirmUrl,
         "",
-        `Prefer not to confirm? That is fine. Open the webinar page when a class is live: ${joinPageUrl}`,
+        `Prefer not to confirm? That is fine. Register for a webinar on the webinar page: ${joinPageUrl}`,
         "",
-        "We only send reminders to people who confirm, so this is the only nudge you will get.",
+        "We only send reminders to people who book a seat and confirm, so this is the only nudge you will get.",
         `Unsubscribe from webinar emails: ${unsubscribeUrl}`,
       ].join("\n"),
       html: webinarNudgeEmail({
@@ -189,11 +189,16 @@ export async function sendSessionSummaries(env) {
       .first();
     joined = Number(joinedRow?.n || 0);
 
-    // Registered as at the moment the class ended, so later sign-ups are not
-    // counted against this session's turnout.
+    // Bookings for this session as at the moment it ended, so later sign-ups
+    // are not counted against this session's turnout.
     const registeredRow = await db
-      .prepare("SELECT COUNT(*) AS n FROM webinar_registrations WHERE created_at <= ? AND revoked_at IS NULL")
-      .bind(session.ended_at)
+      .prepare(
+        `SELECT COUNT(*) AS n FROM webinar_bookings b
+         JOIN webinar_registrations r ON r.id = b.registration_id
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL
+           AND r.revoked_at IS NULL AND b.created_at <= ?`,
+      )
+      .bind(session.id, session.ended_at)
       .first();
     registered = Number(registeredRow?.n || 0);
   } catch {
