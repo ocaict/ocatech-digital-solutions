@@ -351,6 +351,10 @@ CREATE TABLE IF NOT EXISTS webinar_sessions (
   last_reminder_at TEXT,
   summary_sent_at TEXT,
   max_registrants INTEGER NOT NULL DEFAULT 0,
+  is_paid INTEGER NOT NULL DEFAULT 0,
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT DEFAULT 'NGN',
+  price_display TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -373,11 +377,34 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   otp_hash TEXT,
   otp_expires_at TEXT,
   otp_attempts INTEGER NOT NULL DEFAULT 0,
-  otp_sent_at TEXT
+  otp_sent_at TEXT,
+  is_paid INTEGER NOT NULL DEFAULT 0,
+  payment_token TEXT,
+  payment_amount_cents INTEGER DEFAULT 0,
+  payment_method TEXT,
+  payment_verified_at TEXT,
+  webinar_session_id INTEGER,
+  paystack_reference TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrations(token_hash);
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_optin ON webinar_registrations(confirmed_at, unsubscribed_at);
+CREATE INDEX IF NOT EXISTS idx_webinar_registrations_session ON webinar_registrations(webinar_session_id, is_paid);
+
+CREATE TABLE IF NOT EXISTS webinar_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  registration_id INTEGER NOT NULL REFERENCES webinar_registrations(id) ON DELETE CASCADE,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'NGN',
+  status TEXT NOT NULL DEFAULT 'pending', -- pending, completed, failed, refunded
+  payment_method TEXT,
+  paid_at TEXT,
+  reference TEXT,
+  paystack_access_code TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_webinar_payments_registration ON webinar_payments(registration_id);
 
 CREATE TABLE IF NOT EXISTS webinar_attendance (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

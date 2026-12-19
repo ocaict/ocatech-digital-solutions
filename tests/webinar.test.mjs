@@ -22,6 +22,7 @@ import { onRequestGet as unsubscribeGet, onRequestPost as unsubscribePost } from
 import { onRequestGet as exportGet } from "../functions/api/instructor/class/export.js";
 import { onRequestPost as remindPost } from "../functions/api/instructor/class/remind.js";
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
+import { onRequestPost as markPaidPost } from "../functions/api/instructor/class/mark-paid.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
 import { DEFAULT_HOST_EMAIL, WEBINAR_COOKIE_NAME, autoEndStaleSessions, signWebinarAction } from "../functions/lib/webinar.js";
@@ -1650,4 +1651,233 @@ test("host can add/pre-confirm walk-in registrants, send reminder notes, and rea
   assert.equal(pastData.pastSessions[0].max_registrants, 50);
   assert.ok(pastData.pastSessions[0].scheduled_at);
   assert.ok(pastData.pastSessions[0].scheduled_end_at);
+});
+
+test("a paid webinar blocks unpaid seats until the host confirms payment", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
+
+  const scheduled = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Paid Excel class", scheduledAt: future, durationMinutes: 60, isPaid: true, priceCents: 200000 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(scheduled.status, 200);
+
+  const session = await env.DB.prepare(
+    "SELECT id, is_paid, price_cents, price_display FROM webinar_sessions ORDER BY id DESC LIMIT 1",
+  ).first();
+  assert.equal(session.is_paid, 1);
+  assert.equal(session.price_cents, 200000);
+  assert.equal(session.price_display, "₦2,000");
+
+  const publicStatus = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(publicStatus.isPaid, true);
+  assert.equal(publicStatus.priceCents, 200000);
+  assert.equal(publicStatus.priceDisplay, "₦2,000");
+
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+  const registration = await env.DB.prepare(
+    "SELECT id, is_paid, webinar_session_id FROM webinar_registrations WHERE email = ?",
+  ).bind("ada@example.com").first();
+  assert.equal(registration.is_paid, 0);
+  assert.equal(registration.webinar_session_id, session.id);
+
+  const verifiedStatus = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
+    env,
+  })).json();
+  assert.equal(verifiedStatus.paymentRequired, true);
+
+  const staff = await (await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: host.cookie }),
+    env,
+  })).json();
+  assert.equal(staff.isPaid, true);
+  assert.equal(staff.paidCount, 0);
+  assert.equal(staff.unpaidCount, 1);
+
+  const lists = await (await attendanceGet({
+    request: makeRequest("/api/instructor/class/attendance", { method: "GET", cookie: host.cookie }),
+    env,
+  })).json();
+  assert.equal(lists.session.isPaid, true);
+  assert.equal(lists.session.priceDisplay, "₦2,000");
+  assert.equal(lists.registrations[0].is_paid, 0);
+  assert.equal(lists.totals.unpaid, 1);
+
+  // Unpaid registrant cannot join a paid webinar.
+  const denied = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(denied.status, 403);
+  const deniedData = await denied.json();
+  assert.equal(deniedData.status, "payment_required");
+  assert.match(deniedData.message, /₦2,000/);
+  assert.equal("token" in deniedData, false);
+
+  // A paid class cannot start while seats are unpaid. Mark the registrant as
+  // paid first, then start.
+  const marked = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id, paymentMethod: "transfer" },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(marked.status, 200);
+
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: {}, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(started.status, 200);
+
+  const deskCreated = await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Desk Person", email: "desk@ocatech.com.ng", role: "desk", password: HOST_PASSWORD },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(deskCreated.status, 200);
+  const desk = await login(env, { email: "desk@ocatech.com.ng", password: HOST_PASSWORD });
+  assert.ok(desk.cookie);
+  const forbidden = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id },
+      cookie: desk.cookie,
+    }),
+    env,
+  });
+  assert.equal(forbidden.status, 403);
+
+  const missingId = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", { body: {}, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(missingId.status, 400);
+
+  const already = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id, paymentMethod: "transfer" },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(already.status, 200);
+  assert.equal((await already.json()).alreadyPaid, true);
+
+  const paidRow = await env.DB.prepare(
+    "SELECT is_paid, payment_method, payment_verified_at, payment_token, webinar_session_id FROM webinar_registrations WHERE id = ?",
+  ).bind(registration.id).first();
+  assert.equal(paidRow.is_paid, 1);
+  assert.equal(paidRow.payment_method, "transfer");
+  assert.ok(paidRow.payment_verified_at);
+  assert.match(paidRow.payment_token, /^pay_/);
+  assert.equal(paidRow.webinar_session_id, session.id);
+
+  const payments = await env.DB.prepare(
+    "SELECT amount_cents, currency, status FROM webinar_payments WHERE registration_id = ?",
+  ).bind(registration.id).all();
+  assert.equal(payments.results.length, 1);
+  assert.equal(payments.results[0].amount_cents, 200000);
+  assert.equal(payments.results[0].status, "completed");
+
+  const again = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).alreadyPaid, true);
+  const paymentCount = await env.DB.prepare("SELECT COUNT(*) AS n FROM webinar_payments").first();
+  assert.equal(paymentCount.n, 1, "marking twice must not duplicate the audit row");
+
+  const allowed = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(allowed.status, 200);
+  const allowedData = await allowed.json();
+  assert.equal(allowedData.status, "live");
+  assert.ok(allowedData.token);
+
+  const paidStatus = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET", cookie: visitorCookie }),
+    env,
+  })).json();
+  assert.equal(paidStatus.paymentRequired, false);
+});
+
+test("free webinars still work and a new paid session clears earlier payments", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+
+  const freeFuture = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+  const free = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: freeFuture, isPaid: false, priceCents: 0 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(free.status, 200);
+  const freeStatus = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(freeStatus.isPaid, false);
+  assert.equal(freeStatus.priceDisplay, "₦0");
+
+  const freeJoin = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(freeJoin.status, 200);
+  assert.equal((await freeJoin.json()).status, "scheduled");
+
+  const registration = await env.DB.prepare(
+    "SELECT id FROM webinar_registrations WHERE email = ?",
+  ).bind("ada@example.com").first();
+  const marked = await markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: registration.id },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(marked.status, 200);
+
+  const paidFuture = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
+  const paid = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: paidFuture, isPaid: true, priceCents: 50000 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(paid.status, 200);
+  const resetRow = await env.DB.prepare(
+    "SELECT is_paid, payment_verified_at FROM webinar_registrations WHERE id = ?",
+  ).bind(registration.id).first();
+  assert.equal(resetRow.is_paid, 0);
+  assert.equal(resetRow.payment_verified_at, null);
+
+  const paidJoin = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(paidJoin.status, 403);
+  assert.equal((await paidJoin.json()).status, "payment_required");
 });

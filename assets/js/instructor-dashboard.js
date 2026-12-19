@@ -25,6 +25,9 @@
   const registeredCount = document.querySelector("#registered-count");
   const confirmedCountEl = document.querySelector("#confirmed-count");
   const attendanceCount = document.querySelector("#attendance-count");
+  const paidCountRow = document.querySelector("#paid-count-row");
+  const paidCountEl = document.querySelector("#paid-count");
+  const unpaidCountEl = document.querySelector("#unpaid-count");
   const quotaCountEl = document.querySelector("#quota-count");
   const quotaNoteEl = document.querySelector("#reminder-quota-note");
   const sessionTitleInput = document.querySelector("#session-title");
@@ -41,6 +44,7 @@
   const liveElapsedEl = document.querySelector("#live-elapsed");
   const registrationsList = document.querySelector("#registrations-list");
   const registrationsFilterInput = document.querySelector("#registrations-filter");
+  const verifyAllPaymentsBtn = document.querySelector("#verify-all-payments-btn");
   const registrationsTabsEl = document.querySelector("#registrations-tabs");
   const addRegistrantForm = document.querySelector("#add-registrant-form");
   const addRegistrantEmailInput = document.querySelector("#add-registrant-email");
@@ -58,12 +62,24 @@
     scheduledAt: null,
     scheduledEndAt: null,
     maxRegistrants: 0,
+    isPaid: false,
     confirmedCount: 0,
     relayRemaining: null,
     relayDailyCap: 90,
   };
+  function togglePriceField() {
+    const priceField = document.querySelector("#price-field");
+    const webinarType = document.querySelector("#webinar-type")?.value;
+    if (priceField) {
+      priceField.classList.toggle("hidden", webinarType !== "paid");
+    }
+  }
+  window.togglePriceField = togglePriceField;
+
   // Initialize price field visibility based on webinar type
   togglePriceField();
+  // Attach change event listener via addEventListener (CSP-safe, no inline attributes)
+  webinarTypeSelect?.addEventListener("change", togglePriceField);
   let allRegistrations = [];
   let revokedRegistrations = [];
   let activeRegTab = "all";
@@ -236,6 +252,7 @@
       scheduledAt: data.scheduledAt || null,
       scheduledEndAt: data.scheduledEndAt || null,
       maxRegistrants: Number(data.maxRegistrants || 0),
+      isPaid: data.isPaid === true,
       confirmedCount: Number(data.confirmedCount ?? 0),
       relayRemaining: data.relayRemaining ?? null,
       relayDailyCap: Number(data.relayDailyCap || 90),
@@ -260,9 +277,24 @@
     if (scheduleMaxRegistrantsInput && document.activeElement !== scheduleMaxRegistrantsInput) {
       scheduleMaxRegistrantsInput.value = String(state.maxRegistrants || 0);
     }
+    if (webinarTypeSelect && document.activeElement !== webinarTypeSelect) {
+      webinarTypeSelect.value = state.isPaid ? "paid" : "free";
+    }
+    if (priceInput && document.activeElement !== priceInput) {
+      priceInput.value = String(Math.max(0, Math.round(Number(data.priceCents || 0))) / 100);
+    }
+    togglePriceField();
+    if (paidCountRow) paidCountRow.hidden = !state.isPaid;
+    if (paidCountEl) paidCountEl.textContent = String(Number(data.paidCount ?? 0));
+    if (unpaidCountEl) unpaidCountEl.textContent = String(Number(data.unpaidCount ?? 0));
+    if (verifyAllPaymentsBtn) {
+      verifyAllPaymentsBtn.hidden = !state.isPaid || Number(data.unpaidCount ?? 0) === 0;
+    }
     if (scheduleAtInput) scheduleAtInput.disabled = !state.isHost || state.status === "live";
     if (scheduleDurationInput) scheduleDurationInput.disabled = !state.isHost || state.status === "live";
     if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.disabled = !state.isHost || state.status === "live";
+    if (webinarTypeSelect) webinarTypeSelect.disabled = !state.isHost || state.status === "live";
+    if (priceInput) priceInput.disabled = !state.isHost || state.status === "live";
 
     if (statusBadge) {
       statusBadge.textContent = labels[state.status] || labels.scheduled;
@@ -413,12 +445,15 @@
     const remindOneLabel = root.dataset.remindOneButton || "Remind";
     const remindOneConfirm = root.dataset.remindOneConfirm || "Send a reminder email to {email}? This uses one of today’s remaining emails.";
 
+    const markPaidLabel = root.dataset.markPaidButton || "Mark as Paid";
     registrationsList.innerHTML = visible.map((row) => {
       const canRemindOne = registrationCategory(row) === "confirmed";
-      const isWebinarPaid = row.is_paid === true;
-      const paymentBadge = isWebinarPaid
-        ? '<span class="reg-badge reg-badge-paid">Paid</span>'
-        : '<span class="reg-badge">Unpaid</span>';
+      const markedPaid = row.is_paid === true || Number(row.is_paid) === 1;
+      const paymentBadge = state.isPaid
+        ? (markedPaid
+          ? `<span class="reg-badge reg-badge-paid">${escapeHtml(root.dataset.paidBadge || "Paid")}</span>`
+          : `<span class="reg-badge">${escapeHtml(root.dataset.unpaidBadge || "Unpaid")}</span>`)
+        : "";
       return `
       <div class="attendance-item">
         <div class="attendance-info">
@@ -431,11 +466,9 @@
         </div>
         <div class="attendance-actions">
           ${canRemindOne ? `<button type="button" class="button button-small remind-one-btn" data-email="${escapeHtml(row.email)}">${escapeHtml(remindOneLabel)}</button>` : ""}
-          ${row.is_paid === false && row.webinar_session_id ? `
-            <button type="button" class="button button-small button-mark-paid" data-email="${escapeHtml(row.email)}" data-registration="${row.id}"${row.is_paid !== undefined ? ' disabled' : ''}>
-              ${row.is_paid ? 'Paid' : 'Mark as Paid'}
-            </button>
-          ` : ''}
+          ${state.isPaid && !markedPaid ? `
+            <button type="button" class="button button-small button-mark-paid" data-email="${escapeHtml(row.email)}" data-registration="${row.id}">${escapeHtml(markPaidLabel)}</button>
+          ` : ""}
           <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-restore="${isRevokedTab ? "1" : "0"}" data-confirm="${escapeHtml(actionConfirm)}">${escapeHtml(actionLabel)}</button>
         </div>
       </div>
@@ -508,36 +541,66 @@
         }
       });
     });
-  }
 
-  // Mark registrant as paid handler
-  registrationsList.querySelectorAll(".button-mark-paid").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (!state.isHost) return;
-      const email = btn.dataset.email;
-      const registrationId = btn.dataset.registration;
-      if (!window.confirm(`Mark registrant ${email} as paid?`)) return;
-      btn.disabled = true;
-      btn.textContent = "Processing…";
-      try {
-        const { res, data } = await request("/api/instructor/class/mark-paid", {
-          method: "POST",
-          body: JSON.stringify({ registrationId }),
-        });
-        if (res.ok && data.ok) {
-          show(`Registrant ${email} marked as paid.`, "success");
-          await loadStatus();
-          await loadLists();
-        } else {
+    // Wire payment buttons after every render; the list is rebuilt from the API.
+    registrationsList.querySelectorAll(".button-mark-paid").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!state.isHost) return;
+        const email = btn.dataset.email || "";
+        const registrationId = btn.dataset.registration || "";
+        const confirmTmpl = root.dataset.markPaidConfirm || "Mark {email} as paid?";
+        if (!window.confirm(confirmTmpl.replace("{email}", () => email))) return;
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        try {
+          const { res, data } = await request("/api/instructor/class/mark-paid", {
+            method: "POST",
+            body: JSON.stringify({ registrationId }),
+          });
+          if (res.ok && data.ok) {
+            const doneTmpl = root.dataset.markedPaid || "{email} marked as paid.";
+            show(doneTmpl.replace("{email}", () => data.email || email), "success");
+            await Promise.all([loadStatus(), loadLists()]);
+            return;
+          }
           show(data.message || "Could not mark as paid.", "error");
+        } catch {
+          show("Could not connect. Please try again.", "error");
         }
-      } catch {
-        show("Could not connect. Please try again.", "error");
-      }
-      btn.disabled = false;
-      btn.textContent = btn.dataset.originalText || "Mark as Paid";
+        btn.disabled = false;
+        btn.textContent = markPaidLabel;
+      });
     });
-  });
+
+    // Bulk verify all unpaid registrants as paid
+    if (verifyAllPaymentsBtn) {
+      verifyAllPaymentsBtn.addEventListener("click", async () => {
+        if (!state.isHost) return;
+        const unpaid = (allRegistrations || []).filter((row) => !(row.is_paid === true || Number(row.is_paid) === 1));
+        if (unpaid.length === 0) return;
+        const confirmTmpl = root.dataset.verifyAllPaymentsConfirm || "Mark {n} unpaid registrants as paid? This cannot be undone.";
+        if (!window.confirm(confirmTmpl.replace("{n}", () => String(unpaid.length)))) return;
+        verifyAllPaymentsBtn.disabled = true;
+        verifyAllPaymentsBtn.textContent = "Verifying…";
+        try {
+          const { res, data } = await request("/api/instructor/class/mark-paid-bulk", {
+            method: "POST",
+            body: JSON.stringify({ registrationIds: unpaid.map((r) => r.id) }),
+          });
+          if (res.ok && data.ok) {
+            show(data.message || `${data.count} registrant${data.count === 1 ? "" : "s"} marked as paid.`, "success");
+            await Promise.all([loadStatus(), loadLists()]);
+          } else {
+            show(data.message || "Could not verify payments.", "error");
+          }
+        } catch {
+          show("Could not connect. Please try again.", "error");
+        }
+        verifyAllPaymentsBtn.disabled = false;
+        verifyAllPaymentsBtn.textContent = root.dataset.verifyAllPaymentsButton || "Verify All Payments";
+      });
+    }
+  }
 
   function renderAttendance(rows) {
     if (!attendanceList) return;
@@ -683,13 +746,7 @@
     }
   }
 
-  function togglePriceField() {
-    const priceField = document.querySelector("#price-field");
-    const webinarType = document.querySelector("#webinar-type")?.value;
-    if (priceField) {
-      priceField.classList.toggle("hidden", webinarType !== "paid");
-    }
-  }
+
 
   function startPayload() {
     const title = String(sessionTitleInput?.value || "").trim().slice(0, 120);
@@ -706,6 +763,10 @@
       if (res.ok && data.ok && data.token) {
         const title = String(data.title || "").trim();
         window.location.href = `/meet/?token=${encodeURIComponent(data.token)}${title ? `&title=${encodeURIComponent(title)}` : ""}`;
+        return;
+      }
+      if (data.reason === "unpaid" && data.unpaidCount) {
+        show("Cannot start: " + data.unpaidCount + " registrant" + (data.unpaidCount === 1 ? " has" : "s have") + " not paid for this paid webinar.", "error");
         return;
       }
       show(data.message || "Could not start the webinar.", "error");

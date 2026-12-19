@@ -1,6 +1,6 @@
 # Owner decisions and assets
 
-Updated 18 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+Updated 19 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
 Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 
@@ -13,6 +13,7 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - [ ] Corporate pricing, invoicing/POs, certificate wording, attendance reports, coverage wording, client naming, form and nav sign-off.
 - [ ] Computer skills check review: questions, pass mark, time limit, bands, AI note and no-data policy.
 - [ ] Webinar recording/livestreaming entitlement.
+- [ ] Paid webinar payment wording and manual confirmation steps.
 - [ ] Photo consent and any remaining photos.
 
 ## Still needs your decision or review
@@ -36,6 +37,7 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 | Skills check privacy | Confirm storing no result/name/phone/per-question answer is intended | Nothing is saved (no lead, score or analytics) |
 | Skills check instructor note | Review one AI note and fallback wording before wider promotion | Groq writes 70–110 words from topic counts only; written fallback used if Groq is slow/down/timeout |
 | Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
+| Paid webinar payment | Confirm the WhatsApp wording (“I have paid… please confirm my seat”) and how people pay before the host marks them as paid | Free and paid webinars both work. The paid page shows the host-set price and a WhatsApp link; unpaid visitors cannot enter until the host clicks **Mark as Paid**. No bank details, card form, gateway, webhook or refund flow is shown |
 | Photo consent | Confirmation that everyone pictured agreed to appear on the website | Supplied photos are used with factual alt text only |
 
 ## Owner-run checks
@@ -63,6 +65,7 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - Corporate training at client premises: owner confirmed the team can travel to a client venue; no radius/travel fee published. `/corporate-training/` offers client venue, Onitsha lab and live online (`flags.showCorporateOnsite`).
 - Webinar host account: `ocatechskill@gmail.com` is the only account that may start or end a live webinar. Change with `WEBINAR_HOST_EMAIL`. The shared owner password cannot host.
 - Webinar schedule: no fixed timetable is published. The host can start any day or schedule a session from `/instructor/dashboard/`; the public page shows the scheduled date and calendar links.
+- Paid webinar mechanics: the host chooses free or paid and sets the Naira price; anyone may register, but the server refuses entry until the host clicks **Mark as Paid**. Manual confirmation was chosen for the MVP; no gateway, webhook or refund flow is live. The WhatsApp payment wording still needs owner review.
 - Webinar attendance: joining a webinar does not count toward portal progress or certificates. Attendance is stored separately in `webinar_attendance`.
 - Webinar hosting verified: 8x8 room, host controls and guest seats verified live on 2026-12-11 and again on 2026-12-12; a scheduled class ran end to end.
 - Webinar reminders: manual host sends only; automatic reminder, nudge and summary emails are off. Verification/OTP email remains active.

@@ -3691,6 +3691,7 @@ function renderWebinar() {
       </li>`).join("");
 
   const helpWa = wa(site.contact.whatsapp.number, w.contact.whatsapp);
+  const paidWa = wa(site.contact.whatsapp.number, sharedCopy.whatsappPresets.webinarPayment);
 
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Live webinars", urls.for("/webinar/")]])}
 <section class="page-head wrap">
@@ -3714,6 +3715,8 @@ function renderWebinar() {
       data-ended="${esc(w.announcement.ended)}"
       data-calendar-label="${esc(w.calendar.label)}"
       data-unconfigured="${esc(w.announcement.unconfigured)}"
+      data-price-label="${esc(w.paid.priceLabel)}"
+      data-pay-button="${esc(w.paid.payButton)}"
       data-submit="${esc(w.form.submit)}"
       data-verify="${esc(w.form.verifyButton)}"
       data-resend="${esc(w.form.resend)}"
@@ -3744,6 +3747,12 @@ function renderWebinar() {
       <p class="text-muted">${esc(w.form.intro)}</p>
     </div>
     <div class="webinar-register-card">
+      <div id="webinar-paid-notice" class="paid-webinar-notice" hidden>
+        <p class="paid-notice-title">${esc(w.paid.title)} <strong id="webinar-price-amount"></strong></p>
+        <p class="paid-notice-help">${esc(w.paid.help)}</p>
+        <a class="button button-small pay-now-btn" id="webinar-pay-now-btn" href="${esc(paidWa)}" target="_blank" rel="noopener noreferrer">${esc(w.paid.button)}</a>
+        <button type="button" class="button button-small pay-stack-btn" id="webinar-pay-stack-btn">${esc(w.paid.payButton)}</button>
+      </div>
       <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
         <div id="webinar-msg" class="alert-box hidden" role="alert"></div>
         <p class="honeypot" aria-hidden="true"><label for="webinar-website">Website</label><input id="webinar-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
@@ -4047,6 +4056,12 @@ function renderInstructorDashboard() {
       data-registrations-empty="${esc(id.registrationsFilterEmpty)}"
       data-registered-label="${esc(id.registeredLabel)}"
       data-joined-label="${esc(id.joinedLabel)}"
+      data-paid-badge="${esc(id.paidBadge)}"
+      data-unpaid-badge="${esc(id.unpaidBadge)}"
+      data-mark-paid-button="${esc(id.markPaidButton)}"
+      data-mark-paid-confirm="${esc(id.markPaidConfirm)}"
+      data-marked-paid="${esc(id.markedPaid)}"
+      data-verify-all-payments-confirm="${esc(id.verifyAllPaymentsConfirm)}"
       data-revoke-button="${esc(id.revokeButton)}"
       data-revoke-confirm="${esc(id.revokeConfirm)}"
       data-restore-button="${esc(id.restoreButton)}"
@@ -4084,6 +4099,7 @@ function renderInstructorDashboard() {
         <div><dt>${esc(id.signedInLabel)}</dt><dd id="signed-in-as">—</dd></div>
         <div><dt>${esc(id.hostLabel)}</dt><dd id="host-email">—</dd></div>
         <div><dt>${esc(id.registrationsLabel)}</dt><dd><span id="registered-count">0</span> (<span id="confirmed-count">0</span> confirmed)</dd></div>
+        <div id="paid-count-row" hidden><dt>${esc(id.paymentsLabel)}</dt><dd><span id="paid-count">0</span> ${esc(id.paidCountLabel)} · <span id="unpaid-count">0</span> ${esc(id.unpaidCountLabel)}</dd></div>
         <div><dt>${esc(id.attendanceLabel)}</dt><dd id="attendance-count">0</dd></div>
         <div><dt>${esc(id.quotaLabel)}</dt><dd id="quota-count">—</dd></div>
       </dl>
@@ -4124,6 +4140,21 @@ function renderInstructorDashboard() {
             <input type="number" id="schedule-max-registrants" min="0" step="1" value="0" inputmode="numeric">
             <p class="field-hint" id="schedule-max-registrants-hint">${esc(id.scheduleMaxRegistrantsHint)}</p>
           </div>
+
+          <div class="form-field">
+            <label for="webinar-type">${esc(id.webinarTypeLabel)}</label>
+            <select id="webinar-type" class="button-small">
+              <option value="free">${esc(id.freeWebinarOption)}</option>
+              <option value="paid">${esc(id.paidWebinarOption)}</option>
+            </select>
+          </div>
+
+          <div id="price-field" class="form-field hidden">
+            <label for="webinar-price">${esc(id.priceLabel)}</label>
+            <input type="number" id="webinar-price" min="0" step="100" value="0" inputmode="numeric">
+            <p class="field-hint">${esc(id.priceHint)}</p>
+          </div>
+
         </div>
         <div class="instructor-actions">
           <button class="button button-small" id="save-schedule-btn" type="button" disabled>${esc(id.saveScheduleButton)}</button>
@@ -4162,6 +4193,7 @@ function renderInstructorDashboard() {
         <div class="instructor-list-tools">
           <label class="sr-only" for="registrations-filter">${esc(id.registrationsFilterPlaceholder)}</label>
           <input type="search" id="registrations-filter" class="instructor-filter-input" placeholder="${esc(id.registrationsFilterPlaceholder)}" autocomplete="off">
+          <button type="button" class="button button-small button-verify-all" id="verify-all-payments-btn" hidden>${esc(id.verifyAllPaymentsButton)}</button>
         </div>
       </div>
       <div id="registrations-tabs" class="instructor-filter-tabs" role="tablist" aria-label="Filter registrations by status">

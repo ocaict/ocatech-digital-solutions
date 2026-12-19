@@ -61,6 +61,7 @@ Because this Worker is deployed from code, Cloudflare may say “Bindings cannot
    ```
    An existing portal database also needs the portal migrations, in order. Paste each file into the Console and click **Execute** once:
    `db/migrations/002-auth.sql`, then `003-payments.sql`, then `004-audit.sql`, then `005-email-auth.sql`, then `006-retire-pins.sql`, then `007-schema-drift.sql`, then `008-enrolments.sql`, then `009-certificates.sql`, then `010-course-records.sql`, then `011-privacy-consent.sql`, then `012-staff-accounts.sql`, then `013-payment-alerts.sql`, then `014-payment-mode.sql`, then `015-students-identity.sql`, then `016-email-verification.sql`, then `017-class-status.sql`, then `018-webinar.sql`, then `019-webinar-schedule.sql`, then `020-webinar-optin.sql`, then `021-webinar-followups.sql`, then `022-webinar-max-registrants.sql`, then `023-webinar-otp.sql`, then `024-topic-progress.sql`, then `025-reset-certificate-topic-progress.sql`, then `026-ai-settings.sql`. `026` adds the table that saves the owner’s AI model choice.
+   The live database already has the paid webinar columns from `027-paid-webinar.sql`; do **not** run that file again there. A fresh database built from `db/schema.sql` also has them. Only an older separate copy that predates paid webinars needs `db/migrations/027-paid-webinar.sql`, run once after `026`. Export a backup first because SQLite cannot undo added columns easily.
    015 makes the student row a person only. Export a backup first: it drops the old course and fee columns after copying anything missing onto the course records.
    `018` adds the public webinar tables (`webinar_sessions`, `webinar_registrations`, `webinar_attendance`). It is additive and safe to run twice.
    `019` adds the webinar schedule, reminder flags and `last_activity_at` column. Run it once. The daily payment digest and the webinar reminders run automatically from the cron triggers already in `wrangler.jsonc`; no extra service is needed.
@@ -192,12 +193,14 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 The public webinar page is open to anyone. No fixed timetable: the host can start a session on any day.
 
 - **Visitor:** opens `/webinar/`, enters a name and email, and receives a personal join link by email. The same link works for every webinar.
+- **Free or paid:** in the host dashboard, **Schedule & capacity → Webinar type**, choose **Free webinar** or **Paid webinar**. For a paid webinar, enter the price in Naira, for example `2000` for ₦2,000. The public page then shows the price and a WhatsApp payment question.
+- **Paid registration:** anyone can still register and verify their email. After they pay by your normal method and message you on WhatsApp, open **Registered emails** in the host dashboard and click **Mark as Paid** beside their address. Only after that can they enter the room; the server checks this every time.
 - **Host sign-in:** sign in at `/portal/admin/` with the host email and password. The host email is `ocatechskill@gmail.com` unless you change `WEBINAR_HOST_EMAIL`. If no account with that email exists yet, first sign in with the shared password, open **Staff Accounts & Activity Log**, and create an `owner` account with the host email and a strong password.
-- **Start:** open `/instructor/dashboard/` and click **Start webinar**. The host room opens in the same tab.
+- **Start:** open `/instructor/dashboard/` and click **Start webinar**. The host room opens in the same tab. A paid class can start while some people are still unpaid; unpaid people are refused at the door.
 - **Invite:** copy the invitation link on the dashboard and share it on WhatsApp, Facebook or your status. People who open it register their email and get a private link.
 - **During the class:** the visitor's link shows the live room. Before the host starts, it shows a short “not started” notice. After **End webinar**, it shows “ended”.
 - **Shared owner password:** the old shared `ADMIN_PASSWORD` login cannot start a webinar. Use the named host account so the server can check the email.
-- **Records:** registrations are in `webinar_registrations`; session attendance is in `webinar_attendance`. These do not change student portal progress or certificates.
+- **Records:** registrations and manual payment confirmation (who marked it, amount, method and time) are in `webinar_registrations`; a payment audit row is added to `webinar_payments`; session attendance is in `webinar_attendance`. These do not change student portal progress or certificates. No card details are stored. An online payment gateway, webhook and refund flow are not part of this manual setup.
 
 Required Cloudflare secrets/variables for the live room:
 

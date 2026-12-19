@@ -1,7 +1,11 @@
--- 009-paid-webinar.sql — Paid webinar support (Phase 1)
+-- 027-paid-webinar.sql — Paid webinar support
 --
--- Run ONCE against the database:
---   npx wrangler d1 execute oatech_db --remote --file=db/migrations/009-paid-webinar.sql
+-- Already applied to the live `ocatech_db` on 19 December 2026. Do not re-run it
+-- there. Run ONCE only on an older separate copy that lacks these columns:
+--   npx wrangler d1 execute oatech_db --remote --file=db/migrations/027-paid-webinar.sql
+--
+-- Fresh databases do not need this file: db/schema.sql already contains these
+-- columns, the webinar_payments table and the indexes below.
 --
 -- Safe to run on a live database: every statement is additive or idempotent.
 -- Note: SQLite does not support "ADD COLUMN IF NOT EXISTS". Re-running this file

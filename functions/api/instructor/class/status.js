@@ -7,6 +7,8 @@ import { RELAY_DAILY_CAP, relayRemaining } from "../../../lib/relay-budget.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
+  formatWebinarPrice,
+  isPaidWebinarSession,
   isWebinarHost,
   jaasConfig,
   jaasMissing,
@@ -46,6 +48,8 @@ export async function onRequestGet(context) {
     let registrationCount = 0;
     let confirmedCount = 0;
     let attendanceCount = 0;
+    let paidCount = 0;
+    let unpaidCount = 0;
     let emailRemaining = RELAY_DAILY_CAP;
     try {
       const registrations = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL").first();
@@ -54,6 +58,13 @@ export async function onRequestGet(context) {
         "SELECT COUNT(*) AS total FROM webinar_registrations WHERE revoked_at IS NULL AND unsubscribed_at IS NULL AND confirmed_at IS NOT NULL",
       ).first();
       confirmedCount = Number(confirmed?.total || 0);
+      const payments = await env.DB.prepare(
+        `SELECT SUM(CASE WHEN is_paid = 1 THEN 1 ELSE 0 END) AS paid,
+                SUM(CASE WHEN is_paid = 1 THEN 0 ELSE 1 END) AS unpaid
+         FROM webinar_registrations WHERE revoked_at IS NULL`,
+      ).first().catch(() => null);
+      paidCount = Number(payments?.paid || 0);
+      unpaidCount = Number(payments?.unpaid || 0);
       if (live?.id) {
         const attendance = await env.DB.prepare("SELECT COUNT(*) AS total FROM webinar_attendance WHERE session_id = ?")
           .bind(live.id)
@@ -70,6 +81,12 @@ export async function onRequestGet(context) {
       scheduledAt: status === "scheduled" ? live?.scheduled_at || null : null,
       scheduledEndAt: status === "scheduled" ? live?.scheduled_end_at || null : null,
       maxRegistrants: Number(live?.max_registrants || 0),
+      isPaid: isPaidWebinarSession(live),
+      priceCents: Math.max(0, Math.round(Number(live?.price_cents || 0))),
+      currency: live?.currency || "NGN",
+      priceDisplay: formatWebinarPrice(live?.price_cents, live?.currency),
+      paidCount,
+      unpaidCount,
       startedAt: live?.started_at || null,
       endedAt: live?.ended_at || null,
       isHost: isWebinarHost(env, session),

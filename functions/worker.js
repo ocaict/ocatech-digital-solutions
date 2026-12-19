@@ -17,6 +17,9 @@ import { onRequestPost as webinarVerifyCodePost } from "./api/webinar/verify-cod
 import { onRequestPost as webinarLogoutPost } from "./api/webinar/logout.js";
 import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
 import { onRequestPost as webinarRevokePost } from "./api/webinar/revoke.js";
+import { onRequestPost as webinarPayInitPost } from "./api/webinar/pay/init.js";
+import { onRequestPost as webinarPayWebhookPost } from "./api/webinar/pay/webhook.js";
+import { onRequestGet as webinarPayVerifyGet } from "./api/webinar/pay/verify.js";
 import { onRequestGet as webinarCalendarGet } from "./api/webinar/calendar.ics.js";
 import { onRequestGet as webinarConfirmGet } from "./api/webinar/confirm.js";
 import { onRequestGet as webinarUnsubscribeGet, onRequestPost as webinarUnsubscribePost } from "./api/webinar/unsubscribe.js";
@@ -30,6 +33,8 @@ import { onRequestGet as classAttendanceGet } from "./api/instructor/class/atten
 import { onRequestGet as classPastSessionsGet } from "./api/instructor/class/past-sessions.js";
 import { onRequestPost as classRegistrantPost } from "./api/instructor/class/registrant.js";
 import { onRequestPost as classMarkPaidPost } from "./api/instructor/class/mark-paid.js";
+import { onRequestPost as classMarkPaidBulkPost } from "./api/instructor/class/mark-paid-bulk.js";
+import { onRequestPost as classRefundPost } from "./api/instructor/class/refund.js";
 import { onRequestGet as classExportGet } from "./api/instructor/class/export.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
@@ -137,6 +142,9 @@ export default {
     if (pathname === "/api/webinar/logout") return postOnly(request, env, ctx, webinarLogoutPost);
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
     if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
+    if (pathname === "/api/webinar/pay/init") return postOnly(request, env, ctx, webinarPayInitPost);
+    if (pathname === "/api/webinar/pay/webhook") return secure(await webinarPayWebhookPost({ request, env, ctx, params: {} }));
+    if (pathname === "/api/webinar/pay/verify") return secure(await webinarPayVerifyGet({ request, env, ctx, params: {} }));
     if (pathname === "/api/webinar/calendar.ics") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await webinarCalendarGet({ request, env, ctx, params: {} }));
@@ -162,6 +170,8 @@ export default {
     if (pathname === "/api/instructor/class/remind") return postOnly(request, env, ctx, classRemindPost);
     if (pathname === "/api/instructor/class/registrant") return postOnly(request, env, ctx, classRegistrantPost);
     if (pathname === "/api/instructor/class/mark-paid") return postOnly(request, env, ctx, classMarkPaidPost);
+    if (pathname === "/api/instructor/class/mark-paid-bulk") return postOnly(request, env, ctx, classMarkPaidBulkPost);
+    if (pathname === "/api/instructor/class/refund") return postOnly(request, env, ctx, classRefundPost);
     if (pathname === "/api/instructor/class/attendance") {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405);
       return secure(await classAttendanceGet({ request, env, ctx, params: {} }));

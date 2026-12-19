@@ -2,7 +2,15 @@
 // Returns no personal data, so the announcement page can show live/scheduled/ended.
 
 import { jsonResponse } from "../../lib/seminar-verify.js";
-import { currentWebinarSession, jaasReady, publicSessionStatus, resolveWebinarCookie } from "../../lib/webinar.js";
+import {
+  currentWebinarSession,
+  formatWebinarPrice,
+  isPaidWebinarSession,
+  jaasReady,
+  publicSessionStatus,
+  registrationPaidForSession,
+  resolveWebinarCookie,
+} from "../../lib/webinar.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -39,6 +47,11 @@ export async function onRequestGet(context) {
       isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
       verified: Boolean(attendee),
       configured: jaasReady(env),
+      isPaid: isPaidWebinarSession(session),
+      priceCents: Math.max(0, Math.round(Number(session?.price_cents || 0))),
+      currency: session?.currency || "NGN",
+      priceDisplay: formatWebinarPrice(session?.price_cents, session?.currency),
+      paymentRequired: Boolean(attendee && isPaidWebinarSession(session) && !registrationPaidForSession(attendee, session)),
     };
     if (attendee) {
       payload.signedInEmail = attendee.email;

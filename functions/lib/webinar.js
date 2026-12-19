@@ -236,7 +236,7 @@ export async function resolveWebinarCookie(db, request) {
   try {
     const hash = await sha256Hex(rawToken);
     return await db
-      .prepare("SELECT id, email, name FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL")
+      .prepare("SELECT id, email, name, is_paid, webinar_session_id FROM webinar_registrations WHERE token_hash = ? AND revoked_at IS NULL")
       .bind(hash)
       .first();
   } catch {
@@ -251,7 +251,8 @@ export async function currentWebinarSession(db) {
       .prepare(
         `SELECT id, title, status, host_email, started_at, ended_at,
                 scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
-                last_activity_at, last_reminder_at, max_registrants, created_at, updated_at
+                last_activity_at, last_reminder_at, max_registrants,
+                is_paid, price_cents, currency, price_display, created_at, updated_at
          FROM webinar_sessions ORDER BY id DESC LIMIT 1`,
       )
       .first();
@@ -266,6 +267,60 @@ export async function currentWebinarSession(db) {
   }
 }
 
+/** True when the current session is a paid webinar. */
+export function isPaidWebinarSession(session) {
+  return session?.is_paid === true || Number(session?.is_paid || 0) === 1;
+}
+
+/** Display the stored naira cents the same way everywhere (₦2,000). */
+export function formatWebinarPrice(priceCents, currency = "NGN") {
+  const naira = Math.max(0, Math.round(Number(priceCents || 0))) / 100;
+  const amount = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 }).format(naira);
+  return `${String(currency || "NGN").trim().toUpperCase() === "NGN" ? "₦" : `${currency} `}${amount}`;
+}
+
+/**
+ * A paid seat is only valid for the session it was paid for. Older rows have no
+ * session link, so an explicit paid flag is still honoured for those rows.
+ */
+export function registrationPaidForSession(registration, session) {
+  if (!isPaidWebinarSession(session)) return true;
+  const paid = registration?.is_paid === true || Number(registration?.is_paid || 0) === 1;
+  if (!paid) return false;
+  const paidSessionId = Number(registration?.webinar_session_id || 0);
+  const currentSessionId = Number(session?.id || 0);
+  return !paidSessionId || !currentSessionId || paidSessionId === currentSessionId;
+}
+
+/** Look up a registration by id for host payment management. */
+export async function getWebinarRegistration(db, id) {
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) return null;
+  return db
+    .prepare("SELECT id, email, name, is_paid, webinar_session_id, payment_verified_at FROM webinar_registrations WHERE id = ?")
+    .bind(numericId)
+    .first();
+}
+/** True when the session (or latest session row) is configured as paid. */
+export function isWebinarPaid(session) {
+  return isPaidWebinarSession(session);
+}
+
+/**
+ * Count unpaid registrants for the current session. Used by the start gate so
+ * a paid class cannot begin while people still owe the seat price.
+ */
+export async function countUnpaidRegistrants(db) {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND is_paid = 0",
+    )
+    .first().catch(() => null);
+  return Number(row?.n || 0);
+}
+
+
+
 /**
  * Mark a session live. Reuses an already-live session, promotes a scheduled one,
  * and creates a fresh session after an ended one. The host can start any day.
@@ -276,15 +331,29 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
 
   if (current && current.status === "live") return current;
 
+  // A paid class cannot start while seats are still unpaid. Free classes are
+  // unaffected. This is the server-side gate; the dashboard mirrors it.
+  if (current && current.status === "scheduled" && isPaidWebinarSession(current)) {
+    const unpaidCount = await countUnpaidRegistrants(db);
+    if (unpaidCount > 0) {
+      return {
+        ok: false,
+        reason: "unpaid",
+        unpaidCount,
+        message: unpaidCount + " registrant" + (unpaidCount === 1 ? "" : "s") + " have not paid for this paid webinar. Mark them as paid or ask them to pay before starting.",
+      };
+    }
+  }
+
   if (current && current.status === "scheduled") {
     await db
       .prepare(
-        `UPDATE webinar_sessions
-         SET status = 'live', host_email = ?, started_at = datetime('now'), ended_at = NULL,
-             title = CASE WHEN ? = '' THEN title ELSE ? END,
-              last_activity_at = datetime('now'),
-             updated_at = datetime('now')
-         WHERE id = ?`,
+        "UPDATE webinar_sessions " +
+        "SET status = 'live', host_email = ?, started_at = datetime('now'), ended_at = NULL, " +
+        "title = CASE WHEN ? = '' THEN title ELSE ? END, " +
+        "last_activity_at = datetime('now'), " +
+        "updated_at = datetime('now') " +
+        "WHERE id = ?",
       )
       .bind(hostEmail || null, cleanTitle, cleanTitle, current.id)
       .run();
@@ -293,8 +362,8 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
 
   await db
     .prepare(
-      `INSERT INTO webinar_sessions (title, status, host_email, started_at, last_activity_at)
-       VALUES (?, 'live', ?, datetime('now'), datetime('now'))`,
+      "INSERT INTO webinar_sessions (title, status, host_email, started_at, last_activity_at) " +
+      "VALUES (?, 'live', ?, datetime('now'), datetime('now'))",
     )
     .bind(cleanTitle || "OCATECH live webinar", hostEmail || null)
     .run();
@@ -329,16 +398,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
         .run();
     }
     const session = await currentWebinarSession(db);
-    return {
-      ok: true,
-      session: {
-        ...session,
-        is_paid: session.is_paid ?? isPaidInt,
-        price_cents: session.price_cents ?? priceCents,
-        currency: session.currency ?? currency,
-        price_display: session.price_display ?? `${priceCents / 100}`,
-      },
-    };
+    return { ok: true, session };
   }
 
   const start = scheduledAt instanceof Date ? scheduledAt : new Date(scheduledAt);
@@ -354,6 +414,11 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
   const startText = toSqlUtc(start);
   const endText = toSqlUtc(end);
   const isPaidInt = isPaid ? 1 : 0;
+  const priceDisplay = formatWebinarPrice(priceCents, currency);
+  // A new paid session, or a free session switched to paid, must not inherit
+  // payments made for an earlier webinar. Editing an already-paid session keeps
+  // its registrants' paid status.
+  const clearPriorPayments = isPaid && (!isPaidWebinarSession(current) || current?.status !== "scheduled");
 
   if (current && current.status === "scheduled") {
     await db
@@ -362,24 +427,45 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
          SET scheduled_at = ?, scheduled_end_at = ?,
              title = CASE WHEN ? = '' THEN title ELSE ? END,
              reminder_24h_sent = 0, reminder_1h_sent = 0, max_registrants = ?,
-             is_paid = ?, price_cents = ?, currency = ?,
+             is_paid = ?, price_cents = ?, currency = ?, price_display = ?,
              updated_at = datetime('now')
          WHERE id = ?`,
       )
-      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, isPaidInt, priceCents, currency, current.id)
+      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, isPaidInt, priceCents, currency, priceDisplay, current.id)
       .run();
   } else {
     await db
       .prepare(
         `INSERT INTO webinar_sessions
-           (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants, is_paid, price_cents, currency)
-         VALUES (?, 'scheduled', NULL, ?, ?, 0, 0, ?, ?, ?)`,
+           (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants, is_paid, price_cents, currency, price_display)
+         VALUES (?, 'scheduled', NULL, ?, ?, 0, 0, ?, ?, ?, ?, ?)`,
       )
-      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap, isPaidInt, priceCents, currency)
+      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap, isPaidInt, priceCents, currency, priceDisplay)
       .run();
   }
 
+  if (clearPriorPayments) {
+    await db
+      .prepare(
+        `UPDATE webinar_registrations
+         SET is_paid = 0, payment_token = NULL, payment_amount_cents = 0,
+             payment_method = NULL, payment_verified_at = NULL
+         WHERE is_paid = 1`,
+      )
+      .run()
+      .catch(() => {});
+  }
+
   const session = await currentWebinarSession(db);
+  if (isPaid) {
+    console.log("WEBINAR: paid session scheduled", {
+      sessionId: session.id,
+      title: session.title,
+      priceCents,
+      currency,
+      priceDisplay,
+    });
+  }
   return {
     ok: true,
     session: {
@@ -387,7 +473,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
       is_paid: session.is_paid ?? isPaidInt,
       price_cents: session.price_cents ?? priceCents,
       currency: session.currency ?? currency,
-      price_display: session.price_display ?? `${priceCents / 100}`,
+      price_display: session.price_display ?? priceDisplay,
     },
   };
 }

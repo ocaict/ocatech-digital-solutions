@@ -3,7 +3,7 @@
 
 import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { currentWebinarSession } from "../../../lib/webinar.js";
+import { currentWebinarSession, formatWebinarPrice, isPaidWebinarSession } from "../../../lib/webinar.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -21,7 +21,8 @@ export async function onRequestGet(context) {
     const live = await currentWebinarSession(env.DB);
 
     const registrations = await env.DB.prepare(
-      `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at
+      `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at,
+              is_paid, webinar_session_id, payment_method, payment_verified_at
        FROM webinar_registrations
        WHERE revoked_at IS NULL
        ORDER BY created_at DESC
@@ -31,7 +32,8 @@ export async function onRequestGet(context) {
     let revokedRegistrations = { results: [] };
     try {
       revokedRegistrations = await env.DB.prepare(
-        `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at, revoked_at
+        `SELECT id, name, email, created_at, last_joined_at, confirmed_at, unsubscribed_at, revoked_at,
+                is_paid, webinar_session_id, payment_method, payment_verified_at
          FROM webinar_registrations
          WHERE revoked_at IS NOT NULL
          ORDER BY revoked_at DESC
@@ -43,7 +45,9 @@ export async function onRequestGet(context) {
       `SELECT
          SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END) AS registered,
          SUM(CASE WHEN revoked_at IS NULL AND unsubscribed_at IS NULL AND confirmed_at IS NOT NULL THEN 1 ELSE 0 END) AS confirmed,
-         SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked
+         SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked,
+         SUM(CASE WHEN revoked_at IS NULL AND is_paid = 1 THEN 1 ELSE 0 END) AS paid,
+         SUM(CASE WHEN revoked_at IS NULL AND is_paid = 1 THEN 0 ELSE 1 END) AS unpaid
        FROM webinar_registrations`,
     ).first().catch(() => null);
 
@@ -62,7 +66,16 @@ export async function onRequestGet(context) {
     return jsonResponse({
       ok: true,
       session: live
-        ? { id: live.id, title: live.title, status: live.status, startedAt: live.started_at, endedAt: live.ended_at }
+        ? {
+          id: live.id,
+          title: live.title,
+          status: live.status,
+          startedAt: live.started_at,
+          endedAt: live.ended_at,
+          isPaid: isPaidWebinarSession(live),
+          priceCents: Math.max(0, Math.round(Number(live?.price_cents || 0))),
+          priceDisplay: formatWebinarPrice(live?.price_cents, live?.currency),
+        }
         : null,
       registrations: registrations.results || [],
       revokedRegistrations: revokedRegistrations.results || [],
@@ -70,6 +83,8 @@ export async function onRequestGet(context) {
         registered: Number(countsRow?.registered || 0),
         confirmed: Number(countsRow?.confirmed || 0),
         revoked: Number(countsRow?.revoked || 0),
+        paid: Number(countsRow?.paid || 0),
+        unpaid: Number(countsRow?.unpaid || 0),
       },
       attendance: attendance.results || [],
     });

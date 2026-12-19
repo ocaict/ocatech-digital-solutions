@@ -1,0 +1,111 @@
+// POST /api/webinar/pay/webhook — Paystack webhook for webinar seat payments.
+//
+// Configure this URL in the Paystack dashboard: <site>/api/webinar/pay/webhook
+// Signature: x-paystack-signature = HMAC-SHA512(raw body, PAYSTACK_SECRET_KEY)
+//
+// Only successful charges mark a registrant as paid. Everything else is
+// acknowledged so Paystack stops retrying.
+
+import crypto from "node:crypto";
+import { hmacSha512Hex, timingSafeEqualHex } from "../../../lib/auth.js";
+import { jsonResponse } from "../../../lib/seminar-verify.js";
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+});
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+
+  const secret = String(env.PAYSTACK_SECRET_KEY || "").trim();
+  if (!secret) {
+    console.error("webinar/pay/webhook: PAYSTACK_SECRET_KEY is not configured");
+    return json({ ok: false }, 503);
+  }
+
+  // The raw body must be read before any parsing: the signature covers exact bytes.
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-paystack-signature") || "";
+
+  const expected = await hmacSha512Hex(secret, rawBody);
+  if (!timingSafeEqualHex(expected, signature)) {
+    console.warn("webinar/pay/webhook: rejected a request with an invalid signature");
+    return json({ ok: false }, 401);
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return json({ ok: false, message: "Invalid payload." }, 400);
+  }
+
+  // Only successful charges move state. Everything else is acknowledged and ignored.
+  if (event?.event !== "charge.success") {
+    return json({ ok: true, ignored: true });
+  }
+
+  const data = event.data || {};
+  const reference = String(data.reference || "");
+  if (!reference) return json({ ok: true, ignored: true });
+
+  const amountKobo = Number(data.amount || 0);
+  const paidAt = data.paid_at || new Date().toISOString();
+  const channel = data.channel || null;
+
+  try {
+    const payment = await env.DB.prepare(
+      "SELECT * FROM webinar_payments WHERE reference = ? AND status = 'pending'",
+    ).bind(reference).first();
+
+    if (!payment) {
+      console.warn("webinar/pay/webhook: no pending payment for reference", { reference });
+      return json({ ok: true, ignored: true });
+    }
+
+    const expectedKobo = Math.round(Number(payment.amount_cents));
+    if (!Number.isFinite(expectedKobo) || expectedKobo <= 0) {
+      console.error("webinar/pay/webhook: bad intent amount", { reference, amount_cents: payment.amount_cents });
+      return json({ ok: true, flagged: "bad-intent" });
+    }
+    if (amountKobo !== expectedKobo) {
+      console.error("webinar/pay/webhook: amount mismatch", {
+        reference,
+        expectedKobo,
+        receivedKobo: amountKobo,
+      });
+      return json({ ok: true, flagged: "amount-mismatch" });
+    }
+
+    // Mark the registration as paid.
+    await env.DB.prepare(
+      `UPDATE webinar_registrations
+       SET is_paid = 1,
+           payment_token = COALESCE(payment_token, ?),
+           payment_amount_cents = ?,
+           payment_method = 'paystack',
+           payment_verified_at = datetime('now')
+       WHERE id = ?`,
+    )
+      .bind(`pay_${payment.reference ? payment.reference.slice(-12) : crypto.randomUUID()}`, expectedKobo, payment.registration_id)
+      .run();
+
+    // Mark the payment as completed.
+    await env.DB.prepare(
+      `UPDATE webinar_payments
+       SET status = 'completed', payment_method = 'paystack', paid_at = ?
+       WHERE id = ?`,
+    )
+      .bind(paidAt, payment.id)
+      .run();
+
+    return json({ ok: true, applied: true });
+  } catch (error) {
+    console.error("webinar/pay/webhook: unexpected error", {
+      reference,
+      message: error?.message,
+    });
+    return json({ ok: false }, 500);
+  }
+}

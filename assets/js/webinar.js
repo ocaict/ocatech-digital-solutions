@@ -4,89 +4,17 @@
   const root = document.querySelector("[data-webinar]");
   if (!root) return;
 
-  // --- Paid webinar state ---
-  let webinarIsPaid = false;
-  let webinarPriceCents = 0;
-  let webinarPriceDisplay = "₦0";
-
-  // --- Paid webinar UI elements ---
+  // Paid webinars: the notice is server-rendered but hidden until the public
+  // status API confirms the current session is paid. No inline JS, no injection.
   const paidNotice = document.querySelector("#webinar-paid-notice");
   const priceAmountEl = document.querySelector("#webinar-price-amount");
-  const payNowBtn = document.querySelector("#webinar-pay-now-btn");
+  const payStackBtn = document.querySelector("#webinar-pay-stack-btn");
 
-  // --- Show paid webinar notice ---
-  // The paid notice HTML is injected dynamically if not present in the server-rendered HTML
-  function injectPaidNotice() {
-    const registerSection = document.querySelector("#register");
-    if (!registerSection) return;
-
-    // Check if paid notice already exists
-    let paidNotice = document.querySelector("#webinar-paid-notice");
-    if (paidNotice) return; // Already injected
-
-    // Create paid notice HTML
-    const noticeHtml = `
-      <div id="webinar-paid-notice" class="paid-webinar-notice">
-        <p>This is a paid webinar. Price: <span id="webinar-price-amount">₦0</span></p>
-        <button type="button" id="webinar-pay-now-btn" class="button button-small button-full pay-now-btn">Pay &amp; Register</button>
-      </div>
-    `;
-
-    // Insert after the heading, before the form
-    const heading = registerSection.querySelector("h2.section-heading");
-    if (heading) {
-      heading.insertAdjacentHTML("afterend", noticeHtml);
-    } else {
-      // Fallback: inject before the form
-      const form = registerSection.querySelector("form");
-      if (form) {
-        form.before(noticeHtml);
-      }
-    }
+  function paidPriceLabel(data) {
+    if (typeof data.priceDisplay === "string" && data.priceDisplay.trim()) return data.priceDisplay.trim();
+    const cents = Math.max(0, Math.round(Number(data.priceCents || 0)));
+    return `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 }).format(cents / 100)}`;
   }
-
-  async function loadWebinarType() {
-    try {
-      injectPaidNotice(); // Ensure paid notice HTML exists before fetching
-
-      const res = await fetch("/api/webinar/session", { credentials: "same-origin", headers: { Accept: "application/json" } });
-      const data = await res.json().catch(() => ({}));
-      if (data.ok && data.session) {
-        webinarIsPaid = data.session.is_paid === true;
-        webinarPriceCents = data.session.price_cents || 0;
-        webinarPriceDisplay = webinarPriceCents > 0 ? `${(webinarPriceCents / 100).toLocaleString()}` : "₦0";
-        const priceAmountEl = document.querySelector("#webinar-price-amount");
-        const payNowBtn = document.querySelector("#webinar-pay-now-btn");
-        if (priceAmountEl) priceAmountEl.textContent = webinarPriceDisplay;
-        if (paidNotice) paidNotice.classList.toggle("hidden", !webinarIsPaid);
-        if (payNowBtn) {
-          payNowBtn.dataset.price = webinarPriceDisplay;
-          payNowBtn.onclick = handlePayNow;
-        }
-      }
-    } catch {
-      // If the fetch fails, assume free webinar (hide paid notice)
-    }
-  }
-
-  // --- Handle "Pay & Register" button ---
-  async function handlePayNow() {
-    if (payNowBtn.disabled) return;
-    payNowBtn.disabled = true;
-    payNowBtn.textContent = "Processing payment…";
-    try {
-      // For MVP, just mark the registrant as paid via host action.
-      // In a full implementation, this would redirect to a payment gateway.
-    } catch {
-      showMessage("Could not process payment. Please try again.", "error");
-    } finally {
-      payNowBtn.disabled = false;
-      payNowBtn.textContent = "Pay & Register";
-    }
-  }
-
-  // --- Show paid webinar notice ---
-  loadWebinarType();
 
   const badge = document.querySelector("#webinar-status");
   const statusText = document.querySelector("#webinar-status-text");
@@ -193,6 +121,47 @@
   function setStatus(data) {
     const status = data.status;
     const configured = data.configured !== false;
+    const isPaid = data.isPaid === true;
+    if (paidNotice) paidNotice.hidden = !isPaid;
+    if (priceAmountEl) {
+      priceAmountEl.textContent = isPaid
+        ? `${root.dataset.priceLabel || "Price:"} ${paidPriceLabel(data)}`
+        : "";
+    }
+    if (payStackBtn) {
+      payStackBtn.hidden = !isPaid;
+      if (isPaid && !payStackBtn.dataset.listener) {
+        payStackBtn.dataset.listener = "1";
+        payStackBtn.addEventListener("click", async () => {
+          if (payStackBtn.disabled) return;
+          const emailInput = document.querySelector("#webinar-email");
+          const email = (emailInput && emailInput.value) || (data.signedInEmail || "");
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showMessage("Please enter your email address before paying.", "error");
+            return;
+          }
+          payStackBtn.disabled = true;
+          payStackBtn.textContent = "Starting payment…";
+          try {
+            const res = await fetch("/api/webinar/pay/init", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email }),
+            });
+            const result = await res.json().catch(() => ({}));
+            if (result.ok && result.authorization_url) {
+              window.location.href = result.authorization_url;
+            } else {
+              showMessage(result.message || "Could not start the payment. Please try again.", "error");
+            }
+          } catch {
+            showMessage("Could not connect to the payment gateway. Please try again or message us on WhatsApp.", "error");
+          }
+          payStackBtn.disabled = false;
+          payStackBtn.textContent = root.dataset.payButton || "Pay online with Paystack";
+        });
+      }
+    }
     const title = String(data.title || "");
     const key = status === "live" || status === "ended" ? status : "scheduled";
     lastSchedule = {

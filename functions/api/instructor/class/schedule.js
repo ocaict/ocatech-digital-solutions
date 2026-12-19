@@ -40,6 +40,9 @@ export async function onRequestPost(context) {
   const rawStart = String(body.scheduledAt || "").trim();
   const title = String(body.title || "").trim().slice(0, 120);
   const duration = Number(body.durationMinutes);
+  const isPaid = body.isPaid === true || body.isPaid === 1 || body.isPaid === "1";
+  const priceCents = Number.isFinite(Number(body.priceCents)) ? Math.max(0, Math.round(Number(body.priceCents))) : 0;
+  const currency = String(body.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
 
   // An empty start clears the schedule.
   if (!rawStart) {
@@ -72,6 +75,9 @@ export async function onRequestPost(context) {
     scheduledAt: start,
     durationMinutes: minutes,
     maxRegistrants: body.maxRegistrants,
+    isPaid,
+    priceCents,
+    currency,
   }).catch((error) => {
     console.error("webinar schedule failed:", error);
     return { ok: false, reason: "unavailable" };

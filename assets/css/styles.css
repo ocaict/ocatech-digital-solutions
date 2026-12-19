@@ -6931,6 +6931,34 @@ p.about-reg {
   border-color: rgba(255, 0, 0, .35);
   color: #fca5a5;
 }
+.reg-badge-paid {
+  border-color: rgba(255, 153, 0, .55);
+  background: rgba(255, 102, 0, .14);
+  color: #ffbd85;
+}
+.paid-webinar-notice {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(255, 102, 0, .45);
+  border-radius: 12px;
+  background: rgba(255, 102, 0, .08);
+}
+.paid-notice-title {
+  margin: 0 0 .4rem;
+  font-weight: 700;
+}
+.paid-notice-title strong {
+  color: #ffbd85;
+}
+.paid-notice-help {
+  margin: 0 0 .9rem;
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.55;
+}
+.pay-now-btn {
+  min-height: 44px;
+}
 .instructor-past-sessions {
   grid-column: 1 / -1;
 }

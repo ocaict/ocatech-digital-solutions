@@ -1,10 +1,17 @@
-// POST /api/instructor/class/mark-paid — Mark a registrant as paid for a paid webinar.
-// Host marks a registrant as having completed payment.
-// Body: { registrationId }
-// Returns: { ok: true, message: "Registrant marked as paid." }
+// POST /api/instructor/class/mark-paid — Mark a webinar registrant as paid.
+// Manual verification flow: the host confirms a transfer outside the site, then
+// records it here. Only the configured webinar host may do this.
+// Body: { registrationId, amountCents?, paymentMethod? }
+// Returns: { ok: true, message, email, isPaid }
 
 import { verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
+import {
+  currentWebinarSession,
+  getWebinarRegistration,
+  isWebinarHost,
+  webinarHostEmail,
+} from "../../../lib/webinar.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -30,38 +37,76 @@ export async function onRequestPost(context) {
     body = await request.json().catch(() => ({}));
   } catch {}
 
-  const registrationId = body.registrationId;
-  if (!registrationId) {
-    return jsonResponse({ ok: false, message: "registrationId is required." }, 400);
+  const registrationId = Number(body.registrationId);
+  if (!Number.isSafeInteger(registrationId) || registrationId <= 0) {
+    return jsonResponse({ ok: false, message: "Choose a registrant to mark as paid." }, 400);
   }
 
   try {
-    // Update the registrant: mark as paid, set payment token and verified at timestamp
-    const result = await env.DB.prepare(
-      `UPDATE webinar_registrations
-         SET is_paid = TRUE,
-             payment_token = ?,
-             payment_amount_cents = ?,
-             payment_method = ?,
-             payment_verified_at = datetime('now')
-       WHERE id = ?`,
-    ).bind(generateTransactionId(), 0, "host-marked", registrationId).run();
-
-    if (result.changes === 0) {
+    const registration = await getWebinarRegistration(env.DB, registrationId);
+    if (!registration) {
       return jsonResponse({ ok: false, message: "Registrant not found." }, 404);
     }
 
+    if (Number(registration.is_paid || 0) === 1) {
+      return jsonResponse({
+        ok: true,
+        alreadyPaid: true,
+        email: registration.email,
+        message: `${registration.email} is already marked as paid.`,
+      });
+    }
+
+    const current = await currentWebinarSession(env.DB).catch(() => null);
+    const amountCents = Number.isFinite(Number(body.amountCents))
+      ? Math.max(0, Math.round(Number(body.amountCents)))
+      : Math.max(0, Math.round(Number(current?.price_cents || 0)));
+    const currency = String(current?.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
+    const paymentMethod = String(body.paymentMethod || "manual").replace(/[<>\r\n]+/g, " ").trim().slice(0, 40) || "manual";
+    const paymentToken = `pay_${crypto.randomUUID()}`;
+
+    await env.DB.prepare(
+      `UPDATE webinar_registrations
+       SET is_paid = 1,
+           payment_token = ?,
+           payment_amount_cents = ?,
+           payment_method = ?,
+           payment_verified_at = datetime('now'),
+           webinar_session_id = COALESCE(?, webinar_session_id)
+       WHERE id = ?`,
+    )
+      .bind(paymentToken, amountCents, paymentMethod, current?.id ?? null, registrationId)
+      .run();
+
+    // Keep an audit row, but a bookkeeping failure must not undo the host's
+    // decision that this person has paid.
+    try {
+      await env.DB.prepare(
+        `INSERT INTO webinar_payments
+           (registration_id, amount_cents, currency, status, payment_method, paid_at)
+         VALUES (?, ?, ?, 'completed', ?, datetime('now'))`,
+      )
+        .bind(registrationId, amountCents, currency, paymentMethod)
+        .run();
+    } catch (error) {
+      console.error("webinar payment audit insert failed:", error);
+    }
+
+    console.log("WEBINAR: registrant marked as paid", {
+      registrationId,
+      email: registration.email,
+      amountCents,
+      currency,
+      paymentMethod,
+    });
     return jsonResponse({
       ok: true,
-      message: "Registrant marked as paid.",
+      email: registration.email,
+      isPaid: true,
+      message: `${registration.email} marked as paid.`,
     });
-  } catch (err) {
-    console.error("Mark paid error:", err);
-    return jsonResponse({ ok: false, message: "Database error." }, 500);
+  } catch (error) {
+    console.error("mark paid failed:", error);
+    return jsonResponse({ ok: false, message: "Could not mark as paid. Please try again." }, 500);
   }
-}
-
-// Generate a simple transaction ID for the payment token
-function generateTransactionId() {
-  return "pay_" + Math.random().toString(36).substr(2, 15).toUpperCase();
 }

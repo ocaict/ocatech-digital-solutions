@@ -128,35 +128,28 @@
   let syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
 
   async function init() {
+    let data;
     try {
-      const res = await fetch("/api/portal/me", { credentials: "same-origin" });
-      if (!res.ok) {
+      let res = await fetch("/api/portal/me", { credentials: "same-origin" });
+      data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok || !data.student) {
         // Transient session issue - retry once after a brief delay
-        await new Promise(r => setTimeout(r, 200));
-        const res2 = await fetch("/api/portal/me", { credentials: "same-origin" });
-        if (!res2.ok) {
+        await new Promise((r) => setTimeout(r, 200));
+        res = await fetch("/api/portal/me", { credentials: "same-origin" });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.student) {
           window.location.href = "/portal/login/";
           return;
-        }
-        const data = await res2.json();
-        if (!data.ok || !data.student) {
-          window.location.href = "/portal/login/";
-          return;
-        }
-      } else {
-        const data = await res.json();
-        if (!data.ok || !data.student) {
-          // Transient session issue - retry once
-          await new Promise(r => setTimeout(r, 200));
-          const res2 = await fetch("/api/portal/me", { credentials: "same-origin" });
-          const data2 = await res2.json();
-          if (!res2.ok || !data2.ok || !data2.student) {
-            window.location.href = "/portal/login/";
-            return;
-          }
         }
       }
+    } catch (err) {
+      console.error("Portal auth check failed:", err);
+      window.location.href = "/portal/login/";
+      return;
+    }
 
+    try {
       currentStudent = data.student;
       currentEnrolments = data.student.enrolments || [];
       renderStudentData(data.student, data.certificate);
@@ -168,8 +161,12 @@
 
       if (loadingState) loadingState.classList.add("hidden");
       if (dashboardContent) dashboardContent.classList.remove("hidden");
-    } catch {
-      window.location.href = "/portal/login/";
+    } catch (err) {
+      console.error("Portal dashboard render failed:", err);
+      if (loadingState) {
+        loadingState.classList.remove("hidden");
+        loadingState.innerHTML = '<p class="form-msg form-msg--error" role="alert">Could not load your dashboard. Please refresh the page.</p>';
+      }
     }
   }
 
@@ -373,88 +370,9 @@
       if (primary) subCourseSelect.value = primary.enrolment_id;
     }
 
-    // ---- Custom-styled course picker (replaces <select> for learning path) ----
-    if (learningCourseSelect && learningPickerWrap) {
-      const many = currentEnrolments.length > 1;
-      // Render as custom-styled button with dropdown list
-      const primary = currentEnrolments.find((e) => e.status === "active") || currentEnrolments[0];
-      const selectedTitle = primary ? primary.course_title : "Select a course";
-      learningPickerWrap.classList.toggle("hidden", !many);
-      if (learningPathHint) {
-        learningPathHint.textContent = many
-          ? "Pick a course to see its software and topics. Each course keeps its own progress."
-          : "";
-      }
-      // Update the button display
-      if (learningCourseSelect) {
-        learningCourseSelect.innerHTML = `
-          <span class="picker-value">${escapeHtml(selectedTitle)}</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-        `;
-        // Add click handler to toggle dropdown
-        learningCourseSelect.addEventListener("click", () => {
-          learningPickerWrap.classList.toggle("open");
-          learningCourseSelect.setAttribute("aria-expanded", learningPickerWrap.classList.contains("open"));
-        });
-        // Close dropdown when clicking outside
-        document.addEventListener("click", (e) => {
-          if (!learningCourseSelect.contains(e.target) && !learningPickerWrap.contains(e.target)) {
-            learningPickerWrap.classList.remove("open");
-            learningCourseSelect.setAttribute("aria-expanded", "false");
-          }
-        });
-      }
-    }
-
-    // ---- Populate the dropdown list inside the custom picker ----
-    if (learningPickerWrap && learningCourseSelect) {
-      learningPickerWrap.innerHTML = currentEnrolments.map((e) => `
-        <div class="picker-item" data-value="${escapeHtml(e.enrolment_id)}" role="button" tabindex="0">
-          <span class="picker-item-text">${escapeHtml(e.course_title)}</span>
-        </div>
-      `).join("") + `<div class="picker-divider" hidden>or</div><div class="picker-item" data-value="" role="button" tabindex="0"><span class="picker-item-text">Add new course</span></div>`;
-      // Add click handlers to picker items
-      learningPickerWrap.querySelectorAll(".picker-item").forEach(item => {
-        item.addEventListener("click", () => {
-          const value = item.getAttribute("data-value");
-          if (value) {
-            learningCourseSelect.querySelector(".picker-value").textContent = item.querySelector(".picker-item-text").textContent;
-            learningCourseSelect.setAttribute("data-selected-enrolment", value);
-            learningPickerWrap.classList.remove("open");
-            learningCourseSelect.setAttribute("aria-expanded", "false");
-            renderLearningPath(value);
-          } else {
-            // Handle "Add new course" action
-            if (learnedCourseSelect) learnedCourseSelect.selectedIndex = 0;
-            learningPickerWrap.classList.remove("open");
-            learningCourseSelect.setAttribute("aria-expanded", "false");
-          }
-        });
-        // Keyboard navigation
-        item.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            item.click();
-          }
-        });
-      });
-      // Keyboard handler for the picker button
-      if (learningCourseSelect) {
-        learningCourseSelect.addEventListener("keydown", (e) => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            learningPickerWrap.classList.add("open");
-            learningCourseSelect.setAttribute("aria-expanded", "true");
-          }
-          if (e.key === "Escape") {
-            learningPickerWrap.classList.remove("open");
-            learningCourseSelect.setAttribute("aria-expanded", "false");
-          }
-        });
-      }
-    }
-
-    if (selectedProjectEnrolment()) renderProjectSubmission(selected?.project_submission || null);
+    // Learning path picker is handled by populateLearningPicker() for the native <select>.
+    const selected = selectedProjectEnrolment();
+    if (selected) renderProjectSubmission(selected.project_submission || null);
     if (submitProjectBtn) submitProjectBtn.disabled = !selectedProjectEnrolment();
   }
 

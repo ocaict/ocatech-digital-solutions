@@ -59,6 +59,15 @@ export async function onRequestPost(context) {
       title,
     });
 
+    if (!live.ok && live.reason === "unpaid") {
+      return jsonResponse({
+        ok: false,
+        reason: "unpaid",
+        unpaidCount: live.unpaidCount || 0,
+        message: live.message || "Cannot start: some registrants have not paid.",
+      }, 403);
+    }
+
     const origin = new URL(request.url).origin;
 
     return jsonResponse({

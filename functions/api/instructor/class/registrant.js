@@ -3,7 +3,13 @@
 
 import { isValidEmail, normalizeEmail, verifyAdminSession } from "../../../lib/auth.js";
 import { jsonResponse } from "../../../lib/seminar-verify.js";
-import { deriveNameFromEmail, isWebinarHost, makeWebinarToken, webinarHostEmail } from "../../../lib/webinar.js";
+import {
+  currentWebinarSession,
+  deriveNameFromEmail,
+  isWebinarHost,
+  makeWebinarToken,
+  webinarHostEmail,
+} from "../../../lib/webinar.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -36,10 +42,11 @@ export async function onRequestPost(context) {
 
   const rawName = String(body.name || "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
   const name = rawName || deriveNameFromEmail(email);
+  const current = await currentWebinarSession(env.DB).catch(() => null);
 
   try {
     const existing = await env.DB.prepare(
-      `SELECT id, confirmed_at, revoked_at FROM webinar_registrations WHERE email = ?`,
+      `SELECT id, confirmed_at, revoked_at, webinar_session_id FROM webinar_registrations WHERE email = ?`,
     )
       .bind(email)
       .first();
@@ -50,10 +57,18 @@ export async function onRequestPost(context) {
          SET name = CASE WHEN ? = '' THEN name ELSE ? END,
              confirmed_at = COALESCE(confirmed_at, datetime('now')),
              revoked_at = NULL,
-             unsubscribed_at = NULL
+             unsubscribed_at = NULL,
+             webinar_session_id = COALESCE(?, webinar_session_id),
+             is_paid = CASE WHEN ? = 1 THEN 0 ELSE is_paid END
          WHERE id = ?`,
       )
-        .bind(rawName, name, existing.id)
+        .bind(
+          rawName,
+          name,
+          current?.id ?? null,
+          current?.id && existing.webinar_session_id && Number(existing.webinar_session_id) !== Number(current.id) ? 1 : 0,
+          existing.id,
+        )
         .run();
 
       return jsonResponse({
@@ -67,10 +82,10 @@ export async function onRequestPost(context) {
 
     const { hash } = await makeWebinarToken();
     await env.DB.prepare(
-      `INSERT INTO webinar_registrations (email, name, token_hash, confirmed_at)
-       VALUES (?, ?, ?, datetime('now'))`,
+      `INSERT INTO webinar_registrations (email, name, token_hash, confirmed_at, webinar_session_id)
+       VALUES (?, ?, ?, datetime('now'), ?)`,
     )
-      .bind(email, name, hash)
+      .bind(email, name, hash, current?.id ?? null)
       .run();
 
     return jsonResponse({

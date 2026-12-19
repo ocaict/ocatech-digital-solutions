@@ -117,7 +117,7 @@ export async function onRequestPost(context) {
   let previous = null;
   try {
     previous = await env.DB.prepare(
-      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at FROM webinar_registrations WHERE email = ?",
+      "SELECT token_hash, name, revoked_at, confirmed_at, unsubscribed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at, is_paid, webinar_session_id FROM webinar_registrations WHERE email = ?",
     )
       .bind(email)
       .first();
@@ -155,8 +155,8 @@ export async function onRequestPost(context) {
 
   try {
     await env.DB.prepare(
-      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash, confirmed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at)
-       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END, ?, datetime('now', '+15 minutes'), 0, datetime('now'))
+      `INSERT INTO webinar_registrations (email, name, token_hash, ip_hash, confirmed_at, otp_hash, otp_expires_at, otp_attempts, otp_sent_at, webinar_session_id)
+       VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END, ?, datetime('now', '+15 minutes'), 0, datetime('now'), ?)
        ON CONFLICT(email) DO UPDATE SET
          name = excluded.name,
          token_hash = excluded.token_hash,
@@ -168,9 +168,19 @@ export async function onRequestPost(context) {
          otp_expires_at = excluded.otp_expires_at,
          otp_attempts = 0,
          otp_sent_at = datetime('now'),
-         created_at = datetime('now')`,
+         created_at = datetime('now'),
+         webinar_session_id = excluded.webinar_session_id,
+         is_paid = CASE
+           WHEN excluded.webinar_session_id IS NOT NULL
+                AND (webinar_registrations.webinar_session_id IS NULL
+                     OR webinar_registrations.webinar_session_id <> excluded.webinar_session_id)
+           THEN 0 ELSE webinar_registrations.is_paid END`,
     )
-      .bind(email, savedName, hash, ipHash, wantsReminders ? 1 : 0, otpHash, wantsReminders ? 1 : 0, wantsReminders ? 1 : 0)
+      .bind(
+        email, savedName, hash, ipHash, wantsReminders ? 1 : 0, otpHash,
+        session?.id ?? null,
+        wantsReminders ? 1 : 0, wantsReminders ? 1 : 0,
+      )
       .run();
   } catch (error) {
     console.error("webinar register failed:", error);
@@ -207,7 +217,8 @@ export async function onRequestPost(context) {
         await env.DB.prepare(
           `UPDATE webinar_registrations
            SET token_hash = ?, name = ?, revoked_at = ?, confirmed_at = ?, unsubscribed_at = ?,
-               otp_hash = ?, otp_expires_at = ?, otp_attempts = ?, otp_sent_at = ?
+               otp_hash = ?, otp_expires_at = ?, otp_attempts = ?, otp_sent_at = ?,
+               is_paid = ?, webinar_session_id = ?
            WHERE email = ?`,
         )
           .bind(
@@ -220,6 +231,8 @@ export async function onRequestPost(context) {
             previous.otp_expires_at ?? null,
             Number(previous.otp_attempts || 0),
             previous.otp_sent_at ?? null,
+            previous.is_paid ?? 0,
+            previous.webinar_session_id ?? null,
             email,
           )
           .run();
