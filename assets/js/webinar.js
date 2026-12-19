@@ -15,14 +15,48 @@
   const payNowBtn = document.querySelector("#webinar-pay-now-btn");
 
   // --- Show paid webinar notice ---
+  // The paid notice HTML is injected dynamically if not present in the server-rendered HTML
+  function injectPaidNotice() {
+    const registerSection = document.querySelector("#register");
+    if (!registerSection) return;
+
+    // Check if paid notice already exists
+    let paidNotice = document.querySelector("#webinar-paid-notice");
+    if (paidNotice) return; // Already injected
+
+    // Create paid notice HTML
+    const noticeHtml = `
+      <div id="webinar-paid-notice" class="paid-webinar-notice">
+        <p>This is a paid webinar. Price: <span id="webinar-price-amount">₦0</span></p>
+        <button type="button" id="webinar-pay-now-btn" class="button button-small button-full pay-now-btn">Pay &amp; Register</button>
+      </div>
+    `;
+
+    // Insert after the heading, before the form
+    const heading = registerSection.querySelector("h2.section-heading");
+    if (heading) {
+      heading.insertAdjacentHTML("afterend", noticeHtml);
+    } else {
+      // Fallback: inject before the form
+      const form = registerSection.querySelector("form");
+      if (form) {
+        form.before(noticeHtml);
+      }
+    }
+  }
+
   async function loadWebinarType() {
     try {
+      injectPaidNotice(); // Ensure paid notice HTML exists before fetching
+
       const res = await fetch("/api/webinar/session", { credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await res.json().catch(() => ({}));
       if (data.ok && data.session) {
         webinarIsPaid = data.session.is_paid === true;
         webinarPriceCents = data.session.price_cents || 0;
         webinarPriceDisplay = webinarPriceCents > 0 ? `${(webinarPriceCents / 100).toLocaleString()}` : "₦0";
+        const priceAmountEl = document.querySelector("#webinar-price-amount");
+        const payNowBtn = document.querySelector("#webinar-pay-now-btn");
         if (priceAmountEl) priceAmountEl.textContent = webinarPriceDisplay;
         if (paidNotice) paidNotice.classList.toggle("hidden", !webinarIsPaid);
         if (payNowBtn) {
