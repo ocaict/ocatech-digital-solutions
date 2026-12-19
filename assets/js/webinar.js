@@ -71,6 +71,7 @@
   });
 
   const badge = document.querySelector("#webinar-status");
+  const statusHeading = document.querySelector("#webinar-status-heading");
   const statusText = document.querySelector("#webinar-status-text");
   const spotsEl = document.querySelector("#webinar-spots");
   const calendarBlock = document.querySelector("#webinar-calendar");
@@ -79,6 +80,8 @@
   const calendarGoogle = document.querySelector("#webinar-calendar-google");
 
   const form = document.querySelector("#webinar-register-form");
+  const formHeadingEl = document.querySelector("#webinar-register-heading");
+  const formIntroEl = document.querySelector("#webinar-register-intro");
   const msg = document.querySelector("#webinar-msg");
   const submit = document.querySelector("#webinar-submit");
 
@@ -96,6 +99,8 @@
 
   const readyPanel = document.querySelector("#webinar-ready");
   const readyEmailEl = document.querySelector("#webinar-ready-email");
+  const readyActions = document.querySelector("#webinar-ready-actions");
+  const readyNoWebinarEl = document.querySelector("#webinar-ready-nosession");
   const readyCalendar = document.querySelector("#webinar-ready-calendar");
   const readyIcs = document.querySelector("#webinar-ready-ics");
   const readyGoogle = document.querySelector("#webinar-ready-google");
@@ -108,6 +113,8 @@
   let activePanel = "form";
   let lastSchedule = { scheduledAt: null, scheduledEndAt: null, title: "" };
   let countdownTimer = null;
+  let canJoinCurrentSession = false;
+  let latestStatus = null;
 
   const countdownEl = document.querySelector("#webinar-countdown");
   const paymentStatusEl = document.querySelector("#webinar-payment-status");
@@ -186,41 +193,46 @@
 
   function showReady(email, schedule = lastSchedule) {
     if (readyEmailEl) readyEmailEl.textContent = email || "";
+    if (readyActions) readyActions.hidden = !canJoinCurrentSession;
+    if (readyNoWebinarEl) readyNoWebinarEl.hidden = canJoinCurrentSession;
     if (readyCalendar) {
-      if (schedule?.scheduledAt) showCalendar(schedule.scheduledAt, schedule.scheduledEndAt, schedule.title, readyCalendar, readyIcs, readyGoogle);
+      if (canJoinCurrentSession && schedule?.scheduledAt) showCalendar(schedule.scheduledAt, schedule.scheduledEndAt, schedule.title, readyCalendar, readyIcs, readyGoogle);
       else readyCalendar.hidden = true;
     }
     showPanel("ready");
   }
 
   function setStatus(data) {
+    latestStatus = data;
     const status = data.status;
     const configured = data.configured !== false;
-    const isPaid = data.isPaid === true;
-    if (paidNotice) paidNotice.hidden = !isPaid;
+    const hasScheduledSession = data.hasScheduledSession === true || Boolean(data.scheduledAt);
+    const noWebinar = status === "scheduled" && !hasScheduledSession;
+    const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const isPaid = activeSession && data.isPaid === true;
+    const priceCents = priceCentsFromData(data);
+    const paidActive = isPaid && priceCents > 0;
+    if (paidNotice) paidNotice.hidden = !paidActive;
     if (priceAmountEl) {
-      const cents = priceCentsFromData(data);
-      const priceText = data.priceDisplay && cents > 0 ? data.priceDisplay : paidPriceLabel(data);
-      priceAmountEl.textContent = isPaid && cents > 0
-        ? `${root.dataset.priceLabel || "Price:"} ${priceText}`
-        : isPaid && cents === 0
-        ? root.dataset.priceLabel || "Price:"
+      priceAmountEl.textContent = paidActive
+        ? `${root.dataset.priceLabel || "Price:"} ${data.priceDisplay || paidPriceLabel(data)}`
         : "";
     }
-    renderManualPayment(data.manualPayment);
-    const alreadyPaid = isPaid && data.verified && data.paymentRequired === false;
-    if (manualDetailsEl && alreadyPaid) manualDetailsEl.hidden = true;
-    if (payNowBtn) payNowBtn.hidden = alreadyPaid;
+    renderManualPayment(paidActive ? data.manualPayment : null);
+    const alreadyPaid = paidActive && data.verified && data.paymentRequired === false;
+    if (manualDetailsEl && (!paidActive || alreadyPaid)) manualDetailsEl.hidden = true;
+    if (payNowBtn) payNowBtn.hidden = !paidActive || alreadyPaid;
     if (payStackBtn) {
       const paystackAvailable = data.paystackAvailable !== false;
-      payStackBtn.hidden = !isPaid || !paystackAvailable || alreadyPaid;
-      if (isPaid && paystackAvailable && !payStackBtn.dataset.listener) {
+      payStackBtn.hidden = !paidActive || !paystackAvailable || alreadyPaid;
+      if (paidActive && paystackAvailable && !payStackBtn.dataset.listener) {
         payStackBtn.dataset.listener = "1";
         payStackBtn.addEventListener("click", async () => {
           if (payStackBtn.disabled) return;
+          const current = latestStatus || data;
           const emailInput = document.querySelector("#webinar-email");
-          const email = (data.signedInEmail || "") || (emailInput && emailInput.value) || "";
-          if (!data.verified && !data.signedInEmail) {
+          const email = (current.signedInEmail || "") || (emailInput && emailInput.value) || "";
+          if (!current.verified && !current.signedInEmail) {
             showPayMessage(root.dataset.payFirst || "Verify your email below first, then pay.", "error");
             return;
           }
@@ -254,11 +266,12 @@
     const title = String(data.title || "");
     const key = status === "live" || status === "ended" ? status : "scheduled";
     lastSchedule = {
-      scheduledAt: key === "scheduled" ? (data.scheduledAt || null) : null,
-      scheduledEndAt: key === "scheduled" ? (data.scheduledEndAt || null) : null,
+      scheduledAt: key === "scheduled" && hasScheduledSession ? (data.scheduledAt || null) : null,
+      scheduledEndAt: key === "scheduled" && hasScheduledSession ? (data.scheduledEndAt || null) : null,
       title,
     };
-    const scheduledStart = key === "scheduled" ? parseWhen(data.scheduledAt) : null;
+    const scheduledStart = key === "scheduled" && hasScheduledSession ? parseWhen(data.scheduledAt) : null;
+    canJoinCurrentSession = status === "live" || Boolean(scheduledStart);
 
     // Countdown timer for scheduled sessions
     if (countdownEl) {
@@ -289,9 +302,8 @@
       }
     }
 
-    // Payment status badge for verified users on paid sessions
-    if (paymentStatusEl && paymentBadgeEl && isPaid) {
-      const cents = priceCentsFromData(data);
+    // Payment status badge for verified users on active paid sessions
+    if (paymentStatusEl && paymentBadgeEl && paidActive) {
       if (data.verified && data.signedInEmail) {
         const paid = data.paymentRequired === false;
         paymentBadgeEl.textContent = paid
@@ -306,14 +318,23 @@
       paymentStatusEl.hidden = true;
     }
 
+    if (statusHeading) {
+      statusHeading.textContent = noWebinar
+        ? (root.dataset.noWebinarHeading || "No live webinar right now")
+        : (root.dataset.heading || "Next webinar");
+    }
     if (badge) {
-      badge.textContent = key === "scheduled" && scheduledStart
+      badge.textContent = noWebinar
+        ? (root.dataset.noWebinarLabel || "No webinar scheduled")
+        : key === "scheduled" && scheduledStart
         ? (root.dataset.scheduledLabel || "Scheduled")
         : labels[key];
-      badge.className = `status-pill status-${key}`;
+      badge.className = `status-pill ${noWebinar ? "status-none" : `status-${key}`}`;
     }
     if (statusText) {
-      let message = !configured && key === "scheduled"
+      let message = noWebinar
+        ? (root.dataset.noWebinar || "")
+        : !configured && key === "scheduled"
         ? root.dataset.unconfigured
         : root.dataset[key];
       if (key === "scheduled" && scheduledStart && root.dataset.scheduledWithTitle) {
@@ -325,8 +346,20 @@
       }
       if (message) statusText.textContent = message;
     }
+    if (formHeadingEl) {
+      formHeadingEl.textContent = noWebinar
+        ? (root.dataset.noWebinarFormHeading || formHeadingEl.textContent)
+        : (root.dataset.formHeading || "Verify your email to join");
+    }
+    if (formIntroEl) {
+      formIntroEl.textContent = noWebinar
+        ? (root.dataset.noWebinarFormIntro || formIntroEl.textContent)
+        : (root.dataset.formIntro || "");
+    }
     if (spotsEl) {
-      if (data.isFull) {
+      if (!activeSession) {
+        spotsEl.hidden = true;
+      } else if (data.isFull) {
         spotsEl.textContent = root.dataset.fullNotice || "New registrations are full. Already registered? Enter your email below.";
         spotsEl.className = "webinar-spots webinar-spots-full";
         spotsEl.hidden = false;
@@ -343,7 +376,7 @@
     }
 
     if (calendarBlock) calendarBlock.hidden = true;
-    if (key === "scheduled") {
+    if (key === "scheduled" && scheduledStart) {
       showCalendar(data.scheduledAt, data.scheduledEndAt, title);
     }
 
@@ -490,7 +523,8 @@
         if (res.ok && data.ok) {
           showReady(data.email || lastEntry.email, lastSchedule);
           await fetchStatus();
-          document.querySelector("#webinar-enter-room")?.focus();
+          const enterBtn = document.querySelector("#webinar-enter-room");
+          if (enterBtn && !enterBtn.hidden) enterBtn.focus();
           return;
         }
         showSentMessage(data.message || "Could not verify that code.", "error");

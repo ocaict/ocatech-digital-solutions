@@ -7195,6 +7195,8 @@ p.about-reg {
   box-shadow: 0 0 0 3px rgba(255, 0, 0, .18);
 }
 .status-pill.status-ended::before { background: var(--muted); }
+.status-pill.status-none { color: var(--muted); }
+.status-pill.status-none::before { background: var(--muted); }
 
 .webinar-status-section { padding-top: 0; }
 .webinar-status-card {
@@ -7328,6 +7330,11 @@ p.about-reg {
 }
 .webinar-ready-actions {
   margin-bottom: 1rem;
+}
+.webinar-ready-note {
+  margin: 0 0 1rem;
+  color: var(--text);
+  line-height: 1.55;
 }
 
 .webinar-register-wrap {

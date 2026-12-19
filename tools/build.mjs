@@ -3704,7 +3704,14 @@ function renderWebinar() {
 <section class="section webinar-status-section">
   <div class="wrap">
     <div class="webinar-status-card" data-webinar
-      data-scheduled="${esc(w.announcement.scheduled)}"
+      data-heading="${esc(w.announcement.heading)}"
+      data-no-webinar-heading="${esc(w.announcement.noWebinarHeading)}"
+      data-no-webinar-label="${esc(w.announcement.noWebinarLabel)}"
+      data-no-webinar="${esc(w.announcement.noWebinar)}"
+      data-form-heading="${esc(w.form.heading)}"
+      data-form-intro="${esc(w.form.intro)}"
+      data-no-webinar-form-heading="${esc(w.form.noWebinarHeading)}"
+      data-no-webinar-form-intro="${esc(w.form.noWebinarIntro)}"
       data-scheduled-label="${esc(w.announcement.scheduledLabel)}"
       data-scheduled-with-title="${esc(w.announcement.scheduledWithTitle)}"
       data-spots-left="${esc(w.announcement.spotsLeft)}"
@@ -3727,11 +3734,11 @@ function renderWebinar() {
       data-sent="${esc(w.form.sentText)}"
       data-sent-again="${esc(w.form.sentAgain)}">
       <div class="webinar-status-head">
-        <h2 class="section-heading">${esc(w.announcement.heading)}</h2>
-        <span class="status-pill status-scheduled" id="webinar-status">Not started</span>
+        <h2 class="section-heading" id="webinar-status-heading">${esc(w.announcement.noWebinarHeading)}</h2>
+        <span class="status-pill status-none" id="webinar-status">${esc(w.announcement.noWebinarLabel)}</span>
         <span class="webinar-countdown" id="webinar-countdown" hidden></span>
       </div>
-      <p class="webinar-status-text" id="webinar-status-text" aria-live="polite">${esc(w.announcement.scheduled)}</p>
+      <p class="webinar-status-text" id="webinar-status-text" aria-live="polite">${esc(w.announcement.noWebinar)}</p>
       <p class="webinar-spots" id="webinar-spots" hidden></p>
       <div class="webinar-payment-status" id="webinar-payment-status" hidden>
         <span class="payment-badge" id="webinar-payment-badge"></span>
@@ -3751,8 +3758,8 @@ function renderWebinar() {
 <section class="section section-alt" id="register">
   <div class="wrap webinar-register-wrap">
     <div class="webinar-register-copy">
-      <h2 class="section-heading">${esc(w.form.heading)}</h2>
-      <p class="text-muted">${esc(w.form.intro)}</p>
+      <h2 class="section-heading" id="webinar-register-heading">${esc(w.form.noWebinarHeading)}</h2>
+      <p class="text-muted" id="webinar-register-intro">${esc(w.form.noWebinarIntro)}</p>
     </div>
     <div class="webinar-register-card">
       <div id="webinar-paid-notice" class="paid-webinar-notice" hidden>
@@ -3817,9 +3824,10 @@ function renderWebinar() {
       <div id="webinar-ready" class="webinar-ready" aria-live="polite" hidden>
         <p class="webinar-verified-badge">${esc(w.form.readyTitle)}</p>
         <p class="webinar-ready-text">${esc(w.form.readyText)} <strong id="webinar-ready-email"></strong></p>
-        <div class="webinar-ready-actions">
+        <div class="webinar-ready-actions" id="webinar-ready-actions">
           <a class="button button-full" id="webinar-enter-room" href="/webinar/join/">${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
         </div>
+        <p id="webinar-ready-nosession" class="webinar-ready-note" hidden>${esc(w.form.readyNoWebinar)}</p>
         <div id="webinar-ready-calendar" class="webinar-sent-calendar" hidden>
           <p class="webinar-sent-cal-label">${esc(w.form.calendarPrompt)}</p>
           <div class="webinar-calendar-actions">

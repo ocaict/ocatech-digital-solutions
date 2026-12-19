@@ -36,7 +36,9 @@ export async function onRequestGet(context) {
     const session = await currentWebinarSession(env.DB);
     const status = publicSessionStatus(session);
     const attendee = await resolveWebinarCookie(env.DB, request);
-    const maxRegistrants = Math.max(0, Number(session?.max_registrants || 0));
+    const hasScheduledSession = status === "scheduled" && Boolean(session?.scheduled_at);
+    const activeSession = Boolean(session && (status === "live" || hasScheduledSession));
+    const maxRegistrants = activeSession ? Math.max(0, Number(session?.max_registrants || 0)) : 0;
     let activeCount = 0;
     if (maxRegistrants > 0) {
       try {
@@ -50,13 +52,19 @@ export async function onRequestGet(context) {
         activeCount = Number(count?.n || 0);
       } catch {}
     }
+    const isPaid = activeSession && isPaidWebinarSession(session);
+    const priceCents = activeSession ? Math.max(0, Math.round(Number(session?.price_cents || 0))) : 0;
+    const priceDisplay = activeSession
+      ? formatWebinarPrice(session?.price_cents, session?.currency)
+      : "";
 
     const payload = {
       ok: true,
       status,
-      title: session?.title || "",
-      scheduledAt: status === "scheduled" ? session?.scheduled_at || null : null,
-      scheduledEndAt: status === "scheduled" ? session?.scheduled_end_at || null : null,
+      hasScheduledSession,
+      title: activeSession || status === "ended" ? session?.title || "" : "",
+      scheduledAt: hasScheduledSession ? session?.scheduled_at || null : null,
+      scheduledEndAt: hasScheduledSession ? session?.scheduled_end_at || null : null,
       startedAt: status === "live" ? session.started_at : null,
       endedAt: status === "ended" ? session.ended_at : null,
       maxRegistrants,
@@ -64,11 +72,11 @@ export async function onRequestGet(context) {
       isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
       verified: Boolean(attendee),
       configured: jaasReady(env),
-      isPaid: isPaidWebinarSession(session),
-      priceCents: Math.max(0, Math.round(Number(session?.price_cents || 0))),
-      currency: session?.currency || "NGN",
-      priceDisplay: formatWebinarPrice(session?.price_cents, session?.currency),
-      paymentRequired: Boolean(attendee && isPaidWebinarSession(session) && !registrationPaidForSession(attendee, session)),
+      isPaid,
+      priceCents,
+      currency: activeSession ? session?.currency || "NGN" : "NGN",
+      priceDisplay,
+      paymentRequired: Boolean(attendee && isPaid && !registrationPaidForSession(attendee, session)),
       paystackAvailable: Boolean(String(env.PAYSTACK_SECRET_KEY || "").trim()),
       manualPayment: manualPublicPayload(await getWebinarManualPaymentSettings(env.DB)),
     };

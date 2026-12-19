@@ -791,8 +791,10 @@ export const webinar = {
   announcement: {
     heading: "Next webinar",
     scheduledLabel: "Scheduled",
-    scheduled: "No session is live right now. Verify your email below and this browser will remember your seat.",
     scheduledWithTitle: "{title} — {when}. Verify your email below to reserve your seat.",
+    noWebinarLabel: "No webinar scheduled",
+    noWebinarHeading: "No live webinar right now",
+    noWebinar: "OCATECH does not have a webinar scheduled at the moment. Check this page again for the next class. You can also message us on WhatsApp to ask when the next webinar will hold.",
     spotsLeft: "{n} spots left",
     spotOneLeft: "1 spot left",
     fullNotice: "New registrations are full for this session. Already registered? Enter your email below to verify.",
@@ -807,12 +809,14 @@ export const webinar = {
     steps: [
       ["Enter your email.", "Type your email address once and we send a 6-digit code to that inbox."],
       ["Enter the code right here.", "Verify the 6 digits without leaving this page. Your browser stays signed in."],
-      ["Click to join.", "Once verified, tap Enter webinar room—if class has not started yet, the room opens automatically when the host starts."],
+      ["Return when a webinar is live.", "Open this page when a class is live. If this browser is already verified, you can enter the room directly."],
     ],
   },
   form: {
     heading: "Verify your email to join",
     intro: "Enter your email address below. We will send a 6-digit code so you can unlock access right here.",
+    noWebinarHeading: "Get ready for the next webinar",
+    noWebinarIntro: "Enter your email below. We will send a 6-digit code so this browser is ready for the next class.",
     emailLabel: "Email address",
     remindersLabel: "Send me webinar reminders from the instructor",
     calendarPrompt: "Save the next session to your calendar:",
@@ -827,6 +831,7 @@ export const webinar = {
     changeEmail: "Use a different email",
     readyTitle: "You are verified",
     readyText: "Signed in on this browser as",
+    readyNoWebinar: "You do not need to verify again. Return to this page when the next webinar is live.",
     enterRoom: "Enter webinar room",
     switchAccount: "Use a different email",
     help: "Code still missing? Message us on WhatsApp and we will help.",
@@ -892,8 +897,8 @@ export const webinar = {
     help: "Need help joining?",
   },
   contact: {
-    heading: "Need help joining?",
-    text: "Message us on WhatsApp if the link does not open or you cannot hear the class.",
+    heading: "Need help?",
+    text: "Message us on WhatsApp if you need help with your email or want to know when the next webinar will hold. During a live class, message us if the link does not open or you cannot hear the class.",
     whatsapp: "Hello OCATECH, I need help joining a webinar.",
   },
 };

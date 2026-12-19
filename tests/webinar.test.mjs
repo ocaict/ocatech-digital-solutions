@@ -631,6 +631,7 @@ test("the host can schedule the next session and visitors can add it to a calend
     env,
   })).json();
   assert.equal(publicData.status, "scheduled");
+  assert.equal(publicData.hasScheduledSession, true);
   assert.equal(publicData.scheduledAt, savedData.scheduledAt);
   assert.equal(publicData.title, "Excel formulas");
   assert.equal("email" in publicData, false);
@@ -677,7 +678,36 @@ test("the host can schedule the next session and visitors can add it to a calend
     request: makeRequest("/api/webinar/status", { method: "GET" }),
     env,
   })).json();
+  assert.equal(after.hasScheduledSession, false);
   assert.equal(after.scheduledAt, null);
+  assert.equal(after.title, "");
+});
+
+test("public status hides stale payment and capacity when no webinar is scheduled", async () => {
+  const env = freshEnv();
+  await env.DB.prepare(
+    `INSERT INTO webinar_sessions
+       (title, status, host_email, max_registrants, is_paid, price_cents, currency, price_display)
+     VALUES ('Old paid class', 'scheduled', NULL, 10, 1, 0, 'NGN', '₦0')`,
+  ).run();
+
+  const status = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+
+  assert.equal(status.ok, true);
+  assert.equal(status.status, "scheduled");
+  assert.equal(status.hasScheduledSession, false);
+  assert.equal(status.scheduledAt, null);
+  assert.equal(status.title, "");
+  assert.equal(status.maxRegistrants, 0);
+  assert.equal(status.spotsRemaining, null);
+  assert.equal(status.isFull, false);
+  assert.equal(status.isPaid, false);
+  assert.equal(status.priceCents, 0);
+  assert.equal(status.priceDisplay, "");
+  assert.equal(status.paymentRequired, false);
 });
 
 test("only confirmed people get the 1-hour reminder, and only once", async () => {
