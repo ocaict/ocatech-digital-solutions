@@ -131,13 +131,30 @@
     try {
       const res = await fetch("/api/portal/me", { credentials: "same-origin" });
       if (!res.ok) {
-        window.location.href = "/portal/login/";
-        return;
-      }
-      const data = await res.json();
-      if (!data.ok || !data.student) {
-        window.location.href = "/portal/login/";
-        return;
+        // Transient session issue - retry once after a brief delay
+        await new Promise(r => setTimeout(r, 200));
+        const res2 = await fetch("/api/portal/me", { credentials: "same-origin" });
+        if (!res2.ok) {
+          window.location.href = "/portal/login/";
+          return;
+        }
+        const data = await res2.json();
+        if (!data.ok || !data.student) {
+          window.location.href = "/portal/login/";
+          return;
+        }
+      } else {
+        const data = await res.json();
+        if (!data.ok || !data.student) {
+          // Transient session issue - retry once
+          await new Promise(r => setTimeout(r, 200));
+          const res2 = await fetch("/api/portal/me", { credentials: "same-origin" });
+          const data2 = await res2.json();
+          if (!res2.ok || !data2.ok || !data2.student) {
+            window.location.href = "/portal/login/";
+            return;
+          }
+        }
       }
 
       currentStudent = data.student;

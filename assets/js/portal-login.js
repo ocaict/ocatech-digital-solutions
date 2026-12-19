@@ -12,7 +12,10 @@
       const res = await fetch("/api/portal/me", { credentials: "same-origin" });
       if (res.ok) {
         const data = await res.json();
-        if (data.ok && data.student) window.location.href = "/portal/";
+        if (data.ok && data.student) {
+          // Delay redirect slightly to allow cookie to be fully set
+          setTimeout(() => { window.location.href = "/portal/"; }, 100);
+        }
       }
     } catch {}
   })();
