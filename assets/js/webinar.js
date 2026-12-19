@@ -1,8 +1,58 @@
 // Public webinar page: live status, email verification via 6-digit code,
-// and instant room entry once verified on this browser.
+// and instant room entry once verified on thisbrowser.
 (() => {
   const root = document.querySelector("[data-webinar]");
   if (!root) return;
+
+  // --- Paid webinar state ---
+  let webinarIsPaid = false;
+  let webinarPriceCents = 0;
+  let webinarPriceDisplay = "₦0";
+
+  // --- Paid webinar UI elements ---
+  const paidNotice = document.querySelector("#webinar-paid-notice");
+  const priceAmountEl = document.querySelector("#webinar-price-amount");
+  const payNowBtn = document.querySelector("#webinar-pay-now-btn");
+
+  // --- Show paid webinar notice ---
+  async function loadWebinarType() {
+    try {
+      const res = await fetch("/api/webinar/session", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await res.json().catch(() => ({}));
+      if (data.ok && data.session) {
+        webinarIsPaid = data.session.is_paid === true;
+        webinarPriceCents = data.session.price_cents || 0;
+        webinarPriceDisplay = webinarPriceCents > 0 ? `${(webinarPriceCents / 100).toLocaleString()}` : "₦0";
+        if (priceAmountEl) priceAmountEl.textContent = webinarPriceDisplay;
+        if (paidNotice) paidNotice.classList.toggle("hidden", !webinarIsPaid);
+        if (payNowBtn) {
+          payNowBtn.dataset.price = webinarPriceDisplay;
+          payNowBtn.onclick = handlePayNow;
+        }
+      }
+    } catch {
+      // If the fetch fails, assume free webinar (hide paid notice)
+    }
+  }
+
+  // --- Handle "Pay & Register" button ---
+  async function handlePayNow() {
+    if (payNowBtn.disabled) return;
+    payNowBtn.disabled = true;
+    payNowBtn.textContent = "Processing payment…";
+    try {
+      // For MVP, just mark the registrant as paid via host action.
+      // In a full implementation, this would redirect to a payment gateway.
+    } catch {
+      showMessage("Could not process payment. Please try again.", "error");
+    } finally {
+      payNowBtn.disabled = false;
+      payNowBtn.textContent = "Pay & Register";
+    }
+  }
+
+  // --- Show paid webinar notice ---
+  loadWebinarType();
 
   const badge = document.querySelector("#webinar-status");
   const statusText = document.querySelector("#webinar-status-text");

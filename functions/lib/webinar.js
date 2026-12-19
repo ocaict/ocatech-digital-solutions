@@ -308,7 +308,7 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
  * ended, a fresh row is created so the history stays intact. Scheduling while
  * live is refused by the API so the host cannot hide the running class.
  */
-export async function scheduleWebinarSession(db, { title = "", scheduledAt, durationMinutes = WEBINAR_DEFAULT_DURATION_MINUTES, maxRegistrants = 0 } = {}) {
+export async function scheduleWebinarSession(db, { title = "", scheduledAt, durationMinutes = WEBINAR_DEFAULT_DURATION_MINUTES, maxRegistrants = 0, isPaid = false, priceCents = 0, currency = "NGN" } = {}) {
   const current = await currentWebinarSession(db);
   if (current && current.status === "live") {
     return { ok: false, reason: "live" };
@@ -328,7 +328,17 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
         .bind(current.id)
         .run();
     }
-    return { ok: true, session: await currentWebinarSession(db) };
+    const session = await currentWebinarSession(db);
+    return {
+      ok: true,
+      session: {
+        ...session,
+        is_paid: session.is_paid ?? isPaidInt,
+        price_cents: session.price_cents ?? priceCents,
+        currency: session.currency ?? currency,
+        price_display: session.price_display ?? `${priceCents / 100}`,
+      },
+    };
   }
 
   const start = scheduledAt instanceof Date ? scheduledAt : new Date(scheduledAt);
@@ -343,6 +353,7 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
   const maxCap = Math.max(0, Math.floor(Number(maxRegistrants) || 0));
   const startText = toSqlUtc(start);
   const endText = toSqlUtc(end);
+  const isPaidInt = isPaid ? 1 : 0;
 
   if (current && current.status === "scheduled") {
     await db
@@ -351,23 +362,34 @@ export async function scheduleWebinarSession(db, { title = "", scheduledAt, dura
          SET scheduled_at = ?, scheduled_end_at = ?,
              title = CASE WHEN ? = '' THEN title ELSE ? END,
              reminder_24h_sent = 0, reminder_1h_sent = 0, max_registrants = ?,
+             is_paid = ?, price_cents = ?, currency = ?,
              updated_at = datetime('now')
          WHERE id = ?`,
       )
-      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, current.id)
+      .bind(startText, endText, cleanTitle, cleanTitle, maxCap, isPaidInt, priceCents, currency, current.id)
       .run();
   } else {
     await db
       .prepare(
         `INSERT INTO webinar_sessions
-           (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants)
-         VALUES (?, 'scheduled', NULL, ?, ?, 0, 0, ?)`,
+           (title, status, host_email, scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent, max_registrants, is_paid, price_cents, currency)
+         VALUES (?, 'scheduled', NULL, ?, ?, 0, 0, ?, ?, ?)`,
       )
-      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap)
+      .bind(cleanTitle || "OCATECH live webinar", startText, endText, maxCap, isPaidInt, priceCents, currency)
       .run();
   }
 
-  return { ok: true, session: await currentWebinarSession(db) };
+  const session = await currentWebinarSession(db);
+  return {
+    ok: true,
+    session: {
+      ...session,
+      is_paid: session.is_paid ?? isPaidInt,
+      price_cents: session.price_cents ?? priceCents,
+      currency: session.currency ?? currency,
+      price_display: session.price_display ?? `${priceCents / 100}`,
+    },
+  };
 }
 
 /**

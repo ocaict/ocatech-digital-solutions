@@ -31,6 +31,8 @@
   const scheduleAtInput = document.querySelector("#schedule-at");
   const scheduleDurationInput = document.querySelector("#schedule-duration");
   const scheduleMaxRegistrantsInput = document.querySelector("#schedule-max-registrants");
+  const webinarTypeSelect = document.querySelector("#webinar-type");
+  const priceInput = document.querySelector("#webinar-price");
   const saveScheduleBtn = document.querySelector("#save-schedule-btn");
   const clearScheduleBtn = document.querySelector("#clear-schedule-btn");
   const remindNowBtn = document.querySelector("#remind-now-btn");
@@ -60,6 +62,8 @@
     relayRemaining: null,
     relayDailyCap: 90,
   };
+  // Initialize price field visibility based on webinar type
+  togglePriceField();
   let allRegistrations = [];
   let revokedRegistrations = [];
   let activeRegTab = "all";
@@ -411,10 +415,14 @@
 
     registrationsList.innerHTML = visible.map((row) => {
       const canRemindOne = registrationCategory(row) === "confirmed";
+      const isWebinarPaid = row.is_paid === true;
+      const paymentBadge = isWebinarPaid
+        ? '<span class="reg-badge reg-badge-paid">Paid</span>'
+        : '<span class="reg-badge">Unpaid</span>';
       return `
       <div class="attendance-item">
         <div class="attendance-info">
-          <div class="attendance-name">${escapeHtml(row.email)}${registrationStatusBadge(row)}</div>
+          <div class="attendance-name">${escapeHtml(row.email)}${paymentBadge}${registrationStatusBadge(row)}</div>
           ${!isDerivedName(row.name, row.email) ? `<div class="attendance-email">${escapeHtml(row.name)}</div>` : ""}
         </div>
         <div class="attendance-times">
@@ -423,6 +431,11 @@
         </div>
         <div class="attendance-actions">
           ${canRemindOne ? `<button type="button" class="button button-small remind-one-btn" data-email="${escapeHtml(row.email)}">${escapeHtml(remindOneLabel)}</button>` : ""}
+          ${row.is_paid === false && row.webinar_session_id ? `
+            <button type="button" class="button button-small button-mark-paid" data-email="${escapeHtml(row.email)}" data-registration="${row.id}"${row.is_paid !== undefined ? ' disabled' : ''}>
+              ${row.is_paid ? 'Paid' : 'Mark as Paid'}
+            </button>
+          ` : ''}
           <button type="button" class="button button-small button-quiet revoke-btn" data-email="${escapeHtml(row.email)}" data-restore="${isRevokedTab ? "1" : "0"}" data-confirm="${escapeHtml(actionConfirm)}">${escapeHtml(actionLabel)}</button>
         </div>
       </div>
@@ -496,6 +509,35 @@
       });
     });
   }
+
+  // Mark registrant as paid handler
+  registrationsList.querySelectorAll(".button-mark-paid").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!state.isHost) return;
+      const email = btn.dataset.email;
+      const registrationId = btn.dataset.registration;
+      if (!window.confirm(`Mark registrant ${email} as paid?`)) return;
+      btn.disabled = true;
+      btn.textContent = "Processing…";
+      try {
+        const { res, data } = await request("/api/instructor/class/mark-paid", {
+          method: "POST",
+          body: JSON.stringify({ registrationId }),
+        });
+        if (res.ok && data.ok) {
+          show(`Registrant ${email} marked as paid.`, "success");
+          await loadStatus();
+          await loadLists();
+        } else {
+          show(data.message || "Could not mark as paid.", "error");
+        }
+      } catch {
+        show("Could not connect. Please try again.", "error");
+      }
+      btn.disabled = false;
+      btn.textContent = btn.dataset.originalText || "Mark as Paid";
+    });
+  });
 
   function renderAttendance(rows) {
     if (!attendanceList) return;
@@ -641,6 +683,14 @@
     }
   }
 
+  function togglePriceField() {
+    const priceField = document.querySelector("#price-field");
+    const webinarType = document.querySelector("#webinar-type")?.value;
+    if (priceField) {
+      priceField.classList.toggle("hidden", webinarType !== "paid");
+    }
+  }
+
   function startPayload() {
     const title = String(sessionTitleInput?.value || "").trim().slice(0, 120);
     return JSON.stringify(title ? { title } : {});
@@ -694,11 +744,17 @@
     const title = String(sessionTitleInput?.value || "").trim().slice(0, 120);
     const duration = Number(scheduleDurationInput?.value || 90);
     const maxCap = Math.max(0, Math.floor(Number(scheduleMaxRegistrantsInput?.value || 0)));
+    const webinarType = document.querySelector("#webinar-type")?.value || "free";
+    const priceInput = document.querySelector("#webinar-price");
+    const priceCents = priceInput && Number.isFinite(priceInput.value) && priceInput.value > 0 ? Number(priceInput.value) * 100 : 0;
+    const isPaid = webinarType === "paid";
     return JSON.stringify({
       scheduledAt,
       title,
       durationMinutes: Number.isFinite(duration) ? duration : 90,
       maxRegistrants: Number.isFinite(maxCap) ? maxCap : 0,
+      isPaid,
+      priceCents,
     });
   }
 
