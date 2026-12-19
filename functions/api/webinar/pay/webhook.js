@@ -8,12 +8,19 @@
 
 import crypto from "node:crypto";
 import { hmacSha512Hex, timingSafeEqualHex } from "../../../lib/auth.js";
-import { jsonResponse } from "../../../lib/seminar-verify.js";
+import { currentWebinarSession } from "../../../lib/webinar.js";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
 });
+
+async function resolvePaidSessionId(db, data) {
+  const fromMeta = Number(data?.metadata?.webinar_session_id || 0);
+  if (Number.isSafeInteger(fromMeta) && fromMeta > 0) return fromMeta;
+  const current = await currentWebinarSession(db).catch(() => null);
+  return current?.id ? Number(current.id) : null;
+}
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -52,16 +59,19 @@ export async function onRequestPost(context) {
 
   const amountKobo = Number(data.amount || 0);
   const paidAt = data.paid_at || new Date().toISOString();
-  const channel = data.channel || null;
 
   try {
     const payment = await env.DB.prepare(
-      "SELECT * FROM webinar_payments WHERE reference = ? AND status = 'pending'",
+      "SELECT * FROM webinar_payments WHERE reference = ?",
     ).bind(reference).first();
 
     if (!payment) {
-      console.warn("webinar/pay/webhook: no pending payment for reference", { reference });
+      console.warn("webinar/pay/webhook: no payment for reference", { reference });
       return json({ ok: true, ignored: true });
+    }
+
+    if (payment.status !== "pending") {
+      return json({ ok: true, ignored: true, status: payment.status });
     }
 
     const expectedKobo = Math.round(Number(payment.amount_cents));
@@ -78,24 +88,44 @@ export async function onRequestPost(context) {
       return json({ ok: true, flagged: "amount-mismatch" });
     }
 
-    // Mark the registration as paid.
+    const paidCurrency = String(data.currency || payment.currency || "NGN").trim().toUpperCase();
+    if (paidCurrency !== String(payment.currency || "NGN").trim().toUpperCase()) {
+      console.error("webinar/pay/webhook: currency mismatch", {
+        reference,
+        paidCurrency,
+        expected: payment.currency,
+      });
+      return json({ ok: true, flagged: "currency-mismatch" });
+    }
+
+    const sessionId = await resolvePaidSessionId(env.DB, data);
+
+    // Mark the registration as paid for the session this payment belongs to.
     await env.DB.prepare(
       `UPDATE webinar_registrations
        SET is_paid = 1,
            payment_token = COALESCE(payment_token, ?),
            payment_amount_cents = ?,
            payment_method = 'paystack',
-           payment_verified_at = datetime('now')
+           payment_verified_at = datetime('now'),
+           webinar_session_id = COALESCE(?, webinar_session_id),
+           paystack_reference = ?
        WHERE id = ?`,
     )
-      .bind(`pay_${payment.reference ? payment.reference.slice(-12) : crypto.randomUUID()}`, expectedKobo, payment.registration_id)
+      .bind(
+        `pay_${payment.reference ? payment.reference.slice(-12) : crypto.randomUUID()}`,
+        expectedKobo,
+        sessionId,
+        reference,
+        payment.registration_id,
+      )
       .run();
 
     // Mark the payment as completed.
     await env.DB.prepare(
       `UPDATE webinar_payments
        SET status = 'completed', payment_method = 'paystack', paid_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'pending'`,
     )
       .bind(paidAt, payment.id)
       .run();

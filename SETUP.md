@@ -142,6 +142,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 | `PAYSTACK_SECRET_KEY` | Your Paystack Secret Key (`sk_live_...` or `sk_test_...`) |
 
 5. Tick **Encrypt** (or choose type **Secret**) and click **Deploy**.
+6. For paid webinars, also add this webhook in Paystack under **API Keys & Webhooks**: `https://ict.ocatech.workers.dev/api/webinar/pay/webhook`. It uses the same `PAYSTACK_SECRET_KEY`. The browser return page also verifies each payment server-side, so a missed webhook does not lock out a paid attendee.
 
 > **Note on Callback URLs**: You do NOT need to change your existing Paystack dashboard callback URL! The OCATECH payment system sends its own dynamic callback URL with every payment request, automatically overriding the dashboard setting without interfering with any other app connected to your Paystack account.
 > Students can pay **Full Tuition**, a **50% 1st Installment**, or a **₦10,000 Seat Reservation Deposit**, or choose **In-person / Bank Transfer**. All payments are verified server-side and recorded in the D1 `payments` table with instant email alerts.
@@ -193,14 +194,15 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 The public webinar page is open to anyone. No fixed timetable: the host can start a session on any day.
 
 - **Visitor:** opens `/webinar/`, enters a name and email, and receives a personal join link by email. The same link works for every webinar.
-- **Free or paid:** in the host dashboard, **Schedule & capacity → Webinar type**, choose **Free webinar** or **Paid webinar**. For a paid webinar, enter the price in Naira, for example `2000` for ₦2,000. The public page then shows the price and a WhatsApp payment question.
-- **Paid registration:** anyone can still register and verify their email. After they pay by your normal method and message you on WhatsApp, open **Registered emails** in the host dashboard and click **Mark as Paid** beside their address. Only after that can they enter the room; the server checks this every time.
+- **Free or paid:** in the host dashboard, **Schedule & capacity → Webinar type**, choose **Free webinar** or **Paid webinar**. For a paid webinar, enter a price greater than zero in Naira, for example `2000` for ₦2,000. The public page then shows the price and two ways to pay: **Pay online with Paystack** and bank transfer details when you turn them on.
+- **Bank transfer details:** in the host dashboard, open **Bank transfer payment details**. Enter the bank name, account name and account number, tick **Show bank transfer details on the paid webinar page**, then click **Save payment details**. Leave the box unticked to hide them. The details are stored in D1 (`app_settings`) and appear only when the box is ticked and all three required fields are filled.
+- **Paid registration:** anyone can still register and verify their email. Paystack payments unlock the seat automatically after payment is confirmed. For bank transfer, the attendee pays and sends the receipt on WhatsApp. Open **Registered emails** in the host dashboard and click **Mark as paid** beside their address. The server checks payment every time they try to enter.
 - **Host sign-in:** sign in at `/portal/admin/` with the host email and password. The host email is `ocatechskill@gmail.com` unless you change `WEBINAR_HOST_EMAIL`. If no account with that email exists yet, first sign in with the shared password, open **Staff Accounts & Activity Log**, and create an `owner` account with the host email and a strong password.
-- **Start:** open `/instructor/dashboard/` and click **Start webinar**. The host room opens in the same tab. A paid class can start while some people are still unpaid; unpaid people are refused at the door.
+- **Start:** open `/instructor/dashboard/` and click **Start webinar**. The host room opens in the same tab. A paid class cannot start while a confirmed attendee for this session is still unpaid; mark them as paid first, or ask them to pay. Unpaid people are refused at the door.
 - **Invite:** copy the invitation link on the dashboard and share it on WhatsApp, Facebook or your status. People who open it register their email and get a private link.
 - **During the class:** the visitor's link shows the live room. Before the host starts, it shows a short “not started” notice. After **End webinar**, it shows “ended”.
 - **Shared owner password:** the old shared `ADMIN_PASSWORD` login cannot start a webinar. Use the named host account so the server can check the email.
-- **Records:** registrations and manual payment confirmation (who marked it, amount, method and time) are in `webinar_registrations`; a payment audit row is added to `webinar_payments`; session attendance is in `webinar_attendance`. These do not change student portal progress or certificates. No card details are stored. An online payment gateway, webhook and refund flow are not part of this manual setup.
+- **Records:** registrations and payment status (amount, method and time) are in `webinar_registrations`; payment rows are added to `webinar_payments` for both Paystack and manual confirmation; session attendance is in `webinar_attendance`. These do not change student portal progress or certificates. No card details are stored. The host can mark a registrant as paid from the dashboard after checking a transfer. Paystack payments use the webhook and browser return check above.
 
 Required Cloudflare secrets/variables for the live room:
 

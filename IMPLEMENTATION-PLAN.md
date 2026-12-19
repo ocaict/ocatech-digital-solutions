@@ -6,7 +6,7 @@ Owner decisions, confirmations, operational checks and assets are in [OWNER-ACTI
 
 ## Already live
 
-Phases 0–6 (portal, enrolments, money, privacy), the public website and policies, corporate training page, computer skills check, certificate verification, student portal and admin back-office, and the live webinar system are complete. This includes the webinar UX phases A and B, scheduled sessions, manual host reminders, exports and session summaries, plus free and paid webinars with manual host confirmation before an unpaid attendee can join. Automatic reminder, nudge and summary emails are disabled by owner decision; verification/OTP email remains active.
+Phases 0–6 (portal, enrolments, money, privacy), the public website and policies, corporate training page, computer skills check, certificate verification, student portal and admin back-office, and the live webinar system are complete. This includes the webinar UX phases A and B, scheduled sessions, manual host reminders, exports and session summaries, plus free and paid webinars. Paid webinars accept Paystack online payments and manual bank transfers; the host can show bank account details and mark attendees as paid from the dashboard. Automatic reminder, nudge and summary emails are disabled by owner decision; verification/OTP email remains active.
 
 ## Open engineering tasks (optional or deferred)
 
@@ -18,12 +18,12 @@ These are not blocking normal use of the site.
 - [ ] **12.4 — Structured cohort/batch records and reports.** Deferred: needs schema changes; `batch_schedule` is already stored per enrolment.
 - [ ] **12.5 — Certificate PDF/download polish.** Deferred: zero-dependency PDF generation is not practical; the certificate code and `/verify/` link already work.
 - [ ] **Webinar join-page countdown (optional).** The join page already waits, polls status and opens the room automatically. A visible countdown is optional and must respect `prefers-reduced-motion`; a plain date and time is enough.
-- [ ] **Paid webinar gateway, webhook and refunds.** Deferred by owner decision. Manual **Mark as Paid** is live; no card details or bank instructions are shown on the site.
-- [ ] **Bulk payment verification for webinars.** Deferred; the host confirms registrants one at a time from **Registered emails**.
+- [x] **Paid webinar gateway and manual payments.** Paystack init, browser verification and webhook are live for paid webinars. The host can also show bank transfer details (stored in `app_settings`) and mark a registrant as paid from the dashboard. Refund API exists; refund button in the dashboard is still open.
+- [ ] **Refund button in the host dashboard.** The `/api/instructor/class/refund` route is live; add a confirm-and-click button beside paid registrants.
 
 ## Owner-blocked checklist
 
-Details and current site behaviour are in [OWNER-ACTIONS.md](OWNER-ACTIONS.md). Do not publish stronger claims until the owner answers. Paid webinar mechanics are live; only the WhatsApp payment wording and manual steps need owner review.
+Details and current site behaviour are in [OWNER-ACTIONS.md](OWNER-ACTIONS.md). Do not publish stronger claims until the owner answers. Paid webinar mechanics are live. Owner still needs to add bank account details in the dashboard before bank transfer details show publicly, and confirm the WhatsApp payment wording.
 
 - [ ] **8.3 — Refund drill.** Owner to run the ₦100 Paystack test-mode drill once (steps in `SETUP.md` §19).
 - [ ] **8.5 — Growth review point.** Re-read this plan at 20 active students and again at 100; checklist in `SETUP.md` §19.

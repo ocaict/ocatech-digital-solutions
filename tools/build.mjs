@@ -3717,6 +3717,10 @@ function renderWebinar() {
       data-unconfigured="${esc(w.announcement.unconfigured)}"
       data-price-label="${esc(w.paid.priceLabel)}"
       data-pay-button="${esc(w.paid.payButton)}"
+      data-pay-first="${esc(w.paid.payFirstMessage)}"
+      data-payment-success="${esc(w.paid.successMessage)}"
+      data-payment-error="${esc(w.paid.errorMessage)}"
+      data-account-copied="${esc(w.paid.accountCopied)}"
       data-submit="${esc(w.form.submit)}"
       data-verify="${esc(w.form.verifyButton)}"
       data-resend="${esc(w.form.resend)}"
@@ -3754,8 +3758,22 @@ function renderWebinar() {
       <div id="webinar-paid-notice" class="paid-webinar-notice" hidden>
         <p class="paid-notice-title">${esc(w.paid.title)} <strong id="webinar-price-amount"></strong></p>
         <p class="paid-notice-help">${esc(w.paid.help)}</p>
-        <a class="button button-small pay-now-btn" id="webinar-pay-now-btn" href="${esc(paidWa)}" target="_blank" rel="noopener noreferrer">${esc(w.paid.button)}</a>
-        <button type="button" class="button button-small pay-stack-btn" id="webinar-pay-stack-btn">${esc(w.paid.payButton)}</button>
+        <div class="paid-actions">
+          <button type="button" class="button button-small pay-stack-btn" id="webinar-pay-stack-btn">${esc(w.paid.payButton)}</button>
+          <a class="button button-small button-quiet pay-now-btn" id="webinar-pay-now-btn" href="${esc(paidWa)}" target="_blank" rel="noopener noreferrer">${esc(w.paid.button)}</a>
+        </div>
+        <div id="webinar-pay-msg" class="alert-box hidden" role="alert"></div>
+        <div id="manual-payment-details" class="manual-payment-details" hidden>
+          <h3 class="manual-payment-title">${esc(w.paid.manualTitle)}</h3>
+          <dl class="manual-payment-list">
+            <div><dt>${esc(w.paid.bankLabel)}</dt><dd id="manual-bank-name"></dd></div>
+            <div><dt>${esc(w.paid.accountNameLabel)}</dt><dd id="manual-account-name"></dd></div>
+            <div><dt>${esc(w.paid.accountNumberLabel)}</dt><dd id="manual-account-number"></dd></div>
+          </dl>
+          <p id="manual-payment-instructions" class="manual-payment-instructions" hidden></p>
+          <button type="button" class="button button-small button-quiet" id="manual-copy-btn">${esc(w.paid.copyAccountButton)}</button>
+          <p class="field-hint">${esc(w.paid.manualNote)}</p>
+        </div>
       </div>
       <form id="webinar-register-form" class="register-form" method="post" action="/api/webinar/register" novalidate>
         <div id="webinar-msg" class="alert-box hidden" role="alert"></div>
@@ -4066,6 +4084,9 @@ function renderInstructorDashboard() {
       data-mark-paid-confirm="${esc(id.markPaidConfirm)}"
       data-marked-paid="${esc(id.markedPaid)}"
       data-verify-all-payments-confirm="${esc(id.verifyAllPaymentsConfirm)}"
+      data-payment-details-saved="${esc(id.paymentDetailsSaved)}"
+      data-payment-details-missing="${esc(id.paymentDetailsMissing)}"
+      data-save-payment-details="${esc(id.savePaymentSettingsButton)}"
       data-revoke-button="${esc(id.revokeButton)}"
       data-revoke-confirm="${esc(id.revokeConfirm)}"
       data-restore-button="${esc(id.restoreButton)}"
@@ -4164,6 +4185,36 @@ function renderInstructorDashboard() {
         <div class="instructor-actions">
           <button class="button button-small" id="save-schedule-btn" type="button" disabled>${esc(id.saveScheduleButton)}</button>
           <button class="button button-small button-quiet" id="clear-schedule-btn" type="button" disabled>${esc(id.clearScheduleButton)}</button>
+        </div>
+      </div>
+
+      <div class="instructor-panel-group">
+        <h3 class="instructor-group-title">${esc(id.paymentDetailsGroupTitle)}</h3>
+        <label class="webinar-reminders-check" for="manual-payment-enabled">
+          <input type="checkbox" id="manual-payment-enabled" name="manual-payment-enabled">
+          <span>${esc(id.manualPaymentEnabledLabel)}</span>
+        </label>
+        <div class="instructor-schedule-grid">
+          <div class="form-field">
+            <label for="manual-bank-name">${esc(id.manualBankNameLabel)}</label>
+            <input type="text" id="manual-bank-name" maxlength="80" placeholder="${esc(id.manualBankNamePlaceholder)}" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="manual-account-name">${esc(id.manualAccountNameLabel)}</label>
+            <input type="text" id="manual-account-name" maxlength="80" placeholder="${esc(id.manualAccountNamePlaceholder)}" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="manual-account-number">${esc(id.manualAccountNumberLabel)}</label>
+            <input type="text" id="manual-account-number" maxlength="40" inputmode="numeric" placeholder="${esc(id.manualAccountNumberPlaceholder)}" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="manual-payment-instructions">${esc(id.manualInstructionsLabel)}</label>
+            <input type="text" id="manual-payment-instructions" maxlength="200" placeholder="${esc(id.manualInstructionsPlaceholder)}" autocomplete="off">
+          </div>
+        </div>
+        <p class="field-hint">${esc(id.manualPaymentHint)}</p>
+        <div class="instructor-actions">
+          <button class="button button-small" id="save-payment-settings-btn" type="button" disabled>${esc(id.savePaymentSettingsButton)}</button>
         </div>
       </div>
 

@@ -9,6 +9,15 @@
   const paidNotice = document.querySelector("#webinar-paid-notice");
   const priceAmountEl = document.querySelector("#webinar-price-amount");
   const payStackBtn = document.querySelector("#webinar-pay-stack-btn");
+  const payMsgEl = document.querySelector("#webinar-pay-msg");
+  const manualDetailsEl = document.querySelector("#manual-payment-details");
+  const manualBankEl = document.querySelector("#manual-bank-name");
+  const manualAccountNameEl = document.querySelector("#manual-account-name");
+  const manualAccountNumberEl = document.querySelector("#manual-account-number");
+  const manualInstructionsEl = document.querySelector("#manual-payment-instructions");
+  const manualCopyBtn = document.querySelector("#manual-copy-btn");
+  const payNowBtn = document.querySelector("#webinar-pay-now-btn");
+  let manualAccountNumber = "";
 
   function paidPriceLabel(data) {
     // Always return a proper naira-prefixed price. The naira sign ₦ is
@@ -21,6 +30,45 @@
   function priceCentsFromData(data) {
     return Math.max(0, Math.round(Number(data.priceCents || 0)));
   }
+
+  function showPayMessage(text, type) {
+    if (!payMsgEl) return;
+    payMsgEl.textContent = text;
+    payMsgEl.className = `alert-box ${type === "error" ? "alert-error" : "alert-success"}`;
+    payMsgEl.classList.remove("hidden");
+  }
+
+  function renderManualPayment(manual) {
+    const available = Boolean(manual?.available);
+    manualAccountNumber = available ? String(manual.accountNumber || "") : "";
+    if (manualDetailsEl) manualDetailsEl.hidden = !available;
+    if (!available) return;
+    if (manualBankEl) manualBankEl.textContent = String(manual.bankName || "");
+    if (manualAccountNameEl) manualAccountNameEl.textContent = String(manual.accountName || "");
+    if (manualAccountNumberEl) manualAccountNumberEl.textContent = manualAccountNumber;
+    const instructions = String(manual.instructions || "").trim();
+    if (manualInstructionsEl) {
+      manualInstructionsEl.textContent = instructions;
+      manualInstructionsEl.hidden = !instructions;
+    }
+  }
+
+  manualCopyBtn?.addEventListener("click", async () => {
+    if (!manualAccountNumber) return;
+    try {
+      await navigator.clipboard.writeText(manualAccountNumber);
+      showPayMessage(root.dataset.accountCopied || "Account number copied.", "success");
+    } catch {
+      // Selecting the number lets the visitor copy it by hand.
+      if (manualAccountNumberEl) {
+        const range = document.createRange();
+        range.selectNodeContents(manualAccountNumberEl);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
+  });
 
   const badge = document.querySelector("#webinar-status");
   const statusText = document.querySelector("#webinar-status-text");
@@ -152,22 +200,32 @@
     if (paidNotice) paidNotice.hidden = !isPaid;
     if (priceAmountEl) {
       const cents = priceCentsFromData(data);
+      const priceText = data.priceDisplay && cents > 0 ? data.priceDisplay : paidPriceLabel(data);
       priceAmountEl.textContent = isPaid && cents > 0
-        ? `${root.dataset.priceLabel || "Price:"} ${paidPriceLabel(data)}`
+        ? `${root.dataset.priceLabel || "Price:"} ${priceText}`
         : isPaid && cents === 0
         ? root.dataset.priceLabel || "Price:"
         : "";
     }
+    renderManualPayment(data.manualPayment);
+    const alreadyPaid = isPaid && data.verified && data.paymentRequired === false;
+    if (manualDetailsEl && alreadyPaid) manualDetailsEl.hidden = true;
+    if (payNowBtn) payNowBtn.hidden = alreadyPaid;
     if (payStackBtn) {
-      payStackBtn.hidden = !isPaid;
-      if (isPaid && !payStackBtn.dataset.listener) {
+      const paystackAvailable = data.paystackAvailable !== false;
+      payStackBtn.hidden = !isPaid || !paystackAvailable || alreadyPaid;
+      if (isPaid && paystackAvailable && !payStackBtn.dataset.listener) {
         payStackBtn.dataset.listener = "1";
         payStackBtn.addEventListener("click", async () => {
           if (payStackBtn.disabled) return;
           const emailInput = document.querySelector("#webinar-email");
-          const email = (emailInput && emailInput.value) || (data.signedInEmail || "");
+          const email = (data.signedInEmail || "") || (emailInput && emailInput.value) || "";
+          if (!data.verified && !data.signedInEmail) {
+            showPayMessage(root.dataset.payFirst || "Verify your email below first, then pay.", "error");
+            return;
+          }
           if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            showMessage("Please enter your email address before paying.", "error");
+            showPayMessage(root.dataset.payFirst || "Verify your email below first, then pay.", "error");
             return;
           }
           payStackBtn.disabled = true;
@@ -175,6 +233,7 @@
           try {
             const res = await fetch("/api/webinar/pay/init", {
               method: "POST",
+              credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ email }),
             });
@@ -182,10 +241,10 @@
             if (result.ok && result.authorization_url) {
               window.location.href = result.authorization_url;
             } else {
-              showMessage(result.message || "Could not start the payment. Please try again.", "error");
+              showPayMessage(result.message || "Could not start the payment. Please try again.", "error");
             }
           } catch {
-            showMessage("Could not connect to the payment gateway. Please try again or message us on WhatsApp.", "error");
+            showPayMessage("Could not connect to the payment gateway. Please try again or message us on WhatsApp.", "error");
           }
           payStackBtn.disabled = false;
           payStackBtn.textContent = root.dataset.payButton || "Pay online with Paystack";
@@ -430,6 +489,7 @@
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           showReady(data.email || lastEntry.email, lastSchedule);
+          await fetchStatus();
           document.querySelector("#webinar-enter-room")?.focus();
           return;
         }
@@ -488,6 +548,18 @@
     showPanel("form");
     form?.elements.email?.focus();
   });
+
+  // Show a message when Paystack sends the visitor back after payment.
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.get("paid") === "1") {
+      showPayMessage(root.dataset.paymentSuccess || "Payment received. Your seat is confirmed for this webinar.", "success");
+      history.replaceState(null, "", location.pathname);
+    } else if (params.get("error")) {
+      showPayMessage(root.dataset.paymentError || "We could not confirm that payment yet. If you have paid, send your receipt on WhatsApp.", "error");
+      history.replaceState(null, "", location.pathname);
+    }
+  } catch {}
 
   fetchStatus();
   setInterval(fetchStatus, 60000);

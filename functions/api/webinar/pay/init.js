@@ -37,6 +37,9 @@ export async function onRequestPost(context) {
   if (!session || !isPaidWebinarSession(session)) {
     return json({ ok: false, message: "This webinar is not currently accepting payments." }, 400);
   }
+  if (session.status === "ended") {
+    return json({ ok: false, message: "This webinar has ended. Payments are closed." }, 400);
+  }
 
   const priceCents = Math.max(0, Math.round(Number(session.price_cents || 0)));
   if (priceCents <= 0) {
@@ -90,7 +93,7 @@ export async function onRequestPost(context) {
   }
 
   const origin = new URL(request.url).origin;
-  const callbackUrl = `${origin}/api/webinar/pay/verify?ref=${encodeURIComponent(reference)}`;
+  const callbackUrl = `${origin}/api/webinar/pay/verify`;
 
   try {
     const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {

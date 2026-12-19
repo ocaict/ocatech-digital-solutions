@@ -88,7 +88,7 @@ export async function onRequestPost(context) {
       ok: false,
       status: "payment_required",
       priceDisplay: formatWebinarPrice(session.price_cents, session.currency),
-      message: `This is a paid webinar (${formatWebinarPrice(session.price_cents, session.currency)}). Message us on WhatsApp after paying so the host can confirm your seat, then try again.`,
+      message: `This is a paid webinar (${formatWebinarPrice(session.price_cents, session.currency)}). Open the webinar page to pay online with Paystack or by bank transfer, then try again.`,
     }, 403);
   }
 

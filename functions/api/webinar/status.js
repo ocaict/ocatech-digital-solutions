@@ -5,12 +5,25 @@ import { jsonResponse } from "../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
   formatWebinarPrice,
+  getWebinarManualPaymentSettings,
   isPaidWebinarSession,
   jaasReady,
+  manualPaymentReady,
   publicSessionStatus,
   registrationPaidForSession,
   resolveWebinarCookie,
 } from "../../lib/webinar.js";
+
+function manualPublicPayload(settings) {
+  const available = manualPaymentReady(settings);
+  return {
+    available,
+    bankName: available ? settings.bankName : "",
+    accountName: available ? settings.accountName : "",
+    accountNumber: available ? settings.accountNumber : "",
+    instructions: available ? settings.instructions : "",
+  };
+}
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -27,9 +40,13 @@ export async function onRequestGet(context) {
     let activeCount = 0;
     if (maxRegistrants > 0) {
       try {
-        const count = await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
-        ).first();
+        const count = session?.id
+          ? await env.DB.prepare(
+              "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND (webinar_session_id = ? OR webinar_session_id IS NULL)",
+            ).bind(session.id).first()
+          : await env.DB.prepare(
+              "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
+            ).first();
         activeCount = Number(count?.n || 0);
       } catch {}
     }
@@ -52,6 +69,8 @@ export async function onRequestGet(context) {
       currency: session?.currency || "NGN",
       priceDisplay: formatWebinarPrice(session?.price_cents, session?.currency),
       paymentRequired: Boolean(attendee && isPaidWebinarSession(session) && !registrationPaidForSession(attendee, session)),
+      paystackAvailable: Boolean(String(env.PAYSTACK_SECRET_KEY || "").trim()),
+      manualPayment: manualPublicPayload(await getWebinarManualPaymentSettings(env.DB)),
     };
     if (attendee) {
       payload.signedInEmail = attendee.email;

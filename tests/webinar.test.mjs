@@ -23,6 +23,8 @@ import { onRequestGet as exportGet } from "../functions/api/instructor/class/exp
 import { onRequestPost as remindPost } from "../functions/api/instructor/class/remind.js";
 import { onRequestPost as adminPost } from "../functions/api/portal/admin.js";
 import { onRequestPost as markPaidPost } from "../functions/api/instructor/class/mark-paid.js";
+import { onRequestPost as payInitPost } from "../functions/api/webinar/pay/init.js";
+import { onRequestGet as payVerifyGet } from "../functions/api/webinar/pay/verify.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
 import { DEFAULT_HOST_EMAIL, WEBINAR_COOKIE_NAME, autoEndStaleSessions, signWebinarAction } from "../functions/lib/webinar.js";
@@ -1880,4 +1882,190 @@ test("free webinars still work and a new paid session clears earlier payments", 
   });
   assert.equal(paidJoin.status, 403);
   assert.equal((await paidJoin.json()).status, "payment_required");
+});
+
+test("paid webinars reject a zero price and the host can show or hide bank transfer details", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  const freePrice = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: future, isPaid: true, priceCents: 0 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(freePrice.status, 400);
+  assert.match((await freePrice.json()).message, /greater than zero/i);
+
+  const priced = await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: future, isPaid: true, priceCents: 150000 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(priced.status, 200);
+
+  // A desk staff account is not the host and cannot change payment details.
+  const deskCreated = await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Desk Person", email: "desk@example.com", role: "desk", password: HOST_PASSWORD },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(deskCreated.status, 200);
+  const desk = await login(env, { email: "desk@example.com", password: HOST_PASSWORD });
+  const blocked = await worker.fetch(
+    makeRequest("/api/instructor/class/payment-settings", {
+      body: { enabled: true, bankName: "Test Bank", accountName: "OCATECH", accountNumber: "0123456789" },
+      cookie: desk.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(blocked.status, 403);
+
+  const missing = await worker.fetch(
+    makeRequest("/api/instructor/class/payment-settings", {
+      body: { enabled: true, bankName: "Test Bank" },
+      cookie: host.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(missing.status, 400);
+
+  const saved = await worker.fetch(
+    makeRequest("/api/instructor/class/payment-settings", {
+      body: {
+        enabled: true,
+        bankName: "Test Bank",
+        accountName: "OCATECH Digital Solutions",
+        accountNumber: "0123456789",
+        instructions: "Use your email as reference",
+      },
+      cookie: host.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(saved.status, 200);
+  const savedData = await saved.json();
+  assert.equal(savedData.manualPayment.enabled, true);
+  assert.equal(savedData.manualPayment.accountNumber, "0123456789");
+
+  const shown = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(shown.manualPayment.available, true);
+  assert.equal(shown.manualPayment.bankName, "Test Bank");
+  assert.equal(shown.manualPayment.accountName, "OCATECH Digital Solutions");
+  assert.equal(shown.manualPayment.accountNumber, "0123456789");
+  assert.equal(shown.manualPayment.instructions, "Use your email as reference");
+
+  const hidden = await worker.fetch(
+    makeRequest("/api/instructor/class/payment-settings", {
+      body: {
+        enabled: false,
+        bankName: "Test Bank",
+        accountName: "OCATECH Digital Solutions",
+        accountNumber: "0123456789",
+      },
+      cookie: host.cookie,
+    }),
+    env,
+    {},
+  );
+  assert.equal(hidden.status, 200);
+  const afterHide = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(afterHide.manualPayment.available, false);
+  assert.equal(afterHide.manualPayment.accountNumber, "");
+});
+
+test("Paystack verification links the paid seat to the session and closes ended sessions", async () => {
+  const env = freshEnv({ PAYSTACK_SECRET_KEY: "sk_test_webinar" });
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { scheduledAt: future, isPaid: true, priceCents: 200000 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  const session = await env.DB.prepare("SELECT id FROM webinar_sessions ORDER BY id DESC LIMIT 1").first();
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+  const registration = await env.DB.prepare(
+    "SELECT id FROM webinar_registrations WHERE email = ?",
+  ).bind("ada@example.com").first();
+
+  // Simulate an earlier session link so verify must overwrite it.
+  await env.DB.prepare("UPDATE webinar_registrations SET webinar_session_id = 999 WHERE id = ?")
+    .bind(registration.id)
+    .run();
+  await env.DB.prepare(
+    `INSERT INTO webinar_payments (registration_id, amount_cents, currency, status, payment_method, reference)
+     VALUES (?, 200000, 'NGN', 'pending', 'paystack', 'WEB-TEST-1')`,
+  ).bind(registration.id).run();
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    status: true,
+    data: {
+      status: "success",
+      amount: 200000,
+      currency: "NGN",
+      paid_at: new Date().toISOString(),
+      metadata: { webinar_session_id: session.id },
+    },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const verified = await payVerifyGet({
+      request: new Request("https://ict.ocatech.workers.dev/api/webinar/pay/verify?reference=WEB-TEST-1", { method: "GET" }),
+      env,
+    });
+    assert.equal(verified.status, 303);
+    assert.equal(verified.headers.get("Location"), "/webinar/?paid=1");
+
+    const paidRow = await env.DB.prepare(
+      "SELECT is_paid, payment_method, webinar_session_id FROM webinar_registrations WHERE id = ?",
+    ).bind(registration.id).first();
+    assert.equal(paidRow.is_paid, 1);
+    assert.equal(paidRow.payment_method, "paystack");
+    assert.equal(paidRow.webinar_session_id, session.id);
+
+    const payment = await env.DB.prepare(
+      "SELECT status FROM webinar_payments WHERE reference = 'WEB-TEST-1'",
+    ).first();
+    assert.equal(payment.status, "completed");
+
+    // A second return after the webhook already completed the payment still succeeds.
+    const again = await payVerifyGet({
+      request: new Request("https://ict.ocatech.workers.dev/api/webinar/pay/verify?reference=WEB-TEST-1", { method: "GET" }),
+      env,
+    });
+    assert.equal(again.status, 303);
+    assert.equal(again.headers.get("Location"), "/webinar/?paid=1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  await env.DB.prepare("UPDATE webinar_sessions SET status = 'ended' WHERE id = ?").bind(session.id).run();
+  const closed = await payInitPost({
+    request: makeRequest("/api/webinar/pay/init", {
+      body: { email: "ada@example.com" },
+      cookie: visitorCookie,
+    }),
+    env,
+  });
+  assert.equal(closed.status, 400);
+  assert.match((await closed.json()).message, /ended/i);
 });

@@ -6959,6 +6959,55 @@ p.about-reg {
 .pay-now-btn {
   min-height: 44px;
 }
+.paid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: .75rem;
+}
+.paid-webinar-notice .alert-box {
+  margin: .75rem 0;
+}
+.manual-payment-details {
+  margin-top: .75rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(7, 17, 37, .55);
+}
+.manual-payment-title {
+  margin: 0 0 .6rem;
+  font-size: 1rem;
+}
+.manual-payment-list {
+  margin: 0 0 .75rem;
+  display: grid;
+  gap: .45rem;
+}
+.manual-payment-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .35rem 1rem;
+}
+.manual-payment-list dt {
+  color: var(--muted);
+  font-size: .88rem;
+}
+.manual-payment-list dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.manual-payment-instructions {
+  margin: 0 0 .75rem;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.manual-payment-details .field-hint {
+  margin: .65rem 0 0;
+}
 
 .webinar-countdown {
   display: inline-flex;

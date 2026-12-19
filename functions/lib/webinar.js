@@ -308,15 +308,109 @@ export function isWebinarPaid(session) {
 
 /**
  * Count unpaid registrants for the current session. Used by the start gate so
- * a paid class cannot begin while people still owe the seat price.
+ * a paid class cannot begin while people still owe the seat price. Only
+ * confirmed people who registered for this session (or legacy rows with no
+ * session link) count; old sessions must not block a new class.
  */
-export async function countUnpaidRegistrants(db) {
-  const row = await db
-    .prepare(
-      "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND is_paid = 0",
-    )
-    .first().catch(() => null);
+export async function countUnpaidRegistrants(db, sessionId = null) {
+  const query = sessionId
+    ? db.prepare(
+        `SELECT COUNT(*) AS n FROM webinar_registrations
+         WHERE revoked_at IS NULL AND is_paid = 0 AND confirmed_at IS NOT NULL
+           AND (webinar_session_id = ? OR webinar_session_id IS NULL)`,
+      ).bind(sessionId)
+    : db.prepare(
+        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND is_paid = 0 AND confirmed_at IS NOT NULL",
+      );
+  const row = await query.first().catch(() => null);
   return Number(row?.n || 0);
+}
+
+// Owner-managed bank transfer details, stored in app_settings so no schema
+// change is needed. Nothing is shown publicly until the owner enables it and
+// fills the bank name, account name and account number.
+const MANUAL_PAYMENT_KEYS = {
+  enabled: "webinar_manual_payment_enabled",
+  bankName: "webinar_manual_bank_name",
+  accountName: "webinar_manual_account_name",
+  accountNumber: "webinar_manual_account_number",
+  instructions: "webinar_manual_instructions",
+};
+
+const cleanSetting = (value, max = 80) => String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
+
+export function defaultManualPaymentSettings() {
+  return { enabled: false, bankName: "", accountName: "", accountNumber: "", instructions: "" };
+}
+
+export function sanitizeManualPaymentSettings(input = {}) {
+  return {
+    enabled: input.enabled === true || input.enabled === 1 || input.enabled === "1" || input.enabled === "on",
+    bankName: cleanSetting(input.bankName, 80),
+    accountName: cleanSetting(input.accountName, 80),
+    accountNumber: cleanSetting(input.accountNumber, 40).replace(/[^0-9\- ]/g, ""),
+    instructions: cleanSetting(input.instructions, 200),
+  };
+}
+
+export function manualPaymentReady(settings) {
+  return Boolean(
+    settings?.enabled
+    && settings?.bankName
+    && settings?.accountName
+    && settings?.accountNumber,
+  );
+}
+
+export async function getWebinarManualPaymentSettings(db) {
+  const fallback = defaultManualPaymentSettings();
+  if (!db) return fallback;
+  try {
+    const res = await db
+      .prepare(
+        `SELECT key, value FROM app_settings
+         WHERE key IN (?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        MANUAL_PAYMENT_KEYS.enabled,
+        MANUAL_PAYMENT_KEYS.bankName,
+        MANUAL_PAYMENT_KEYS.accountName,
+        MANUAL_PAYMENT_KEYS.accountNumber,
+        MANUAL_PAYMENT_KEYS.instructions,
+      )
+      .all();
+    const map = Object.fromEntries((res?.results || []).map((row) => [row.key, row.value]));
+    return sanitizeManualPaymentSettings({
+      enabled: map[MANUAL_PAYMENT_KEYS.enabled] === "1",
+      bankName: map[MANUAL_PAYMENT_KEYS.bankName] || "",
+      accountName: map[MANUAL_PAYMENT_KEYS.accountName] || "",
+      accountNumber: map[MANUAL_PAYMENT_KEYS.accountNumber] || "",
+      instructions: map[MANUAL_PAYMENT_KEYS.instructions] || "",
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveWebinarManualPaymentSettings(db, input) {
+  const settings = sanitizeManualPaymentSettings(input);
+  const rows = [
+    [MANUAL_PAYMENT_KEYS.enabled, settings.enabled ? "1" : "0"],
+    [MANUAL_PAYMENT_KEYS.bankName, settings.bankName],
+    [MANUAL_PAYMENT_KEYS.accountName, settings.accountName],
+    [MANUAL_PAYMENT_KEYS.accountNumber, settings.accountNumber],
+    [MANUAL_PAYMENT_KEYS.instructions, settings.instructions],
+  ];
+  for (const [key, value] of rows) {
+    await db.prepare(
+      `INSERT INTO app_settings (key, value, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+    )
+      .bind(key, value)
+      .run();
+  }
+  return settings;
 }
 
 
@@ -334,7 +428,7 @@ export async function startWebinarSession(db, { hostEmail, title = "" } = {}) {
   // A paid class cannot start while seats are still unpaid. Free classes are
   // unaffected. This is the server-side gate; the dashboard mirrors it.
   if (current && current.status === "scheduled" && isPaidWebinarSession(current)) {
-    const unpaidCount = await countUnpaidRegistrants(db);
+    const unpaidCount = await countUnpaidRegistrants(db, current.id);
     if (unpaidCount > 0) {
       return {
         ok: false,

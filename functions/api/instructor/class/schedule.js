@@ -44,6 +44,10 @@ export async function onRequestPost(context) {
   const priceCents = Number.isFinite(Number(body.priceCents)) ? Math.max(0, Math.round(Number(body.priceCents))) : 0;
   const currency = String(body.currency || "NGN").trim().toUpperCase().slice(0, 8) || "NGN";
 
+  if (isPaid && priceCents <= 0) {
+    return jsonResponse({ ok: false, message: "Enter a price greater than zero for a paid webinar." }, 400);
+  }
+
   // An empty start clears the schedule.
   if (!rawStart) {
     try {

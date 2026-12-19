@@ -36,6 +36,12 @@
   const scheduleMaxRegistrantsInput = document.querySelector("#schedule-max-registrants");
   const webinarTypeSelect = document.querySelector("#webinar-type");
   const priceInput = document.querySelector("#webinar-price");
+  const manualEnabledInput = document.querySelector("#manual-payment-enabled");
+  const manualBankNameInput = document.querySelector("#manual-bank-name");
+  const manualAccountNameInput = document.querySelector("#manual-account-name");
+  const manualAccountNumberInput = document.querySelector("#manual-account-number");
+  const manualInstructionsInput = document.querySelector("#manual-payment-instructions");
+  const savePaymentSettingsBtn = document.querySelector("#save-payment-settings-btn");
   const saveScheduleBtn = document.querySelector("#save-schedule-btn");
   const clearScheduleBtn = document.querySelector("#clear-schedule-btn");
   const remindNowBtn = document.querySelector("#remind-now-btn");
@@ -64,6 +70,9 @@
     scheduledEndAt: null,
     maxRegistrants: 0,
     isPaid: false,
+    sessionId: null,
+    paystackAvailable: false,
+    manualPayment: { enabled: false, bankName: "", accountName: "", accountNumber: "", instructions: "" },
     confirmedCount: 0,
     relayRemaining: null,
     relayDailyCap: 90,
@@ -255,6 +264,15 @@
       scheduledEndAt: data.scheduledEndAt || null,
       maxRegistrants: Number(data.maxRegistrants || 0),
       isPaid: data.isPaid === true,
+      sessionId: data.sessionId ? Number(data.sessionId) : null,
+      paystackAvailable: data.paystackAvailable === true,
+      manualPayment: {
+        enabled: data.manualPayment?.enabled === true,
+        bankName: data.manualPayment?.bankName || "",
+        accountName: data.manualPayment?.accountName || "",
+        accountNumber: data.manualPayment?.accountNumber || "",
+        instructions: data.manualPayment?.instructions || "",
+      },
       confirmedCount: Number(data.confirmedCount ?? 0),
       relayRemaining: data.relayRemaining ?? null,
       relayDailyCap: Number(data.relayDailyCap || 90),
@@ -285,6 +303,27 @@
     if (priceInput && document.activeElement !== priceInput) {
       priceInput.value = String(Math.max(0, Math.round(Number(data.priceCents || 0))) / 100);
     }
+    if (manualEnabledInput && document.activeElement !== manualEnabledInput) {
+      manualEnabledInput.checked = state.manualPayment.enabled;
+    }
+    if (manualBankNameInput && document.activeElement !== manualBankNameInput) {
+      manualBankNameInput.value = state.manualPayment.bankName;
+    }
+    if (manualAccountNameInput && document.activeElement !== manualAccountNameInput) {
+      manualAccountNameInput.value = state.manualPayment.accountName;
+    }
+    if (manualAccountNumberInput && document.activeElement !== manualAccountNumberInput) {
+      manualAccountNumberInput.value = state.manualPayment.accountNumber;
+    }
+    if (manualInstructionsInput && document.activeElement !== manualInstructionsInput) {
+      manualInstructionsInput.value = state.manualPayment.instructions;
+    }
+    if (manualEnabledInput) manualEnabledInput.disabled = !state.isHost;
+    if (manualBankNameInput) manualBankNameInput.disabled = !state.isHost;
+    if (manualAccountNameInput) manualAccountNameInput.disabled = !state.isHost;
+    if (manualAccountNumberInput) manualAccountNumberInput.disabled = !state.isHost;
+    if (manualInstructionsInput) manualInstructionsInput.disabled = !state.isHost;
+    if (savePaymentSettingsBtn) savePaymentSettingsBtn.disabled = !state.isHost;
     togglePriceField();
     if (paidCountRow) paidCountRow.hidden = !state.isPaid;
     if (paidCountEl) paidCountEl.textContent = String(Number(data.paidCount ?? 0));
@@ -848,7 +887,8 @@
     const maxCap = Math.max(0, Math.floor(Number(scheduleMaxRegistrantsInput?.value || 0)));
     const webinarType = document.querySelector("#webinar-type")?.value || "free";
     const priceInput = document.querySelector("#webinar-price");
-    const priceCents = priceInput && Number.isFinite(priceInput.value) && priceInput.value > 0 ? Number(priceInput.value) * 100 : 0;
+    const rawPrice = Number.parseFloat(String(priceInput?.value ?? "").replace(/,/g, ""));
+    const priceCents = Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice * 100) : 0;
     const isPaid = webinarType === "paid";
     return JSON.stringify({
       scheduledAt,
@@ -892,6 +932,54 @@
     if (saveScheduleBtn) {
       saveScheduleBtn.textContent = root.dataset.saveSchedule || "Save schedule";
       saveScheduleBtn.disabled = !state.isHost || state.status === "live";
+    }
+  }
+
+  function paymentSettingsPayload() {
+    return {
+      enabled: Boolean(manualEnabledInput?.checked),
+      bankName: String(manualBankNameInput?.value || "").trim(),
+      accountName: String(manualAccountNameInput?.value || "").trim(),
+      accountNumber: String(manualAccountNumberInput?.value || "").trim(),
+      instructions: String(manualInstructionsInput?.value || "").trim(),
+    };
+  }
+
+  async function savePaymentSettings() {
+    if (!state.isHost) return;
+    const payload = paymentSettingsPayload();
+    if (payload.enabled && (!payload.bankName || !payload.accountName || !payload.accountNumber)) {
+      show(root.dataset.paymentDetailsMissing || "Enter the bank name, account name and account number before showing bank transfer details.", "error");
+      return;
+    }
+    if (savePaymentSettingsBtn) {
+      savePaymentSettingsBtn.disabled = true;
+      savePaymentSettingsBtn.textContent = "Saving…";
+    }
+    try {
+      const { res, data } = await request("/api/instructor/class/payment-settings", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (res.ok && data.ok) {
+        state.manualPayment = {
+          enabled: data.manualPayment?.enabled === true,
+          bankName: data.manualPayment?.bankName || "",
+          accountName: data.manualPayment?.accountName || "",
+          accountNumber: data.manualPayment?.accountNumber || "",
+          instructions: data.manualPayment?.instructions || "",
+        };
+        show(data.message || root.dataset.paymentDetailsSaved || "Payment details saved.", "success");
+        await loadStatus();
+      } else {
+        show(data.message || "Could not save payment details.", "error");
+      }
+    } catch {
+      show("Could not connect. Please try again.", "error");
+    }
+    if (savePaymentSettingsBtn) {
+      savePaymentSettingsBtn.textContent = root.dataset.savePaymentDetails || "Save payment details";
+      savePaymentSettingsBtn.disabled = !state.isHost;
     }
   }
 
@@ -1103,6 +1191,7 @@
   waShareBtn?.addEventListener("click", shareWa);
   copyEmailsBtn?.addEventListener("click", copyEmails);
   saveScheduleBtn?.addEventListener("click", saveSchedule);
+  savePaymentSettingsBtn?.addEventListener("click", savePaymentSettings);
   clearScheduleBtn?.addEventListener("click", clearSchedule);
   remindNowBtn?.addEventListener("click", remindNow);
 

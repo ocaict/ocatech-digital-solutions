@@ -131,9 +131,13 @@ export async function onRequestPost(context) {
   const maxRegistrants = Math.max(0, Math.floor(Number(session?.max_registrants || 0)));
   if (maxRegistrants > 0 && (!previous || previous.revoked_at)) {
     try {
-      const count = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
-      ).first();
+      const count = session?.id
+        ? await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL AND (webinar_session_id = ? OR webinar_session_id IS NULL)",
+          ).bind(session.id).first()
+        : await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM webinar_registrations WHERE revoked_at IS NULL",
+          ).first();
       const currentCount = Number(count?.n || 0);
       if (currentCount >= maxRegistrants) {
         return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);

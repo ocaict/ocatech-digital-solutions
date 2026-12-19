@@ -8,6 +8,7 @@ import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
   currentWebinarSession,
   formatWebinarPrice,
+  getWebinarManualPaymentSettings,
   isPaidWebinarSession,
   isWebinarHost,
   jaasConfig,
@@ -85,6 +86,8 @@ export async function onRequestGet(context) {
       priceCents: Math.max(0, Math.round(Number(live?.price_cents || 0))),
       currency: live?.currency || "NGN",
       priceDisplay: formatWebinarPrice(live?.price_cents, live?.currency),
+      paystackAvailable: Boolean(String(env.PAYSTACK_SECRET_KEY || "").trim()),
+      manualPayment: await getWebinarManualPaymentSettings(env.DB),
       paidCount,
       unpaidCount,
       startedAt: live?.started_at || null,
