@@ -6959,6 +6959,86 @@ p.about-reg {
 .pay-now-btn {
   min-height: 44px;
 }
+
+.webinar-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--cyan);
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.webinar-countdown::before {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(70, 206, 255, .25);
+  animation: pulse 2s infinite;
+}
+
+.webinar-payment-status {
+  margin-top: .85rem;
+  padding: .85rem 1rem;
+  border-radius: 10px;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.payment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .85rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: .88rem;
+  white-space: nowrap;
+}
+.payment-paid {
+  border: 1px solid rgba(63, 178, 0, .45);
+  background: rgba(63, 178, 0, .12);
+  color: var(--green);
+}
+.payment-unpaid {
+  border: 1px solid rgba(255, 102, 0, .45);
+  background: rgba(255, 102, 0, .14);
+  color: #ffbd85;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .55; }
+}
+
+.webinar-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-left: .5rem;
+}
+.webinar-type-badge.webinar-type-paid {
+  border-color: rgba(255, 102, 0, .45);
+  color: #ffbd85;
+}
+.webinar-type-badge.webinar-type-free {
+  border-color: rgba(63, 178, 0, .45);
+  color: var(--green);
+}
+
 .instructor-past-sessions {
   grid-column: 1 / -1;
 }

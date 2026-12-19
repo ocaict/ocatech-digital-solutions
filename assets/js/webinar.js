@@ -11,9 +11,15 @@
   const payStackBtn = document.querySelector("#webinar-pay-stack-btn");
 
   function paidPriceLabel(data) {
-    if (typeof data.priceDisplay === "string" && data.priceDisplay.trim()) return data.priceDisplay.trim();
+    // Always return a proper naira-prefixed price. The naira sign ₦ is
+    // prepended manually so it never depends on locale font support.
     const cents = Math.max(0, Math.round(Number(data.priceCents || 0)));
-    return `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 }).format(cents / 100)}`;
+    const amount = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 }).format(cents / 100);
+    return `₦${amount}`;
+  }
+
+  function priceCentsFromData(data) {
+    return Math.max(0, Math.round(Number(data.priceCents || 0)));
   }
 
   const badge = document.querySelector("#webinar-status");
@@ -53,6 +59,11 @@
   let verifying = false;
   let activePanel = "form";
   let lastSchedule = { scheduledAt: null, scheduledEndAt: null, title: "" };
+  let countdownTimer = null;
+
+  const countdownEl = document.querySelector("#webinar-countdown");
+  const paymentStatusEl = document.querySelector("#webinar-payment-status");
+  const paymentBadgeEl = document.querySelector("#webinar-payment-badge");
 
   function parseWhen(value) {
     if (!value) return null;
@@ -69,6 +80,22 @@
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+
+  function updateCountdown(ms) {
+    if (!countdownEl) return;
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    if (hours > 0 || days > 0) parts.push(`${hours}h`);
+    if (minutes > 0 || hours > 0 || days > 0) parts.push(`${minutes}m`);
+    parts.push(`${seconds}s`);
+    countdownEl.textContent = `Starts in ${parts.join(" ")}`;
+    countdownEl.title = `Session starts at ${new Date(Date.now() + ms).toLocaleString()}`;
   }
 
   function calendarStamp(date) {
@@ -124,8 +151,11 @@
     const isPaid = data.isPaid === true;
     if (paidNotice) paidNotice.hidden = !isPaid;
     if (priceAmountEl) {
-      priceAmountEl.textContent = isPaid
+      const cents = priceCentsFromData(data);
+      priceAmountEl.textContent = isPaid && cents > 0
         ? `${root.dataset.priceLabel || "Price:"} ${paidPriceLabel(data)}`
+        : isPaid && cents === 0
+        ? root.dataset.priceLabel || "Price:"
         : "";
     }
     if (payStackBtn) {
@@ -170,6 +200,52 @@
       title,
     };
     const scheduledStart = key === "scheduled" ? parseWhen(data.scheduledAt) : null;
+
+    // Countdown timer for scheduled sessions
+    if (countdownEl) {
+      if (key === "scheduled" && scheduledStart) {
+        const now = new Date();
+        const remaining = scheduledStart.getTime() - now.getTime();
+        if (remaining > 0) {
+          countdownEl.hidden = false;
+          updateCountdown(remaining);
+          if (countdownTimer) clearInterval(countdownTimer);
+          countdownTimer = setInterval(() => {
+            const now2 = new Date();
+            const rem2 = scheduledStart.getTime() - now2.getTime();
+            if (rem2 > 0) {
+              updateCountdown(rem2);
+            } else {
+              countdownEl.hidden = true;
+              if (countdownTimer) clearInterval(countdownTimer);
+            }
+          }, 1000);
+        } else {
+          countdownEl.hidden = true;
+          if (countdownTimer) clearInterval(countdownTimer);
+        }
+      } else {
+        countdownEl.hidden = true;
+        if (countdownTimer) clearInterval(countdownTimer);
+      }
+    }
+
+    // Payment status badge for verified users on paid sessions
+    if (paymentStatusEl && paymentBadgeEl && isPaid) {
+      const cents = priceCentsFromData(data);
+      if (data.verified && data.signedInEmail) {
+        const paid = data.paymentRequired === false;
+        paymentBadgeEl.textContent = paid
+          ? "Your seat is paid — you can join the room"
+          : `Seat not paid yet (${paidPriceLabel(data)})`;
+        paymentBadgeEl.className = `payment-badge ${paid ? "payment-paid" : "payment-unpaid"}`;
+        paymentStatusEl.hidden = false;
+      } else {
+        paymentStatusEl.hidden = true;
+      }
+    } else if (paymentStatusEl) {
+      paymentStatusEl.hidden = true;
+    }
 
     if (badge) {
       badge.textContent = key === "scheduled" && scheduledStart

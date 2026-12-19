@@ -838,6 +838,11 @@ export const webinar = {
     button: "Ask about payment on WhatsApp",
     payButton: "Pay online with Paystack",
   },
+  countdown: "Starts in {when}",
+  paymentStatus: {
+    paid: "Your seat is paid — you can join the room",
+    unpaid: "Seat not paid yet ({price}) — pay to enter",
+  },
   calendar: {
     label: "Next session: {when}",
     addIcs: "Add to calendar",
@@ -924,6 +929,11 @@ export const instructorDashboard = {
   paidWebinarOption: "Paid webinar",
   priceLabel: "Price (₦)",
   priceHint: "Enter price in Naira (e.g. 2000 for ₦2,000)",
+  sessionTypeFree: "Free webinar",
+  sessionTypePaid: "Paid webinar",
+  paymentTabAll: "All payments",
+  paymentTabPaid: "Paid",
+  paymentTabUnpaid: "Unpaid",
   quotaLabel: "Emails left today",
   liveGroupTitle: "Live control",
   scheduleGroupTitle: "Schedule & capacity",

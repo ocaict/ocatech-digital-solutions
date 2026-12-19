@@ -3725,9 +3725,13 @@ function renderWebinar() {
       <div class="webinar-status-head">
         <h2 class="section-heading">${esc(w.announcement.heading)}</h2>
         <span class="status-pill status-scheduled" id="webinar-status">Not started</span>
+        <span class="webinar-countdown" id="webinar-countdown" hidden></span>
       </div>
       <p class="webinar-status-text" id="webinar-status-text" aria-live="polite">${esc(w.announcement.scheduled)}</p>
       <p class="webinar-spots" id="webinar-spots" hidden></p>
+      <div class="webinar-payment-status" id="webinar-payment-status" hidden>
+        <span class="payment-badge" id="webinar-payment-badge"></span>
+      </div>
       <div class="webinar-calendar" id="webinar-calendar" hidden>
         <p class="webinar-calendar-when" id="webinar-calendar-when"></p>
         <div class="webinar-calendar-actions">
@@ -4085,6 +4089,7 @@ function renderInstructorDashboard() {
         <div class="instructor-status-badges">
           <span class="status-timer" id="live-elapsed" hidden></span>
           <span class="status-pill status-scheduled" id="status-badge">${esc(id.statusScheduled)}</span>
+          <span class="webinar-type-badge" id="webinar-type-badge" hidden></span>
         </div>
       </div>
       <p id="status-text" class="text-muted" aria-live="polite"></p>
@@ -4202,6 +4207,11 @@ function renderInstructorDashboard() {
         <button type="button" class="filter-tab" data-reg-tab="unverified" role="tab" aria-selected="false">Unverified (<span data-tab-count="unverified">0</span>)</button>
         <button type="button" class="filter-tab" data-reg-tab="unsubscribed" role="tab" aria-selected="false">Unsubscribed (<span data-tab-count="unsubscribed">0</span>)</button>
         <button type="button" class="filter-tab" data-reg-tab="revoked" role="tab" aria-selected="false" hidden>Revoked (<span data-tab-count="revoked">0</span>)</button>
+      </div>
+      <div id="payment-tabs" class="instructor-filter-tabs" role="tablist" aria-label="Filter registrations by payment status" hidden>
+        <button type="button" class="filter-tab active" data-pay-tab="all" role="tab" aria-selected="true">All payments (<span data-pay-count="all">0</span>)</button>
+        <button type="button" class="filter-tab" data-pay-tab="paid" role="tab" aria-selected="false">Paid (<span data-pay-count="paid">0</span>)</button>
+        <button type="button" class="filter-tab" data-pay-tab="unpaid" role="tab" aria-selected="false">Unpaid (<span data-pay-count="unpaid">0</span>)</button>
       </div>
       <form id="add-registrant-form" class="instructor-add-registrant" hidden>
         <label class="sr-only" for="add-registrant-email">${esc(id.addRegistrantEmailPlaceholder)}</label>

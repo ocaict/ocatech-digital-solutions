@@ -46,6 +46,7 @@
   const registrationsFilterInput = document.querySelector("#registrations-filter");
   const verifyAllPaymentsBtn = document.querySelector("#verify-all-payments-btn");
   const registrationsTabsEl = document.querySelector("#registrations-tabs");
+  const paymentTabsEl = document.querySelector("#payment-tabs");
   const addRegistrantForm = document.querySelector("#add-registrant-form");
   const addRegistrantEmailInput = document.querySelector("#add-registrant-email");
   const addRegistrantNameInput = document.querySelector("#add-registrant-name");
@@ -83,6 +84,7 @@
   let allRegistrations = [];
   let revokedRegistrations = [];
   let activeRegTab = "all";
+  let activePayTab = "all";
   let liveTimerId = null;
 
   const labels = {
@@ -300,6 +302,18 @@
       statusBadge.textContent = labels[state.status] || labels.scheduled;
       statusBadge.className = `status-pill status-${state.status}`;
     }
+    const webinarTypeBadgeEl = document.querySelector("#webinar-type-badge");
+    if (webinarTypeBadgeEl) {
+      if (state.isPaid) {
+        webinarTypeBadgeEl.textContent = root.dataset.sessionTypePaid || "Paid webinar";
+        webinarTypeBadgeEl.className = "webinar-type-badge webinar-type-paid";
+        webinarTypeBadgeEl.hidden = false;
+      } else {
+        webinarTypeBadgeEl.textContent = root.dataset.sessionTypeFree || "Free webinar";
+        webinarTypeBadgeEl.className = "webinar-type-badge webinar-type-free";
+        webinarTypeBadgeEl.hidden = false;
+      }
+    }
     if (statusText) {
       statusText.textContent = state.status === "live"
         ? "The room is open. Verified attendees can enter directly."
@@ -390,6 +404,27 @@
       tab.classList.toggle("active", selected);
       tab.setAttribute("aria-selected", selected ? "true" : "false");
     });
+
+    // Payment tabs: only show when the session is paid
+    const isPaid = state.isPaid === true;
+    if (paymentTabsEl) {
+      const payCounts = {
+        all: allRegistrations.length,
+        paid: allRegistrations.filter((r) => r.is_paid === true || Number(r.is_paid) === 1).length,
+        unpaid: allRegistrations.filter((r) => !(r.is_paid === true || Number(r.is_paid) === 1)).length,
+      };
+      paymentTabsEl.hidden = !isPaid;
+      if (isPaid) {
+        paymentTabsEl.querySelectorAll("[data-pay-tab]").forEach((tab) => {
+          const key = tab.dataset.payTab;
+          const countEl = tab.querySelector("[data-pay-count]");
+          if (countEl && key in payCounts) countEl.textContent = String(payCounts[key]);
+          const selected = key === activePayTab;
+          tab.classList.toggle("active", selected);
+          tab.setAttribute("aria-selected", selected ? "true" : "false");
+        });
+      }
+    }
   }
 
   function filteredRegistrations() {
@@ -399,6 +434,12 @@
       : activeRegTab === "all"
         ? allRegistrations
         : allRegistrations.filter((r) => registrationCategory(r) === activeRegTab);
+
+    // Payment filter (only applies when session is paid)
+    if (state.isPaid === true && activePayTab !== "all") {
+      const isPaid = activePayTab === "paid";
+      return base.filter((r) => (r.is_paid === true || Number(r.is_paid) === 1) === isPaid);
+    }
 
     const filterTerm = String(registrationsFilterInput?.value || "").trim().toLowerCase();
     return filterTerm
@@ -1044,6 +1085,12 @@
   registrationsTabsEl?.querySelectorAll("[data-reg-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
       activeRegTab = tab.dataset.regTab || "all";
+      renderRegistrations();
+    });
+  });
+  paymentTabsEl?.querySelectorAll("[data-pay-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activePayTab = tab.dataset.payTab || "all";
       renderRegistrations();
     });
   });
