@@ -4,7 +4,11 @@
 
 import { verifyAdminSession } from "../../lib/auth.js";
 import { jsonResponse } from "../../lib/seminar-verify.js";
-import { isWebinarHost } from "../../lib/webinar.js";
+import {
+  currentWebinarSession,
+  isWebinarHost,
+  promoteNextWaitlisted,
+} from "../../lib/webinar.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -55,7 +59,40 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "No active registration found for that email." }, 404);
     }
 
-    return jsonResponse({ ok: true, message: "Access revoked." });
+    // Revoking frees any seat this registration held: offer it to the next
+    // person on the current webinar's waitlist.
+    let promotedEmail = "";
+    try {
+      const current = await currentWebinarSession(env.DB).catch(() => null);
+      if (current && current.status !== "ended" && !current.cancelled_at) {
+        const promoted = await promoteNextWaitlisted(env.DB, current);
+        if (promoted?.registration_id) {
+          const promotedRow = await env.DB.prepare(
+            "SELECT email FROM webinar_registrations WHERE id = ?",
+          )
+            .bind(promoted.registration_id)
+            .first();
+          promotedEmail = promotedRow?.email || "";
+          if (promotedEmail) {
+            console.log("WEBINAR: waitlist promoted after revocation", {
+              sessionId: current.id,
+              registrationId: promoted.registration_id,
+              email: promotedEmail,
+            });
+          }
+        }
+      }
+    } catch (promotionError) {
+      console.error("webinar waitlist promotion after revocation failed:", promotionError);
+    }
+
+    return jsonResponse({
+      ok: true,
+      promotedEmail,
+      message: promotedEmail
+        ? `Access revoked. ${promotedEmail} was moved off the waitlist into the freed seat.`
+        : "Access revoked.",
+    });
   } catch (error) {
     console.error("webinar revoke failed:", error);
     return jsonResponse({ ok: false, message: restore ? "Failed to restore access." : "Failed to revoke access." }, 500);

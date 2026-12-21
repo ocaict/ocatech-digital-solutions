@@ -54,6 +54,7 @@ export async function onRequestGet(context) {
     let attendanceCount = 0;
     let paidCount = 0;
     let unpaidCount = 0;
+    let waitlistedCount = 0;
     let emailRemaining = RELAY_DAILY_CAP;
     let scheduledSessions = [];
     let publicSessionId = null;
@@ -64,9 +65,10 @@ export async function onRequestGet(context) {
         const paidSession = isPaidWebinarSession(live);
         const seats = await env.DB.prepare(
           `SELECT
-             SUM(CASE WHEN b.cancelled_at IS NULL THEN 1 ELSE 0 END) AS booked,
-             SUM(CASE WHEN b.cancelled_at IS NULL AND b.is_paid = 1 THEN 1 ELSE 0 END) AS paid,
-             SUM(CASE WHEN b.cancelled_at IS NULL AND b.is_paid = 0 THEN 1 ELSE 0 END) AS unpaid
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL THEN 1 ELSE 0 END) AS booked,
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL AND b.is_paid = 1 THEN 1 ELSE 0 END) AS paid,
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL AND b.is_paid = 0 THEN 1 ELSE 0 END) AS unpaid,
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NOT NULL THEN 1 ELSE 0 END) AS waitlisted
            FROM webinar_bookings b
            JOIN webinar_registrations r ON r.id = b.registration_id
            WHERE b.session_id = ? AND r.revoked_at IS NULL`,
@@ -77,12 +79,14 @@ export async function onRequestGet(context) {
         registrationCount = Number(seats?.booked || 0);
         paidCount = Number(seats?.paid || 0);
         unpaidCount = Number(seats?.unpaid || 0);
+        waitlistedCount = Number(seats?.waitlisted || 0);
         // Reminder recipients for this webinar: booked seats whose email has
         // confirmed webinar emails. Paid webinars only remind paid seats.
+        // Waitlist places are never reminded — they hold no seat yet.
         const recipients = await env.DB.prepare(
           `SELECT COUNT(*) AS total FROM webinar_bookings b
            JOIN webinar_registrations r ON r.id = b.registration_id
-           WHERE b.session_id = ? AND b.cancelled_at IS NULL
+           WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
              AND r.revoked_at IS NULL AND r.unsubscribed_at IS NULL AND r.confirmed_at IS NOT NULL
              AND ${paidSession ? "b.is_paid = 1" : "b.verified_at IS NOT NULL"}`,
         )
@@ -115,6 +119,8 @@ export async function onRequestGet(context) {
       manualPayment: await getWebinarManualPaymentSettings(env.DB),
       paidCount,
       unpaidCount,
+      waitlistedCount,
+      cancelledAt: live?.cancelled_at || null,
       startedAt: live?.started_at || null,
       endedAt: live?.ended_at || null,
       isHost: isWebinarHost(env, session),

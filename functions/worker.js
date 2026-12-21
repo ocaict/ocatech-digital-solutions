@@ -15,6 +15,8 @@ import { onRequestGet as webinarStatusGet } from "./api/webinar/status.js";
 import { onRequestPost as webinarRegisterPost } from "./api/webinar/register.js";
 import { onRequestPost as webinarVerifyCodePost } from "./api/webinar/verify-code.js";
 import { onRequestPost as webinarBookPost } from "./api/webinar/book.js";
+import { onRequestPost as webinarWaitlistPost } from "./api/webinar/waitlist.js";
+import { onRequestPost as classCancelPost } from "./api/instructor/class/cancel.js";
 import { onRequestPost as webinarLogoutPost } from "./api/webinar/logout.js";
 import { onRequestPost as webinarJoinPost } from "./api/webinar/join.js";
 import { onRequestPost as webinarRevokePost } from "./api/webinar/revoke.js";
@@ -144,6 +146,7 @@ export default {
     if (pathname === "/api/webinar/register") return postOnly(request, env, ctx, webinarRegisterPost);
     if (pathname === "/api/webinar/verify-code") return postOnly(request, env, ctx, webinarVerifyCodePost);
     if (pathname === "/api/webinar/book") return postOnly(request, env, ctx, webinarBookPost);
+    if (pathname === "/api/webinar/waitlist") return postOnly(request, env, ctx, webinarWaitlistPost);
     if (pathname === "/api/webinar/logout") return postOnly(request, env, ctx, webinarLogoutPost);
     if (pathname === "/api/webinar/join") return postOnly(request, env, ctx, webinarJoinPost);
     if (pathname === "/api/webinar/revoke") return postOnly(request, env, ctx, webinarRevokePost);
@@ -172,6 +175,7 @@ export default {
     }
     if (pathname === "/api/instructor/class/start") return postOnly(request, env, ctx, classStartPost);
     if (pathname === "/api/instructor/class/end") return postOnly(request, env, ctx, classEndPost);
+    if (pathname === "/api/instructor/class/cancel") return postOnly(request, env, ctx, classCancelPost);
     if (pathname === "/api/instructor/class/schedule") return postOnly(request, env, ctx, classSchedulePost);
     if (pathname === "/api/instructor/class/public-session") return postOnly(request, env, ctx, classPublicSessionPost);
     if (pathname === "/api/instructor/class/payment-settings") return postOnly(request, env, ctx, classPaymentSettingsPost);

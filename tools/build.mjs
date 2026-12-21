@@ -3740,6 +3740,17 @@ function renderWebinar() {
       data-booked-scheduled-note="${esc(w.form.bookedScheduledNote)}"
       data-book-done="${esc(w.form.bookDone)}"
       data-book-error="${esc(w.form.bookError)}"
+      data-waitlist-button="${esc(w.form.waitlistButton)}"
+      data-waitlist-joining="${esc(w.form.waitlistJoining)}"
+      data-waitlist-note="${esc(w.form.waitlistNote)}"
+      data-waitlist-note-queue="${esc(w.form.waitlistNoteQueue)}"
+      data-waitlist-done="${esc(w.form.waitlistDone)}"
+      data-waitlist-booked="${esc(w.form.waitlistBooked)}"
+      data-waitlist-error="${esc(w.form.waitlistError)}"
+      data-cancelled-label="${esc(w.announcement.cancelledLabel)}"
+      data-cancelled-heading="${esc(w.announcement.cancelledHeading)}"
+      data-cancelled="${esc(w.announcement.cancelled)}"
+      data-full-waitlist-notice="${esc(w.announcement.fullWaitlistNotice)}"
       data-claim="${esc(w.paid.claimButton)}"
       data-claim-sending="${esc(w.paid.claimSending)}"
       data-claim-done="${esc(w.paid.claimDone)}"
@@ -3851,6 +3862,7 @@ function renderWebinar() {
         <div id="webinar-ready-msg" class="alert-box hidden" role="alert"></div>
         <div class="webinar-ready-actions" id="webinar-ready-actions">
           <button type="button" class="button button-full" id="webinar-book-btn" hidden>${esc(w.form.bookButton)}</button>
+          <button type="button" class="button button-full button-quiet" id="webinar-waitlist-btn" hidden>${esc(w.form.waitlistButton)}</button>
           <a class="button button-full" id="webinar-enter-room" href="/webinar/join/" hidden>${esc(w.form.enterRoom)} ${svgIcons.arrowRight}</a>
         </div>
         <p id="webinar-ready-nosession" class="webinar-ready-note" hidden>${esc(w.form.readyNoWebinar)}</p>
@@ -4118,6 +4130,13 @@ function renderInstructorDashboard() {
       data-label-scheduled="${esc(id.statusScheduled)}"
       data-label-live="${esc(id.statusLive)}"
       data-label-ended="${esc(id.statusEnded)}"
+      data-label-cancelled="${esc(id.statusCancelled)}"
+      data-cancel-session="${esc(id.cancelSessionButton)}"
+      data-cancel-session-confirm="${esc(id.cancelSessionConfirm)}"
+      data-cancel-session-done="${esc(id.cancelSessionDone)}"
+      data-cancel-session-error="${esc(id.cancelSessionError)}"
+      data-waitlist-label="${esc(id.waitlistLabel)}"
+      data-waitlisted-badge="${esc(id.waitlistedBadge)}"
       data-attendance-none="${esc(id.attendanceNone)}"
       data-registrations-none="${esc(id.registrationsNone)}"
       data-registrations-empty="${esc(id.registrationsFilterEmpty)}"
@@ -4178,6 +4197,7 @@ function renderInstructorDashboard() {
         <div><dt>${esc(id.hostLabel)}</dt><dd id="host-email">—</dd></div>
         <div><dt>${esc(id.registrationsLabel)}</dt><dd><span id="registered-count">0</span> (<span id="confirmed-count">0</span> confirmed)</dd></div>
         <div id="paid-count-row" hidden><dt>${esc(id.paymentsLabel)}</dt><dd><span id="paid-count">0</span> ${esc(id.paidCountLabel)} · <span id="unpaid-count">0</span> ${esc(id.unpaidCountLabel)}</dd></div>
+        <div id="waitlist-count-row" hidden><dt>${esc(id.waitlistLabel)}</dt><dd><span id="waitlist-count">0</span> ${esc(id.waitlistCountLabel)}</dd></div>
         <div><dt>${esc(id.attendanceLabel)}</dt><dd id="attendance-count">0</dd></div>
         <div><dt>${esc(id.quotaLabel)}</dt><dd id="quota-count">—</dd></div>
       </dl>
@@ -4195,6 +4215,7 @@ function renderInstructorDashboard() {
           <button class="button button-start-class" id="start-class-btn" type="button" disabled>${esc(id.startButton)}</button>
           <button class="button button-quiet" id="open-room-btn" type="button" disabled>${esc(id.openRoomButton)}</button>
           <button class="button button-end-class" id="end-class-btn" type="button" disabled>${esc(id.endButton)}</button>
+          <button class="button button-quiet button-cancel-session" id="cancel-session-btn" type="button" hidden>${esc(id.cancelSessionButton)}</button>
           <a class="button button-quiet" href="/webinar/" target="_blank" rel="noopener noreferrer">${esc(id.previewPublicLabel)}</a>
           <button class="button button-quiet" id="refresh-status-btn" type="button">${esc(id.refreshButton)}</button>
         </div>

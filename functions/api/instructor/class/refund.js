@@ -11,6 +11,7 @@ import {
   getWebinarBooking,
   getWebinarRegistration,
   isWebinarHost,
+  promoteNextWaitlisted,
   webinarHostEmail,
 } from "../../../lib/webinar.js";
 
@@ -91,11 +92,38 @@ export async function onRequestPost(context) {
       bookingId: booking.id,
       email: registration.email,
     });
+
+    // The refund frees a seat: offer it to the next person on the waitlist.
+    let promotedEmail = "";
+    try {
+      const promoted = await promoteNextWaitlisted(env.DB, current);
+      if (promoted?.registration_id) {
+        const promotedRow = await env.DB.prepare(
+          "SELECT email FROM webinar_registrations WHERE id = ?",
+        )
+          .bind(promoted.registration_id)
+          .first();
+        promotedEmail = promotedRow?.email || "";
+        if (promotedEmail) {
+          console.log("WEBINAR: waitlist promoted after refund", {
+            sessionId: current.id,
+            registrationId: promoted.registration_id,
+            email: promotedEmail,
+          });
+        }
+      }
+    } catch (promotionError) {
+      console.error("webinar waitlist promotion after refund failed:", promotionError);
+    }
+
     return jsonResponse({
       ok: true,
       email: registration.email,
       isPaid: false,
-      message: `${registration.email} refunded. Seat access revoked until they pay again.`,
+      promotedEmail,
+      message: promotedEmail
+        ? `${registration.email} refunded. ${promotedEmail} was moved off the waitlist into the freed seat.`
+        : `${registration.email} refunded. Seat access revoked until they pay again.`,
     });
   } catch (error) {
     console.error("webinar refund failed:", error);

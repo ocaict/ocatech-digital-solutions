@@ -345,6 +345,7 @@ CREATE TABLE IF NOT EXISTS webinar_sessions (
   ended_at TEXT,
   scheduled_at TEXT,
   scheduled_end_at TEXT,
+  cancelled_at TEXT,
   reminder_24h_sent INTEGER NOT NULL DEFAULT 0,
   reminder_1h_sent INTEGER NOT NULL DEFAULT 0,
   last_activity_at TEXT,
@@ -378,19 +379,11 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   otp_hash TEXT,
   otp_expires_at TEXT,
   otp_attempts INTEGER NOT NULL DEFAULT 0,
-  otp_sent_at TEXT,
-  is_paid INTEGER NOT NULL DEFAULT 0,
-  payment_token TEXT,
-  payment_amount_cents INTEGER DEFAULT 0,
-  payment_method TEXT,
-  payment_verified_at TEXT,
-  webinar_session_id INTEGER,
-  paystack_reference TEXT
+  otp_sent_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrations(token_hash);
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_optin ON webinar_registrations(confirmed_at, unsubscribed_at);
-CREATE INDEX IF NOT EXISTS idx_webinar_registrations_session ON webinar_registrations(webinar_session_id, is_paid);
 
 -- One seat for one webinar. Registrations hold the email identity; bookings
 -- hold the seat, verification and payment state for a single session.
@@ -405,6 +398,7 @@ CREATE TABLE IF NOT EXISTS webinar_bookings (
   payment_method TEXT,
   payment_amount_cents INTEGER DEFAULT 0,
   cancelled_at TEXT,
+  waitlisted_at TEXT,
   UNIQUE (session_id, registration_id)
 );
 

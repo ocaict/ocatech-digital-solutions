@@ -8,6 +8,7 @@
   const startBtn = document.querySelector("#start-class-btn");
   const endBtn = document.querySelector("#end-class-btn");
   const openBtn = document.querySelector("#open-room-btn");
+  const cancelBtn = document.querySelector("#cancel-session-btn");
   const copyBtn = document.querySelector("#copy-invite-btn");
   const refreshBtn = document.querySelector("#refresh-status-btn");
   const waShareBtn = document.querySelector("#wa-share-btn");
@@ -109,6 +110,7 @@
     scheduled: root.dataset.labelScheduled || "Not started",
     live: root.dataset.labelLive || "Live now",
     ended: root.dataset.labelEnded || "Ended",
+    cancelled: root.dataset.labelCancelled || "Cancelled",
   };
 
   function escapeHtml(value) {
@@ -437,6 +439,17 @@
     if (verifyAllPaymentsBtn) {
       verifyAllPaymentsBtn.hidden = !state.isPaid || Number(data.unpaidCount ?? 0) === 0;
     }
+    const waitlistCountRow = document.querySelector("#waitlist-count-row");
+    const waitlistCountEl = document.querySelector("#waitlist-count");
+    if (waitlistCountRow) waitlistCountRow.hidden = Number(data.waitlistedCount ?? 0) === 0;
+    if (waitlistCountEl) waitlistCountEl.textContent = String(Number(data.waitlistedCount ?? 0));
+    // The cancel button only makes sense for a dated, not-yet-cancelled
+    // scheduled session that this host controls.
+    if (cancelBtn) {
+      const cancellable = state.isHost && state.status === "scheduled" && !data.cancelledAt;
+      cancelBtn.hidden = !cancellable;
+      cancelBtn.disabled = !cancellable;
+    }
     if (scheduleAtInput) scheduleAtInput.disabled = !state.isHost || state.status === "live";
     if (scheduleDurationInput) scheduleDurationInput.disabled = !state.isHost || state.status === "live";
     if (scheduleMaxRegistrantsInput) scheduleMaxRegistrantsInput.disabled = !state.isHost || state.status === "live";
@@ -462,9 +475,11 @@
     if (statusText) {
       statusText.textContent = state.status === "live"
         ? "The room is open. Verified attendees can enter directly."
-        : state.status === "ended"
-          ? endSummary(data)
-          : "The room is closed. Start the webinar when you are ready.";
+        : state.status === "cancelled"
+          ? "This session was cancelled. Attendees see the cancellation on the webinar page. Schedule a new session to run the class later."
+          : state.status === "ended"
+            ? endSummary(data)
+            : "The room is closed. Start the webinar when you are ready.";
     }
     if (startedEl) startedEl.textContent = formatWhen(data.startedAt);
     if (endedEl) endedEl.textContent = formatWhen(data.endedAt);
@@ -636,7 +651,10 @@
     registrationsList.innerHTML = visible.map((row) => {
       const canRemindOne = registrationCategory(row) === "confirmed";
       const markedPaid = row.is_paid === true || Number(row.is_paid) === 1;
-      const paymentBadge = state.isPaid
+      const waitlisted = Boolean(row.waitlisted_at);
+      const paymentBadge = waitlisted
+        ? `<span class="reg-badge reg-badge-waitlisted">${escapeHtml(root.dataset.waitlistedBadge || "Waitlisted")}</span>`
+        : state.isPaid
         ? (markedPaid
           ? `<span class="reg-badge reg-badge-paid">${escapeHtml(root.dataset.paidBadge || "Paid")}</span>`
           : `<span class="reg-badge">${escapeHtml(root.dataset.unpaidBadge || "Unpaid")}</span>`)
@@ -1235,6 +1253,26 @@
     }
   }
 
+  async function cancelSession() {
+    if (!window.confirm(root.dataset.cancelSessionConfirm || "Cancel this session? Attendees will see that it was cancelled.")) return;
+    if (cancelBtn) {
+      cancelBtn.disabled = true;
+      cancelBtn.textContent = "Cancelling…";
+    }
+    try {
+      const { res, data } = await request("/api/instructor/class/cancel", { method: "POST", body: "{}" });
+      if (res.ok && data.ok) {
+        show(data.message || root.dataset.cancelSessionDone || "Session cancelled.", "success");
+      } else {
+        show(data.message || root.dataset.cancelSessionError || "Could not cancel the session.", "error");
+      }
+    } catch {
+      show(root.dataset.cancelSessionError || "Could not cancel the session.", "error");
+    }
+    if (cancelBtn) cancelBtn.textContent = root.dataset.cancelSession || "Cancel session";
+    await Promise.all([loadStatus(), loadLists(), renderPastSessions()]);
+  }
+
   async function copyEmails() {
     if (!state.isHost) return;
     try {
@@ -1332,6 +1370,7 @@
   startBtn?.addEventListener("click", startClass);
   openBtn?.addEventListener("click", openRoom);
   endBtn?.addEventListener("click", endClass);
+  cancelBtn?.addEventListener("click", cancelSession);
   copyBtn?.addEventListener("click", copyInvite);
   refreshBtn?.addEventListener("click", refresh);
   waShareBtn?.addEventListener("click", shareWa);

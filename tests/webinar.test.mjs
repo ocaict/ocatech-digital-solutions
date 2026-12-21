@@ -27,6 +27,8 @@ import { onRequestPost as markPaidPost } from "../functions/api/instructor/class
 import { onRequestPost as payInitPost } from "../functions/api/webinar/pay/init.js";
 import { onRequestPost as payClaimPost } from "../functions/api/webinar/pay/claim.js";
 import { onRequestPost as bookPost } from "../functions/api/webinar/book.js";
+import { onRequestPost as waitlistPost } from "../functions/api/webinar/waitlist.js";
+import { onRequestPost as cancelPost } from "../functions/api/instructor/class/cancel.js";
 import { onRequestGet as payVerifyGet } from "../functions/api/webinar/pay/verify.js";
 import worker from "../functions/worker.js";
 import { ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
@@ -1195,7 +1197,7 @@ test("worker routes /api/webinar/revoke and scheduled cron does not auto-email c
   assert.equal(revokeData.ok, true);
 });
 
-test("max_registrants caps new registrations while letting active registrants resend links", async () => {
+test("max_registrants fills the room and the next person waitlists until a seat frees", async () => {
   const env = freshEnv();
   const hostLogin = await hostLoginFor(env);
   const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
@@ -1221,17 +1223,46 @@ test("max_registrants caps new registrations while letting active registrants re
   const first = await register(env, "Ada Obi", "ada@example.com");
   assert.equal(first.res.status, 200);
 
-  // Second distinct person is refused once capacity (1) is reached.
+  const full = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(full.spotsRemaining, 0);
+  assert.equal(full.isFull, true);
+
+  // Capacity (1) is reached, but registration stays open so the next person
+  // can verify and join the waitlist instead of hitting a dead end.
   const second = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { name: "Bola Eze", email: "bola@example.com" } }),
       env,
     }),
   );
-  assert.equal(second.result.status, 400);
-  const secondData = await second.result.json();
-  assert.match(secondData.message, /maximum of 1/);
-  assert.equal(second.sent.length, 0);
+  assert.equal(second.result.status, 200);
+  assert.equal(second.sent.length, 1);
+  const bolaCode = second.sent[0] ? otpFromEmail(second.sent[0]) : "";
+  const bolaCookie = bolaCode ? await verifyCodeCookie(env, "bola@example.com", bolaCode) : "";
+  assert.ok(bolaCookie, "a full webinar still verifies the email");
+
+  // Verifying could not take a seat (the room is full), so the waitlist is
+  // the only route — and it works.
+  const waitlistRes = await waitlistPost({
+    request: makeRequest("/api/webinar/waitlist", { body: {}, cookie: bolaCookie }),
+    env,
+  });
+  assert.equal(waitlistRes.status, 200);
+  const waitlistData = await waitlistRes.json();
+  assert.equal(waitlistData.waitlisted, true);
+  assert.equal(waitlistData.booked, false);
+  assert.equal(waitlistData.position, 1);
+
+  const staffWait = await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: hostLogin.cookie }),
+    env,
+  });
+  const staffWaitData = await staffWait.json();
+  assert.equal(staffWaitData.waitlistedCount, 1);
+  assert.equal(staffWaitData.registrationCount, 1, "a waitlist place is not a seat");
 
   // A second code within 60 seconds is refused.
   const tooSoon = await registerPost({
@@ -1247,13 +1278,25 @@ test("max_registrants caps new registrations while letting active registrants re
   const resend = await register(env, "Ada Obi", "ada@example.com");
   assert.equal(resend.res.status, 200);
 
-  // Once Ada's registration is revoked, Bola can take the freed spot.
-  await revokePost({
+  // Revoking Ada frees the seat, and the waitlist promotion moves Bola into
+  // it automatically — no second registration needed.
+  const revokeRes = await revokePost({
     request: makeRequest("/api/webinar/revoke", { body: { email: "ada@example.com" }, cookie: hostLogin.cookie }),
     env,
   });
-  const afterRevoke = await register(env, "Bola Eze", "bola@example.com");
-  assert.equal(afterRevoke.res.status, 200);
+  assert.equal(revokeRes.status, 200);
+  const revokeData = await revokeRes.json();
+  assert.equal(revokeData.promotedEmail, "bola@example.com");
+
+  const bolaSeat = await env.DB.prepare(
+    `SELECT b.verified_at, b.waitlisted_at FROM webinar_bookings b
+     JOIN webinar_registrations r ON r.id = b.registration_id
+     WHERE r.email = ?`,
+  )
+    .bind("bola@example.com")
+    .first();
+  assert.ok(bolaSeat?.verified_at, "the promoted waitlisted person holds a verified seat");
+  assert.equal(bolaSeat?.waitlisted_at, null, "promotion lifts the waitlist place");
 });
 
 test("registration includes scheduled date/calendar links, tracks relay budget, and supports reminder opt-in + email-only recovery", async () => {
@@ -2338,15 +2381,21 @@ test("each webinar keeps its own bookings, capacity and reminder list", async ()
   assert.equal(staff.identityCount, 2);
   assert.equal(staff.scheduledSessions.length, 2, "both future webinars are listed");
 
-  // Webinar A is full for a new email, even though Webinar B has room.
+  // Webinar A is full, but registration stays open (the waitlist route) even
+  // though Webinar B has room. Chi registers; the room stays full for seats.
   const third = await captureEmail(() =>
     registerPost({
       request: makeRequest("/api/webinar/register", { body: { name: "Chi Uno", email: "chi@example.com" } }),
       env,
     }),
   );
-  assert.equal(third.result.status, 400);
-  assert.match((await third.result.json()).message, /maximum of 1/);
+  assert.equal(third.result.status, 200);
+  const aFull = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(aFull.isFull, true, "an unverified sign-up never takes a seat");
+  assert.equal(aFull.spotsRemaining, 0);
 
   // The 1-hour reminder for Webinar A goes only to people booked for Webinar A.
   const remind = await captureEmail(() => sendWebinarReminders(env));
@@ -2477,4 +2526,213 @@ test("host can choose which scheduled webinar the public page shows", async () =
     env,
   })).json();
   assert.equal(after.title, "Free Webinar A");
+});
+
+test("a cancelled session stops bookings, joins and reminders, and start makes a fresh room", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Doomed Class", scheduledAt: future, durationMinutes: 60 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+
+  const { cookie: visitorCookie } = await register(env, "Ada Obi", "ada@example.com");
+
+  // The host cancels the scheduled session.
+  const cancelled = await cancelPost({
+    request: makeRequest("/api/instructor/class/cancel", { body: {}, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(cancelled.status, 200);
+  const cancelledData = await cancelled.json();
+  assert.equal(cancelledData.ok, true);
+  assert.equal(cancelledData.status, "cancelled");
+
+  // Public status reports the cancellation with the session title.
+  const publicStatus = await (await publicStatusGet({
+    request: makeRequest("/api/webinar/status", { method: "GET" }),
+    env,
+  })).json();
+  assert.equal(publicStatus.status, "cancelled");
+  assert.equal(publicStatus.title, "Doomed Class");
+  assert.ok(publicStatus.cancelledAt);
+  assert.equal(publicStatus.hasScheduledSession, false);
+
+  // Joining says it was cancelled, not that the room is closed.
+  const join = await joinPost({
+    request: makeRequest("/api/webinar/join", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  const joinData = await join.json();
+  assert.equal(joinData.status, "cancelled");
+  assert.match(joinData.note, /cancelled/i);
+
+  // Booking and waitlisting a cancelled session are both refused.
+  const book = await bookPost({
+    request: makeRequest("/api/webinar/book", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(book.status, 400);
+  const waitlist = await waitlistPost({
+    request: makeRequest("/api/webinar/waitlist", { body: {}, cookie: visitorCookie }),
+    env,
+  });
+  assert.equal(waitlist.status, 400);
+
+  // Reminders never fire for a cancelled session.
+  const remind = await captureEmail(() => sendWebinarReminders(env));
+  assert.equal(remind.result.sent, 0);
+
+  // Cancelling twice is refused with a clear message.
+  const again = await cancelPost({
+    request: makeRequest("/api/instructor/class/cancel", { body: {}, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(again.status, 409, "already cancelled");
+  assert.match((await again.json()).message, /already cancelled/i);
+
+  const started = await startPost({
+    request: makeRequest("/api/instructor/class/start", { body: { title: "Doomed Class" }, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(started.status, 200);
+  const startedData = await started.json();
+  assert.equal(startedData.status, "live");
+  const liveRow = await env.DB.prepare(
+    "SELECT id, status, cancelled_at FROM webinar_sessions WHERE status = 'live' ORDER BY id DESC LIMIT 1",
+  ).first();
+  assert.ok(liveRow, "a fresh session was started, not the cancelled one");
+  assert.equal(liveRow.cancelled_at, null);
+
+  // Only the host may cancel, and a live session must be ended, not cancelled.
+  const desk = await login(env, { email: "desk@ocatech.com.ng", password: HOST_PASSWORD });
+  assert.ok(!desk.cookie || desk.cookie);
+  const staffOnly = await adminPost({
+    request: makeRequest("/api/portal/admin?action=create-staff", {
+      body: { name: "Desk Person", email: "desk@ocatech.com.ng", role: "desk", password: HOST_PASSWORD },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+  assert.equal(staffOnly.status, 200);
+  const deskLogin = await login(env, { email: "desk@ocatech.com.ng", password: HOST_PASSWORD });
+  const forbidden = await cancelPost({
+    request: makeRequest("/api/instructor/class/cancel", { body: {}, cookie: deskLogin.cookie }),
+    env,
+  });
+  assert.equal(forbidden.status, 403);
+  const liveCancel = await cancelPost({
+    request: makeRequest("/api/instructor/class/cancel", { body: {}, cookie: host.cookie }),
+    env,
+  });
+  assert.equal(liveCancel.status, 409, "a live session is ended, not cancelled");
+});
+
+test("a refund frees the paid seat and promotes the next waitlisted person", async () => {
+  const env = freshEnv();
+  const host = await hostLoginFor(env);
+  const future = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString();
+
+  await schedulePost({
+    request: makeRequest("/api/instructor/class/schedule", {
+      body: { title: "Paid Limited", scheduledAt: future, durationMinutes: 60, isPaid: true, priceCents: 150000, maxRegistrants: 1 },
+      cookie: host.cookie,
+    }),
+    env,
+  });
+
+  const session = await env.DB.prepare(
+    "SELECT id FROM webinar_sessions WHERE status = 'scheduled' ORDER BY id DESC LIMIT 1",
+  ).first();
+
+  // Ada takes and pays for the only seat.
+  const { cookie: adaCookie } = await register(env, "Ada Obi", "ada@example.com");
+  const adaReg = await env.DB.prepare("SELECT id FROM webinar_registrations WHERE email = ?").bind("ada@example.com").first();
+  const marked = await captureEmail(() => markPaidPost({
+    request: makeRequest("/api/instructor/class/mark-paid", {
+      body: { registrationId: adaReg.id, paymentMethod: "transfer" },
+      cookie: host.cookie,
+    }),
+    env,
+  }));
+  assert.equal(marked.result.status, 200);
+
+  // Bola registers and verifies. In a paid session verification never takes
+  // a seat (payment does), so Bola holds a verified-but-unpaid reservation.
+  const bolaReg = await captureEmail(() => registerPost({
+    request: makeRequest("/api/webinar/register", { body: { name: "Bola Eze", email: "bola@example.com" } }),
+    env,
+  }));
+  assert.equal(bolaReg.result.status, 200);
+  const bolaCode = bolaReg.sent[0] ? otpFromEmail(bolaReg.sent[0]) : "";
+  const bolaCookie = bolaCode ? await verifyCodeCookie(env, "bola@example.com", bolaCode) : "";
+  assert.ok(bolaCookie);
+
+  // Paying for the full room is refused, and the reservation moves to the
+  // waitlist instead of overselling the seat.
+  const payInit = await payInitPost({
+    request: makeRequest("/api/webinar/pay/init", { body: { email: "bola@example.com" }, cookie: bolaCookie }),
+    env,
+  });
+  assert.equal(payInit.status, 409);
+  const payData = await payInit.json();
+  assert.equal(payData.status, "full");
+
+  const bolaWaitRow = await env.DB.prepare(
+    `SELECT b.verified_at, b.waitlisted_at FROM webinar_bookings b
+     JOIN webinar_registrations r ON r.id = b.registration_id
+     WHERE r.email = ?`,
+  )
+    .bind("bola@example.com")
+    .first();
+  assert.ok(bolaWaitRow.verified_at, "the reservation stays verified");
+  assert.ok(bolaWaitRow.waitlisted_at, "and moves to the waitlist");
+
+  const staffWait = await staffStatusGet({
+    request: makeRequest("/api/instructor/class/status", { method: "GET", cookie: host.cookie }),
+    env,
+  });
+  const staffWaitData = await staffWait.json();
+  assert.equal(staffWaitData.waitlistedCount, 1);
+  assert.equal(staffWaitData.paidCount, 1);
+
+  // The host refunds Ada; the freed seat goes to Bola automatically.
+  const refund = await captureEmail(() => (async () => {
+    const { onRequestPost: refundPost } = await import("../functions/api/instructor/class/refund.js");
+    return refundPost({
+      request: makeRequest("/api/instructor/class/refund", { body: { registrationId: adaReg.id }, cookie: host.cookie }),
+      env,
+    });
+  })());
+  assert.equal(refund.result.status, 200);
+  const refundData = await refund.result.json();
+  assert.equal(refundData.ok, true);
+  assert.equal(refundData.promotedEmail, "bola@example.com");
+
+  const bolaSeat = await env.DB.prepare(
+    `SELECT b.verified_at, b.waitlisted_at, b.is_paid FROM webinar_bookings b
+     JOIN webinar_registrations r ON r.id = b.registration_id
+     WHERE r.email = ?`,
+  )
+    .bind("bola@example.com")
+    .first();
+  assert.ok(bolaSeat.verified_at, "Bola holds the freed seat");
+  assert.equal(bolaSeat.waitlisted_at, null);
+  assert.equal(bolaSeat.is_paid, 0, "the promoted seat still needs payment");
+
+  // Bola can now pay: the capacity check sees room again. Without a Paystack
+  // key the init stops at the gateway step, not at capacity.
+  const payAfter = await payInitPost({
+    request: makeRequest("/api/webinar/pay/init", { body: { email: "bola@example.com" }, cookie: bolaCookie }),
+    env,
+  });
+  assert.notEqual(payAfter.status, 409, "capacity no longer blocks Bola's payment");
+
+  void adaCookie;
+  void session;
 });

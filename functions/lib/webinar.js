@@ -287,16 +287,18 @@ export async function savePublicWebinarSessionId(db, sessionId) {
  */
 export async function currentWebinarSession(db) {
   const select = `SELECT id, title, status, host_email, started_at, ended_at,
-                scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
+                scheduled_at, scheduled_end_at, cancelled_at, reminder_24h_sent, reminder_1h_sent,
                 last_activity_at, last_reminder_at, max_registrants,
                 is_paid, price_cents, currency, price_display, created_at, updated_at
          FROM webinar_sessions`;
+  // Cancelled sessions sort with ended ones: they never outrank a real
+  // scheduled session, but the latest one still shows when nothing else exists.
   const order = `ORDER BY
            CASE WHEN status = 'live' THEN 0
-                WHEN status = 'scheduled' AND scheduled_at IS NOT NULL THEN 1
-                WHEN status = 'scheduled' THEN 2
+                WHEN status = 'scheduled' AND cancelled_at IS NULL AND scheduled_at IS NOT NULL THEN 1
+                WHEN status = 'scheduled' AND cancelled_at IS NULL THEN 2
                 ELSE 3 END,
-           CASE WHEN status = 'scheduled' THEN COALESCE(scheduled_at, '9999') ELSE '' END ASC,
+           CASE WHEN status = 'scheduled' AND cancelled_at IS NULL THEN COALESCE(scheduled_at, '9999') ELSE '' END ASC,
            id DESC
          LIMIT 1`;
   try {
@@ -335,7 +337,7 @@ export async function getWebinarSessionById(db, id) {
     return await db
       .prepare(
         `SELECT id, title, status, host_email, started_at, ended_at,
-                scheduled_at, scheduled_end_at, reminder_24h_sent, reminder_1h_sent,
+                scheduled_at, scheduled_end_at, cancelled_at, reminder_24h_sent, reminder_1h_sent,
                 last_activity_at, last_reminder_at, max_registrants,
                 is_paid, price_cents, currency, price_display, created_at, updated_at
          FROM webinar_sessions WHERE id = ?`,
@@ -355,9 +357,10 @@ export async function listScheduledSessions(db, limit = 20) {
         `SELECT id, title, status, scheduled_at, scheduled_end_at, max_registrants,
                 is_paid, price_cents, currency, price_display,
                 (SELECT COUNT(*) FROM webinar_bookings b
-                 WHERE b.session_id = webinar_sessions.id AND b.cancelled_at IS NULL) AS booked_count
+                 WHERE b.session_id = webinar_sessions.id AND b.cancelled_at IS NULL
+                   AND b.waitlisted_at IS NULL) AS booked_count
          FROM webinar_sessions
-         WHERE status = 'scheduled'
+         WHERE status = 'scheduled' AND cancelled_at IS NULL
          ORDER BY COALESCE(scheduled_at, '9999') ASC, id ASC
          LIMIT ?`,
       )
@@ -369,9 +372,10 @@ export async function listScheduledSessions(db, limit = 20) {
   }
 }
 
-/** A session accepts new bookings while it is live or scheduled with a date. */
+/** A session accepts new bookings while it is live or scheduled with a date.
+ *  Cancelled and ended sessions never do. */
 export function sessionIsBookable(session) {
-  if (!session) return false;
+  if (!session || session.cancelled_at) return false;
   return session.status === "live" || (session.status === "scheduled" && Boolean(session.scheduled_at));
 }
 
@@ -385,7 +389,7 @@ export async function getWebinarBooking(db, sessionId, registrationId) {
     return await db
       .prepare(
         `SELECT id, session_id, registration_id, created_at, verified_at, is_paid,
-                paid_at, payment_method, payment_amount_cents, cancelled_at
+                paid_at, payment_method, payment_amount_cents, cancelled_at, waitlisted_at
          FROM webinar_bookings WHERE session_id = ? AND registration_id = ?`,
       )
       .bind(sessionKey, registrationKey)
@@ -395,9 +399,9 @@ export async function getWebinarBooking(db, sessionId, registrationId) {
   }
 }
 
-/** True when a booking holds a seat (not cancelled and verified or paid). */
+/** True when a booking holds a seat (not cancelled, not waitlisted, verified or paid). */
 export function bookingHoldsSeat(booking, session) {
-  if (!booking || booking.cancelled_at) return false;
+  if (!booking || booking.cancelled_at || booking.waitlisted_at) return false;
   const rowSession = Number(booking.session_id || 0);
   const currentSession = Number(session?.id || 0);
   if (rowSession && currentSession && rowSession !== currentSession) return false;
@@ -416,37 +420,214 @@ export async function bookVerifiedAttendee(db, registration, session, { verified
   const stamp = verifiedAt || toSqlUtc(new Date());
   if (existing && !existing.cancelled_at) {
     if (!existing.verified_at) {
-      await db
-        .prepare("UPDATE webinar_bookings SET verified_at = ? WHERE id = ? AND verified_at IS NULL")
-        .bind(stamp, existing.id)
+      // Confirming a pending booking takes a real seat (free sessions), so the
+      // capacity check rides along in the same statement. Paid sessions gate
+      // capacity at payment time instead; verifying never takes a paid seat.
+      const maxRegistrants = Math.max(0, Math.floor(Number(session.max_registrants || 0)));
+      const capacityLimit = isPaidWebinarSession(session) || maxRegistrants <= 0 ? -1 : maxRegistrants;
+      // Only confirmed seats fill the room: verified bookings for free
+      // sessions, paid bookings for paid sessions. Pending places do not.
+      const seatFilter = isPaidWebinarSession(session) ? "AND b.is_paid = 1" : "AND b.verified_at IS NOT NULL";
+      // Confirming also lifts a waitlist place: the person moves from waiting
+      // to holding the seat in the same step.
+      const updated = await db
+        .prepare(
+          `UPDATE webinar_bookings SET verified_at = ?, waitlisted_at = NULL
+           WHERE id = ? AND verified_at IS NULL
+             AND (? < 0 OR (
+               SELECT COUNT(*) FROM webinar_bookings b
+               JOIN webinar_registrations r ON r.id = b.registration_id
+               WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
+                 AND r.revoked_at IS NULL ${seatFilter}
+             ) < ?)`,
+        )
+        .bind(stamp, existing.id, capacityLimit, session.id, capacityLimit)
         .run()
-        .catch(() => {});
+        .catch(() => null);
+      if (Number(updated?.meta?.changes || 0) === 0) {
+        const raced = await getWebinarBooking(db, session.id, registration.id);
+        if (raced?.verified_at) return { ok: true, booking: raced, alreadyBooked: true };
+        return { ok: false, reason: "full" };
+      }
       return { ok: true, booking: await getWebinarBooking(db, session.id, registration.id) };
     }
     return { ok: true, booking: existing, alreadyBooked: true };
   }
   const maxRegistrants = Math.max(0, Math.floor(Number(session.max_registrants || 0)));
-  if (maxRegistrants > 0) {
-    const seats = await countWebinarSeats(db, session);
-    if (seats >= maxRegistrants) return { ok: false, reason: "full" };
-  }
-  try {
+  if (existing && existing.cancelled_at) {
+    // Rare path: re-activate this person's cancelled seat. Checking the count
+    // first is fine here; only new bookings need statement-level atomicity.
+    if (maxRegistrants > 0) {
+      const seats = await countWebinarSeats(db, session);
+      if (seats >= maxRegistrants) return { ok: false, reason: "full" };
+    }
     await db
       .prepare(
+        "UPDATE webinar_bookings SET verified_at = COALESCE(verified_at, ?), cancelled_at = NULL, waitlisted_at = NULL WHERE id = ?",
+      )
+      .bind(stamp, existing.id)
+      .run()
+      .catch(() => {});
+    return { ok: true, booking: await getWebinarBooking(db, session.id, registration.id) };
+  }
+  // New seat. The capacity check and the insert are one statement, so two
+  // simultaneous bookings cannot both slip into the last seat. A
+  // maxRegistrants of 0 means unlimited. Only confirmed seats (verified for
+  // free sessions, paid for paid sessions) count toward the limit.
+  const seatFilter = isPaidWebinarSession(session) ? "AND b.is_paid = 1" : "AND b.verified_at IS NOT NULL";
+  try {
+    const inserted = await db
+      .prepare(
         `INSERT INTO webinar_bookings (session_id, registration_id, verified_at)
-         VALUES (?, ?, ?)
+         SELECT ?, ?, ?
+         WHERE NOT EXISTS (
+           SELECT 1 FROM webinar_bookings WHERE session_id = ? AND registration_id = ?
+         )
+         AND (? = 0 OR (
+           SELECT COUNT(*) FROM webinar_bookings b
+           JOIN webinar_registrations r ON r.id = b.registration_id
+           WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
+             AND r.revoked_at IS NULL ${seatFilter}
+         ) < ?)
          ON CONFLICT(session_id, registration_id) DO UPDATE SET
            verified_at = COALESCE(webinar_bookings.verified_at, excluded.verified_at),
-           cancelled_at = NULL`,
+           cancelled_at = NULL,
+           waitlisted_at = NULL`,
       )
-      .bind(session.id, registration.id, stamp)
+      .bind(session.id, registration.id, stamp, session.id, registration.id, maxRegistrants, session.id, maxRegistrants)
       .run();
+    if (Number(inserted?.meta?.changes || 0) === 0) {
+      // The room filled, or a concurrent request booked this same seat.
+      const raced = await getWebinarBooking(db, session.id, registration.id);
+      if (raced && !raced.cancelled_at) return { ok: true, booking: raced, alreadyBooked: true };
+      return { ok: false, reason: "full" };
+    }
   } catch (error) {
     console.error("webinar booking failed:", error);
     return { ok: false, reason: "error" };
   }
   const booking = await getWebinarBooking(db, session.id, registration.id);
   return { ok: true, booking };
+}
+
+/** Waitlist position (1 = next in line) for a registration, or null. */
+export async function getWaitlistPosition(db, session, registrationId) {
+  if (!db || !session?.id) return null;
+  try {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS position
+         FROM webinar_bookings w
+         JOIN webinar_bookings m ON m.session_id = w.session_id AND m.registration_id = ?
+         WHERE w.session_id = ? AND w.cancelled_at IS NULL AND w.waitlisted_at IS NOT NULL
+           AND (w.waitlisted_at < m.waitlisted_at
+                OR (w.waitlisted_at = m.waitlisted_at AND w.id <= m.id))`,
+      )
+      .bind(registrationId, session.id)
+      .first();
+    return row ? Number(row.position || 0) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Put a verified registration on the waitlist for a session. Idempotent: an
+ * existing waitlist place is returned as-is, and someone who already holds a
+ * seat is told so instead of being waitlisted twice.
+ */
+export async function joinWebinarWaitlist(db, registration, session, { waitlistedAt = null } = {}) {
+  if (!registration?.id || !session?.id) return { ok: false, reason: "no-session" };
+  if (!sessionIsBookable(session)) return { ok: false, reason: "not-open" };
+  const existing = await getWebinarBooking(db, session.id, registration.id);
+  const stamp = waitlistedAt || toSqlUtc(new Date());
+  if (existing && !existing.cancelled_at) {
+    if (existing.waitlisted_at) {
+      return {
+        ok: true,
+        already: true,
+        booking: existing,
+        position: await getWaitlistPosition(db, session, registration.id),
+      };
+    }
+    if (bookingHoldsSeat(existing, session)) {
+      // Free session: a verified booking is the seat. Paid session: only a
+      // paid booking is. Nothing to waitlist.
+      return { ok: true, already: true, booked: true, booking: existing, position: null };
+    }
+    // A pending booking (free session) or a verified-but-unpaid reservation
+    // (paid session): move it onto the waitlist so a freed seat can reach it.
+    await db
+      .prepare("UPDATE webinar_bookings SET waitlisted_at = COALESCE(waitlisted_at, ?) WHERE id = ?")
+      .bind(stamp, existing.id)
+      .run()
+      .catch(() => {});
+    return {
+      ok: true,
+      booking: await getWebinarBooking(db, session.id, registration.id),
+      position: await getWaitlistPosition(db, session, registration.id),
+    };
+  }
+  // A waitlist place holds no seat: verified_at stays NULL until promotion,
+  // so the join gate and seat counts naturally exclude it.
+  try {
+    await db
+      .prepare(
+        `INSERT INTO webinar_bookings (session_id, registration_id, verified_at, waitlisted_at)
+         VALUES (?, ?, NULL, ?)
+         ON CONFLICT(session_id, registration_id) DO UPDATE SET
+           waitlisted_at = COALESCE(webinar_bookings.waitlisted_at, excluded.waitlisted_at),
+           cancelled_at = NULL`,
+      )
+      .bind(session.id, registration.id, stamp)
+      .run();
+  } catch (error) {
+    console.error("webinar waitlist failed:", error);
+    return { ok: false, reason: "error" };
+  }
+  const booking = await getWebinarBooking(db, session.id, registration.id);
+  return { ok: true, booking, position: await getWaitlistPosition(db, session, registration.id) };
+}
+
+/**
+ * Promote the next waitlisted person into a freed seat. Returns the promoted
+ * booking row, or null when nobody is waiting or the room is still full.
+ * Called after a refund or revocation frees a seat.
+ */
+export async function promoteNextWaitlisted(db, session) {
+  if (!db || !session?.id) return null;
+  try {
+    const maxRegistrants = Math.max(0, Math.floor(Number(session.max_registrants || 0)));
+    if (maxRegistrants > 0) {
+      const seats = await countWebinarSeats(db, session);
+      if (seats >= maxRegistrants) return null;
+    }
+    const next = await db
+      .prepare(
+        `SELECT b.id, b.registration_id FROM webinar_bookings b
+         JOIN webinar_registrations r ON r.id = b.registration_id
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NOT NULL
+           AND r.revoked_at IS NULL
+         ORDER BY b.waitlisted_at ASC, b.id ASC
+         LIMIT 1`,
+      )
+      .bind(session.id)
+      .first();
+    if (!next) return null;
+    const updated = await db
+      .prepare(
+        "UPDATE webinar_bookings SET waitlisted_at = NULL, verified_at = COALESCE(verified_at, datetime('now')) WHERE id = ? AND waitlisted_at IS NOT NULL",
+      )
+      .bind(next.id)
+      .run();
+    if (Number(updated?.meta?.changes || 0) === 0) return null; // Someone else promoted them.
+    return await db
+      .prepare("SELECT id, registration_id, session_id FROM webinar_bookings WHERE id = ?")
+      .bind(next.id)
+      .first();
+  } catch {
+    return null;
+  }
 }
 
 /** True when the current session is a paid webinar. */
@@ -474,12 +655,13 @@ export function registrationPaidForSession(booking, session) {
   return booking.is_paid === true || Number(booking.is_paid || 0) === 1;
 }
 
-/** Look up a registration by id for host payment management. */
+/** Look up a registration by id for host payment management. Payment state
+ *  lives on bookings, so only the identity columns are read here. */
 export async function getWebinarRegistration(db, id) {
   const numericId = Number(id);
   if (!Number.isSafeInteger(numericId) || numericId <= 0) return null;
   return db
-    .prepare("SELECT id, email, name, is_paid, webinar_session_id, payment_verified_at FROM webinar_registrations WHERE id = ?")
+    .prepare("SELECT id, email, name FROM webinar_registrations WHERE id = ?")
     .bind(numericId)
     .first();
 }
@@ -500,7 +682,8 @@ export async function countWebinarSeats(db, session) {
   const query = db.prepare(
     `SELECT COUNT(*) AS n FROM webinar_bookings b
      JOIN webinar_registrations r ON r.id = b.registration_id
-     WHERE b.session_id = ? AND b.cancelled_at IS NULL AND r.revoked_at IS NULL
+     WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
+       AND r.revoked_at IS NULL
        ${paid ? "AND b.is_paid = 1" : "AND b.verified_at IS NOT NULL"}`,
   ).bind(session.id);
   const row = await query.first().catch(() => null);
@@ -516,11 +699,12 @@ export async function countUnpaidRegistrants(db, sessionId = null) {
     ? db.prepare(
         `SELECT COUNT(*) AS n FROM webinar_bookings b
          JOIN webinar_registrations r ON r.id = b.registration_id
-         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND r.revoked_at IS NULL
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
+           AND r.revoked_at IS NULL
            AND b.is_paid = 0`,
       ).bind(sessionId)
     : db.prepare(
-        "SELECT COUNT(*) AS n FROM webinar_bookings WHERE cancelled_at IS NULL AND is_paid = 0",
+        "SELECT COUNT(*) AS n FROM webinar_bookings WHERE cancelled_at IS NULL AND waitlisted_at IS NULL AND is_paid = 0",
       );
   const row = await query.first().catch(() => null);
   return Number(row?.n || 0);
@@ -627,15 +811,16 @@ export async function startWebinarSession(db, { hostEmail, title = "", sessionId
     .catch(() => null);
   if (live) return currentWebinarSession(db);
 
-  // Start the chosen scheduled session, or the next one in line.
+  // Start the chosen scheduled session, or the next one in line. Cancelled
+  // sessions are never started; the host starts a fresh one instead.
   let target = null;
   if (sessionId) {
     target = await getWebinarSessionById(db, sessionId);
-    if (!target || target.status !== "scheduled") target = null;
+    if (!target || target.status !== "scheduled" || target.cancelled_at) target = null;
   }
   if (!target) {
     const current = await currentWebinarSession(db);
-    if (current && current.status === "scheduled") target = current;
+    if (current && current.status === "scheduled" && !current.cancelled_at) target = current;
   }
 
   // Unpaid bookings never block the host from starting a paid webinar.
@@ -691,7 +876,7 @@ export async function scheduleWebinarSession(db, { sessionId = null, createNew =
     if (!target) return { ok: false, reason: "not-scheduled" };
     if (target.status === "live") return { ok: false, reason: "live" };
     if (target.status !== "scheduled") return { ok: false, reason: "not-scheduled" };
-  } else if (!createNew && current && current.status === "scheduled") {
+  } else if (!createNew && current && current.status === "scheduled" && !current.cancelled_at) {
     target = current;
   }
 
@@ -732,6 +917,7 @@ export async function scheduleWebinarSession(db, { sessionId = null, createNew =
 
   let targetId = target?.id || 0;
   if (target) {
+    // Setting a fresh date on a cancelled session (by explicit id) revives it.
     await db
       .prepare(
         `UPDATE webinar_sessions
@@ -739,6 +925,7 @@ export async function scheduleWebinarSession(db, { sessionId = null, createNew =
              title = CASE WHEN ? = '' THEN title ELSE ? END,
              reminder_24h_sent = 0, reminder_1h_sent = 0, max_registrants = ?,
              is_paid = ?, price_cents = ?, currency = ?, price_display = ?,
+             cancelled_at = NULL,
              updated_at = datetime('now')
          WHERE id = ?`,
       )
@@ -862,6 +1049,35 @@ export async function endWebinarSession(db) {
   return currentWebinarSession(db);
 }
 
+/**
+ * Cancel a scheduled session so it never runs. Only the host may do this, and
+ * only before the class goes live (a live class is ended, not cancelled).
+ * Returns `{ ok, reason, session }`; reason is "live" | "not-scheduled" |
+ * "already" when nothing was cancelled.
+ */
+export async function cancelWebinarSession(db, sessionId = null) {
+  const requestedId = Number(sessionId || 0);
+  let target = null;
+  if (Number.isSafeInteger(requestedId) && requestedId > 0) {
+    target = await getWebinarSessionById(db, requestedId);
+  } else {
+    target = await currentWebinarSession(db);
+  }
+  if (!target) return { ok: false, reason: "not-scheduled", session: null };
+  if (target.status === "live") return { ok: false, reason: "live", session: target };
+  if (target.status !== "scheduled") return { ok: false, reason: "not-scheduled", session: target };
+  if (target.cancelled_at) return { ok: false, reason: "already", session: target };
+  await db
+    .prepare(
+      `UPDATE webinar_sessions
+       SET cancelled_at = datetime('now'), updated_at = datetime('now')
+       WHERE id = ?`,
+    )
+    .bind(target.id)
+    .run();
+  return { ok: true, reason: "cancelled", session: await getWebinarSessionById(db, target.id) };
+}
+
 /** Auto-end a live session if it has been active for too long without renewal.
  *  Returns the (possibly ended) latest session.
  */
@@ -891,6 +1107,7 @@ export async function autoEndStaleSessions(db) {
 
 export function publicSessionStatus(session) {
   if (!session) return "scheduled";
+  if (session.cancelled_at) return "cancelled";
   return session.status === "live" || session.status === "ended" ? session.status : "scheduled";
 }
 

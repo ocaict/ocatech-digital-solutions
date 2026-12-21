@@ -173,13 +173,16 @@ export async function onRequestPost(context) {
   // Verify the seat for the current webinar. With no open webinar, the email
   // is verified as an identity only.
   let booked = false;
+  let full = false;
   let sessionId = null;
   try {
     const session = await currentWebinarSession(env.DB).catch(() => null);
     if (sessionIsBookable(session)) {
       const result = await bookVerifiedAttendee(env.DB, { id: row.id }, session);
       if (!result.ok && result.reason === "full") {
-        return fail("This webinar is now full. Please register for the next webinar.", 409);
+        // Verified, but the room filled while the code was being typed. The
+        // browser still gets its cookie so the page can offer the waitlist.
+        full = true;
       }
       booked = Boolean(result.ok);
       sessionId = session.id;
@@ -207,6 +210,7 @@ export async function onRequestPost(context) {
       ok: true,
       verified: true,
       booked,
+      full,
       sessionId,
       email: row.email,
       name: row.name,

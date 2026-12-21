@@ -5,6 +5,7 @@
 
 import { jsonResponse } from "../../../lib/seminar-verify.js";
 import {
+  countWebinarSeats,
   currentWebinarSession,
   formatWebinarPrice,
   getWebinarBooking,
@@ -38,6 +39,9 @@ export async function onRequestPost(context) {
   if (!session || !isPaidWebinarSession(session)) {
     return json({ ok: false, message: "This webinar is not currently accepting payments." }, 400);
   }
+  if (session.cancelled_at) {
+    return json({ ok: false, message: "This webinar was cancelled. Payments are closed." }, 400);
+  }
   if (session.status === "ended") {
     return json({ ok: false, message: "This webinar has ended. Payments are closed." }, 400);
   }
@@ -60,6 +64,13 @@ export async function onRequestPost(context) {
   }
 
   const booking = await getWebinarBooking(env.DB, session.id, registration.id).catch(() => null);
+  if (booking && !booking.cancelled_at && booking.waitlisted_at) {
+    return json({
+      ok: false,
+      status: "waitlisted",
+      message: "You are on the waitlist for this webinar. We will email you when a seat opens up — then you can pay and join.",
+    }, 403);
+  }
   if (!booking || booking.cancelled_at || !booking.verified_at) {
     return json({
       ok: false,
@@ -68,6 +79,27 @@ export async function onRequestPost(context) {
   }
   if (Number(booking.is_paid || 0) === 1) {
     return json({ ok: false, message: "Your seat is already paid for. You can join the webinar now." }, 400);
+  }
+
+  // Capacity is enforced before money moves: a full room sends the unpaid
+  // booking to the waitlist instead of overselling seats.
+  const maxRegistrants = Math.max(0, Math.floor(Number(session.max_registrants || 0)));
+  if (maxRegistrants > 0) {
+    const paidSeats = await countWebinarSeats(env.DB, session).catch(() => 0);
+    if (paidSeats >= maxRegistrants) {
+      await env.DB
+        .prepare(
+          "UPDATE webinar_bookings SET waitlisted_at = COALESCE(waitlisted_at, datetime('now')) WHERE id = ? AND is_paid = 0",
+        )
+        .bind(booking.id)
+        .run()
+        .catch(() => {});
+      return json({
+        ok: false,
+        status: "full",
+        message: "This webinar is full. You have been added to the waitlist — we will email you if a seat opens up.",
+      }, 409);
+    }
   }
 
   const secretKey = (env.PAYSTACK_SECRET_KEY || "").trim();
@@ -81,7 +113,9 @@ export async function onRequestPost(context) {
   const amountNaira = priceCents / 100;
   const reference = `WEB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
-  // Store the pending payment intent so the webhook can match it to this registration.
+  // Store the pending payment intent so the webhook can match it to this
+  // registration. The payments table is the single source of truth for the
+  // reference; registrations no longer carry payment columns.
   try {
     await env.DB.prepare(
       `INSERT INTO webinar_payments
@@ -89,14 +123,6 @@ export async function onRequestPost(context) {
        VALUES (?, ?, ?, ?, 'pending', 'paystack', ?, datetime('now'))`,
     )
       .bind(registration.id, booking.id, priceCents, "NGN", reference)
-      .run();
-
-    await env.DB.prepare(
-      `UPDATE webinar_registrations
-       SET paystack_reference = ?
-       WHERE id = ?`,
-    )
-      .bind(reference, registration.id)
       .run();
   } catch (error) {
     console.error("webinar pay/init: failed to store payment intent:", error);
@@ -136,7 +162,6 @@ export async function onRequestPost(context) {
       // Clear the pending intent on failure
       try {
         await env.DB.prepare("DELETE FROM webinar_payments WHERE reference = ?").bind(reference).run();
-        await env.DB.prepare("UPDATE webinar_registrations SET paystack_reference = NULL WHERE paystack_reference = ?").bind(reference).run();
       } catch {}
       return json({ ok: false, message: data.message || "Could not initialize payment with Paystack. Please try again." }, 502);
     }

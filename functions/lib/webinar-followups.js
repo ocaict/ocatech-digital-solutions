@@ -195,7 +195,7 @@ export async function sendSessionSummaries(env) {
       .prepare(
         `SELECT COUNT(*) AS n FROM webinar_bookings b
          JOIN webinar_registrations r ON r.id = b.registration_id
-         WHERE b.session_id = ? AND b.cancelled_at IS NULL
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
            AND r.revoked_at IS NULL AND b.created_at <= ?`,
       )
       .bind(session.id, session.ended_at)

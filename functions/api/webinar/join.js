@@ -89,12 +89,34 @@ export async function onRequestPost(context) {
     });
   }
 
+  // A cancelled session will not run. Say so plainly instead of pretending
+  // the room is merely closed.
+  if (session && session.cancelled_at) {
+    return jsonResponse({
+      ok: true,
+      status: "cancelled",
+      name: registration.name,
+      title: session.title,
+      cancelledAt: session.cancelled_at,
+      note: "This session was cancelled. Check the webinar page for the next OCATECH class, or message us on WhatsApp.",
+    });
+  }
+
   // Every join needs a booking for this session. A paid booking also needs
   // payment. The server always decides; the browser never does.
   const booking = session
     ? await getWebinarBooking(env.DB, session.id, registration.id).catch(() => null)
     : null;
   const activeBooking = booking && !booking.cancelled_at ? booking : null;
+  // A waitlist place is not a seat: no room until a seat is freed and they
+  // are promoted.
+  if (activeBooking && activeBooking.waitlisted_at) {
+    return jsonResponse({
+      ok: false,
+      status: "waitlisted",
+      message: "You are on the waitlist for this webinar. We will email you if a seat opens up, and you can join as soon as it does.",
+    }, 403);
+  }
   const bookable = Boolean(
     session
     && (session.status === "live" || (session.status === "scheduled" && session.scheduled_at)),

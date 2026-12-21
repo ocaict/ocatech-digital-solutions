@@ -6,6 +6,7 @@ import {
   countWebinarSeats,
   currentWebinarSession,
   formatWebinarPrice,
+  getWaitlistPosition,
   getWebinarBooking,
   getWebinarManualPaymentSettings,
   isPaidWebinarSession,
@@ -58,6 +59,23 @@ export async function onRequestGet(context) {
       && !booking.cancelled_at
       && (booking.verified_at || Number(booking.is_paid || 0) === 1),
     );
+    const waitlisted = Boolean(booking && !booking.cancelled_at && booking.waitlisted_at);
+    let waitlistPosition = null;
+    let waitlistCount = 0;
+    if (session?.id && (waitlisted || maxRegistrants > 0)) {
+      try {
+        const counts = await env.DB.prepare(
+          `SELECT COUNT(*) AS total FROM webinar_bookings
+           WHERE session_id = ? AND cancelled_at IS NULL AND waitlisted_at IS NOT NULL`,
+        )
+          .bind(session.id)
+          .first();
+        waitlistCount = Number(counts?.total || 0);
+        if (waitlisted && attendee) {
+          waitlistPosition = await getWaitlistPosition(env.DB, session, attendee.id);
+        }
+      } catch {}
+    }
     const paidSeat = Boolean(isPaid && booked && registrationPaidForSession(booking, session));
     let paymentStatus = "not_required";
     if (isPaid) {
@@ -85,18 +103,22 @@ export async function onRequestGet(context) {
       ok: true,
       status,
       hasScheduledSession,
-      title: activeSession || status === "ended" ? session?.title || "" : "",
+      title: activeSession || status === "ended" || status === "cancelled" ? session?.title || "" : "",
       scheduledAt: hasScheduledSession ? session?.scheduled_at || null : null,
       scheduledEndAt: hasScheduledSession ? session?.scheduled_end_at || null : null,
       startedAt: status === "live" ? session.started_at : null,
       endedAt: status === "ended" ? session.ended_at : null,
+      cancelledAt: status === "cancelled" ? session?.cancelled_at || null : null,
       maxRegistrants,
       spotsRemaining: maxRegistrants > 0 ? Math.max(0, maxRegistrants - activeCount) : null,
       isFull: maxRegistrants > 0 && activeCount >= maxRegistrants,
       verified: Boolean(attendee),
       booked,
-      canBook: Boolean(attendee && activeSession && !booked),
-      bookingVerified: Boolean(booking && booking.verified_at && !booking.cancelled_at),
+      waitlisted,
+      waitlistPosition,
+      waitlistCount,
+      canBook: Boolean(attendee && activeSession && !booked && !waitlisted),
+      bookingVerified: Boolean(booking && booking.verified_at && !booking.cancelled_at && !booking.waitlisted_at),
       configured: jaasReady(env),
       isPaid,
       priceCents,

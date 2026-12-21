@@ -34,7 +34,7 @@ async function activeRegistrations(db, session) {
       .prepare(
         `SELECT r.name, r.email FROM webinar_bookings b
          JOIN webinar_registrations r ON r.id = b.registration_id
-         WHERE b.session_id = ? AND b.cancelled_at IS NULL
+         WHERE b.session_id = ? AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
            AND r.revoked_at IS NULL
            AND r.unsubscribed_at IS NULL
            AND r.confirmed_at IS NOT NULL
@@ -135,7 +135,7 @@ export async function sendWebinarReminders(env) {
   if (!db) return { ok: false, reason: "no-db" };
 
   const session = await currentWebinarSession(db).catch(() => null);
-  if (!session || session.status !== "scheduled" || !session.scheduled_at) {
+  if (!session || session.status !== "scheduled" || !session.scheduled_at || session.cancelled_at) {
     return { ok: true, sent: 0, reason: "nothing-scheduled" };
   }
 

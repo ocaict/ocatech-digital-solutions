@@ -136,6 +136,7 @@
   const readyNoWebinarEl = document.querySelector("#webinar-ready-nosession");
   const enterRoomBtn = document.querySelector("#webinar-enter-room");
   const bookBtn = document.querySelector("#webinar-book-btn");
+  const waitlistBtn = document.querySelector("#webinar-waitlist-btn");
   const readyMsgEl = document.querySelector("#webinar-ready-msg");
   const readyBookNote = document.querySelector("#webinar-ready-book-note");
   const readyCalendar = document.querySelector("#webinar-ready-calendar");
@@ -143,9 +144,10 @@
   const readyGoogle = document.querySelector("#webinar-ready-google");
   const logoutBtn = document.querySelector("#webinar-logout");
 
-  const labels = { scheduled: "Not started", live: "Live now", ended: "Ended" };
+  const labels = { scheduled: "Not started", live: "Live now", ended: "Ended", cancelled: "Cancelled" };
   let lastEntry = { email: "", reminders: false, website: "" };
   let booking = false;
+  let waitlisting = false;
   let sending = false;
   let verifying = false;
   let activePanel = "form";
@@ -257,22 +259,35 @@
     const data = latestStatus;
     const status = data?.status;
     const hasScheduledSession = data?.hasScheduledSession === true || Boolean(data?.scheduledAt);
-    const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const cancelled = status === "cancelled";
+    const activeSession = !cancelled && (status === "live" || (status === "scheduled" && hasScheduledSession));
     const booked = data?.booked === true;
+    const waitlisted = data?.waitlisted === true;
     const paidActive = Boolean(activeSession && data?.isPaid === true && priceCentsFromData(data) > 0);
     const paymentStatus = data?.paymentStatus || "";
-    const needsBooking = Boolean(data?.verified && data?.signedInEmail && activeSession && !booked);
+    const needsBooking = Boolean(data?.verified && data?.signedInEmail && activeSession && !booked && !waitlisted);
+    const wantsWaitlist = Boolean(data?.verified && data?.signedInEmail && activeSession && !booked && !waitlisted && data?.isFull === true);
     const waitingForPayment = Boolean(data?.verified && data?.signedInEmail && booked && paidActive && !canEnter);
-    if (readyActions) readyActions.hidden = !canEnter && !needsBooking;
+    if (readyActions) readyActions.hidden = !canEnter && !needsBooking && !wantsWaitlist;
     if (bookBtn) bookBtn.hidden = !needsBooking;
+    if (waitlistBtn) waitlistBtn.hidden = !wantsWaitlist;
     if (enterRoomBtn) enterRoomBtn.hidden = !canEnter;
-    if (readyNoWebinarEl) readyNoWebinarEl.hidden = activeSession;
+    if (readyNoWebinarEl) readyNoWebinarEl.hidden = activeSession || cancelled;
     if (readyBookNote) {
-      if (needsBooking) {
+      if (waitlisted) {
         readyBookNote.hidden = false;
-        readyBookNote.textContent = paidActive
+        const position = Number(data?.waitlistPosition || 0);
+        readyBookNote.textContent = position > 1
+          ? (root.dataset.waitlistNote || "You are #{n} on the waitlist for this webinar. We will email you if a seat opens up.").replace("{n}", () => String(position))
+          : (root.dataset.waitlistNoteQueue || "You are on the waitlist for this webinar. We will email you if a seat opens up.");
+      } else if (needsBooking) {
+        readyBookNote.hidden = false;
+        readyBookNote.textContent = wantsWaitlist
+          ? (root.dataset.fullWaitlistNotice || root.dataset.fullNotice || "")
+          : paidActive
           ? (root.dataset.notBookedPaidNote || "")
           : (root.dataset.notBookedNote || "");
+        if (wantsWaitlist) bookBtn.hidden = true;
       } else if (booked && activeSession && status === "scheduled" && !waitingForPayment) {
         readyBookNote.hidden = false;
         readyBookNote.textContent = root.dataset.bookedScheduledNote || "";
@@ -301,8 +316,9 @@
     const status = data.status;
     const configured = data.configured !== false;
     const hasScheduledSession = data.hasScheduledSession === true || Boolean(data.scheduledAt);
+    const cancelled = status === "cancelled";
     const noWebinar = status === "scheduled" && !hasScheduledSession;
-    const activeSession = status === "live" || (status === "scheduled" && hasScheduledSession);
+    const activeSession = !cancelled && (status === "live" || (status === "scheduled" && hasScheduledSession));
     const isPaid = activeSession && data.isPaid === true;
     const priceCents = priceCentsFromData(data);
     const paidActive = isPaid && priceCents > 0;
@@ -314,6 +330,7 @@
     }
     const verified = Boolean(data.verified && data.signedInEmail);
     const booked = data.booked === true;
+    const waitlisted = data.waitlisted === true;
     const paymentStatus = data.paymentStatus || (paidActive && data.paymentRequired === false ? "paid" : "unpaid");
     const alreadyPaid = paidActive && verified && booked && paymentStatus === "paid";
     const underReview = paidActive && verified && booked && paymentStatus === "under_review";
@@ -435,29 +452,35 @@
     }
 
     if (statusHeading) {
-      statusHeading.textContent = noWebinar
+      statusHeading.textContent = cancelled
+        ? (root.dataset.cancelledHeading || "This session was cancelled")
+        : noWebinar
         ? (root.dataset.noWebinarHeading || "No live webinar right now")
         : (root.dataset.heading || "Next webinar");
     }
     if (badge) {
-      badge.textContent = noWebinar
+      badge.textContent = cancelled
+        ? (root.dataset.cancelledLabel || "Cancelled")
+        : noWebinar
         ? (root.dataset.noWebinarLabel || "No webinar scheduled")
         : key === "scheduled" && scheduledStart
         ? (root.dataset.scheduledLabel || "Scheduled")
         : labels[key];
-      badge.className = `status-pill ${noWebinar ? "status-none" : `status-${key}`}`;
+      badge.className = `status-pill ${cancelled || noWebinar ? "status-none" : `status-${key}`}`;
     }
     if (statusText) {
-      let message = noWebinar
+      let message = cancelled
+        ? (root.dataset.cancelled || "")
+        : noWebinar
         ? (root.dataset.noWebinar || "")
         : !configured && key === "scheduled"
         ? root.dataset.unconfigured
         : root.dataset[key];
-      if (key === "scheduled" && scheduledStart && root.dataset.scheduledWithTitle) {
+      if (!cancelled && key === "scheduled" && scheduledStart && root.dataset.scheduledWithTitle) {
         message = root.dataset.scheduledWithTitle
           .replace("{title}", () => title || "OCATECH live webinar")
           .replace("{when}", () => formatWhen(scheduledStart));
-      } else if (key === "live" && title && root.dataset.liveWithTitle) {
+      } else if (!cancelled && key === "live" && title && root.dataset.liveWithTitle) {
         message = root.dataset.liveWithTitle.replace("{title}", () => title);
       }
       if (message) statusText.textContent = message;
@@ -476,7 +499,7 @@
       if (!activeSession) {
         spotsEl.hidden = true;
       } else if (data.isFull) {
-        spotsEl.textContent = root.dataset.fullNotice || "New registrations are full. Already registered? Enter your email below.";
+        spotsEl.textContent = root.dataset.fullWaitlistNotice || root.dataset.fullNotice || "New registrations are full. Already registered? Enter your email below.";
         spotsEl.className = "webinar-spots webinar-spots-full";
         spotsEl.hidden = false;
       } else if (typeof data.spotsRemaining === "number" && data.maxRegistrants > 0) {
@@ -717,6 +740,39 @@
     booking = false;
     bookBtn.disabled = false;
     bookBtn.textContent = root.dataset.bookButton || "Register for this webinar";
+  });
+
+  waitlistBtn?.addEventListener("click", async () => {
+    if (waitlisting || waitlistBtn.disabled) return;
+    waitlisting = true;
+    waitlistBtn.disabled = true;
+    waitlistBtn.textContent = root.dataset.waitlistJoining || "Joining…";
+    if (readyMsgEl) readyMsgEl.classList.add("hidden");
+    try {
+      const res = await fetch("/api/webinar/waitlist", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: "{}",
+      });
+      const result = await res.json().catch(() => ({}));
+      if (res.ok && result.ok) {
+        showReadyMessage(
+          result.booked
+            ? (result.message || root.dataset.waitlistBooked || "There was space after all — your seat is confirmed.")
+            : (result.message || root.dataset.waitlistDone || "You are on the waitlist. We will email you if a seat opens up."),
+          "success",
+        );
+        await fetchStatus();
+      } else {
+        showReadyMessage(result.message || root.dataset.waitlistError || "Could not join the waitlist. Please try again.", "error");
+      }
+    } catch {
+      showReadyMessage(root.dataset.waitlistError || "Could not join the waitlist. Please try again.", "error");
+    }
+    waitlisting = false;
+    waitlistBtn.disabled = false;
+    waitlistBtn.textContent = root.dataset.waitlistButton || "Join the waitlist";
   });
 
   logoutBtn?.addEventListener("click", async () => {

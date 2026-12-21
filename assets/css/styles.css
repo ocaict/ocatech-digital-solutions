@@ -6936,6 +6936,19 @@ p.about-reg {
   background: rgba(255, 102, 0, .14);
   color: #ffbd85;
 }
+.reg-badge-waitlisted {
+  border-color: rgba(70, 206, 255, .45);
+  background: rgba(70, 206, 255, .12);
+  color: var(--cyan);
+}
+.button-cancel-session {
+  border-color: rgba(255, 0, 0, .35);
+  color: #fca5a5;
+}
+.button-cancel-session:hover {
+  border-color: rgba(255, 0, 0, .55);
+  background: rgba(255, 0, 0, .08);
+}
 .paid-webinar-notice {
   margin: 0 0 1.25rem;
   padding: 1rem 1.1rem;

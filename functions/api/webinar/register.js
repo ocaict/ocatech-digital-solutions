@@ -144,25 +144,10 @@ export async function onRequestPost(context) {
     ? name
     : (String(previous?.name || "").trim().slice(0, 80) || deriveNameFromEmail(email));
 
-  // Only verified or paid bookings fill the room. A pending booking for this
-  // same email does not use a seat yet.
+  // Capacity is enforced when a seat is confirmed (verification and booking),
+  // not at sign-up: a full webinar still lets people register so they can join
+  // the waitlist. A pending booking for this email does not use a seat yet.
   const bookable = sessionIsBookable(session);
-  const maxRegistrants = bookable ? Math.max(0, Math.floor(Number(session?.max_registrants || 0))) : 0;
-  let previousBooking = null;
-  if (previous?.id && bookable) {
-    previousBooking = await getWebinarBooking(env.DB, session.id, previous.id).catch(() => null);
-  }
-  const previousHoldsSeat = Boolean(previousBooking && registrationOccupiesSeat(previousBooking, session));
-  if (maxRegistrants > 0 && !previousHoldsSeat) {
-    try {
-      const currentCount = await countWebinarSeats(env.DB, session);
-      if (currentCount >= maxRegistrants) {
-        return fail(`This webinar has reached the maximum of ${maxRegistrants} registrations.`, 400);
-      }
-    } catch {
-      // Fail open if counting is temporarily unavailable rather than blocking all sign-ups.
-    }
-  }
 
   if (usesAppsScriptRelay(env)) {
     const remainingRelay = await relayRemaining(env.DB).catch(() => 90);

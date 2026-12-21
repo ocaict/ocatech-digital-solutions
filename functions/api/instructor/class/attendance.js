@@ -14,7 +14,7 @@ const REGISTRATION_COLUMNS = `r.id, r.name, r.email, b.created_at, r.last_joined
   r.confirmed_at, r.unsubscribed_at,
   b.id AS booking_id, b.session_id AS webinar_session_id, b.is_paid,
   b.verified_at AS seat_verified_at, b.paid_at AS payment_verified_at,
-  b.payment_method, b.payment_amount_cents`;
+  b.payment_method, b.payment_amount_cents, b.waitlisted_at`;
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -71,9 +71,9 @@ export async function onRequestGet(context) {
       if (sessionId) {
         const seats = await env.DB.prepare(
           `SELECT
-             SUM(CASE WHEN b.cancelled_at IS NULL AND b.is_paid = 1 THEN 1 ELSE 0 END) AS paid,
-             SUM(CASE WHEN b.cancelled_at IS NULL AND b.is_paid = 0 THEN 1 ELSE 0 END) AS unpaid,
-             SUM(CASE WHEN b.cancelled_at IS NULL
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL AND b.is_paid = 1 THEN 1 ELSE 0 END) AS paid,
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL AND b.is_paid = 0 THEN 1 ELSE 0 END) AS unpaid,
+             SUM(CASE WHEN b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
                        AND r.unsubscribed_at IS NULL AND r.confirmed_at IS NOT NULL
                        AND ${paidSession ? "b.is_paid = 1" : "b.verified_at IS NOT NULL"}
                       THEN 1 ELSE 0 END) AS confirmed
