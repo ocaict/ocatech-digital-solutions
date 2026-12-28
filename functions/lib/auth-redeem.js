@@ -1,4 +1,8 @@
-// Shared one-time code redemption helper for student activation and password reset.
+// Shared one-time code redemption helper for desk activation and legacy password reset.
+//
+// Activating a student creates or links their account (migration 032) and signs
+// them in with an account session. Password reset for an account is handled in
+// functions/api/auth/reset.js.
 
 import {
   jsonResponse,
@@ -19,6 +23,11 @@ import {
   LOCKOUT_FAILURES,
   LOCKOUT_WINDOW_MS,
 } from "./auth.js";
+import {
+  ensureAccountForStudent,
+  revokeAccountSessions,
+  createAccountSession,
+} from "./accounts.js";
 
 const LOCKOUT_ERROR = "Too many attempts. Please wait 15 minutes, or message us on WhatsApp.";
 
@@ -113,13 +122,30 @@ export async function redeemStudentCode(
     return jsonResponse({ ok: false, message: failureMessage }, 500);
   }
 
+  // One account for the student. Creates the account on first activation and
+  // keeps the password in step when the account already exists.
+  let account = null;
+  try {
+    account = await ensureAccountForStudent(
+      env.DB,
+      { ...student, password_hash: passwordHash, email_verified_at: student.email_verified_at || new Date().toISOString() },
+      { passwordHash, verified: true },
+    );
+    if (account) await revokeAccountSessions(env.DB, account.id);
+  } catch (error) {
+    console.error(`${attemptKind} account link failed:`, error);
+  }
+
   await clearFailures(env.DB, attemptKind, email);
   await logAttempt(env.DB, attemptKind, email, ipHash, "success");
 
-  const session = await createSession(env.DB, student.student_id);
+  const session = account
+    ? await createAccountSession(env.DB, account.id)
+    : await createSession(env.DB, student.student_id);
   return jsonResponse({
     ok: true,
     message: successMessage,
+    account: account ? { id: account.id, name: account.name, email: account.email } : null,
     student: { student_id: student.student_id, name: student.name },
   }, 200, { "Set-Cookie": createSessionCookie(session) });
 }

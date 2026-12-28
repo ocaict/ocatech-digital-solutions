@@ -15,6 +15,8 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - [ ] Webinar recording/livestreaming entitlement.
 - [ ] Paid webinar payment wording and manual confirmation steps.
 - [ ] Photo consent and any remaining photos.
+- [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
+- [ ] Review the updated "Accounts" section on the privacy page.
 
 ## Still needs your decision or review
 
@@ -39,11 +41,14 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 | Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
 | Paid webinar payment | Confirm the WhatsApp wording (“I have paid… please confirm my seat”) and how people pay before the host marks them as paid | Free and paid webinars both work. The paid page shows the host-set price and a WhatsApp link; unpaid visitors cannot enter until the host clicks **Mark as Paid**. No bank details, card form, gateway, webhook or refund flow is shown |
 | Photo consent | Confirmation that everyone pictured agreed to appear on the website | Supplied photos are used with factual alt text only |
+| Account sign-up | Confirm open sign-up for everyone, phone optional, and that a verified email sender (Resend domain or Apps Script relay) is acceptable | Built 28 Dec 2026: anyone can create one account with name, email and password; a 6-digit email code confirms it. Sign-up is closed while no email sender works. Existing students were copied into accounts |
+| Privacy wording for accounts | Review the updated "Accounts" section (free accounts, optional phone, email codes) | Published in the privacy draft wording; flagged for owner review, not legal advice |
 
 ## Owner-run checks
 
 - [ ] **Refund drill (8.3).** Run the ₦100 Paystack test-mode drill once before launch; steps are in `SETUP.md` §19.
 - [ ] **Publicise webinars (13.11).** Share `/webinar/` on WhatsApp/Facebook when a session is planned. The host schedules sessions and sends manual reminders from `/instructor/dashboard/`.
+- [ ] **Account emails (migration 032).** Before sharing the sign-up page, run migration `032-accounts.sql`, then confirm account codes arrive: set a verified Resend sender (`RESEND_FROM` on your own domain) or check the Apps Script relay quota. Sign-up shows "temporarily unavailable" until a sender works.
 - [ ] **Growth reviews (8.5).** At 20 active students, review backups, alert emails and whether to add a custom domain and verified Resend sender. At 100 active students, move to Workers Paid and revisit password hashing strength and Cloudflare Access. See `SETUP.md` §19.
 
 ## Confirmed (no action unless changed)

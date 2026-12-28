@@ -112,6 +112,7 @@ const assets = {
   portalLogin: copyHashed("assets/js/portal-login.js"),
   portalActivate: copyHashed("assets/js/portal-activate.js"),
   portalReset: copyHashed("assets/js/portal-reset.js"),
+  portalRegister: copyHashed("assets/js/portal-register.js"),
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   pretest: copyHashed("assets/js/pretest.js"),
@@ -2015,11 +2016,11 @@ function renderPaymentSuccess() {
 }
 
 function renderPortalLogin() {
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"]])}
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["My account", "/portal/login/"]])}
 <section class="page-head wrap text-center portal-hero">
-  <span class="eyebrow">Student portal</span>
-  <h1>Student sign in</h1>
-  <p class="section-lead">Download class files, see your timetable, and check your fee balance.</p>
+  <span class="eyebrow">My account</span>
+  <h1>Sign in to your account</h1>
+  <p class="section-lead">See your courses, webinars and fee balance in one place.</p>
 </section>
 
 <section class="section">
@@ -2031,13 +2032,13 @@ function renderPortalLogin() {
         <div class="form-group">
           <label for="login-identifier">Email address</label>
           <input type="text" id="login-identifier" name="identifier" placeholder="you@example.com" autocomplete="username" inputmode="email" required>
-          <small class="form-help">Use the email address you gave at the centre.</small>
+          <small class="form-help">Use the email address you signed up with, or the one you gave at the centre.</small>
         </div>
 
         <div class="form-group">
           <label for="login-secret">Password</label>
           <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
-          <small class="form-help">Use the password you chose when you activated your account.</small>
+          <small class="form-help">Use the password you chose when you created or activated your account.</small>
         </div>
 
         <button type="submit" id="login-submit-btn" class="button button-full">
@@ -2046,8 +2047,9 @@ function renderPortalLogin() {
       </form>
 
       <div class="portal-card-footer">
-        <p>First time here? <a href="/portal/activate/" class="text-link">Activate your account</a> with the code from the desk.</p>
-        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20the%20Student%20Portal." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
+        <p>New here? <a href="/portal/register/" class="text-link">Create an account</a>. It is free and takes a minute.</p>
+        <p>Have a desk activation code? <a href="/portal/activate/" class="text-link">Activate your account</a>.</p>
+        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20my%20OCATECH%20account." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
         <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Staff sign in</a></p>
       </div>
     </div>
@@ -2055,13 +2057,105 @@ function renderPortalLogin() {
 </section>`;
 
   return {
-    title: "Student sign in | OCATECH Digital Solutions",
-    description: "Sign in to your OCATECH student account: download course materials, check your timetable, and track or pay your tuition balance.",
+    title: "Sign in to your account | OCATECH Digital Solutions",
+    description: "Sign in to your OCATECH account to see your courses, live webinars and fee balance, or to download your class materials.",
     canonical: urls.for("/portal/login/"),
     inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")]])],
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["My account", urls.for("/portal/login/")]])],
     extraScripts: [assets.portalLogin],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
+    noindex: true,
+  };
+}
+
+function renderPortalRegister() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["My account", "/portal/login/"], ["Create account", "/portal/register/"]])}
+<section class="page-head wrap text-center portal-hero">
+  <span class="eyebrow">Create account</span>
+  <h1>Create your OCATECH account</h1>
+  <p class="section-lead">Use one account for live webinars and, when you enrol, for your courses and materials.</p>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-card" id="register-card">
+      <div id="register-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+
+      <form id="portal-register-form" class="portal-form" novalidate>
+        <div class="form-group">
+          <label for="register-name">Full name</label>
+          <input type="text" id="register-name" name="name" placeholder="Your full name" autocomplete="name" maxlength="80" required>
+        </div>
+
+        <div class="form-group">
+          <label for="register-email">Email address</label>
+          <input type="email" id="register-email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
+          <small class="form-help">We send a 6-digit code to this address. Use an address you can open now.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="register-phone">Phone number (optional)</label>
+          <input type="tel" id="register-phone" name="phone" placeholder="0801 234 5678" autocomplete="tel" inputmode="tel">
+          <small class="form-help">You can leave this blank.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="register-password">Password</label>
+          <input type="password" id="register-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
+          <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
+        </div>
+
+        <div class="form-group">
+          <label for="register-confirm">Confirm password</label>
+          <input type="password" id="register-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
+        </div>
+
+        <p class="honeypot" aria-hidden="true"><label for="register-website">Website</label><input id="register-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
+
+        <button type="submit" id="register-submit-btn" class="button button-full">
+          Create account
+        </button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p>Already have an account? <a href="/portal/login/" class="text-link">Sign in</a></p>
+        <p>Have a desk activation code? <a href="/portal/activate/" class="text-link">Activate your account</a></p>
+      </div>
+    </div>
+
+    <div class="portal-card hidden" id="verify-card">
+      <h2 class="portal-card-heading">Check your email</h2>
+      <p class="text-muted">Enter the 6-digit code we sent to <strong id="verify-email-shown"></strong>. The code expires in 15 minutes.</p>
+      <div id="verify-msg" class="alert-box hidden" role="status"></div>
+      <div id="verify-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+
+      <form id="portal-verify-form" class="portal-form" novalidate>
+        <div class="form-group">
+          <label for="verify-code">6-digit code</label>
+          <input type="text" id="verify-code" name="code" placeholder="123456" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required>
+        </div>
+
+        <button type="submit" id="verify-submit-btn" class="button button-full">
+          Confirm email
+        </button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p>No email yet? Check your spam folder. <button type="button" id="resend-code-btn" class="button button-small button-outline">Resend code</button></p>
+        <p>Wrong email address? <button type="button" id="change-email-btn" class="text-link">Use a different email</button></p>
+        <p>Already have an account? <a href="/portal/login/" class="text-link">Sign in</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Create your account | OCATECH Digital Solutions",
+    description: "Create a free OCATECH account with your email address. Use it for live webinars and, when you enrol, for your courses and materials.",
+    canonical: urls.for("/portal/register/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["My account", urls.for("/portal/login/")], ["Create account", urls.for("/portal/register/")]])],
+    extraScripts: [assets.portalRegister],
     noindex: true,
   };
 }
@@ -2143,7 +2237,7 @@ function renderPortalReset() {
         <div class="form-group">
           <label for="forgot-email">Email address</label>
           <input type="email" id="forgot-email" name="email" placeholder="you@example.com" autocomplete="email" required>
-          <small class="form-help">Enter the email address on your OCATECH student record.</small>
+          <small class="form-help">Enter the email address on your OCATECH account.</small>
         </div>
         <button type="submit" id="forgot-submit-btn" class="button button-full">Send reset email</button>
       </form>
@@ -2196,9 +2290,9 @@ function renderPortalDashboard() {
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">OCATECH Student Portal</span>
-      <h1 id="student-name">Student Dashboard</h1>
-      <p class="section-lead" id="student-course">Loading enrolled course…</p>
+      <span class="eyebrow">OCATECH account</span>
+      <h1 id="student-name">My account</h1>
+      <p class="section-lead" id="student-course">Loading your account…</p>
     </div>
     <div class="portal-head-actions">
       <span id="student-id-badge" class="badge-student-id">Loading ID…</span>
@@ -2215,6 +2309,41 @@ function renderPortalDashboard() {
       <p class="text-lead">Loading your dashboard details…</p>
     </div>
 
+    <div id="member-home" class="hidden">
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Welcome to your OCATECH account</h2>
+        <p class="text-muted">Use this account for live webinars. When you enrol for a course, your courses, materials and fee balance will appear here too.</p>
+        <p><a class="button button-small" href="/webinar/">See live webinars</a> <a class="button button-small button-outline" href="/courses/">Browse courses</a></p>
+      </div>
+
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">My webinars</h2>
+        <p class="text-muted">Webinars booked on your account email.</p>
+        <ul id="member-webinars-list" class="materials-grid" aria-label="My webinars"></ul>
+      </div>
+
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">Change password</h2>
+        <div id="member-password-msg" class="alert-box hidden" role="alert"></div>
+        <form id="member-password-form" class="portal-form">
+          <div class="form-group">
+            <label for="member-password-current">Current password</label>
+            <input type="password" id="member-password-current" autocomplete="current-password" required>
+          </div>
+          <div class="form-group">
+            <label for="member-password-new">New password</label>
+            <input type="password" id="member-password-new" autocomplete="new-password" minlength="8" required>
+            <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
+          </div>
+          <div class="form-group">
+            <label for="member-password-confirm">Confirm new password</label>
+            <input type="password" id="member-password-confirm" autocomplete="new-password" minlength="8" required>
+          </div>
+          <button type="submit" id="member-password-submit" class="button button-small">Update password</button>
+        </form>
+      </div>
+    </div>
+
     <div id="portal-dashboard-content" class="hidden">
       <div class="portal-banner">
         <div class="portal-banner-icon" aria-hidden="true">${svgIcons.clock}</div>
@@ -2223,6 +2352,12 @@ function renderPortalDashboard() {
           <span id="student-batch">Loading schedule…</span>
           <span class="portal-banner-sub">· Center lab open Mon–Sat 8:00 AM – 6:00 PM</span>
         </div>
+      </div>
+
+      <div class="portal-section-card">
+        <h2 class="portal-card-heading">My webinars</h2>
+        <p class="text-muted">Webinars booked on your account email.</p>
+        <ul id="account-webinars-list" class="materials-grid" aria-label="My webinars"></ul>
       </div>
 
       <div class="portal-section-card">
@@ -4753,6 +4888,7 @@ const pages = [
   ["instructor/dashboard/index.html", renderInstructorDashboard()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
+  ["portal/register/index.html", renderPortalRegister()],
   ["portal/activate/index.html", renderPortalActivate()],
   ["portal/reset/index.html", renderPortalReset()],
   ["portal/index.html", renderPortalDashboard()],

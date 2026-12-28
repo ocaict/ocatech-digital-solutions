@@ -354,24 +354,50 @@ export async function clearFailures(db, kind, identifier) {
 export async function getStudentFromSession(db, token) {
   if (!db || !token) return null;
   try {
+    const digest = await tokenHash(token);
     const session = await db
       .prepare("SELECT student_id, expires_at FROM portal_sessions WHERE token = ?")
-      .bind(await tokenHash(token))
+      .bind(digest)
       .first();
 
-    if (!session) return null;
-    if (new Date(session.expires_at) < new Date()) {
-      await db.prepare("DELETE FROM portal_sessions WHERE token = ?").bind(await tokenHash(token)).run();
+    if (session) {
+      if (new Date(session.expires_at) < new Date()) {
+        await db.prepare("DELETE FROM portal_sessions WHERE token = ?").bind(digest).run();
+        return null;
+      }
+
+      return await db
+        .prepare(
+          `SELECT student_id, name, phone, email, status, enrolled_at,
+                  email_verified_at, email_verified_by, notes
+           FROM students WHERE student_id = ?`,
+        )
+        .bind(session.student_id)
+        .first();
+    }
+
+    // One account can sign in through account_sessions (migration 032).
+    // A member with no linked student row resolves to null here on purpose.
+    const accountSession = await db
+      .prepare("SELECT account_id, expires_at FROM account_sessions WHERE token = ?")
+      .bind(digest)
+      .first()
+      .catch(() => null);
+    if (!accountSession) return null;
+    if (new Date(accountSession.expires_at) < new Date()) {
+      await db.prepare("DELETE FROM account_sessions WHERE token = ?").bind(digest).run().catch(() => {});
       return null;
     }
 
     return await db
       .prepare(
-        `SELECT student_id, name, phone, email, status, enrolled_at,
-                email_verified_at, email_verified_by, notes
-         FROM students WHERE student_id = ?`,
+        `SELECT s.student_id, s.name, s.phone, s.email, s.status, s.enrolled_at,
+                s.email_verified_at, s.email_verified_by, s.notes, s.account_id
+         FROM students s
+         JOIN accounts a ON a.id = s.account_id
+         WHERE s.account_id = ? AND a.status = 'active'`,
       )
-      .bind(session.student_id)
+      .bind(accountSession.account_id)
       .first();
   } catch (error) {
     console.error("Error retrieving student session:", error);

@@ -5,6 +5,55 @@ import {
   getCookie,
   getStudentFromSession,
 } from "./auth-helper.js";
+import { getAccountFromSession } from "../../lib/accounts.js";
+
+function toIsoUtc(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  return text.includes("T") ? text : `${text.replace(" ", "T")}Z`;
+}
+
+// Upcoming and live webinars booked on this email (or account).
+async function listAccountWebinars(db, accountId, email) {
+  if (!db || !email) return [];
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT b.id AS booking_id, b.is_paid AS booking_paid, b.paid_at AS booking_paid_at,
+                s.id AS session_id, s.title, s.status, s.scheduled_at, s.scheduled_end_at,
+                s.is_paid AS session_paid, s.price_display
+         FROM webinar_registrations r
+         JOIN webinar_bookings b ON b.registration_id = r.id
+         JOIN webinar_sessions s ON s.id = b.session_id
+         WHERE r.revoked_at IS NULL
+           AND b.cancelled_at IS NULL AND b.waitlisted_at IS NULL
+           AND (b.verified_at IS NOT NULL OR b.is_paid = 1)
+           AND (r.account_id = ? OR lower(trim(r.email)) = ?)
+           AND (s.status = 'live' OR (s.status = 'scheduled' AND s.cancelled_at IS NULL AND s.scheduled_at IS NOT NULL))
+         ORDER BY CASE WHEN s.status = 'live' THEN 0 ELSE 1 END,
+                  COALESCE(s.scheduled_at, '9999') ASC, s.id ASC
+         LIMIT 20`,
+      )
+      .bind(Number(accountId || 0), email)
+      .all();
+    return (results || []).map((row) => {
+      const paidSession = Number(row.session_paid || 0) === 1;
+      return {
+        session_id: row.session_id,
+        title: row.title,
+        status: row.status,
+        scheduled_at: toIsoUtc(row.scheduled_at),
+        scheduled_end_at: toIsoUtc(row.scheduled_end_at),
+        is_paid: paidSession,
+        price_display: row.price_display || "",
+        paid: !paidSession || Number(row.booking_paid || 0) === 1,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -18,9 +67,24 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Unauthenticated" }, 401);
   }
 
+  const account = await getAccountFromSession(env.DB, token);
   const student = await getStudentFromSession(env.DB, token);
-  if (!student) {
+  if (!account && !student) {
     return jsonResponse({ ok: false, message: "Session expired or invalid" }, 401);
+  }
+
+  const accountView = {
+    id: account?.id || null,
+    name: account?.name || student?.name || "",
+    email: account?.email || student?.email || "",
+    phone: account?.phone || student?.phone || "",
+    is_student: Boolean(student),
+  };
+  const webinars = await listAccountWebinars(env.DB, account?.id || 0, accountView.email);
+
+  // A member with no student row sees "My webinars" and the course links only.
+  if (!student) {
+    return jsonResponse({ ok: true, account: accountView, student: null, webinars });
   }
 
   // Certificates are per course. The legacy name fallback only applies to rows
@@ -202,6 +266,8 @@ export async function onRequestGet(context) {
 
   return jsonResponse({
     ok: true,
+    account: accountView,
+    webinars,
     student: {
       student_id: student.student_id,
       name: student.name,

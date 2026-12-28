@@ -1,6 +1,9 @@
 (() => {
   const loadingState = document.querySelector("#portal-loading");
   const dashboardContent = document.querySelector("#portal-dashboard-content");
+  const memberHome = document.querySelector("#member-home");
+  const memberWebinarsList = document.querySelector("#member-webinars-list");
+  const accountWebinarsList = document.querySelector("#account-webinars-list");
 
   // Elements to populate
   const nameEl = document.querySelector("#student-name");
@@ -127,18 +130,63 @@
   let currentEnrolments = [];
   let syllabusSelection = { enrolmentId: "", map: {}, total: 0 };
 
+  function renderAccountWebinars(webinars, listEl) {
+    if (!listEl) return;
+    const items = Array.isArray(webinars) ? webinars : [];
+    if (items.length === 0) {
+      listEl.innerHTML = '<li class="materials-empty-box">No upcoming webinars yet. <a class="text-link" href="/webinar/">See the next live webinar</a>.</li>';
+      return;
+    }
+    listEl.innerHTML = items.map((w) => {
+      const live = w.status === "live";
+      let when = "";
+      if (w.scheduled_at) {
+        const d = new Date(w.scheduled_at);
+        if (!Number.isNaN(d.getTime())) {
+          when = d.toLocaleString("en-NG", {
+            weekday: "short", day: "numeric", month: "short",
+            hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos",
+          }) + " (WAT)";
+        }
+      }
+      const title = escapeHtml(w.title || "OCATECH live webinar");
+      const pending = w.is_paid && !w.paid
+        ? `<p class="text-muted">Payment pending${w.price_display ? `: ${escapeHtml(w.price_display)}` : ""}. <a class="text-link" href="/webinar/">Complete payment</a></p>`
+        : "";
+      return `<li class="material-card">
+        <div class="material-info">
+          <strong>${title}</strong>${live ? " — Live now" : ""}
+          <p class="text-muted">${live ? "In progress" : escapeHtml(when)}</p>
+          ${pending}
+          ${live ? '<a class="button button-small" href="/webinar/join/">Join webinar</a>' : '<a class="text-link" href="/webinar/">Webinar details</a>'}
+        </div>
+      </li>`;
+    }).join("");
+  }
+
+  function renderMemberHome(data) {
+    const account = data.account || {};
+    if (nameEl) nameEl.textContent = account.name || "My account";
+    if (courseEl) courseEl.textContent = "Webinar attendee account";
+    if (idEl) idEl.classList.add("hidden");
+    if (statusEl) statusEl.classList.add("hidden");
+    const idCardBtn = document.querySelector("#view-id-card-btn");
+    if (idCardBtn) idCardBtn.classList.add("hidden");
+    renderAccountWebinars(data.webinars, memberWebinarsList);
+  }
+
   async function init() {
     let data;
     try {
       let res = await fetch("/api/portal/me", { credentials: "same-origin" });
       data = await res.json().catch(() => ({}));
 
-      if (!res.ok || !data.ok || !data.student) {
+      if (!res.ok || !data.ok || (!data.student && !data.account)) {
         // Transient session issue - retry once after a brief delay
         await new Promise((r) => setTimeout(r, 200));
         res = await fetch("/api/portal/me", { credentials: "same-origin" });
         data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok || !data.student) {
+        if (!res.ok || !data.ok || (!data.student && !data.account)) {
           window.location.href = "/portal/login/";
           return;
         }
@@ -150,9 +198,18 @@
     }
 
     try {
+      // Signed-in account with no student row: webinars and account settings only.
+      if (!data.student) {
+        renderMemberHome(data);
+        if (loadingState) loadingState.classList.add("hidden");
+        if (memberHome) memberHome.classList.remove("hidden");
+        return;
+      }
+
       currentStudent = data.student;
       currentEnrolments = data.student.enrolments || [];
       renderStudentData(data.student, data.certificate);
+      renderAccountWebinars(data.webinars, accountWebinarsList);
       renderEnrolments(currentEnrolments);
       populateCoursePickers();
       populateLearningPicker();
@@ -839,6 +896,51 @@
       const button = event.target.closest("[data-pay-enrolment]");
       if (!button) return;
       startBalancePayment(button, button.getAttribute("data-pay-enrolment"));
+    });
+  }
+
+  // Member password change (account with no student row).
+  const memberPasswordForm = document.querySelector("#member-password-form");
+  if (memberPasswordForm) {
+    const currentInput = document.querySelector("#member-password-current");
+    const newInput = document.querySelector("#member-password-new");
+    const confirmInput = document.querySelector("#member-password-confirm");
+    const msgBox = document.querySelector("#member-password-msg");
+    const submitBtn = document.querySelector("#member-password-submit");
+    const setMsg = (message, kind) => {
+      if (!msgBox) return;
+      msgBox.textContent = message;
+      msgBox.className = `alert-box ${kind === "success" ? "alert-success" : "alert-error"}`;
+    };
+    memberPasswordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const currentPassword = currentInput ? currentInput.value : "";
+      const newPassword = newInput ? newInput.value : "";
+      const confirmPassword = confirmInput ? confirmInput.value : "";
+      if (msgBox) { msgBox.textContent = ""; msgBox.className = "alert-box hidden"; }
+      if (!currentPassword) { setMsg("Enter your current password.", "error"); return; }
+      const passwordErr = window.validateStrongPassword
+        ? window.validateStrongPassword(newPassword)
+        : (newPassword.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
+      if (passwordErr) { setMsg(passwordErr, "error"); return; }
+      if (newPassword !== confirmPassword) { setMsg("The two new passwords do not match.", "error"); return; }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Updating…"; }
+      try {
+        const res = await fetch("/api/portal/change-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) throw new Error(d.message || "Could not update the password.");
+        setMsg(d.message || "Password updated.", "success");
+        memberPasswordForm.reset();
+      } catch (err) {
+        setMsg(err.message || "Could not update the password.", "error");
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Update password"; }
+      }
     });
   }
 

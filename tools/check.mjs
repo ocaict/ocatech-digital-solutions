@@ -254,7 +254,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/webinar/join/" || route === "/meet/" || route === "/instructor/dashboard/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/webinar/join/" || route === "/meet/" || route === "/instructor/dashboard/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 

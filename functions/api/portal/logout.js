@@ -5,6 +5,7 @@ import {
   clearSessionCookie,
   tokenHash,
 } from "./auth-helper.js";
+import { deleteAccountSession } from "../../lib/accounts.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -16,6 +17,8 @@ export async function onRequestPost(context) {
     } catch (err) {
       console.error("Logout delete error:", err);
     }
+    // Accounts sign in through account_sessions (migration 032).
+    await deleteAccountSession(env.DB, token);
   }
 
   return jsonResponse({ ok: true, message: "Logged out successfully." }, 200, {

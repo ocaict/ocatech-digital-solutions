@@ -156,6 +156,44 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_email ON staff(lower(trim(email)));
 
 -- Portal Tables
+-- One account for students and non-students (migration 032). `accounts` is the
+-- sign-in identity; `students` is the enrolled-student record linked to it.
+CREATE TABLE IF NOT EXISTS accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  phone TEXT,
+  password_hash TEXT NOT NULL,
+  email_verified_at TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login_at TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email ON accounts(lower(trim(email)));
+
+CREATE TABLE IF NOT EXISTS account_sessions (
+  token TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(account_id);
+
+CREATE TABLE IF NOT EXISTS account_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('verify', 'reset')),
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_tokens_account ON account_tokens(account_id, kind);
+CREATE INDEX IF NOT EXISTS idx_account_tokens_hash ON account_tokens(token_hash);
+
 -- A student is a person. Course, batch, fee and money live on `enrolments` and
 -- `ledger_entries` (migration 015). Never re-add course or money columns here.
 CREATE TABLE IF NOT EXISTS students (
@@ -168,8 +206,12 @@ CREATE TABLE IF NOT EXISTS students (
   email_verified_by TEXT,
   status TEXT NOT NULL DEFAULT 'active',
   enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
-  notes TEXT
+  notes TEXT,
+  account_id INTEGER REFERENCES accounts(id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_account
+  ON students(account_id) WHERE account_id IS NOT NULL;
 
 -- Email is the sign-in identifier: one account per address.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_students_email
@@ -379,8 +421,11 @@ CREATE TABLE IF NOT EXISTS webinar_registrations (
   otp_hash TEXT,
   otp_expires_at TEXT,
   otp_attempts INTEGER NOT NULL DEFAULT 0,
-  otp_sent_at TEXT
+  otp_sent_at TEXT,
+  account_id INTEGER REFERENCES accounts(id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_webinar_registrations_account ON webinar_registrations(account_id);
 
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_token ON webinar_registrations(token_hash);
 CREATE INDEX IF NOT EXISTS idx_webinar_registrations_optin ON webinar_registrations(confirmed_at, unsubscribed_at);

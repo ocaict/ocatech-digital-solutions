@@ -8,6 +8,10 @@ Owner decisions, confirmations, operational checks and assets are in [OWNER-ACTI
 
 Phases 0–6 (portal, enrolments, money, privacy), the public website and policies, corporate training page, computer skills check, certificate verification, student portal and admin back-office, and the live webinar system are complete. This includes the webinar UX phases A and B, scheduled sessions, manual host reminders, exports and session summaries, plus free and paid webinars. Paid webinars accept Paystack online payments and manual bank transfers; the host can show bank account details and mark attendees as paid from the dashboard. Automatic reminder, nudge and summary emails are disabled by owner decision; verification/OTP email remains active.
 
+## Decided next: one account for webinars and LMS
+
+Agreed 28 December 2026. One account (email + password) for students and non-students, open sign-up, used by the portal, webinars and the future LMS. Full plan and owner decisions: [docs/LMS-ACCOUNT-PLAN.md](docs/LMS-ACCOUNT-PLAN.md). Stage 1 (account sign-up, email confirmation, sign-in, member portal view) is built. Stage 2 (signed-in webinar booking, join gate and copy) is next.
+
 ## Open engineering tasks (optional or deferred)
 
 These are not blocking normal use of the site.

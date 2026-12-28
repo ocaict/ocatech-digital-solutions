@@ -1,5 +1,6 @@
-// Change the signed-in student's password.
+// Change the signed-in account's password.
 //
+// Works for an enrolled student and for a member with no student row.
 // A successful change signs out every other device.
 
 import {
@@ -19,6 +20,7 @@ import {
   LOCKOUT_FAILURES,
   LOCKOUT_WINDOW_MS,
 } from "./auth-helper.js";
+import { getAccountFromSession, findAccountForStudent, revokeAccountSessions } from "../../lib/accounts.js";
 
 const LOCKOUT_ERROR = "Too many attempts. Please wait 15 minutes, or message us on WhatsApp.";
 
@@ -34,10 +36,13 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Please sign in again." }, 401);
   }
 
+  let account = await getAccountFromSession(env.DB, token);
   const student = await getStudentFromSession(env.DB, token);
-  if (!student) {
+  if (!account && !student) {
     return jsonResponse({ ok: false, message: "Session expired. Please sign in again." }, 401);
   }
+  // A legacy portal session still belongs to the student's account.
+  if (!account && student) account = await findAccountForStudent(env.DB, student);
 
   let body = {};
   try {
@@ -53,7 +58,8 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Enter your current password." }, 400);
   }
 
-  const passwordError = validatePassword(newPassword, { email: student.email || "" });
+  const email = account?.email || student?.email || "";
+  const passwordError = validatePassword(newPassword, { email });
   if (passwordError) {
     return jsonResponse({ ok: false, message: passwordError }, 400);
   }
@@ -63,7 +69,7 @@ export async function onRequestPost(context) {
   }
 
   const ipHash = await hashIp(request, env.IP_SALT || "local");
-  const throttleKey = student.student_id;
+  const throttleKey = account ? `account:${account.id}` : student.student_id;
 
   try {
     const failures = await countFailures(env.DB, "change-password", throttleKey, LOCKOUT_WINDOW_MS);
@@ -74,13 +80,19 @@ export async function onRequestPost(context) {
     console.error("change-password throttle check failed:", error);
   }
 
-  const row = await env.DB
-    .prepare("SELECT password_hash FROM students WHERE student_id = ?")
-    .bind(student.student_id)
-    .first();
+  let stored = "";
+  if (account) {
+    const row = await env.DB.prepare("SELECT password_hash FROM accounts WHERE id = ?").bind(account.id).first();
+    stored = row?.password_hash || "";
+  } else if (student) {
+    const row = await env.DB
+      .prepare("SELECT password_hash FROM students WHERE student_id = ?")
+      .bind(student.student_id)
+      .first();
+    stored = row?.password_hash || "";
+  }
 
   const iterations = pinIterations(env);
-  const stored = row?.password_hash || "";
   const verification = await verifySecret(currentSecret, stored, { iterations });
 
   if (!stored || !verification.ok) {
@@ -94,18 +106,55 @@ export async function onRequestPost(context) {
   const newHash = await hashSecret(newPassword, iterations);
 
   try {
-    await env.DB.prepare(`
-      UPDATE students
-      SET password_hash = ?,
-          email_verified_at = COALESCE(email_verified_at, datetime('now')),
-          email_verified_by = COALESCE(email_verified_by, 'desk')
-      WHERE student_id = ?
-    `).bind(newHash, student.student_id).run();
+    if (account) {
+      await env.DB
+        .prepare(
+          `UPDATE accounts
+           SET password_hash = ?,
+               email_verified_at = COALESCE(email_verified_at, datetime('now'))
+           WHERE id = ?`,
+        )
+        .bind(newHash, account.id)
+        .run();
 
-    // Sign out every other device; keep the session making this request.
-    await env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ? AND token != ?")
-      .bind(student.student_id, await tokenHash(token))
-      .run();
+      if (student?.student_id) {
+        await env.DB
+          .prepare(
+            `UPDATE students
+             SET password_hash = ?,
+                 email_verified_at = COALESCE(email_verified_at, datetime('now')),
+                 email_verified_by = COALESCE(email_verified_by, 'self')
+             WHERE student_id = ?`,
+          )
+          .bind(newHash, student.student_id)
+          .run();
+
+        // Legacy portal sessions for this student: keep only the current one.
+        await env.DB
+          .prepare("DELETE FROM portal_sessions WHERE student_id = ? AND token != ?")
+          .bind(student.student_id, await tokenHash(token))
+          .run();
+      }
+
+      // Account sessions: keep only the current one when the request came from it.
+      await revokeAccountSessions(env.DB, account.id, token);
+    } else if (student) {
+      await env.DB
+        .prepare(
+          `UPDATE students
+           SET password_hash = ?,
+               email_verified_at = COALESCE(email_verified_at, datetime('now')),
+               email_verified_by = COALESCE(email_verified_by, 'desk')
+           WHERE student_id = ?`,
+        )
+        .bind(newHash, student.student_id)
+        .run();
+
+      await env.DB
+        .prepare("DELETE FROM portal_sessions WHERE student_id = ? AND token != ?")
+        .bind(student.student_id, await tokenHash(token))
+        .run();
+    }
   } catch (error) {
     console.error("change-password update failed:", error);
     return jsonResponse({ ok: false, message: "Could not save the new password. Please try again." }, 500);

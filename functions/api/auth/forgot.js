@@ -1,7 +1,9 @@
 // Self-service password reset request.
 //
 // Always responds with a generic confirmation for valid syntax so strangers
-// cannot probe which email addresses are enrolled. Rate-limited per IP and per email.
+// cannot probe which email addresses have accounts. Rate-limited per IP and per email.
+// Works for accounts (the sign-in identity) and falls back to a legacy student
+// row without an account yet.
 
 import { config } from "../../generated/chat-facts.mjs";
 import {
@@ -13,6 +15,7 @@ import {
   hashIp,
   logAttempt,
 } from "../../lib/auth.js";
+import { findAccountByEmail, issueAccountResetCode } from "../../lib/accounts.js";
 import { canEmailStudents, sendTransactionalEmail } from "../../lib/email.js";
 
 const GENERIC_OK =
@@ -77,21 +80,36 @@ export async function onRequestPost(context) {
 
   if (!emailThrottled && emailEnabled) {
     try {
-      const student = await findStudentByEmail(env.DB, email);
-      if (student && student.status !== "suspended" && student.status !== "archived") {
-        const { code } = await issueAuthToken(env.DB, student.student_id, "reset", 60 * 60 * 1000);
+      let recipient = null;
+      let code = "";
+
+      const account = await findAccountByEmail(env.DB, email);
+      if (account) {
+        if (account.status === "active") {
+          recipient = { email: account.email, name: account.name };
+          ({ code } = await issueAccountResetCode(env.DB, account.id));
+        }
+      } else {
+        const student = await findStudentByEmail(env.DB, email);
+        if (student && student.status !== "suspended" && student.status !== "archived") {
+          recipient = { email: student.email, name: student.name };
+          ({ code } = await issueAuthToken(env.DB, student.student_id, "reset", 60 * 60 * 1000));
+        }
+      }
+
+      if (recipient) {
         const siteUrl = config.siteUrl || "https://ict.ocatech.workers.dev";
-        const resetUrl = `${siteUrl}/portal/reset/?email=${encodeURIComponent(student.email)}&code=${encodeURIComponent(code)}`;
+        const resetUrl = `${siteUrl}/portal/reset/?email=${encodeURIComponent(recipient.email)}&code=${encodeURIComponent(code)}`;
 
         await sendTransactionalEmail(env, {
           from: env.RESEND_FROM ? env.RESEND_FROM.trim() : undefined,
-          fromName: "OCATECH Student Portal",
-          to: student.email,
-          subject: "Reset your OCATECH Student Portal password",
+          fromName: "OCATECH Digital Solutions",
+          to: recipient.email,
+          subject: "Reset your OCATECH account password",
           text: [
-            `Hello ${student.name},`,
+            `Hello ${recipient.name || "there"},`,
             "",
-            "We received a request to reset your OCATECH Student Portal password.",
+            "We received a request to reset your OCATECH account password.",
             "",
             `Open this link to choose a new password: ${resetUrl}`,
             `Or enter this reset code manually: ${code}`,

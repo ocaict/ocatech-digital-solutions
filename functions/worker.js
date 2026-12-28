@@ -46,6 +46,9 @@ import { onRequestPost as authLoginPost } from "./api/auth/login.js";
 import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
 import { onRequestPost as authResetPost } from "./api/auth/reset.js";
+import { onRequestPost as authRegisterPost } from "./api/auth/register.js";
+import { onRequestPost as authVerifyAccountPost } from "./api/auth/verify-account.js";
+import { onRequestPost as authResendVerificationPost } from "./api/auth/resend-verification.js";
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
 import { onRequestGet as portalMeGet } from "./api/portal/me.js";
 import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-password.js";
@@ -57,6 +60,7 @@ import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
+import { resolveAccount } from "./lib/accounts.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
 /* Auto-reminders, nudge and summary emails disabled per owner request */
@@ -202,6 +206,9 @@ export default {
     if (pathname === "/api/auth/activate") return postOnly(request, env, ctx, authActivatePost);
     if (pathname === "/api/auth/forgot") return postOnly(request, env, ctx, authForgotPost);
     if (pathname === "/api/auth/reset") return postOnly(request, env, ctx, authResetPost);
+    if (pathname === "/api/auth/register") return postOnly(request, env, ctx, authRegisterPost);
+    if (pathname === "/api/auth/verify-account") return postOnly(request, env, ctx, authVerifyAccountPost);
+    if (pathname === "/api/auth/resend-verification") return postOnly(request, env, ctx, authResendVerificationPost);
 
     // Portal routes
     if (pathname === "/api/portal/logout") return postOnly(request, env, ctx, portalLogoutPost);
@@ -269,7 +276,8 @@ export default {
     if ((pathname === "/portal" || pathname === "/portal/index.html")
       && (request.method === "GET" || request.method === "HEAD")) {
       const student = await resolveStudent(request, env);
-      if (student) {
+      const account = student ? null : await resolveAccount(request, env);
+      if (student || account) {
         const asset = await env.ASSETS.fetch(request);
         const headers = new Headers(asset.headers);
         headers.set("Cache-Control", "private, no-store");

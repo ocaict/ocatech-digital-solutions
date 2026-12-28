@@ -24,8 +24,8 @@
     identifierInput.addEventListener("input", () => {
       const value = identifierInput.value.trim();
       const message = value
-        ? `Hello OCATECH, I need help signing in to the Student Portal. My email is: ${value}`
-        : "Hello OCATECH, I need help signing in to the Student Portal.";
+        ? `Hello OCATECH, I need help signing in to my OCATECH account. My email is: ${value}`
+        : "Hello OCATECH, I need help signing in to my OCATECH account.";
       waResetLink.href = `https://wa.me/2348165321429?text=${encodeURIComponent(message)}`;
     });
   }
@@ -80,6 +80,12 @@
       });
 
       const data = await response.json().catch(() => ({}));
+
+      // Email not confirmed yet: go to the code step on the sign-up page.
+      if (data && data.needsVerification && email) {
+        window.location.href = `/portal/register/?email=${encodeURIComponent(email)}&step=verify`;
+        return;
+      }
 
       if (!response.ok || !data.ok) {
         throw new Error(data.message || "Email or password is incorrect.");
