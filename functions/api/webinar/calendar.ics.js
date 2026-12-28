@@ -1,7 +1,7 @@
 // GET /api/webinar/calendar.ics — Download the next scheduled webinar.
 // Public and read-only. Returns no personal data.
 
-import { buildWebinarIcs, currentWebinarSession } from "../../lib/webinar.js";
+import { buildWebinarIcs, currentWebinarSession, getWebinarSessionById } from "../../lib/webinar.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -13,15 +13,19 @@ export async function onRequestGet(context) {
     });
   }
 
+  const url = new URL(request.url);
+  const requestedId = Number(url.searchParams.get("id") || 0);
   let session = null;
   try {
-    session = await currentWebinarSession(env.DB);
+    session = Number.isSafeInteger(requestedId) && requestedId > 0
+      ? await getWebinarSessionById(env.DB, requestedId)
+      : await currentWebinarSession(env.DB);
   } catch {
     session = null;
   }
 
-  const origin = new URL(request.url).origin;
-  const ics = session && session.status === "scheduled"
+  const origin = url.origin;
+  const ics = session && session.status === "scheduled" && !session.cancelled_at
     ? buildWebinarIcs(session, { origin })
     : null;
 

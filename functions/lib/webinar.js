@@ -6,7 +6,8 @@
 
 import { importPrivateKey, signRs256Jwt } from "./jaas-jwt.js";
 import { jsonResponse } from "./seminar-verify.js";
-import { getCookie, hmacSha512Hex, timingSafeEqualHex } from "./auth.js";
+import { getCookie, hmacSha512Hex, normalizeEmail, timingSafeEqualHex } from "./auth.js";
+import { resolveAccount } from "./accounts.js";
 
 // The owner's host address. Override with the WEBINAR_HOST_EMAIL secret/variable.
 export const DEFAULT_HOST_EMAIL = "ocatechskill@gmail.com";
@@ -242,6 +243,82 @@ export async function resolveWebinarCookie(db, request) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Find or create the webinar registration row for a signed-in account.
+ * A confirmed account email needs no OTP. A registration the host revoked
+ * stays revoked, and a row linked to a different account is never taken over.
+ */
+export async function ensureAccountWebinarRegistration(db, account) {
+  if (!db || !account?.id) return null;
+  const email = normalizeEmail(account.email);
+  if (!email) return null;
+
+  const selectRow = () => db
+    .prepare(
+      "SELECT id, email, name, verified_at, confirmed_at, unsubscribed_at, revoked_at, account_id FROM webinar_registrations WHERE email = ?",
+    )
+    .bind(email)
+    .first()
+    .catch(() => null);
+
+  let row = await selectRow();
+  if (row?.revoked_at) return null;
+  if (row && row.account_id && Number(row.account_id) !== Number(account.id)) return null;
+
+  if (!row) {
+    const name = String(account.name || "").trim().slice(0, 80) || deriveNameFromEmail(email);
+    const { hash } = await makeWebinarToken();
+    try {
+      await db
+        .prepare(
+          `INSERT INTO webinar_registrations (email, name, token_hash, confirmed_at, verified_at, account_id)
+           VALUES (?, ?, ?, datetime('now'), datetime('now'), ?)`,
+        )
+        .bind(email, name, hash, account.id)
+        .run();
+    } catch (error) {
+      // Another request may have created the row at the same moment.
+      console.error("account webinar registration insert failed:", error);
+    }
+    return selectRow();
+  }
+
+  if (!row.account_id || !row.verified_at) {
+    try {
+      await db
+        .prepare(
+          `UPDATE webinar_registrations
+           SET account_id = COALESCE(account_id, ?),
+               verified_at = COALESCE(verified_at, datetime('now')),
+               confirmed_at = COALESCE(confirmed_at, datetime('now'))
+           WHERE id = ?`,
+        )
+        .bind(account.id, row.id)
+        .run();
+    } catch (error) {
+      console.error("account webinar registration link failed:", error);
+    }
+    row = await selectRow();
+  }
+  return row;
+}
+
+/**
+ * The identity used by the webinar page and its APIs: a signed-in account
+ * first (no OTP needed), otherwise the webinar email cookie.
+ * Returns { attendee, account } where account is set only for a signed-in member.
+ */
+export async function resolveWebinarIdentity(db, request, env) {
+  if (!db) return { attendee: null, account: null };
+  const account = await resolveAccount(request, env).catch(() => null);
+  if (account && account.status !== "disabled") {
+    const attendee = await ensureAccountWebinarRegistration(db, account);
+    if (attendee) return { attendee, account };
+  }
+  const attendee = await resolveWebinarCookie(db, request);
+  return { attendee, account: null };
 }
 
 // Host choice for the public page, stored in app_settings so no schema change

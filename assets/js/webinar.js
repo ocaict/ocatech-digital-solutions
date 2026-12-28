@@ -143,6 +143,9 @@
   const readyIcs = document.querySelector("#webinar-ready-ics");
   const readyGoogle = document.querySelector("#webinar-ready-google");
   const logoutBtn = document.querySelector("#webinar-logout");
+  const accountLink = document.querySelector("#webinar-account-link");
+  const createAccountNote = document.querySelector("#webinar-create-account");
+  const createAccountLink = document.querySelector("#webinar-create-account-link");
 
   const labels = { scheduled: "Not started", live: "Live now", ended: "Ended", cancelled: "Cancelled" };
   let lastEntry = { email: "", reminders: false, website: "" };
@@ -253,10 +256,19 @@
     readyMsgEl.classList.remove("hidden");
   }
 
-  function showReady(email, schedule = lastSchedule) {
-    if (readyEmailEl) readyEmailEl.textContent = email || "";
-    const canEnter = canEnterRoomNow();
+  function showReady(email, schedule = lastSchedule, name = "") {
     const data = latestStatus;
+    const accountSignedIn = data?.accountSignedIn === true;
+    if (readyEmailEl) readyEmailEl.textContent = name && email ? `${name} (${email})` : (email || "");
+    if (logoutBtn) logoutBtn.hidden = accountSignedIn;
+    if (accountLink) accountLink.hidden = !accountSignedIn;
+    if (createAccountNote) {
+      createAccountNote.hidden = accountSignedIn;
+      if (!accountSignedIn && createAccountLink && email) {
+        createAccountLink.href = `/portal/register/?email=${encodeURIComponent(email)}`;
+      }
+    }
+    const canEnter = canEnterRoomNow();
     const status = data?.status;
     const hasScheduledSession = data?.hasScheduledSession === true || Boolean(data?.scheduledAt);
     const cancelled = status === "cancelled";
@@ -520,7 +532,7 @@
     }
 
     if (data.verified && data.signedInEmail && activePanel !== "verify") {
-      showReady(data.signedInEmail, lastSchedule);
+      showReady(data.signedInEmail, lastSchedule, data.signedInName || "");
     } else if (!data.verified && activePanel === "ready") {
       showPanel("form");
     }
@@ -739,7 +751,7 @@
     }
     booking = false;
     bookBtn.disabled = false;
-    bookBtn.textContent = root.dataset.bookButton || "Register for this webinar";
+    bookBtn.textContent = root.dataset.bookButton || "Book my seat";
   });
 
   waitlistBtn?.addEventListener("click", async () => {

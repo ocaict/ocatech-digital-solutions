@@ -111,15 +111,17 @@ Linking rule: link an existing student row only after the email is verified. Nev
 
 Security: reuse `functions/lib/auth.js` (PBKDF2, lockout, same-origin check, cookies). Add the same security headers and `no-store` as other APIs. No new secrets.
 
-## Stage 2 — Webinar uses the account
+## Stage 2 — Webinar uses the account (built 28 December 2026)
 
-- `/webinar/` and `/api/webinar/status`: when a session cookie exists, return the signed-in name and email. The page replaces the email + OTP form with one action: "Book my seat" for the chosen session.
-- Booking calls the existing `bookVerifiedAttendee` with the account's registration row. No OTP email is needed for signed-in people.
-- Visitors who are not signed in keep the current email + OTP flow. After they verify, offer "Create an account to manage your bookings" — optional.
-- If a signed-in person books, and `webinar_registrations.account_id` is empty, fill it.
-- `/portal/` adds a **My webinars** list: upcoming booked sessions, paid/free state, Join button when live, calendar download. This makes the portal useful for non-students.
-- Update `content/site.mjs` webinar copy. Remove the line that says "verify once and stay signed in" as if it books every session.
-- Join gate stays as is: booking exists, payment when paid, waitlist rules.
+- `/webinar/` and `/api/webinar/status`: a signed-in account gets its name and email back (`signedInEmail`, `signedInName`, `accountSignedIn`). The page skips the email + OTP form and shows "Book my seat" for the chosen session, hides "Use a different email", and links to My account.
+- `resolveWebinarIdentity` in `functions/lib/webinar.js`: a signed-in account first, then the webinar email cookie. `ensureAccountWebinarRegistration` finds or creates the account's verified registration row, links `account_id`, and never revives a revoked row. Used by status, book, waitlist, join, pay init and pay claim.
+- Visitors who are not signed in keep the email + OTP flow. After they verify, the page offers "Create a free account" with their email prefilled.
+- If a signed-in person books, and `webinar_registrations.account_id` is empty, it is filled.
+- `/portal/` **My webinars**: upcoming booked sessions, free/paid state, Join button when live, and an "Add to calendar" link. `GET /api/webinar/calendar.ics?id=<session>` returns one session's calendar file.
+- Webinar copy in `content/site.mjs`, the instructor invite hint and the chat facts now say each webinar needs its own booking; the old "verify once and stay signed in" wording is gone.
+- Join gate unchanged: booking exists, payment when paid, waitlist rules. The `/portal/login/` page accepts a safe same-site `?next=` path.
+
+Tests: `tests/webinar-account.test.mjs`.
 
 ## Stage 3 — LMS foundations (later, separate plan)
 

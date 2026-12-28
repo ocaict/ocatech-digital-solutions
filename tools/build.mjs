@@ -3964,6 +3964,7 @@ function renderWebinar() {
           <span>${esc(w.form.remindersLabel)}</span>
         </label>
         <button type="submit" id="webinar-submit" class="button button-full">${esc(w.form.submit)} ${svgIcons.arrowRight}</button>
+        <p class="register-note">${esc(w.form.signInNote)} <a class="text-link" href="/portal/login/?next=%2Fwebinar%2F">${esc(w.form.signInLink)}</a></p>
         <p class="register-note">${esc(w.form.note)}</p>
         <noscript><p class="register-note">JavaScript is off. Submitting opens the verification page where you can enter your 6-digit code.</p></noscript>
       </form>
@@ -4010,8 +4011,10 @@ function renderWebinar() {
             <a class="button button-small button-quiet" id="webinar-ready-google" href="#" target="_blank" rel="noopener noreferrer">${esc(w.calendar.addGoogle)}</a>
           </div>
         </div>
+        <p id="webinar-create-account" class="webinar-ready-note" hidden>${esc(w.form.createAccountNote)} <a class="text-link" id="webinar-create-account-link" href="/portal/register/">${esc(w.form.createAccountLink)}</a></p>
         <p class="webinar-mode-toggle-wrap">
           <button type="button" class="text-link webinar-mode-toggle" id="webinar-logout">${esc(w.form.switchAccount)}</button>
+          <a class="text-link webinar-mode-toggle" id="webinar-account-link" href="/portal/" hidden>${esc(w.form.accountLink)}</a>
         </p>
       </div>
     </div>
@@ -5010,7 +5013,7 @@ const facts = [
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
-  `- Live webinars: anyone can verify their email once with a 6-digit code at [Live webinars](/webinar/) without leaving the page, stay signed in on that browser, and enter the webinar room whenever class is live. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
+  `- Live webinars: anyone can sign in to their OCATECH account and book a seat at [Live webinars](/webinar/), or verify their email with a 6-digit code. Free webinars are open to all; paid webinars unlock after payment. Each webinar needs its own booking. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}.${moduleFact(course)} Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
   ...bundleData.map((bundle) => {

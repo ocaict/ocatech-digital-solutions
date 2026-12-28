@@ -6,15 +6,22 @@
   const errorBox = document.querySelector("#login-error-msg");
   const waResetLink = document.querySelector("#wa-reset-link");
 
+  // A safe place to go after sign-in. Same-site paths only; never another site.
+  const loginParams = new URLSearchParams(window.location.search);
+  const rawNext = String(loginParams.get("next") || "");
+  const nextUrl = rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/portal")
+    ? rawNext
+    : "/portal/";
+
   // Already signed in? Go straight to the dashboard.
   (async () => {
     try {
       const res = await fetch("/api/portal/me", { credentials: "same-origin" });
       if (res.ok) {
         const data = await res.json();
-        if (data.ok && data.student) {
+        if (data.ok && (data.student || data.account)) {
           // Delay redirect slightly to allow cookie to be fully set
-          setTimeout(() => { window.location.href = "/portal/"; }, 100);
+          setTimeout(() => { window.location.href = nextUrl; }, 100);
         }
       }
     } catch {}
@@ -91,7 +98,7 @@
         throw new Error(data.message || "Email or password is incorrect.");
       }
 
-      window.location.href = "/portal/";
+      window.location.href = nextUrl;
     } catch (error) {
       showError(error.message || "Unable to sign in. Check your network and try again.");
       setBusy(false);

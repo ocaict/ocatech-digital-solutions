@@ -14,7 +14,7 @@ import {
   manualPaymentReady,
   publicSessionStatus,
   registrationPaidForSession,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
 } from "../../lib/webinar.js";
 
 function manualPublicPayload(settings) {
@@ -38,7 +38,7 @@ export async function onRequestGet(context) {
   try {
     const session = await currentWebinarSession(env.DB);
     const status = publicSessionStatus(session);
-    const attendee = await resolveWebinarCookie(env.DB, request);
+    const { attendee, account } = await resolveWebinarIdentity(env.DB, request, env);
     const hasScheduledSession = status === "scheduled" && Boolean(session?.scheduled_at);
     const activeSession = Boolean(session && (status === "live" || hasScheduledSession));
     const maxRegistrants = activeSession ? Math.max(0, Number(session?.max_registrants || 0)) : 0;
@@ -132,7 +132,9 @@ export async function onRequestGet(context) {
     };
     if (attendee) {
       payload.signedInEmail = attendee.email;
+      payload.signedInName = attendee.name || account?.name || "";
     }
+    payload.accountSignedIn = Boolean(account);
 
     return jsonResponse(payload);
   } catch (error) {

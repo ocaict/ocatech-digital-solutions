@@ -10,7 +10,7 @@ Phases 0–6 (portal, enrolments, money, privacy), the public website and polici
 
 ## Decided next: one account for webinars and LMS
 
-Agreed 28 December 2026. One account (email + password) for students and non-students, open sign-up, used by the portal, webinars and the future LMS. Full plan and owner decisions: [docs/LMS-ACCOUNT-PLAN.md](docs/LMS-ACCOUNT-PLAN.md). Stage 1 (account sign-up, email confirmation, sign-in, member portal view) is built. Stage 2 (signed-in webinar booking, join gate and copy) is next.
+Agreed 28 December 2026. One account (email + password) for students and non-students, open sign-up, used by the portal, webinars and the future LMS. Full plan and owner decisions: [docs/LMS-ACCOUNT-PLAN.md](docs/LMS-ACCOUNT-PLAN.md). Stage 1 (account sign-up, email confirmation, sign-in, member portal view) and Stage 2 (signed-in webinar booking, account-aware status, join, waitlist and payment, My webinars with calendar links, updated copy) are built. Stage 3 (LMS foundations) is next and needs its own plan.
 
 ## Open engineering tasks (optional or deferred)
 

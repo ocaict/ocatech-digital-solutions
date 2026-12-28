@@ -8,7 +8,7 @@ import {
   currentWebinarSession,
   getWebinarSessionById,
   isPaidWebinarSession,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
   sessionIsBookable,
 } from "../../lib/webinar.js";
 
@@ -24,10 +24,10 @@ export async function onRequestPost(context) {
     body = await request.json().catch(() => ({}));
   } catch {}
 
-  const attendee = await resolveWebinarCookie(env.DB, request);
+  const { attendee } = await resolveWebinarIdentity(env.DB, request, env);
   if (!attendee) {
     return jsonResponse(
-      { ok: false, message: "Verify your email before you register for this webinar." },
+      { ok: false, message: "Sign in to your account or verify your email before you book this webinar." },
       403,
     );
   }

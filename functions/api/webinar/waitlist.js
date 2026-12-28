@@ -12,7 +12,7 @@ import {
   getWebinarBooking,
   getWebinarSessionById,
   joinWebinarWaitlist,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
   sessionIsBookable,
 } from "../../lib/webinar.js";
 
@@ -31,7 +31,7 @@ export async function onRequestPost(context) {
   const attendee = await resolveVerifiedAttendee(env, request);
   if (!attendee) {
     return jsonResponse(
-      { ok: false, message: "Verify your email before you join the waitlist." },
+      { ok: false, message: "Sign in or verify your email before you join the waitlist." },
       403,
     );
   }
@@ -126,7 +126,8 @@ export async function onRequestPost(context) {
 // The waitlist needs a verified identity, so unlike booking it refuses a
 // cookie whose registration has not completed email verification.
 async function resolveVerifiedAttendee(env, request) {
-  const attendee = await resolveWebinarCookie(env.DB, request).catch(() => null);
+  const { attendee } = await resolveWebinarIdentity(env.DB, request, env)
+    .catch(() => ({ attendee: null }));
   if (!attendee || !attendee.verified_at) return null;
   return attendee;
 }

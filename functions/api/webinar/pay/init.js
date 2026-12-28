@@ -10,7 +10,7 @@ import {
   formatWebinarPrice,
   getWebinarBooking,
   isPaidWebinarSession,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
 } from "../../../lib/webinar.js";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -54,12 +54,13 @@ export async function onRequestPost(context) {
     return json({ ok: false, message: "No payment amount configured for this webinar." }, 400);
   }
 
-  // Resolve the visitor's registration from their verified cookie.
-  const registration = await resolveWebinarCookie(env.DB, request);
+  // Resolve the visitor's registration: a signed-in account, or the verified
+  // webinar email cookie.
+  const { attendee: registration } = await resolveWebinarIdentity(env.DB, request, env);
   if (!registration || registration.email.toLowerCase() !== email) {
     return json({
       ok: false,
-      message: "Verify your email before paying. Please register and confirm your 6-digit code first.",
+      message: "Sign in, or verify your email, before paying. Register and confirm your 6-digit code first.",
     }, 403);
   }
 

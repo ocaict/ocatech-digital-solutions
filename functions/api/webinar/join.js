@@ -17,7 +17,7 @@ import {
   jaasReady,
   mintWebinarJwt,
   registrationPaidForSession,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
   sha256Hex,
 } from "../../lib/webinar.js";
 
@@ -63,13 +63,15 @@ export async function onRequestPost(context) {
       console.error("webinar join lookup failed:", error);
       return jsonResponse({ ok: false, message: "The webinar room is unavailable right now." }, 500);
     }
-  } else {
-    registration = await resolveWebinarCookie(env.DB, request);
+  }
+  if (!registration) {
+    const identity = await resolveWebinarIdentity(env.DB, request, env);
+    registration = identity.attendee;
   }
 
   if (!registration) {
     return jsonResponse(
-      { ok: false, message: "Verify your email to enter the webinar room." },
+      { ok: false, message: "Sign in to your account or verify your email to enter the webinar room." },
       400,
     );
   }

@@ -150,15 +150,22 @@
         }
       }
       const title = escapeHtml(w.title || "OCATECH live webinar");
-      const pending = w.is_paid && !w.paid
-        ? `<p class="text-muted">Payment pending${w.price_display ? `: ${escapeHtml(w.price_display)}` : ""}. <a class="text-link" href="/webinar/">Complete payment</a></p>`
+      const seatState = w.is_paid
+        ? (w.paid
+          ? '<p class="text-muted">Paid seat confirmed.</p>'
+          : `<p class="text-muted">Payment pending${w.price_display ? `: ${escapeHtml(w.price_display)}` : ""}. <a class="text-link" href="/webinar/">Complete payment</a></p>`)
+        : '<p class="text-muted">Free webinar.</p>';
+      const calendar = !live && w.scheduled_at && w.session_id
+        ? `<a class="text-link" href="/api/webinar/calendar.ics?id=${encodeURIComponent(w.session_id)}" download="ocatech-webinar-${encodeURIComponent(w.session_id)}.ics">Add to calendar</a>`
         : "";
       return `<li class="material-card">
         <div class="material-info">
           <strong>${title}</strong>${live ? " — Live now" : ""}
           <p class="text-muted">${live ? "In progress" : escapeHtml(when)}</p>
-          ${pending}
-          ${live ? '<a class="button button-small" href="/webinar/join/">Join webinar</a>' : '<a class="text-link" href="/webinar/">Webinar details</a>'}
+          ${seatState}
+          ${live
+            ? '<a class="button button-small" href="/webinar/join/">Join webinar</a>'
+            : `<a class="text-link" href="/webinar/">Webinar details</a>${calendar ? ` ${calendar}` : ""}`}
         </div>
       </li>`;
     }).join("");

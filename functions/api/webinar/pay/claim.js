@@ -10,7 +10,7 @@ import {
   getWebinarBooking,
   getWebinarManualPaymentSettings,
   registrationPaidForSession,
-  resolveWebinarCookie,
+  resolveWebinarIdentity,
 } from "../../../lib/webinar.js";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -25,9 +25,9 @@ export async function onRequestPost(context) {
     return json({ ok: false, message: "Payments are temporarily unavailable." }, 503);
   }
 
-  const registration = await resolveWebinarCookie(env.DB, request);
+  const { attendee: registration } = await resolveWebinarIdentity(env.DB, request, env);
   if (!registration) {
-    return json({ ok: false, message: "Verify your email before sending a payment notice." }, 403);
+    return json({ ok: false, message: "Sign in or verify your email before sending a payment notice." }, 403);
   }
 
   const session = await currentWebinarSession(env.DB).catch(() => null);
