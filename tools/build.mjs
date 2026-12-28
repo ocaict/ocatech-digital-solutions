@@ -2049,7 +2049,6 @@ function renderPortalLogin() {
       <div class="portal-card-footer">
         <p>New here? <a href="/portal/register/" class="text-link">Create an account</a>. It is free and takes a minute.</p>
         <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset it by email</a>.</p>
-        <p class="portal-desk-link">Staff sign in here with your staff email and password.</p>
       </div>
     </div>
   </div>
