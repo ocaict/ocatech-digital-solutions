@@ -365,7 +365,7 @@
   if (!token) {
     note(
       "Open the room from your host dashboard.",
-      { href: "/instructor/dashboard/", label: "Go to the dashboard" },
+      { href: "/staff/?tab=live", label: "Go to the dashboard" },
     );
     return;
   }
@@ -382,12 +382,12 @@
       if (res.status === 401) {
         // The moderator token is the credential; carry on.
       } else if (!data.ok || data.isHost !== true) {
-        note("Only the host account can open this room.", { href: "/instructor/dashboard/", label: "Back to the dashboard" });
+        note("Only the host account can open this room.", { href: "/staff/?tab=live", label: "Back to the dashboard" });
         return;
       } else {
         setRoomTitle(urlTitle || data.title || frame.dataset.fallbackTitle || "OCATECH live webinar");
         if (data.status !== "live") {
-          note("This webinar is not live.", { href: "/instructor/dashboard/", label: "Start it from the dashboard" });
+          note("This webinar is not live.", { href: "/staff/?tab=live", label: "Start it from the dashboard" });
           return;
         }
         if (data.startedAt) startElapsedClock(parseWhen(data.startedAt));
@@ -530,7 +530,7 @@
     } catch (error) {
       console.error("Jitsi Meet External API failed:", error);
       document.body.classList.remove("room-mode");
-      note("Could not connect to the room.", { href: "/instructor/dashboard/", label: "Back to the dashboard" });
+      note("Could not connect to the room.", { href: "/staff/?tab=live", label: "Back to the dashboard" });
     }
   }
 

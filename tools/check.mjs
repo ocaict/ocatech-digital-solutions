@@ -254,7 +254,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/admin/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/webinar/join/" || route === "/meet/" || route === "/instructor/dashboard/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/webinar/join/" || route === "/meet/" || route === "/staff/" || route === "/staff/accept/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 
@@ -338,7 +338,9 @@ for (const file of htmlFiles) {
   }
 
   const bytes = fs.statSync(file).size;
-  if (bytes > 60 * 1024) fail(`${rel}: HTML is ${Math.round(bytes / 1024)} KB (limit 60 KB).`);
+  // /staff/ is a private JavaScript app that holds the records and live-class tools.
+  const htmlLimitKB = route === "/staff/" ? 100 : 60;
+  if (bytes > htmlLimitKB * 1024) fail(`${rel}: HTML is ${Math.round(bytes / 1024)} KB (limit ${htmlLimitKB} KB).`);
 }
 
 const sitemapPaths = [...sitemap.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map((match) => {

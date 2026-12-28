@@ -15,6 +15,39 @@ function fromAddress(env) {
   return env.RESEND_FROM ? env.RESEND_FROM.trim() : undefined;
 }
 
+const ROLE_LABELS = { owner: "Owner", desk: "Front desk", instructor: "Instructor" };
+
+/** Invite a new staff member to set a password through a one-time link. */
+export async function sendStaffInviteEmail(env, { staff, inviteUrl }) {
+  if (!accountEmailReady(env)) return false;
+  const roleLabel = ROLE_LABELS[staff.role] || "Staff";
+  const text = [
+    `Hello ${staff.name || "there"},`,
+    "",
+    "You have been invited to the OCATECH staff area.",
+    "",
+    `Role: ${roleLabel}`,
+    "Open this link to set your password:",
+    "",
+    inviteUrl,
+    "",
+    "The link works once and expires in 7 days.",
+    "After you set your password, sign in with your email and password.",
+    "If you did not expect this, you can ignore this email.",
+    "",
+    `Sign in: ${SITE_URL}/portal/login/`,
+    "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+  ].join("\n");
+
+  return sendTransactionalEmail(env, {
+    from: fromAddress(env),
+    fromName: "OCATECH Digital Solutions",
+    to: staff.email,
+    subject: "You are invited to the OCATECH staff area",
+    text,
+  });
+}
+
 export async function sendVerifyCodeEmail(env, { account, code, alreadyVerified = false }) {
   if (!accountEmailReady(env)) return false;
   const subject = alreadyVerified

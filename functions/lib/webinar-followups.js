@@ -212,7 +212,7 @@ export async function sendSessionSummaries(env) {
   const rate = registered > 0 ? Math.min(100, Math.round((joined / registered) * 100)) : 0;
 
   const origin = siteOrigin(env);
-  const dashboardUrl = `${origin}/instructor/dashboard/`;
+  const dashboardUrl = `${origin}/staff/?tab=live`;
   const exportUrl = `${origin}/api/instructor/class/export?type=attendance&session=${session.id}`;
   const title = session.title || "OCATECH live webinar";
 

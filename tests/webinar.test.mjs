@@ -1087,7 +1087,7 @@ test("the host gets one session summary after a class ends", async () => {
   assert.match(payload.text, /Registered: 1/);
   assert.match(payload.text, /Joined: 1/);
   assert.match(payload.text, /Turnout: 100%/);
-  assert.match(payload.text, /instructor\/dashboard/);
+  assert.match(payload.text, /staff\/\?tab=live/);
   assert.match(payload.text, /type=attendance&session=/);
 
   const row = await env.DB.prepare(

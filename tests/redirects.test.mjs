@@ -12,6 +12,8 @@ const legacyRedirects = [
   ["/learning-paths", "/paths/"],
   ["/student-portal", "/portal/"],
   ["/privacy-policy", "/privacy/"],
+  ["/portal/admin", "/staff/"],
+  ["/instructor/dashboard", "/staff/"],
 ];
 
 const workerOnlyPrefixes = [
@@ -22,6 +24,7 @@ const workerOnlyPrefixes = [
   "/student-portal",
   "/privacy-policy",
   "/instructor/meet",
+  "/instructor/dashboard",
 ];
 
 function configPatterns() {
@@ -114,7 +117,7 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
   }
 
   // Paths the Worker itself serves must keep running through it.
-  for (const route of ["/api/apply", "/portal", "/portal/login/", "/online-classroom", "/learning-paths/", "/student-portal", "/privacy-policy", "/instructor/meet"]) {
+  for (const route of ["/api/apply", "/portal", "/portal/login/", "/online-classroom", "/learning-paths/", "/student-portal", "/privacy-policy", "/instructor/meet", "/instructor/dashboard", "/portal/admin/"]) {
     const handledByWorker = patterns.some((pattern) => patternMatches(pattern, route));
     const workerOwned = workerOnlyPrefixes.some((prefix) =>
       route === prefix.replace(/\/$/, "") || route.startsWith(prefix),
@@ -141,7 +144,7 @@ test("every top-level page without a trailing slash redirects with 301", () => {
 });
 
 test("worker-owned paths redirect without relying on _redirects", async () => {
-  for (const route of ["/learning-paths", "/student-portal", "/privacy-policy", "/online-classroom", "/instructor/meet"]) {
+  for (const route of ["/learning-paths", "/student-portal", "/privacy-policy", "/online-classroom", "/instructor/meet", "/portal/admin", "/instructor/dashboard"]) {
     const response = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${route}`), {}, {});
     assert.equal(response.status, 301, `${route} should redirect`);
   }

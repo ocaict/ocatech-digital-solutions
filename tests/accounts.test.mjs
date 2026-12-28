@@ -536,7 +536,7 @@ test("staff sign in with the same login form and get the staff dashboard", async
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.staff.role, "desk");
-  assert.equal(body.redirect, "/instructor/dashboard/");
+  assert.equal(body.redirect, "/staff/");
   const cookie = res.headers.get("set-cookie") || "";
   assert.ok(cookie.startsWith(`${ADMIN_COOKIE_NAME}=`), "staff session cookie is set");
 

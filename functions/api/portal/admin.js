@@ -43,6 +43,7 @@ import {
   IP_FAILURE_CEILING,
   IP_WINDOW_MS,
 } from "./auth-helper.js";
+import { nextStaffId } from "../../lib/staff-invites.js";
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
@@ -54,6 +55,13 @@ const OWNER_ONLY_GET = new Set([
 const LEAD_UPDATE_STATUSES = new Set(["new", "contacted", "enrolled"]);
 const DESK_PAYMENT_CHANNELS = new Set(["cash_at_center", "pos_at_center", "bank_transfer"]);
 const isOwnerRole = (session) => session?.role === "owner" || session?.role === "admin";
+const roleOf = (session) => (isOwnerRole(session) ? "owner" : (session?.role === "instructor" ? "instructor" : "desk"));
+// Instructors teach: they cannot take money, edit enquiries or change students' records.
+const INSTRUCTOR_BLOCKED_POST = new Set([
+  "update-lead", "new-student", "record-payment", "add-enrolment", "update-enrolment",
+  "withdraw-enrolment", "reset-pin", "reset-password", "graduate",
+]);
+const INSTRUCTOR_BLOCKED_GET = new Set(["leads", "student-receipt"]);
 
 let dummyAdminHash = null;
 async function getDummyHash(iterations) {
@@ -61,19 +69,6 @@ async function getDummyHash(iterations) {
     dummyAdminHash = await hashSecret("timing-equaliser-not-a-staff-password", iterations);
   }
   return dummyAdminHash;
-}
-
-async function nextStaffId(db) {
-  const row = await db
-    .prepare(
-      `INSERT INTO counters (name, value) VALUES ('staff_id', 1)
-       ON CONFLICT(name) DO UPDATE SET value = value + 1
-       RETURNING value`,
-    )
-    .first();
-  const value = Number(row?.value);
-  if (!Number.isFinite(value) || value < 1) throw new Error("staff id counter unavailable");
-  return `STF-${String(value).padStart(3, "0")}`;
 }
 
 /** Match both 0816... and 234816... formats stored across students and leads. */
@@ -215,7 +210,7 @@ export async function onRequestPost(context) {
       return new Response(null, {
         status: 302,
         headers: {
-          "Location": "/instructor/dashboard/",
+          "Location": "/staff/",
           "Set-Cookie": createAdminCookie(token),
           "Cache-Control": "no-store",
         },
@@ -277,7 +272,7 @@ export async function onRequestPost(context) {
     return new Response(null, {
       status: 302,
       headers: {
-        "Location": "/instructor/dashboard/",
+        "Location": "/staff/",
         "Set-Cookie": createAdminCookie(token),
         "Cache-Control": "no-store",
       },
@@ -305,6 +300,9 @@ export async function onRequestPost(context) {
 
   // Named staff session carries "Name (role)"; shared password carries "owner (shared password)".
   const adminActor = isAdmin.actor || (isOwnerRole(isAdmin) ? "owner (shared password)" : "staff");
+  if (roleOf(isAdmin) === "instructor" && INSTRUCTOR_BLOCKED_POST.has(action)) {
+    return jsonResponse({ ok: false, message: "Only the owner or front desk can do this." }, 403);
+  }
 
   let body = {};
   try {
@@ -1251,7 +1249,7 @@ export async function onRequestPost(context) {
   if (action === "create-staff") {
     const name = clean(body.name, 80);
     const email = normalizeEmail(body.email);
-    const role = body.role === "owner" ? "owner" : "desk";
+    const role = ["owner", "desk", "instructor"].includes(body.role) ? body.role : "desk";
     const password = String(body.password || "").slice(0, 200);
 
     if (!name || name.length < 2) return jsonResponse({ ok: false, message: "Enter the staff member's full name." }, 400);
@@ -1291,7 +1289,10 @@ export async function onRequestPost(context) {
     ).bind(staffId).first();
     if (!member) return jsonResponse({ ok: false, message: "Staff member not found." }, 404);
 
-    const nextRole = body.role !== undefined ? (body.role === "owner" ? "owner" : "desk") : member.role;
+    if (body.role !== undefined && !["owner", "desk", "instructor"].includes(body.role)) {
+      return jsonResponse({ ok: false, message: "Choose owner, desk or instructor." }, 400);
+    }
+    const nextRole = body.role !== undefined ? body.role : member.role;
     const nextActive = body.active !== undefined ? (body.active ? 1 : 0) : Number(member.active);
     const newPassword = body.password ? String(body.password).slice(0, 200) : "";
 
@@ -1312,6 +1313,10 @@ export async function onRequestPost(context) {
 
     if (nextActive !== 1 || newPassword) {
       await env.DB.prepare("DELETE FROM portal_admin_sessions WHERE staff_id = ?")
+        .bind(staffId).run().catch(() => {});
+    }
+    if (nextActive !== 1) {
+      await env.DB.prepare("DELETE FROM staff_invites WHERE staff_id = ? AND used_at IS NULL")
         .bind(staffId).run().catch(() => {});
     }
 
@@ -1393,6 +1398,9 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, message: "Only the centre owner can view this." }, 403);
   }
   const adminActor = isAdmin.actor || (isOwnerRole(isAdmin) ? "owner (shared password)" : "staff");
+  if (roleOf(isAdmin) === "instructor" && INSTRUCTOR_BLOCKED_GET.has(action)) {
+    return jsonResponse({ ok: false, message: "Only the owner or front desk can view this." }, 403);
+  }
 
   // Current authenticated staff profile & role
   if (action === "me") {
@@ -1402,7 +1410,7 @@ export async function onRequestGet(context) {
         staff_id: isAdmin.staff_id || null,
         name: isAdmin.name || "Owner",
         email: isAdmin.email || null,
-        role: isOwnerRole(isAdmin) ? "owner" : "desk",
+        role: roleOf(isAdmin),
         actor: adminActor,
       },
     });
@@ -1487,7 +1495,8 @@ export async function onRequestGet(context) {
   if (action === "staff-list") {
     try {
       const { results } = await env.DB.prepare(`
-        SELECT staff_id, name, email, role, active, created_at, last_login_at
+        SELECT staff_id, name, email, role, active, created_at, last_login_at,
+               CASE WHEN password_hash = '' THEN 1 ELSE 0 END AS invited
         FROM staff ORDER BY created_at ASC
       `).all();
       return jsonResponse({ ok: true, staff: results || [] });

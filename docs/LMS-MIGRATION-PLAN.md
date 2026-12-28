@@ -131,6 +131,13 @@ Get short answers before building:
 8. Do tutorials stay a separate public section or become free LMS lessons?
 
 ### Phase 3.1 — One staff home and one invite path
+
+**First slice built 28 December 2026** (not deployed yet):
+- One `/staff/` page holds the records tools and a **Live classes** tab (the old host dashboard). `/portal/admin/` and `/instructor/dashboard/` now redirect to `/staff/` (the host link goes to `/staff/?tab=live`). The old staff sign-in card is gone; signed-out visitors go to `/portal/login/`.
+- New `instructor` role (migration `033-staff-invites.sql`). Instructors see the Live classes tab by default and cannot take payments, edit enquiries or change student records.
+- Staff invite by email: owner fills name, email and role on the Staff tab; the invitee sets a password on `/staff/accept/` and then signs in on the main sign-in page. Invites expire in 7 days, work once, and are revoked on disable or resend. If email is not set up, the owner gets a link to copy.
+- Still open in 3.1: enrol a student by account email; remove the shared `ADMIN_PASSWORD` path once a named owner signs in; retire the desk activation flow and redirect `/portal/activate/`.
+
 - Merge `/portal/admin/` and `/instructor/dashboard/` into one `/staff/` area with tabs by role: owner, desk, instructor. Keep old URLs redirecting.
 - Staff create an account invite by email (same token system as reset codes) and choose the role in the `staff` table.
 - Staff can enrol a student by account email. If the email has no account, send an invite. The learner signs up, confirms, and the enrolment links to the account.

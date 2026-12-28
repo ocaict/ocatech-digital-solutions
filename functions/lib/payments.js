@@ -76,7 +76,7 @@ export async function sendDailyPaymentDigest(env) {
     "",
     ...rows.map((r) => `- [${r.created_at}] ${r.route} · ${r.reason}${r.reference ? ` · ref=${r.reference}` : ""}${r.detail ? ` · ${r.detail}` : ""}`),
     "",
-    "Review these references in your Paystack dashboard and /portal/admin/.",
+    "Review these references in your Paystack dashboard and /staff/.",
   ];
 
   try {

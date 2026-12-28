@@ -115,6 +115,7 @@ const assets = {
   portalRegister: copyHashed("assets/js/portal-register.js"),
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
+  staffAccept: copyHashed("assets/js/staff-accept.js"),
   pretest: copyHashed("assets/js/pretest.js"),
   webinar: copyHashed("assets/js/webinar.js"),
   webinarJoin: copyHashed("assets/js/webinar-join.js"),
@@ -2836,49 +2837,75 @@ function renderPortalDashboard() {
   };
 }
 
-function renderPortalAdmin() {
-  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
-
-  const inner = `<section class="page-head wrap portal-hero">
+function renderStaffAccept() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Staff sign in", "/portal/login/"], ["Staff invite", "/staff/accept/"]])}
+<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">Staff only</span>
-      <h1>Front desk &amp; student records</h1>
-      <p class="section-lead">Register walk-in students, record cash or POS payments, and share class files.</p>
-    </div>
-    <div class="portal-head-actions">
-      <span id="admin-actor-badge" class="badge-count hidden"></span>
-      <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden">Sign out</button>
-      <a class="button button-small" href="/instructor/dashboard/" id="instructor-dashboard-btn">Instructor Dashboard</a>
+      <span class="eyebrow">Staff invite</span>
+      <h1>Set your staff password</h1>
+      <p class="section-lead">Choose a password for your OCATECH staff account. Then sign in with your email and password.</p>
     </div>
   </div>
 </section>
 
 <section class="section">
   <div class="wrap portal-wrap">
-    <div id="admin-login-section" class="portal-card">
-      <h2 class="portal-card-heading text-center">Staff sign in</h2>
-      <p class="text-center text-muted">Sign in with your staff email and password, or use the owner password.</p>
-      <div id="admin-login-error" class="alert-box alert-error hidden" role="alert"></div>
-
-      <form id="admin-login-form" class="portal-form">
+    <div class="portal-card">
+      <div id="staff-accept-msg" class="alert-box hidden" role="alert"></div>
+      <form id="staff-accept-form" class="portal-form" method="post" action="/api/staff/accept">
+        <input type="hidden" id="staff-accept-token" name="token">
+        <p id="staff-accept-for" class="text-muted hidden"></p>
         <div class="form-group">
-          <label for="admin-email">Staff email (optional)</label>
-          <input type="email" id="admin-email" autocomplete="username" placeholder="e.g. ada@example.com">
-          <small class="form-help">Leave blank if you are signing in with the owner password.</small>
+          <label for="staff-accept-password">New password</label>
+          <input type="password" id="staff-accept-password" name="password" autocomplete="new-password" minlength="8" required>
+          <small class="form-help">At least 8 characters with uppercase, lowercase, a number and a symbol (for example !@#$).</small>
         </div>
         <div class="form-group">
-          <label for="admin-password">Password</label>
-          <input type="password" id="admin-password" autocomplete="current-password" placeholder="Enter your password" required>
+          <label for="staff-accept-confirm">Confirm password</label>
+          <input type="password" id="staff-accept-confirm" autocomplete="new-password" minlength="8" required>
         </div>
-        <button type="submit" id="admin-login-submit" class="button button-full">Sign in</button>
+        <button type="submit" id="staff-accept-submit" class="button button-full">Set password</button>
       </form>
-
       <div class="portal-card-footer">
-        <p>Students and other staff can use the <a href="/portal/login/" class="text-link">main sign in page</a>.</p>
+        <p>Already set your password? <a href="/portal/login/" class="text-link">Sign in</a></p>
+        <p class="text-muted">This link works once and expires after 7 days. Ask the centre owner for a new one if it has expired.</p>
       </div>
     </div>
+  </div>
+</section>`;
 
+  return {
+    title: "Staff invite | OCATECH Digital Solutions",
+    description: "Set your password for the OCATECH staff area from your invite link.",
+    canonical: urls.for("/staff/accept/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Staff sign in", urls.for("/portal/login/")], ["Staff invite", urls.for("/staff/accept/")]])],
+    noindex: true,
+    extraScripts: [assets.staffAccept],
+  };
+}
+
+function renderPortalAdmin() {
+  const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
+
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">Staff area</span>
+      <h1>Staff dashboard</h1>
+      <p class="section-lead">Students, payments, attendance and live classes in one place.</p>
+      <noscript><p class="text-muted">Turn on JavaScript to use the staff area. <a href="/portal/login/">Sign in</a></p></noscript>
+    </div>
+    <div class="portal-head-actions">
+      <span id="admin-actor-badge" class="badge-count hidden"></span>
+      <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden">Sign out</button>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
     <div id="admin-dashboard-section" class="hidden">
       <div class="metrics-grid admin-metrics-grid">
         <div class="metric-card">
@@ -2904,6 +2931,7 @@ function renderPortalAdmin() {
         <button type="button" class="admin-tab" id="admin-tab-enquiries" role="tab" aria-selected="false" aria-controls="admin-panel-enquiries" data-admin-tab="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></button>
         <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
         <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
+        <button type="button" class="admin-tab" id="admin-tab-live" role="tab" aria-selected="false" aria-controls="admin-panel-live" data-admin-tab="live">Live classes</button>
         <button type="button" class="admin-tab" id="admin-tab-projects" role="tab" aria-selected="false" aria-controls="admin-panel-projects" data-admin-tab="projects">Projects</button>
         <button type="button" class="admin-tab hidden" id="admin-tab-ai" role="tab" aria-selected="false" aria-controls="admin-panel-ai" data-admin-tab="ai">AI model</button>
         <button type="button" class="admin-tab hidden" id="admin-tab-staff" role="tab" aria-selected="false" aria-controls="admin-panel-staff" data-admin-tab="staff">Staff</button>
@@ -3242,9 +3270,10 @@ function renderPortalAdmin() {
       <div id="admin-panel-staff" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-staff" data-admin-panel="staff">
       <!-- Section 7: Staff Accounts & Audit Log (Owner Only) -->
       <div id="admin-staff-card" class="portal-section-card hidden">
-        <h2 class="portal-card-heading">Staff Accounts &amp; Activity Log</h2>
-        <p class="text-muted">Create named accounts for receptionists and trainers (<strong>Desk</strong> role) or co-owners (<strong>Owner</strong> role). Every action is recorded under their name.</p>
+        <h2 class="portal-card-heading">Staff accounts and activity log</h2>
+        <p class="text-muted">Invite staff by email. They set their own password from the link. Choose Desk, Instructor or Owner. Every action is recorded under their name.</p>
         <div id="staff-msg" class="alert-box hidden" role="alert"></div>
+        <div id="staff-invite-link-box" class="alert-box hidden" role="status"></div>
 
         <form id="staff-create-form" class="admin-form-grid">
           <div class="form-group">
@@ -3258,16 +3287,13 @@ function renderPortalAdmin() {
           <div class="form-group">
             <label for="staff-role">Role</label>
             <select id="staff-role">
-              <option value="desk">Desk (Registrations, Payments, Attendance, Materials)</option>
-              <option value="owner">Owner (Full Access: Refunds, Waivers, Erasure, Staff)</option>
+              <option value="desk">Desk (Students, payments, attendance, materials)</option>
+              <option value="instructor">Instructor (Attendance, projects, live classes)</option>
+              <option value="owner">Owner (Full access: refunds, waivers, staff)</option>
             </select>
           </div>
-          <div class="form-group">
-            <label for="staff-password">Initial Password (8+ chars) *</label>
-            <input type="password" id="staff-password" minlength="8" autocomplete="new-password" placeholder="Upper, lower, number &amp; symbol" required>
-          </div>
           <div class="form-group-btn">
-            <button type="submit" id="staff-create-btn" class="button">Create Staff Account</button>
+            <button type="submit" id="staff-create-btn" class="button">Send invite email</button>
           </div>
         </form>
 
@@ -3308,6 +3334,10 @@ function renderPortalAdmin() {
           </table>
         </div>
       </div>
+      </div>
+
+      <div id="admin-panel-live" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-live" data-admin-panel="live">
+        ${renderLiveClassPanel()}
       </div>
 
       <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
@@ -3576,13 +3606,13 @@ function renderPortalAdmin() {
 </section>`;
 
   return {
-    title: "Staff Sign In | OCATECH Digital Solutions",
-    description: "Staff sign-in for student registrations, payments, attendance, and class files at OCATECH.",
-    canonical: urls.for("/portal/admin/"),
+    title: "Staff dashboard | OCATECH Digital Solutions",
+    description: "Staff area for student records, payments, attendance and live classes at OCATECH.",
+    canonical: urls.for("/staff/"),
     inner,
     jsonLd: [],
     noindex: true,
-    extraScripts: [assets.portalAdmin],
+    extraScripts: [assets.portalAdmin, assets.instructorDashboard],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }
@@ -4181,7 +4211,7 @@ function renderMeet() {
           <button type="button" class="button button-small button-quiet" id="meet-screen-share" disabled>Share screen</button>
           <button type="button" class="button button-small button-quiet" id="meet-lock-room" disabled>Lock room</button>
           <button type="button" class="button button-small button-quiet" id="meet-lobby" disabled>${esc(m.lobbyOn)}</button>
-          <a class="button button-small button-quiet" href="/instructor/dashboard/" target="_blank" rel="noopener noreferrer">${esc(m.dashboard)}</a>
+          <a class="button button-small button-quiet" href="/staff/?tab=live" target="_blank" rel="noopener noreferrer">${esc(m.dashboard)}</a>
           <button type="button" class="button button-small button-end-class" id="meet-end" disabled>${esc(m.end)}</button>
         </div>
       </div>
@@ -4219,7 +4249,7 @@ function renderMeet() {
     <div id="meet-msg" class="alert-box hidden" role="alert"></div>
     <div id="meet-ended" class="alert-box alert-success hidden" role="status">
       <strong>${esc(m.endedTitle)}</strong> <span id="meet-ended-text">${esc(m.endedText)}</span>
-      <a class="text-link" href="/instructor/dashboard/">${esc(m.backToDashboard)}</a>
+      <a class="text-link" href="/staff/?tab=live">${esc(m.backToDashboard)}</a>
     </div>
     <noscript><p class="text-muted">${esc(m.noscript)}</p></noscript>
   </div>
@@ -4238,20 +4268,13 @@ function renderMeet() {
   };
 }
 
-function renderInstructorDashboard() {
+function renderLiveClassPanel() {
   const id = instructorDashboard;
 
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Webinar host", "/instructor/dashboard/"]])}
-<section class="page-head wrap">
-  <span class="section-tag">Host dashboard</span>
-  <h1>${esc(id.h1)}</h1>
-  <p class="tagline">${esc(id.tagline)}</p>
-  <p class="course-lead-copy">${esc(id.intro)}</p>
-  <p class="page-head-links"><a class="text-link" href="/portal/admin/">${esc(id.staffArea)}</a></p>
-</section>
-
-<section class="section">
+  return `
   <div class="wrap">
+    <p class="section-lead">${esc(id.h1)}</p>
+    <p class="course-lead-copy">${esc(id.tagline)} ${esc(id.intro)}</p>
     <div class="instructor-status-card" data-webinar-dashboard
       data-start="${esc(id.startButton)}"
       data-end="${esc(id.endButton)}"
@@ -4420,20 +4443,20 @@ function renderInstructorDashboard() {
         </label>
         <div class="instructor-schedule-grid">
           <div class="form-field">
-            <label for="manual-bank-name">${esc(id.manualBankNameLabel)}</label>
-            <input type="text" id="manual-bank-name" maxlength="80" placeholder="${esc(id.manualBankNamePlaceholder)}" autocomplete="off">
+            <label for="live-manual-bank-name">${esc(id.manualBankNameLabel)}</label>
+            <input type="text" id="live-manual-bank-name" maxlength="80" placeholder="${esc(id.manualBankNamePlaceholder)}" autocomplete="off">
           </div>
           <div class="form-field">
-            <label for="manual-account-name">${esc(id.manualAccountNameLabel)}</label>
-            <input type="text" id="manual-account-name" maxlength="80" placeholder="${esc(id.manualAccountNamePlaceholder)}" autocomplete="off">
+            <label for="live-manual-account-name">${esc(id.manualAccountNameLabel)}</label>
+            <input type="text" id="live-manual-account-name" maxlength="80" placeholder="${esc(id.manualAccountNamePlaceholder)}" autocomplete="off">
           </div>
           <div class="form-field">
-            <label for="manual-account-number">${esc(id.manualAccountNumberLabel)}</label>
-            <input type="text" id="manual-account-number" maxlength="40" inputmode="numeric" placeholder="${esc(id.manualAccountNumberPlaceholder)}" autocomplete="off">
+            <label for="live-manual-account-number">${esc(id.manualAccountNumberLabel)}</label>
+            <input type="text" id="live-manual-account-number" maxlength="40" inputmode="numeric" placeholder="${esc(id.manualAccountNumberPlaceholder)}" autocomplete="off">
           </div>
           <div class="form-field">
-            <label for="manual-payment-instructions">${esc(id.manualInstructionsLabel)}</label>
-            <input type="text" id="manual-payment-instructions" maxlength="200" placeholder="${esc(id.manualInstructionsPlaceholder)}" autocomplete="off">
+            <label for="live-manual-payment-instructions">${esc(id.manualInstructionsLabel)}</label>
+            <input type="text" id="live-manual-payment-instructions" maxlength="200" placeholder="${esc(id.manualInstructionsPlaceholder)}" autocomplete="off">
           </div>
         </div>
         <p class="field-hint">${esc(id.manualPaymentHint)}</p>
@@ -4463,9 +4486,6 @@ function renderInstructorDashboard() {
     </div>
     <noscript><p class="text-muted">${esc(id.noscript)}</p></noscript>
   </div>
-</section>
-
-<section class="section section-alt">
   <div class="wrap webinar-lists">
     <div>
       <div class="instructor-list-head">
@@ -4510,20 +4530,7 @@ function renderInstructorDashboard() {
       <p class="text-muted small-text" id="past-sessions-intro">${esc(id.pastSessionsIntro)}</p>
       <div id="past-sessions-content"></div>
     </div>
-  </div>
-</section>`;
-
-  return {
-    title: id.seoTitle,
-    description: id.seoDescription,
-    canonical: urls.for("/instructor/dashboard/"),
-    inner,
-    jsonLd: [
-      breadcrumbJsonLd([["Home", urls.home], ["Webinar host", urls.for("/instructor/dashboard/")]]),
-    ],
-    noindex: true,
-    extraScripts: [assets.instructorDashboard],
-  };
+  </div>`;
 }
 
 function renderPretest() {
@@ -4884,14 +4891,14 @@ const pages = [
   ["webinar/index.html", renderWebinar()],
   ["webinar/join/index.html", renderWebinarJoin()],
   ["meet/index.html", renderMeet()],
-  ["instructor/dashboard/index.html", renderInstructorDashboard()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/register/index.html", renderPortalRegister()],
   ["portal/activate/index.html", renderPortalActivate()],
   ["portal/reset/index.html", renderPortalReset()],
   ["portal/index.html", renderPortalDashboard()],
-  ["portal/admin/index.html", renderPortalAdmin()],
+  ["staff/index.html", renderPortalAdmin()],
+  ["staff/accept/index.html", renderStaffAccept()],
   ["404.html", render404()],
 ];
 

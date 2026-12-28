@@ -528,7 +528,7 @@ test("the student dashboard page requires a session and sends visitors to sign i
     { waitUntil() {} },
   );
   assert.equal(admin.status, 302);
-  assert.equal(new URL(admin.headers.get("location")).pathname, "/portal/admin/");
+  assert.equal(new URL(admin.headers.get("location")).pathname, "/staff/");
 });
 
 test("a cookie reused after logout is refused with 401", async () => {

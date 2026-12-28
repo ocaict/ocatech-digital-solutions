@@ -111,7 +111,7 @@ async function tryStaffLogin(context, email, password) {
   return jsonResponse({
     ok: true,
     staff: { name: member.name, role: member.role },
-    redirect: "/instructor/dashboard/",
+    redirect: "/staff/",
   }, 200, { "Set-Cookie": createAdminCookie(token) });
 }
 

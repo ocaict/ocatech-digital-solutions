@@ -57,6 +57,8 @@ import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.
 import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
 import { onRequestPost as portalTopicProgressPost } from "./api/portal/topic-progress.js";
 import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
+import { onRequestPost as staffInvitePost } from "./api/staff/invite.js";
+import { onRequestGet as staffAcceptGet, onRequestPost as staffAcceptPost } from "./api/staff/accept.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
@@ -210,6 +212,14 @@ export default {
     if (pathname === "/api/auth/verify-account") return postOnly(request, env, ctx, authVerifyAccountPost);
     if (pathname === "/api/auth/resend-verification") return postOnly(request, env, ctx, authResendVerificationPost);
 
+    // Staff invites (owner invites by email; invited staff set a password)
+    if (pathname === "/api/staff/invite") return postOnly(request, env, ctx, staffInvitePost);
+    if (pathname === "/api/staff/accept") {
+      if (request.method === "POST") return postOnly(request, env, ctx, staffAcceptPost);
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET or POST for this request." }, 405, { Allow: "GET, POST" });
+      return secure(await staffAcceptGet({ request, env, ctx, params: {} }));
+    }
+
     // Portal routes
     if (pathname === "/api/portal/logout") return postOnly(request, env, ctx, portalLogoutPost);
     if (pathname === "/api/portal/me") {
@@ -251,7 +261,20 @@ export default {
     if (pathname === "/instructor/meet") {
       return secure(new Response(null, {
         status: 301,
-        headers: { Location: new URL("/instructor/dashboard/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+        headers: { Location: new URL("/staff/?tab=live", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+      }));
+    }
+    // The old staff pages are now one /staff/ area.
+    if (pathname === "/portal/admin") {
+      return secure(new Response(null, {
+        status: 301,
+        headers: { Location: new URL("/staff/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+      }));
+    }
+    if (pathname === "/instructor/dashboard") {
+      return secure(new Response(null, {
+        status: 301,
+        headers: { Location: new URL("/staff/?tab=live", request.url).toString(), "Cache-Control": "public, max-age=3600" },
       }));
     }
 
@@ -291,7 +314,7 @@ export default {
       return new Response(null, {
         status: 302,
         headers: {
-          Location: new URL(staff ? "/portal/admin/" : "/portal/login/", request.url).toString(),
+          Location: new URL(staff ? "/staff/" : "/portal/login/", request.url).toString(),
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
         },

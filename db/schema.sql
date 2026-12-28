@@ -146,14 +146,28 @@ CREATE TABLE IF NOT EXISTS staff (
   staff_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
-  role TEXT NOT NULL DEFAULT 'desk' CHECK (role IN ('owner', 'desk')),
-  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'desk' CHECK (role IN ('owner', 'desk', 'instructor')),
+  password_hash TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_login_at TEXT
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_email ON staff(lower(trim(email)));
+
+-- One-time email invite links for new staff (migration 033). Invited staff stay
+-- active = 0 with an empty password_hash until they set a password.
+CREATE TABLE IF NOT EXISTS staff_invites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  staff_id TEXT NOT NULL REFERENCES staff(staff_id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  used_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_staff_invites_staff ON staff_invites(staff_id);
+CREATE INDEX IF NOT EXISTS idx_staff_invites_hash ON staff_invites(token_hash);
 
 -- Portal Tables
 -- One account for students and non-students (migration 032). `accounts` is the

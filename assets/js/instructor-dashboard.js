@@ -43,10 +43,10 @@
   const webinarTypeSelect = document.querySelector("#webinar-type");
   const priceInput = document.querySelector("#webinar-price");
   const manualEnabledInput = document.querySelector("#manual-payment-enabled");
-  const manualBankNameInput = document.querySelector("#manual-bank-name");
-  const manualAccountNameInput = document.querySelector("#manual-account-name");
-  const manualAccountNumberInput = document.querySelector("#manual-account-number");
-  const manualInstructionsInput = document.querySelector("#manual-payment-instructions");
+  const manualBankNameInput = document.querySelector("#live-manual-bank-name");
+  const manualAccountNameInput = document.querySelector("#live-manual-account-name");
+  const manualAccountNumberInput = document.querySelector("#live-manual-account-number");
+  const manualInstructionsInput = document.querySelector("#live-manual-payment-instructions");
   const savePaymentSettingsBtn = document.querySelector("#save-payment-settings-btn");
   const saveScheduleBtn = document.querySelector("#save-schedule-btn");
   const clearScheduleBtn = document.querySelector("#clear-schedule-btn");
@@ -836,7 +836,7 @@
     try {
       const { res, data } = await request("/api/instructor/class/past-sessions");
       if (res.status === 401) {
-        window.location.href = "/portal/admin/";
+        window.location.href = "/staff/";
         return;
       }
       pastSessionsList.hidden = false;
@@ -915,7 +915,7 @@
     try {
       const { res, data } = await request("/api/instructor/class/attendance");
       if (res.status === 401) {
-        window.location.href = "/portal/admin/";
+        window.location.href = "/staff/";
         return;
       }
       if (!res.ok || !data.ok) return;
@@ -939,7 +939,7 @@
     try {
       const { res, data } = await request("/api/instructor/class/status");
       if (res.status === 401) {
-        window.location.href = "/portal/admin/";
+        window.location.href = "/staff/";
         return;
       }
       if (!res.ok || !data.ok) {

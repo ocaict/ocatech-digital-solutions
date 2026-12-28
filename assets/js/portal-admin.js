@@ -12,6 +12,7 @@
   const adminNdpaBox = document.querySelector("#admin-ndpa-box");
   const staffCard = document.querySelector("#admin-staff-card");
   const staffMsg = document.querySelector("#staff-msg");
+  const staffInviteLinkBox = document.querySelector("#staff-invite-link-box");
   const staffCreateForm = document.querySelector("#staff-create-form");
   const staffTableBody = document.querySelector("#staff-table-body");
   const auditTableBody = document.querySelector("#audit-table-body");
@@ -224,14 +225,30 @@
       actorBadge.classList.remove("hidden");
     }
     const owner = isOwner();
+    const instructor = currentStaff?.role === "instructor";
+    const enquiriesButton = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === "enquiries");
+    const enquiriesPanel = adminTabPanels.find((p) => p.getAttribute("data-admin-panel") === "enquiries");
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
     if (staffTabButton) staffTabButton.classList.toggle("hidden", !owner);
     if (staffTabPanel && !owner) staffTabPanel.classList.add("hidden");
     if (aiTabButton) aiTabButton.classList.toggle("hidden", !owner);
     if (aiTabPanel && !owner) aiTabPanel.classList.add("hidden");
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
+    if (enquiriesButton) enquiriesButton.classList.toggle("hidden", instructor);
+    if (enquiriesPanel && instructor) enquiriesPanel.classList.add("hidden");
     if (!owner && (staffTabButton?.classList.contains("active") || aiTabButton?.classList.contains("active"))) {
-      activateAdminTab("students");
+      activateAdminTab(instructor ? "live" : "students");
+    }
+    if (instructor && enquiriesButton?.classList.contains("active")) {
+      activateAdminTab("live");
+    }
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get("tab") || (window.location.hash || "").replace(/^#/, "");
+    if (requestedTab) {
+      const target = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === requestedTab);
+      if (target && !target.classList.contains("hidden")) activateAdminTab(requestedTab);
+    } else if (instructor) {
+      activateAdminTab("live");
     }
     if (owner) {
       loadStaffList();
@@ -263,9 +280,18 @@
     if (actorBadge) actorBadge.classList.add("hidden");
     if (logoutBtn) logoutBtn.classList.add("hidden");
     if (staffCard) staffCard.classList.add("hidden");
-    if (loginSection) loginSection.classList.remove("hidden");
     if (dashboardSection) dashboardSection.classList.add("hidden");
     if (passInput) passInput.value = "";
+    if (loginSection) {
+      loginSection.classList.remove("hidden");
+      return;
+    }
+    // One sign-in page for everyone. /staff/ has no sign-in card of its own.
+    if (!window.__staffLoginRedirect) {
+      window.__staffLoginRedirect = true;
+      const next = `${window.location.pathname}${window.location.search}`;
+      window.location.replace(`/portal/login/?next=${encodeURIComponent(next)}`);
+    }
   }
 
   function showDashboard() {
@@ -1713,7 +1739,7 @@
             fd.append("file", file);
             fd.append("purpose", "materials");
             const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
-            if (upRes.status === 401) { window.location.href = "/portal/admin/"; return; }
+            if (upRes.status === 401) { window.location.href = "/staff/"; return; }
             const upData = await upRes.json().catch(() => ({}));
             if (!upRes.ok || !upData.ok) throw new Error(upData.message || "Upload failed.");
 
@@ -2296,25 +2322,35 @@
       const data = await res.json();
       const list = data.staff || [];
       if (!list.length) {
-        staffTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">No named staff accounts yet. Create one above to replace the shared password.</td></tr>`;
+        staffTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">No named staff accounts yet. Invite one above to replace the shared password.</td></tr>`;
         return;
       }
       staffTableBody.innerHTML = list.map((m) => {
         const active = Number(m.active) === 1;
+        const invited = Number(m.invited) === 1;
         const isSelf = currentStaff?.staff_id && currentStaff.staff_id === m.staff_id;
+        const roleCell = isSelf
+          ? `<span class="badge-count">${escapeHtml(m.role)}</span>`
+          : `<label class="sr-only" for="staff-role-${escapeHtml(m.staff_id)}">Role for ${escapeHtml(m.name)}</label>
+             <select id="staff-role-${escapeHtml(m.staff_id)}" class="button-small" data-staff-role="${escapeHtml(m.staff_id)}">
+               ${["desk", "instructor", "owner"].map((r) => `<option value="${r}"${m.role === r ? " selected" : ""}>${r}</option>`).join("")}
+             </select>`;
+        const statusCell = invited
+          ? '<span class="badge-due">Invite pending</span>'
+          : (active ? '<span class="badge-paid">Active</span>' : '<span class="badge-due">Disabled</span>');
         return `
           <tr>
             <td>
               <div class="student-cell-name">${escapeHtml(m.name)}</div>
               <div class="student-cell-sub">${escapeHtml(m.staff_id)} · ${escapeHtml(m.email)}</div>
             </td>
-            <td><span class="badge-count">${escapeHtml(m.role)}</span></td>
-            <td>${active ? '<span class="badge-paid">Active</span>' : '<span class="badge-due">Disabled</span>'}</td>
+            <td>${roleCell}</td>
+            <td>${statusCell}</td>
             <td>${escapeHtml(m.last_login_at ? m.last_login_at.slice(0, 16).replace("T", " ") : "Never")}</td>
             <td>
               <div class="admin-table-actions">
-                ${!isSelf ? `<button class="btn-action btn-edit" data-staff-action="toggle-role" data-id="${escapeHtml(m.staff_id)}" data-role="${escapeHtml(m.role)}">Make ${m.role === "owner" ? "Desk" : "Owner"}</button>` : ""}
-                ${!isSelf ? `<button class="btn-action ${active ? "btn-danger" : "btn-pay"}" data-staff-action="toggle-active" data-id="${escapeHtml(m.staff_id)}" data-active="${active ? "1" : "0"}">${active ? "Disable" : "Enable"}</button>` : '<span class="text-muted">Current user</span>'}
+                ${invited && !isSelf ? `<button class="btn-action btn-edit" data-staff-action="resend-invite" data-id="${escapeHtml(m.staff_id)}">Resend invite</button>` : ""}
+                ${!isSelf && !invited ? `<button class="btn-action ${active ? "btn-danger" : "btn-pay"}" data-staff-action="toggle-active" data-id="${escapeHtml(m.staff_id)}" data-active="${active ? "1" : "0"}">${active ? "Disable" : "Enable"}</button>` : (isSelf ? '<span class="text-muted">Current user</span>' : "")}
               </div>
             </td>
           </tr>
@@ -2345,33 +2381,72 @@
     } catch {}
   }
 
+  function showInviteLink(data) {
+    if (data?.emailed || !data?.inviteUrl || !staffInviteLinkBox) return;
+    staffInviteLinkBox.textContent = `Invite link: ${data.inviteUrl}`;
+    staffInviteLinkBox.className = "alert-box alert-success";
+    staffInviteLinkBox.classList.remove("hidden");
+  }
+
+  async function updateStaff(body) {
+    try {
+      const res = await fetch("/api/portal/admin?action=update-staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not update staff account.");
+      setMsg(staffMsg, data.message, "success");
+      loadStaffList();
+      loadAuditLog();
+    } catch (err) {
+      setMsg(staffMsg, err.message, "error");
+      loadStaffList();
+    }
+  }
+
+  async function resendStaffInvite(staffId) {
+    if (staffInviteLinkBox) { staffInviteLinkBox.textContent = ""; staffInviteLinkBox.className = "alert-box hidden"; }
+    try {
+      const res = await fetch("/api/staff/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ staff_id: staffId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not resend the invite.");
+      setMsg(staffMsg, data.message, "success");
+      showInviteLink(data);
+      loadStaffList();
+      loadAuditLog();
+    } catch (err) {
+      setMsg(staffMsg, err.message, "error");
+    }
+  }
+
   if (staffCreateForm) {
     staffCreateForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.querySelector("#staff-name")?.value.trim();
       const email = document.querySelector("#staff-email")?.value.trim();
       const role = document.querySelector("#staff-role")?.value || "desk";
-      const password = document.querySelector("#staff-password")?.value || "";
       if (staffMsg) { staffMsg.textContent = ""; staffMsg.className = "alert-box hidden"; }
-
-      const passwordErr = window.validateStrongPassword
-        ? window.validateStrongPassword(password, email)
-        : (password.length < 8 ? "Use at least 8 characters with uppercase, lowercase, a number, and a symbol (for example !@#$)." : "");
-      if (passwordErr) {
-        setMsg(staffMsg, passwordErr, "error");
-        return;
-      }
+      if (staffInviteLinkBox) { staffInviteLinkBox.textContent = ""; staffInviteLinkBox.className = "alert-box hidden"; }
 
       try {
-        const res = await fetch("/api/portal/admin?action=create-staff", {
+        const res = await fetch("/api/staff/invite", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ name, email, role, password }),
+          body: JSON.stringify({ name, email, role }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.message || "Could not create staff account.");
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not send the invite.");
         setMsg(staffMsg, data.message, "success");
+        showInviteLink(data);
         staffCreateForm.reset();
         loadStaffList();
         loadAuditLog();
@@ -2382,31 +2457,22 @@
   }
 
   if (staffTableBody) {
+    staffTableBody.addEventListener("change", async (e) => {
+      const select = e.target.closest("select[data-staff-role]");
+      if (!select) return;
+      await updateStaff({ staff_id: select.getAttribute("data-staff-role"), role: select.value });
+    });
     staffTableBody.addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-staff-action]");
       if (!btn) return;
       const staffId = btn.getAttribute("data-id");
       const staffAction = btn.getAttribute("data-staff-action");
-      const body = { staff_id: staffId };
-      if (staffAction === "toggle-active") {
-        body.active = btn.getAttribute("data-active") !== "1";
-      } else if (staffAction === "toggle-role") {
-        body.role = btn.getAttribute("data-role") === "owner" ? "desk" : "owner";
+      if (staffAction === "resend-invite") {
+        await resendStaffInvite(staffId);
+        return;
       }
-      try {
-        const res = await fetch("/api/portal/admin?action=update-staff", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify(body),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.message || "Could not update staff account.");
-        setMsg(staffMsg, data.message, "success");
-        loadStaffList();
-        loadAuditLog();
-      } catch (err) {
-        setMsg(staffMsg, err.message, "error");
+      if (staffAction === "toggle-active") {
+        await updateStaff({ staff_id: staffId, active: btn.getAttribute("data-active") !== "1" });
       }
     });
   }
