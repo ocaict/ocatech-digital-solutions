@@ -482,3 +482,41 @@ test("the new account routes are wired in the worker", async () => {
   );
   assert.equal(verify.status, 200);
 });
+
+test("account sign-up and confirm emails use the Apps Script relay when it is configured", async () => {
+  const env = freshEnv();
+  env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test/exec";
+  env.APPS_SCRIPT_SECRET = "relay-secret-123";
+
+  const sent = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === env.APPS_SCRIPT_URL) {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  try {
+    const res = await register({ request: req("/api/auth/register", MEMBER), env });
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.equal(sent.length, 1, "the relay is used even when a verified Resend sender is configured");
+    assert.equal(sent[0].to, MEMBER.email);
+    assert.match(sent[0].subject, /Confirm your OCATECH account/);
+    assert.match(sent[0].text, /confirm your new OCATECH account/i);
+    const code = sent[0].text
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => /^\d{6}$/.test(line));
+    assert.ok(code, "the relay email contains the 6-digit code");
+
+    const verified = await verifyAccount({
+      request: req("/api/auth/verify-account", { email: MEMBER.email, code }),
+      env,
+    });
+    assert.equal(verified.status, 200, await verified.clone().text());
+    assert.equal((await verified.json()).ok, true);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -135,7 +135,7 @@ Do not build now. Stage 1 and 2 make it possible.
 
 ## Owner decisions used for Stage 1
 
-1. **Email sender.** Resend with a verified sender is preferred for account emails; the Apps Script relay is the fallback. If no sender works, sign-up stays closed. The owner still needs to confirm a verified `RESEND_FROM` domain.
+1. **Email sender.** For now the current Apps Script Gmail relay sends all account and site email. A verified Resend sender is the backup and can replace the relay later. If no sender is set, sign-up stays closed. Decision updated 28 December 2026.
 2. **Open or invite-only sign-up.** Used: open, with email confirmation.
 3. **Sign-up fields.** Used: name, email and password required; phone optional.
 4. **Privacy wording.** The "Accounts" section on `/privacy/` now covers free accounts, optional phone and email codes; it needs owner review.

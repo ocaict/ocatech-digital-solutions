@@ -1,6 +1,7 @@
 // Account emails: email confirmation codes and "you already have an account" notes.
-// Uses the shared sender, so Resend (verified sender) is tried first and the
-// Apps Script relay is the fallback. Sign-up stays closed when no sender works.
+// Uses the shared sender: the current Apps Script Gmail relay is tried first,
+// and a verified Resend sender is the fallback. Sign-up stays closed when no
+// sender is configured.
 
 import { canEmailStudents, sendTransactionalEmail } from "./email.js";
 

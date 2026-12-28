@@ -48,7 +48,7 @@ Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 
 - [ ] **Refund drill (8.3).** Run the ₦100 Paystack test-mode drill once before launch; steps are in `SETUP.md` §19.
 - [ ] **Publicise webinars (13.11).** Share `/webinar/` on WhatsApp/Facebook when a session is planned. The host schedules sessions and sends manual reminders from `/instructor/dashboard/`.
-- [ ] **Account emails (migration 032).** Before sharing the sign-up page, run migration `032-accounts.sql`, then confirm account codes arrive: set a verified Resend sender (`RESEND_FROM` on your own domain) or check the Apps Script relay quota. Sign-up shows "temporarily unavailable" until a sender works.
+- [ ] **Account emails (migration 032).** Migration `032-accounts.sql` is applied. Account codes now go through the current Apps Script Gmail relay. Before sharing the sign-up page, test one sign-up with a real email address and check the 6-digit code arrives. Check the relay quota if it does not. A verified Resend sender can replace the relay later.
 - [ ] **Growth reviews (8.5).** At 20 active students, review backups, alert emails and whether to add a custom domain and verified Resend sender. At 100 active students, move to Workers Paid and revisit password hashing strength and Cloudflare Access. See `SETUP.md` §19.
 
 ## Confirmed (no action unless changed)

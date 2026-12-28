@@ -91,8 +91,8 @@ test("email transport priority prefers verified Resend domain, then Apps Script,
       replyTo: "reply@example.com",
     });
 
-    // 3. Verified custom-domain Resend takes priority over Apps Script.
-    const okResend = await sendTransactionalEmail(
+    // 3. The Apps Script relay stays first even when a verified Resend sender is set.
+    const okRelayFirst = await sendTransactionalEmail(
       {
         ...scriptEnv,
         RESEND_API_KEY: "re_test",
@@ -101,13 +101,12 @@ test("email transport priority prefers verified Resend domain, then Apps Script,
       {
         to: "student@example.com",
         subject: "Receipt",
-        text: "Hello via domain",
+        text: "Hello via relay",
       },
     );
-    assert.equal(okResend, true);
+    assert.equal(okRelayFirst, true);
     assert.equal(calls.length, 2);
-    assert.equal(calls[1].url, "https://api.resend.com/emails");
-    assert.equal(calls[1].body.from, "OCATECH <no-reply@ocatech.com.ng>");
+    assert.equal(calls[1].url, scriptEnv.APPS_SCRIPT_URL);
   } finally {
     globalThis.fetch = origFetch;
   }
@@ -153,7 +152,10 @@ test("Apps Script sends count once, Resend sends do not, and a failed owner aler
     assert.equal(calls[0].url, env.APPS_SCRIPT_URL);
     assert.equal(await relayUsedToday(env.DB), 1);
 
-    // 2. A verified domain uses Resend and does not touch the Gmail budget.
+    // 2. The relay stays first with a verified Resend domain set. When the
+    // relay fails, the verified Resend sender is the next route and does not
+    // touch the Gmail budget.
+    failScripts = true;
     const resendEnv = { ...env, RESEND_FROM: "OCATECH <no-reply@ocatech.com.ng>" };
     const viaResend = await sendTransactionalEmail(resendEnv, {
       to: "owner@example.com",
@@ -162,13 +164,13 @@ test("Apps Script sends count once, Resend sends do not, and a failed owner aler
       allowSandboxResend: true,
     });
     assert.equal(viaResend, true);
-    assert.equal(calls.length, 2);
-    assert.equal(calls[1].url, "https://api.resend.com/emails");
-    assert.equal(calls[1].body.from, "OCATECH <no-reply@ocatech.com.ng>");
-    assert.equal(await relayUsedToday(env.DB), 1, "Resend must not consume the Gmail cap");
+    assert.equal(calls.length, 3, "one failed relay call and one verified Resend call");
+    assert.equal(calls[1].url, env.APPS_SCRIPT_URL);
+    assert.equal(calls[2].url, "https://api.resend.com/emails");
+    assert.equal(calls[2].body.from, "OCATECH <no-reply@ocatech.com.ng>");
+    assert.equal(await relayUsedToday(env.DB), 1, "the failed relay send and Resend fallback add no Gmail sends");
 
     // 3. Apps Script failure on an owner alert falls back to Resend's sandbox sender.
-    failScripts = true;
     const fallback = await sendTransactionalEmail(env, {
       to: "owner@example.com",
       subject: "Owner alert fallback",
@@ -177,11 +179,11 @@ test("Apps Script sends count once, Resend sends do not, and a failed owner aler
       allowSandboxResend: true,
     });
     assert.equal(fallback, true);
-    assert.equal(calls.length, 4, "one failed relay call and one sandbox Resend call");
-    assert.equal(calls[2].url, env.APPS_SCRIPT_URL);
-    assert.equal(calls[3].url, "https://api.resend.com/emails");
-    assert.match(calls[3].body.from, /onboarding@resend\.dev/);
-    assert.equal(calls[3].body.to[0], "owner@example.com");
+    assert.equal(calls.length, 5, "one failed relay call and one sandbox Resend call");
+    assert.equal(calls[3].url, env.APPS_SCRIPT_URL);
+    assert.equal(calls[4].url, "https://api.resend.com/emails");
+    assert.match(calls[4].body.from, /onboarding@resend\.dev/);
+    assert.equal(calls[4].body.to[0], "owner@example.com");
     assert.equal(await relayUsedToday(env.DB), 1, "the failed relay send and sandbox fallback add no Gmail sends");
 
     // 4. Student mail with no sandbox permission does not fall back.
@@ -191,8 +193,8 @@ test("Apps Script sends count once, Resend sends do not, and a failed owner aler
       text: "Receipt body",
     });
     assert.equal(noFallback, false);
-    assert.equal(calls.length, 5, "only the failed relay call was made");
-    assert.equal(calls[4].url, env.APPS_SCRIPT_URL);
+    assert.equal(calls.length, 6, "only the failed relay call was made");
+    assert.equal(calls[5].url, env.APPS_SCRIPT_URL);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -1,14 +1,15 @@
 /**
  * Shared outbound transactional email sender for Cloudflare Workers.
  *
- * Transport priority:
- *   1. Resend with a verified custom-domain sender (`RESEND_API_KEY` + non-`resend.dev` `RESEND_FROM`)
- *   2. Google Apps Script Gmail Web App (`APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET`)
+ * Transport priority (for now the owner uses the current Gmail relay):
+ *   1. Google Apps Script Gmail Web App (`APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET`)
+ *   2. Resend with a verified custom-domain sender (`RESEND_API_KEY` + non-`resend.dev` `RESEND_FROM`)
  *   3. Resend sandbox (`onboarding@resend.dev`) only when `allowSandboxResend` is true (owner inbox alerts)
  *
  * Every successful Apps Script send is counted against the daily Gmail relay
- * budget. Resend sends do not use that budget. When an owner alert fails on
- * Apps Script, the sandbox Resend sender is tried before giving up.
+ * budget. Resend sends do not use that budget. When the relay is down, a
+ * verified Resend sender is tried next; for owner alerts the sandbox Resend
+ * sender is also tried before giving up.
  */
 
 import { normalizeEmail, isValidEmail } from "./auth.js";
@@ -51,15 +52,15 @@ export function canEmailOwner(env) {
 
 /** Which provider sendTransactionalEmail will try first. */
 export function emailTransport(env) {
-  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) return "resend";
   if (hasAppsScriptEmail(env)) return "apps-script";
+  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) return "resend";
   if (env?.RESEND_API_KEY) return "resend-sandbox";
   return "none";
 }
 
-/** True only when the Gmail relay is the primary sender and its daily cap applies. */
+/** True when the Gmail relay is configured, so its daily cap applies. */
 export function usesAppsScriptRelay(env) {
-  return emailTransport(env) === "apps-script";
+  return hasAppsScriptEmail(env);
 }
 
 function sandboxFrom(env, requested) {
@@ -153,18 +154,8 @@ export async function sendTransactionalEmail(env, {
   const toList = cleanRecipients(to);
   if (toList.length === 0 || !subject || (!text && !html)) return false;
 
-  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) {
-    return sendViaResend(env, {
-      toList,
-      from: String(from || env.RESEND_FROM).trim(),
-      replyTo,
-      subject,
-      text,
-      html,
-      headers,
-    });
-  }
-
+  // The Gmail relay is the current sender. Resend is only the fallback until
+  // the owner adds a verified domain.
   if (hasAppsScriptEmail(env)) {
     const sent = await sendViaAppsScript(env, {
       toList,
@@ -178,6 +169,20 @@ export async function sendTransactionalEmail(env, {
     if (sent) {
       await recordRelaySends(env.DB, 1);
       return true;
+    }
+
+    // Relay down: a verified Resend sender is the next route. It does not use
+    // the Gmail budget.
+    if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) {
+      return sendViaResend(env, {
+        toList,
+        from: String(env.RESEND_FROM).trim(),
+        replyTo,
+        subject,
+        text,
+        html,
+        headers,
+      });
     }
 
     // Owner alerts can still arrive through Resend's free test sender when
@@ -194,6 +199,18 @@ export async function sendTransactionalEmail(env, {
       });
     }
     return false;
+  }
+
+  if (env?.RESEND_API_KEY && hasVerifiedResendSender(env)) {
+    return sendViaResend(env, {
+      toList,
+      from: String(from || env.RESEND_FROM).trim(),
+      replyTo,
+      subject,
+      text,
+      html,
+      headers,
+    });
   }
 
   if (allowSandboxResend && env?.RESEND_API_KEY) {
