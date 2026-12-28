@@ -144,7 +144,10 @@ Get short answers before building:
 - Remove the staff sign-in card, then the shared password path, then desk activation codes.
 - Keep `/portal/activate/` redirecting to `/portal/login/` for old links until owner confirms it can go.
 
-### Phase 3.2 — LMS data model (migration 033)
+### Phase 3.2 — LMS data model (migration 034)
+
+**Built and deployed 28 December 2026:** migration `034-lms-core.sql` (applied to live D1) and `db/schema.sql` add all tables below, the `enrolments.group_id` column and indexes. Tests: `tests/lms-schema.test.mjs`. Next: Phase 3.3 (course player).
+
 Reuse accounts, students, enrolments, payments, certificates, attendance and submissions. Add only what is missing:
 
 ```sql
@@ -271,14 +274,70 @@ Notes:
 - Keep migrations additive and idempotent where possible; back up D1 before remote run.
 
 ### Phase 3.3 — Course player (learner side)
-- `/portal/` becomes **My home**: My courses, next live class, My webinars, fee status.
-- `/portal/courses/{slug}/` shows course header, delivery label (self-paced, live or hybrid), progress bar, module and lesson list, next live class, quiz/exam status, certificate status.
-- `/portal/courses/{slug}/lessons/{id}/` shows one lesson with Previous, Mark done, Next.
-- A **live** lesson shows its date and time, a Join button while the room is open, and an Add to calendar link. After the class it stays in the list; staff can attach a recap link later.
-- Resume where the learner stopped. Show progress as `done / total`. For hybrid courses the live classes appear in the course page and in the Live classes menu.
-- Locked when the learner is not enrolled or tuition rule is not met (owner sets the rule). Server checks access on every lesson, live join, quiz, file and API call, not only in the browser.
-- Works without JS for reading, marking done and taking a quiz; JS adds inline save states and a visible timer.
-- Mobile first at 360 px. 44 px tap targets. Text is short and readable offline.
+
+**Status:** planned 28 December 2026. Not built yet. No new migration expected; this phase reads the tables from 3.2. If a column is missing during build, add migration `035-...sql`.
+
+**Goal.** A signed-in learner can open an enrolled course, read lessons, mark lessons done, see a live class linked to the course, and resume where they stopped. Staff build content later in 3.4, so 3.3 shows real data as soon as rows exist.
+
+**What the learner sees**
+- `/portal/` becomes **My home**: My courses (progress bar and Continue button), next live class, My webinars, fee status. The existing account header, ID card and webinars list stay.
+- `/portal/courses/{slug}/`: course header from `data/courses.json` plus LMS state; delivery label (self-paced, live or hybrid); progress bar with `done / total`; modules and lessons in order; a **Live classes** block for linked sessions; **Quizzes and exams** and **Certificate** blocks say “Nothing yet” until those phases ship. A link back to My home.
+- `/portal/courses/{slug}/lessons/{id}/`: one lesson page with lesson title, body text (paragraphs and lists only, escaped), resource link or file, Previous, **Mark done** / **Mark not done**, Next. After mark done with JS, the button state and progress update in place and move to the next lesson; without JS the form posts and redirects.
+- A **live** lesson shows date and time, **Join class** while the room is open (same join gate and account as now), **Add to calendar**, and a plain “This class has ended” note after it. A staff recap link later appears as body text or a resource link.
+- Resume: the course page shows **Continue** for the first published lesson not done. If `lms_courses.sequential = 1`, a lesson stays locked until the earlier published lesson is done; live lessons count as done after the session ends.
+- Text is short. Mobile first at 360 px. Tap targets 44 px. Keyboard focus visible.
+
+**Access rule (one server check, used by every read and write)**
+1. Signed out: redirect to `/portal/login/?next=<path>`.
+2. Account must be `active`.
+3. The learner must have an `enrolments` row for the course, joined through `students.account_id = account.id`, with status `active` or `completed`. Withdrawn or missing: show a plain “You are not enrolled in this course” page with a link to `/courses/`; return 404 for unknown slug, 403 for not enrolled.
+4. Course must be `published`. Module and lesson must be `published`. Hidden rows return 404.
+5. Fee rule starts as **enrolled only** until the owner picks a tuition rule; the check lives in one function so 3.8 can turn the rule on without touching pages.
+6. `group_id` on the enrolment is shown on the course page as the class group name when set.
+
+**Routes and APIs**
+- Worker renders the two new page types as HTML (already covered by `run_worker_first` for `/portal/*`), using the same head, nav, CSS and footer as the portal. These pages are `noindex` and stay out of the sitemap. Signed-in responses send `Cache-Control: private, no-store`.
+- `GET /api/portal/lms/home`: JSON for `/portal/` (My courses list, progress, next live class, fee status). The static `/portal/` page stays JS-enhanced like today.
+- `POST /portal/courses/{slug}/lessons/{id}/progress` (form field `done=1|0`): marks done or not done, then 303 redirect to the next lesson (or back to the same page). Works without JS. JSON reply when the request asks for JSON.
+- `/api/portal/files/...` (existing R2 endpoint): keep the gate; allow an `lms/{course_slug}/...` key only when the caller can open the lesson that points to it.
+
+**Files to add or change**
+- `functions/lib/lms.js`: `canAccessCourse`, published course tree, progress counts, continue target, next live class, fee status, group name.
+- `functions/lib/lms-player.js`: HTML for the course page, lesson page, not-enrolled page and progress form; all text escaped.
+- `functions/api/portal/lms-home.js`; `functions/api/portal/lms-progress.js`.
+- `functions/worker.js`: page routes, progress form route, signed-out redirect with `next`, API routes.
+- `tools/build.mjs`: My courses markup on `/portal/`; new private route entries in `tools/check.mjs`.
+- `assets/js/portal-dashboard.js`: fetch `/api/portal/lms/home`; enhance the progress form with fetch.
+- `assets/css/styles.css`: course list, progress bar, lesson layout, 360 px rules.
+
+**Data used (from 3.2)**
+`lms_courses`, `lms_modules`, `lms_lessons`, `lms_progress`, `lms_groups`; existing `accounts`, `students`, `enrolments`, `webinar_sessions`, `webinar_registrations`, `payments`, `certificates`; course names and paths from `data/courses.json`.
+
+**Tests (`tests/lms-player.test.mjs`, `tests/lms-player-api.test.mjs`)**
+- Signed-out gets redirect with `next`; not enrolled gets 403 page; withdrawn enrolment blocked; inactive account blocked; hidden course/module/lesson returns 404.
+- Order: modules and lessons by position; only published items count in `done / total`.
+- Mark done is idempotent; unmark works; one account cannot mark another account’s progress; lesson from course A cannot be opened through course B.
+- Sequential lock: locked until previous lesson is done; live lesson unlocks after the session ends.
+- Home API lists only the caller’s enrolments; fee status uses real payment data; no other learner’s data leaks.
+- Rendered HTML: one H1, escaped titles/body, no inline style or script, progress form has no JS dependency.
+
+**Order of work**
+1. `functions/lib/lms.js` access check and queries, with unit tests.
+2. Course page and lesson page HTML, worker routes, signed-out redirect.
+3. Progress form route and JSON reply; sequential lock and continue logic.
+4. Live lesson block using the existing join flow and calendar link.
+5. `/portal/` My courses card, home API and JS enhancement; CSS for 360 px.
+6. `tools/check.mjs` private routes, full build/check/tests, hand test signed out, enrolled and not enrolled.
+
+**Owner input needed**
+- Which course is the pilot (suggest Certificate in Computer Application).
+- Tuition rule for lesson access: enrolled only (start here) or paid up to a set amount.
+- Link the 2 existing live enrolments to account rows if they are not linked yet.
+
+**Out of scope for 3.3 (next phases)**
+Staff course builder and uploads (3.4), scheduling a live class from the builder and adding live classes in sequence (3.5), assignments and certificate rule (3.6), quizzes and exams with timer (3.7), payment gating (3.8), import of old `materials` and `topic_progress` (3.9).
+
+**Done when:** a learner signs in, sees My courses, opens a published lesson, marks it done, sees progress change, cannot open a course they are not enrolled in, and the build, check and tests pass. Then hand-test at 360 px and with the keyboard.
 
 ### Phase 3.4 — Staff course builder and class management
 - One staff area, tabs: Dashboard, Students, Enrolments, Courses (builder), Classes, Attendance, Payments, Enquiries, Reports, Staff.
