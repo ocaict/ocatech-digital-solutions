@@ -21,7 +21,7 @@ Do not build a second login for webinars. Do not keep two identity systems.
 - Email + 6-digit code for webinar visitors who do not want an account.
 - Free/paid switch per webinar and the payment checks in the join gate.
 - Paystack, bank transfer and "Mark as Paid" in the host dashboard.
-- Staff and admin login stays separate (`portal_admin_sessions`).
+- Staff sessions stay separate (`portal_admin_sessions`), but staff use the same sign-in page: `/api/auth/login` checks the `staff` table after the accounts table and sends a staff match to `/instructor/dashboard/`.
 
 ## Webinar rules (owner's rule, already supported)
 

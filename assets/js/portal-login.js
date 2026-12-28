@@ -4,7 +4,6 @@
   const secretInput = document.querySelector("#login-secret");
   const submitBtn = document.querySelector("#login-submit-btn");
   const errorBox = document.querySelector("#login-error-msg");
-  const waResetLink = document.querySelector("#wa-reset-link");
 
   // A safe place to go after sign-in. Same-site paths only; never another site.
   const loginParams = new URLSearchParams(window.location.search);
@@ -26,16 +25,6 @@
       }
     } catch {}
   })();
-
-  if (identifierInput && waResetLink) {
-    identifierInput.addEventListener("input", () => {
-      const value = identifierInput.value.trim();
-      const message = value
-        ? `Hello OCATECH, I need help signing in to my OCATECH account. My email is: ${value}`
-        : "Hello OCATECH, I need help signing in to my OCATECH account.";
-      waResetLink.href = `https://wa.me/2348165321429?text=${encodeURIComponent(message)}`;
-    });
-  }
 
   function showError(message) {
     if (!errorBox) return;
@@ -98,7 +87,8 @@
         throw new Error(data.message || "Email or password is incorrect.");
       }
 
-      window.location.href = nextUrl;
+      // Staff go to the staff dashboard; everyone else goes to their account.
+      window.location.href = data.redirect || nextUrl;
     } catch (error) {
       showError(error.message || "Unable to sign in. Check your network and try again.");
       setBusy(false);

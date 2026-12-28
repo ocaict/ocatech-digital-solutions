@@ -16,6 +16,7 @@ import {
   verifySecret,
   pinIterations,
   createSessionCookie,
+  createAdminCookie,
   hashIp,
   countFailures,
   countIpFailures,
@@ -31,6 +32,7 @@ import {
   ensureAccountForStudent,
   createAccountSession,
 } from "../../lib/accounts.js";
+import { createAdminSession } from "../../lib/auth.js";
 
 const GENERIC_ERROR = "Email or password is incorrect.";
 const LOCKOUT_ERROR = "Too many attempts. Please wait 15 minutes, or message us on WhatsApp.";
@@ -40,6 +42,77 @@ let dummyHash = null;
 async function getDummyHash(iterations) {
   if (!dummyHash) dummyHash = await hashSecret("timing-equaliser-not-a-real-password", iterations);
   return dummyHash;
+}
+
+// Staff sign in with the same email + password form as everyone else.
+// Returns a Response on success, or null when the details are not a staff match.
+async function tryStaffLogin(context, email, password) {
+  const { request, env } = context;
+  const ipHash = await hashIp(request, env.IP_SALT || "local");
+  const iterations = pinIterations(env);
+
+  let member = null;
+  try {
+    const [acctFailures, ipFailures] = await Promise.all([
+      countFailures(env.DB, "staff", email, LOCKOUT_WINDOW_MS),
+      countIpFailures(env.DB, "staff", ipHash, IP_WINDOW_MS),
+    ]);
+    if (acctFailures >= LOCKOUT_FAILURES || ipFailures >= IP_FAILURE_CEILING) {
+      return jsonResponse({ ok: false, message: LOCKOUT_ERROR }, 429, { "Retry-After": "900" });
+    }
+  } catch (error) {
+    console.error("staff login throttle check failed:", error);
+  }
+
+  try {
+    member = await env.DB
+      .prepare("SELECT staff_id, name, email, role, password_hash, active FROM staff WHERE lower(trim(email)) = ?")
+      .bind(email)
+      .first();
+  } catch (error) {
+    console.error("staff login lookup failed:", error);
+    return null;
+  }
+
+  const storedHash = member?.password_hash || (await getDummyHash(iterations));
+  const check = await verifySecret(password, storedHash, { iterations });
+  if (!member || !check.ok) return null;
+
+  if (Number(member.active) !== 1) {
+    return jsonResponse({ ok: false, message: "This staff account has been disabled." }, 403);
+  }
+
+  if (check.needsRehash) {
+    try {
+      const upgraded = await hashSecret(password, iterations);
+      await env.DB.prepare("UPDATE staff SET password_hash = ? WHERE staff_id = ?")
+        .bind(upgraded, member.staff_id).run();
+    } catch (error) {
+      console.error("staff password rehash failed:", error);
+    }
+  }
+
+  await env.DB.prepare("UPDATE staff SET last_login_at = datetime('now') WHERE staff_id = ?")
+    .bind(member.staff_id).run().catch(() => {});
+  await logAttempt(env.DB, "staff", email, ipHash, "success");
+
+  const actorLabel = `${member.name} (${member.role})`;
+  const token = await createAdminSession(env.DB, {
+    role: member.role,
+    staffId: member.staff_id,
+    actor: actorLabel,
+  });
+  await env.DB
+    .prepare("INSERT INTO admin_audit (actor, action, target, detail) VALUES (?, ?, ?, ?)")
+    .bind(actorLabel, "staff-login", member.staff_id, null)
+    .run()
+    .catch(() => {});
+
+  return jsonResponse({
+    ok: true,
+    staff: { name: member.name, role: member.role },
+    redirect: "/instructor/dashboard/",
+  }, 200, { "Set-Cookie": createAdminCookie(token) });
 }
 
 async function readBody(request) {
@@ -108,6 +181,10 @@ export async function onRequestPost(context) {
   const verification = await verifySecret(password, stored, { iterations });
 
   if ((!account && !student) || !verification.ok) {
+    // Same form for staff: check the staff table before giving up.
+    const staffResponse = await tryStaffLogin(context, email, password);
+    if (staffResponse && staffResponse.ok) return staffResponse;
+    if (staffResponse && staffResponse.status === 429) return staffResponse;
     await logAttempt(env.DB, "student-password", email, ipHash, "fail");
     return jsonResponse({ ok: false, message: GENERIC_ERROR }, 401);
   }

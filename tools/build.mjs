@@ -2038,7 +2038,7 @@ function renderPortalLogin() {
         <div class="form-group">
           <label for="login-secret">Password</label>
           <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
-          <small class="form-help">Use the password you chose when you created or activated your account.</small>
+          <small class="form-help">Use the password you chose when you created your account.</small>
         </div>
 
         <button type="submit" id="login-submit-btn" class="button button-full">
@@ -2048,9 +2048,8 @@ function renderPortalLogin() {
 
       <div class="portal-card-footer">
         <p>New here? <a href="/portal/register/" class="text-link">Create an account</a>. It is free and takes a minute.</p>
-        <p>Have a desk activation code? <a href="/portal/activate/" class="text-link">Activate your account</a>.</p>
-        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset by email</a> or <a id="wa-reset-link" class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20I%20need%20help%20signing%20in%20to%20my%20OCATECH%20account." target="_blank" rel="noopener noreferrer">message us on WhatsApp</a></p>
-        <p class="portal-desk-link"><a href="/portal/admin/" class="text-link">Staff sign in</a></p>
+        <p>Forgot your password? <a href="/portal/reset/" class="text-link">Reset it by email</a>.</p>
+        <p class="portal-desk-link">Staff sign in here with your staff email and password.</p>
       </div>
     </div>
   </div>
@@ -2119,7 +2118,6 @@ function renderPortalRegister() {
 
       <div class="portal-card-footer">
         <p>Already have an account? <a href="/portal/login/" class="text-link">Sign in</a></p>
-        <p>Have a desk activation code? <a href="/portal/activate/" class="text-link">Activate your account</a></p>
       </div>
     </div>
 
@@ -2225,7 +2223,7 @@ function renderPortalReset() {
 <section class="page-head wrap text-center portal-hero">
   <span class="eyebrow">Password help</span>
   <h1>Reset your password</h1>
-  <p class="section-lead">Request a reset code by email, or enter a reset code you already received from the desk or your inbox.</p>
+  <p class="section-lead">Request a reset code by email, then use it to choose a new password.</p>
 </section>
 
 <section class="section">
@@ -2268,7 +2266,6 @@ function renderPortalReset() {
       </form>
 
       <div class="portal-card-footer">
-        <p>Need help right away? <a class="text-link" href="https://wa.me/2348165321429?text=Hello%20OCATECH%2C%20please%20send%20me%20a%20Student%20Portal%20password%20reset%20code." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a></p>
         <p><a href="/portal/login/" class="text-link">Back to sign in</a></p>
       </div>
     </div>
@@ -2879,7 +2876,7 @@ function renderPortalAdmin() {
       </form>
 
       <div class="portal-card-footer">
-        <p>Are you a student? <a href="/portal/login/" class="text-link">Go to student sign in</a></p>
+        <p>Students and other staff can use the <a href="/portal/login/" class="text-link">main sign in page</a>.</p>
       </div>
     </div>
 

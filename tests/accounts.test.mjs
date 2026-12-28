@@ -17,7 +17,7 @@ import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
 import { onRequestPost as logout } from "../functions/api/portal/logout.js";
 import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
-import { COOKIE_NAME } from "../functions/lib/auth.js";
+import { COOKIE_NAME, ADMIN_COOKIE_NAME, hashSecret } from "../functions/lib/auth.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -519,4 +519,30 @@ test("account sign-up and confirm emails use the Apps Script relay when it is co
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("staff sign in with the same login form and get the staff dashboard", async () => {
+  const env = freshEnv();
+  const password = "StaffDesk!8";
+  await env.DB.prepare(
+    "INSERT INTO staff (staff_id, name, email, role, password_hash, active) VALUES (?, ?, ?, ?, ?, 1)",
+  ).bind("STF-001", "Kunle Desk", "kunle@example.com", "desk", await hashSecret(password, 1000)).run();
+
+  const res = await login({
+    request: req("/api/auth/login", { email: "kunle@example.com", password }),
+    env,
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.staff.role, "desk");
+  assert.equal(body.redirect, "/instructor/dashboard/");
+  const cookie = res.headers.get("set-cookie") || "";
+  assert.ok(cookie.startsWith(`${ADMIN_COOKIE_NAME}=`), "staff session cookie is set");
+
+  const wrong = await login({
+    request: req("/api/auth/login", { email: "kunle@example.com", password: "Wrong!Pass9" }),
+    env,
+  });
+  assert.equal(wrong.status, 401);
 });
