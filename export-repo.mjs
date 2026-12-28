@@ -18,7 +18,7 @@ const IGNORE_ASSET_DIRS = new Set(["img", "fonts", "video", "incoming"]);
 const IGNORE_FILES = new Set([
   "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "export-repo.mjs",
   "audit-dump.json", "audit-full.json", "inspect-ocatech-full.mjs",
-  "SITE-CONTENT.md", "OWNER-ACTIONS.md", "IMPLEMENTATION-PLAN.md", "SETUP.md",
+  "SITE-CONTENT.md", "OWNER-ACTIONS.md", "SETUP.md",
   ".gitignore", ".dev.vars.example", "process_assets.py",
 ]);
 

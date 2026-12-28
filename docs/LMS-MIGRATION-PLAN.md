@@ -1,0 +1,539 @@
+# LMS plan
+
+Date: 28 December 2026. Status: plan only. No code is written for this plan yet.
+
+This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
+
+## 1. Goal
+
+Turn the site from a training website with a student portal into a small, clear LMS (learning management system) for OCATECH. One account serves everyone: students, webinar attendees and staff. The owner can build courses, run live classes and track learners without a developer. A course can mix self-paced lessons with live classes (hybrid). Quizzes and exams are part of the course, not a separate system.
+
+Keep the project rules:
+- $0 services and no framework.
+- Fast on a phone and low data use.
+- Plain English for the owner and for learners.
+- All public pages work without JavaScript.
+- No invented facts, prices, dates or claims.
+
+## 2. What an LMS must do here
+
+Smallest useful version:
+1. Staff create a course, modules and lessons.
+2. Staff add a live class as part of a course (hybrid), or run the course with lessons only.
+3. Staff add a quiz or exam to a course, with a pass mark.
+4. Staff enrol a learner in a course or a class group (cohort).
+5. A learner signs in, sees **My courses**, opens a lesson, marks it done and joins the next live class from the same course page.
+6. A learner takes a quiz or exam on the same account and sees the score.
+7. Staff see progress, attendance, quiz scores, payments and who is near a certificate.
+8. A learner gets a certificate code that can be checked at `/verify/`.
+
+Not needed in the first version: forums, points, badges, mobile app, SCORM packages, multi-school branches, camera proctoring, video hosting of our own for large files.
+
+## 3. Industry standard LMS to copy ideas from
+
+These are references for ideas only. OCATECH stays on its own zero-dependency build.
+
+| Product | What it does well | What to copy | What to skip |
+|---|---|---|---|
+| **Google Classroom** | Very simple class, stream, classwork, topics | One clear place for class work. Short list of lessons. Simple “done” state | Stream feed, comments, student posting |
+| **Moodle** | Open-source, used by many schools; modules, resources, quizzes, assignments, gradebook, cohorts, roles | Course → section → activity structure. Roles: student, instructor, manager. Cohorts | Huge settings screens, plugin marketplace, complex gradebook |
+| **Canvas LMS** | Modules with required items, outcomes, rubrics, simple calendar, inbox | Module order and “next item” flow. Rubric with short criteria. Calendar for live classes | SpeedGrader depth, outcomes analytics, parent accounts |
+| **Thinkific / Teachable / LearnWorlds** | Course player, chapter list, progress bar, resume where you stopped, drip release, certificate | One page per lesson. Sidebar of chapters. Clear progress. Continue button | Bundles, upsells, funnels, affiliate tools |
+| **TalentLMS** | Small teams, simple admin; tests, branches, basic reports | Simple staff dashboard. One page for people, courses, classes. Plain test builder | Gamification points, branches, certificates designer |
+| **Skool / Circle** | Community plus courses plus events | Only if the owner later wants discussion. Events are simple | Social feed, chat, leaderboards |
+| **Open edX** | Large open courses, learning paths, cohorts | Learning path as an ordered list of courses | Heavy platform, many services, not $0 to run |
+
+Recommended mix: **Google Classroom simplicity** + **Moodle course structure and roles** + **Thinkific course player and progress** + **Google Forms simple quiz flow**. Keep admin closer to TalentLMS than Moodle.
+
+## 4. Page audit (all 55 pages)
+
+Counted from the current build: 47 public pages, 8 portal or staff pages.
+
+### Keep as they are
+| Page | Why |
+|---|---|
+| `/` Home | Main entry; can add “My courses” link when signed in |
+| `/courses/` | Course catalogue; feeds the LMS |
+| 17 course pages | Marketing pages; keep matching `data/courses.json` |
+| `/paths/` | Learning paths; later show same paths inside the LMS |
+| `/apply/` | Main lead form |
+| `/contact/` | Contact details |
+| `/about/` | Trust and location |
+| `/corporate-training/` | Business service page |
+| `/services/` | Installation services; separate business line |
+| `/computer-skills-check/` | Lead tool; can later become a placement check |
+| `/webinar/` and `/webinar/join/` | Public live sessions and join gate |
+| `/verify/` | Certificate check; needed by the LMS |
+| `/privacy/`, `/terms/`, `/refund-policy/` | Legal pages |
+| `/success/`, `/payment-success/`, `/404` | Form and payment flow pages |
+| `/portal/`, `/portal/login/`, `/portal/register/`, `/portal/reset/` | Account pages |
+| `/instructor/dashboard/` | Live class and host tools |
+
+### Remove or merge
+
+| Page | Suggestion | Reason |
+|---|---|---|
+| `/prospectus/` | **Retire** and redirect to `/courses/` (or keep one downloaded file under `/courses/`) | Repeats course list, fees, paths and apply steps. One more page to keep in sync |
+| `/fees/` | **Merge into `/courses/`** or keep as a one-table page linked from courses | Fees already show on every course page; a second list can drift |
+| `/meet/` | **Retire**; redirect to `/instructor/dashboard/` | Host room is a second door to the same job. Staff already sign in and use the dashboard |
+| `/quote/` | **Merge into `/corporate-training/` or `/services/`** as a section, or keep only if services quotes are active | It serves installation and corporate work, not learning. Fewer forms = fewer leads to chase |
+| `/portal/activate/` | **Retire after the LMS invite flow is live** (Phase 3.1) | Desk codes are non-standard. Replace with “Send invite email” from staff area |
+| `/portal/admin/` + `/instructor/dashboard/` | **Merge into one staff area** with tabs based on role | Two staff homes cause confusion and duplicate login cards |
+| `/tutorials/` + 8 tutorial pages | **Keep for now; decide later** — keep as marketing, or move them into the LMS as free preview lessons | Not LMS content today. Retire only if they get no traffic or are not updated |
+
+### Decide later, not blocking
+- `/paths/` may become a learner-facing “Learning paths” inside the LMS. Keep the public page until the LMS path view exists.
+- `/webinar/` stays for public marketing even after live classes move inside courses.
+- `/success/` and `/payment-success/` can stay separate. They serve different flows.
+
+## 5. Feature audit
+
+### Keep and build on
+- One account (email + password, 6-digit email code) for everyone.
+- Signed-in staff sign-in on the same form, staff rights from the `staff` table only.
+- Live webinars with free or paid seats, Paystack, bank transfer, manual “Mark as paid”, join gate.
+- Student records: `students`, `enrolments`, payments, ledger, receipts.
+- Attendance, project submissions, module checklist, materials, certificates and `/verify/`.
+- Admin tools: students, enquiries, payments, AI model picker, audit log.
+- Public lead tools: apply, corporate training, skills check, chatbot (owner-gated).
+
+### Remove (clean-up, small work)
+- **Shared owner password fallback** (`ADMIN_PASSWORD`) once a named owner can sign in. It is already blocked while an active owner exists; remove the code path after the first owner login is confirmed.
+- **Separate staff sign-in card on `/portal/admin/`** once the single sign-in page is tested with staff. Keep only a link to `/portal/login/`.
+- **Desk activation code flow** (`/portal/activate/`, `/api/auth/activate`, `auth_tokens` codes) after staff can send an invite email that sets a password. This removes one code type, one page and one support story.
+- **Legacy `portal_sessions` table and old student sign-in branch** after all live sessions end and the account path is verified.
+- **Flat topic checklist** (`topic_progress`) once lesson progress replaces it. Migrate each old tick to a completed lesson or module.
+- **Separate webinar OTP identity** if the owner agrees that webinar booking needs an account. If public one-time booking stays, keep OTP and accept two flows.
+
+### Do not build
+- Forums, chat inside courses, comments, social feed.
+- Points, badges, streaks, leaderboards.
+- Mobile apps (the site is already phone-first).
+- SCORM or xAPI packages.
+- Automatic reminder, nudge or summary emails (owner decision; manual sends only).
+- Paid 8x8 features (recording, livestreaming) until the owner confirms the plan includes them.
+- A separate admin login page.
+- Testimonials, ratings or public learner lists.
+
+## 6. LMS migration plan (Stage 3)
+
+Do phases in order. Each phase can ship alone. Check with build, link check and tests before deploy.
+
+### Phase 3.0 — Owner decisions first
+Get short answers before building:
+1. Which courses get lessons first? Suggest Certificate in Computer Application, then one path course (Frontend Development).
+2. Can lessons be text + links + files only at first, or is recorded video needed? Video size and the free R2 limit of 10 GB matter.
+3. For hybrid courses: are live classes required to pass, or optional with a self-paced route? How many live classes per course?
+4. Which quiz question types at first? Suggest one correct answer and true/false. Add short answer or multi-answer only if needed.
+5. What is the default pass mark and how many attempts? Suggest 60% and 2 attempts, set per quiz by staff.
+6. Should a certificate need 100% lesson completion, a quiz/exam pass, a project sign-off, or a mix?
+7. Can webinar booking stay open without an account?
+8. Do tutorials stay a separate public section or become free LMS lessons?
+
+### Phase 3.1 — One staff home and one invite path
+- Merge `/portal/admin/` and `/instructor/dashboard/` into one `/staff/` area with tabs by role: owner, desk, instructor. Keep old URLs redirecting.
+- Staff create an account invite by email (same token system as reset codes) and choose the role in the `staff` table.
+- Staff can enrol a student by account email. If the email has no account, send an invite. The learner signs up, confirms, and the enrolment links to the account.
+- Remove the staff sign-in card, then the shared password path, then desk activation codes.
+- Keep `/portal/activate/` redirecting to `/portal/login/` for old links until owner confirms it can go.
+
+### Phase 3.2 — LMS data model (migration 033)
+Reuse accounts, students, enrolments, payments, certificates, attendance and submissions. Add only what is missing:
+
+```sql
+-- One settings row per catalogue course. Course names and copy stay in data/courses.json.
+CREATE TABLE IF NOT EXISTS lms_courses (
+  course_slug TEXT PRIMARY KEY,
+  delivery TEXT NOT NULL DEFAULT 'self_paced'
+    CHECK (delivery IN ('self_paced', 'live', 'hybrid')),
+  sequential INTEGER NOT NULL DEFAULT 0,
+  certificate_rule TEXT,             -- owner-set rule, stored as short JSON or text
+  published INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lms_modules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  title TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 1,
+  published INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lms_lessons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  module_id INTEGER NOT NULL REFERENCES lms_modules(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'text'
+    CHECK (kind IN ('text', 'video', 'file', 'link', 'live')),
+  body TEXT,
+  resource_url TEXT,
+  session_id INTEGER REFERENCES webinar_sessions(id),  -- for kind 'live'
+  duration_minutes INTEGER,
+  position INTEGER NOT NULL DEFAULT 1,
+  published INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lms_progress (
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  lesson_id INTEGER NOT NULL REFERENCES lms_lessons(id) ON DELETE CASCADE,
+  completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (account_id, lesson_id)
+);
+
+CREATE TABLE IF NOT EXISTS lms_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  name TEXT NOT NULL,
+  start_date TEXT,
+  schedule TEXT,
+  instructor_staff_id TEXT,
+  mode TEXT,
+  capacity INTEGER,
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK (status IN ('planned', 'active', 'finished', 'cancelled'))
+);
+
+ALTER TABLE enrolments ADD COLUMN group_id INTEGER REFERENCES lms_groups(id);
+
+-- Quizzes (practice) and exams (graded). Questions and keys live only on the server.
+CREATE TABLE IF NOT EXISTS lms_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  module_id INTEGER REFERENCES lms_modules(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'exam')),
+  instructions TEXT,
+  pass_percent INTEGER NOT NULL DEFAULT 60,
+  time_limit_minutes INTEGER,       -- NULL = no timer
+  max_attempts INTEGER NOT NULL DEFAULT 2,
+  shuffle_questions INTEGER NOT NULL DEFAULT 0,
+  show_result TEXT NOT NULL DEFAULT 'score'
+    CHECK (show_result IN ('score', 'score_and_answers', 'none')),
+  published INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lms_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'single'
+    CHECK (kind IN ('single', 'truefalse')),
+  prompt TEXT NOT NULL,
+  options_json TEXT,                -- choices for 'single'
+  correct_json TEXT NOT NULL,       -- answer key; never sent to the browser
+  points INTEGER NOT NULL DEFAULT 1,
+  position INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS lms_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE CASCADE,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT,
+  submitted_at TEXT,
+  score_points INTEGER,
+  total_points INTEGER,
+  score_percent INTEGER,
+  passed INTEGER,
+  status TEXT NOT NULL DEFAULT 'in_progress'
+    CHECK (status IN ('in_progress', 'submitted')),
+  extra_attempt_granted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS lms_answers (
+  attempt_id INTEGER NOT NULL REFERENCES lms_attempts(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES lms_questions(id) ON DELETE CASCADE,
+  response_json TEXT,
+  correct INTEGER,
+  awarded_points INTEGER,
+  PRIMARY KEY (attempt_id, question_id)
+);
+```
+
+Notes:
+- `delivery` is `self_paced` (lessons only), `live` (live classes with materials) or `hybrid` (lessons plus live classes). Most courses will be hybrid. The builder shows this label but the content decides what learners see.
+- `enrolments.course_slug` stays the course link. One enrolment per learner per course, as now. `group_id` links the class group.
+- A lesson of kind `live` points to a `webinar_sessions` row through `session_id`. It opens the existing join flow with the same account. A recording, when the owner has one, is a normal link or video lesson added after the class, not self-hosted video.
+- A lesson of kind `file` stores an R2 key under `lms/{course_slug}/...`. Keep files small; check the Worker static-asset and R2 limits before upload.
+- Do not copy content into both `materials` and `lms_lessons`. Import current materials as `file` lessons once, then retire `materials`.
+- Migrate `topic_progress` rows to `lms_progress` where the old topic maps to a lesson. Reset the rest once, as done before for Certificate in Computer Application.
+- Keep migrations additive and idempotent where possible; back up D1 before remote run.
+
+### Phase 3.3 — Course player (learner side)
+- `/portal/` becomes **My home**: My courses, next live class, My webinars, fee status.
+- `/portal/courses/{slug}/` shows course header, delivery label (self-paced, live or hybrid), progress bar, module and lesson list, next live class, quiz/exam status, certificate status.
+- `/portal/courses/{slug}/lessons/{id}/` shows one lesson with Previous, Mark done, Next.
+- A **live** lesson shows its date and time, a Join button while the room is open, and an Add to calendar link. After the class it stays in the list; staff can attach a recap link later.
+- Resume where the learner stopped. Show progress as `done / total`. For hybrid courses the live classes appear in the course page and in the Live classes menu.
+- Locked when the learner is not enrolled or tuition rule is not met (owner sets the rule). Server checks access on every lesson, live join, quiz, file and API call, not only in the browser.
+- Works without JS for reading, marking done and taking a quiz; JS adds inline save states and a visible timer.
+- Mobile first at 360 px. 44 px tap targets. Text is short and readable offline.
+
+### Phase 3.4 — Staff course builder and class management
+- One staff area, tabs: Dashboard, Students, Enrolments, Courses (builder), Classes, Attendance, Payments, Enquiries, Reports, Staff.
+- **Course builder** for a catalogue course: set delivery (self-paced, live or hybrid), sequential mode, certificate rule, summary; add, rename, reorder and publish modules; add lessons with title, kind (text, video link, file, link, live class), body text (plain paragraphs and lists, no raw HTML), resource link or upload, order, published switch. “View as learner” preview.
+- A **live** lesson is created by picking a scheduled live class or scheduling a new one in the same form. No separate list of webinars to add by hand.
+- **Quizzes and exams** are built in a tab inside the course builder (see Phase 3.7).
+- Course publish switch. Nothing shows to learners until a module and at least one lesson or live class are published.
+- Class groups: name, start date, schedule text, instructor, mode, capacity. Assign learners to a group in one action.
+- Attendance: reuse existing `attendance`. Live webinar attendance stays in `webinar_attendance` and shows beside it. Staff can mark attendance by hand for a live lesson.
+- Reports: one screen per course — enrolled, active, completed, quiz/exam pass rate, fees due, next class. CSV export reuses the existing export helper.
+
+### Phase 3.5 — Hybrid live classes on the same account
+- Staff schedule a live class for a course or group from the builder, the Classes tab or the live class tool. If it is attached to a module, it becomes a `live` lesson with `session_id`. If it is extra, it still shows in the course's Live classes tab.
+- The learner sees date, time and Join in the course page, in My home (next live class) and in the Live classes menu. Join uses the signed-in account and the existing join gate. Free or paid rules stay as now.
+- A course can be self-paced, live or hybrid. In a hybrid course the live class sits between lessons in module order. If sequential mode is on, the next item opens after the previous item is done or the live class has passed.
+- Live attendance comes from `webinar_attendance`; staff can also mark it by hand. The certificate rule can require live attendance on hybrid courses if the owner sets that.
+- Recordings are never hosted here. Staff may add a recording link or notes as a normal lesson after the class, or the live lesson keeps a "missed class" note.
+- Keep the public `/webinar/` page for people who are not enrolled yet.
+- Extend the calendar link to include course live classes.
+
+### Phase 3.6 — Progress, assignments and certificates
+- Start with lesson progress and the existing project submission review.
+- Add simple staff-set assignments: title, instructions, due date, submit link or file, short feedback. Reuse `project_submissions` shape rather than adding a parallel table if possible.
+- Certificate rule is owner-set (for example: all published lessons done + exam passed + live attendance + project approved + tuition settled). Issue through the existing `certificates` table and `/verify/` code. No PDF generator.
+
+### Phase 3.7 — Quizzes and exams
+Two kinds in one builder, one table (`lms_assessments.kind`):
+
+- **Quiz (practice).** Unlimited attempts, score shown, answers shown after submit if the owner allows. Does not block the certificate unless staff says so.
+- **Exam (graded).** Staff-set attempts (default 2), pass mark (default 60%), optional time limit, optional question shuffle. Best passed attempt counts. The pass mark can be part of the certificate rule. Staff can grant an extra attempt or reset attempts (audit log row).
+
+Staff side:
+- In the course builder, a **Quizzes and exams** tab. Create, edit, reorder, publish or hide. Pick module (optional) and position. Sequential mode controls when it opens.
+- Settings: title, kind, instructions, pass %, attempts, time limit (blank = none), shuffle on/off, show result (score only, score and answers, or nothing), published switch.
+- Question editor: single choice (one correct answer) and true or false at first; prompt, choices, correct answer, points, order. Add, edit, delete, reorder. Preview as learner.
+- Attempts view per quiz: learner, started, submitted, score, passed. Filter by course group.
+
+Learner side:
+- Course page shows each quiz/exam with status: not started, best score, passed, attempts left.
+- Start an attempt from the course page. One question per page with "Question 3 of 10" and Next/Previous. Plain form POST, so it works without JS.
+- The timer is server-side: `started_at + time_limit + 1 min grace` is stored as `expires_at`. When time runs out, the server submits the saved answers as they are. The browser timer is display only.
+- Grading is server-side on submit, like the public skills check. The answer key is never sent to the browser. Store attempt and answers for feedback and staff review.
+- Show the score only when allowed by `show_result`. Passing an exam is recorded on the attempt and used by the certificate check.
+
+Rules and limits:
+- No camera proctoring, no lockdown browser, no anti-cheat claim. Exams are open book; say so in the instructions.
+- Do not build at first: question bank with random draw, multi-answer partial credit, short answer or essay with AI grading, question import, per-question feedback text.
+- Privacy: attempts and answers belong to the account. Never log answers outside the database. Delete attempts with the account.
+- Access check on start, each answer save and submit: enrolled, paid or allowed, quiz published, attempts left.
+- Tests: access gate, attempt limit, timer expiry, score and pass mark, extra attempt, answer key absent from API responses.
+
+### Phase 3.8 — Payments and access
+- Keep Paystack, ledger, receipts and manual “Mark as paid”.
+- Enrolment access rule is one server check used by lessons, files, live join and certificate.
+- Course page shows fee status in plain words: paid, balance due, or plan agreed.
+- Do not build subscriptions or coupons unless the owner asks.
+
+### Phase 3.9 — Data migration and old pages
+- Backup D1 first: `npx wrangler d1 export ocatech_db --remote --output=backups/...`.
+- Map each live enrolment to modules/lessons (at first, a single module with the course materials).
+- Import `materials` rows as `file` lessons per course. Do not delete the old table until the owner checks one course end to end.
+- Add redirects for retired pages: `/prospectus/` → `/courses/`, `/meet/` → `/instructor/dashboard/` (or staff home), `/quote/` → `/corporate-training/` or `/services/` depending on owner choice.
+- Remove dead code and tables only after one full course finishes on the new flow.
+
+### Phase 3.10 — Checks and rollout
+- Tests for: access gate (not enrolled, unpaid, withdrawn), lesson read/mark done, progress count, invite and role checks, staff content publish gate, group assignment, live lesson join gate, quiz/exam access, attempt limit, timer expiry, grading, certificate rule, redirects of retired pages.
+- `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/`.
+- Hand-test one course as a learner at 360 px and desktop, with keyboard only. Hand-test staff authoring and one live class.
+- Run a pilot with one course and one group before moving all 17 courses.
+- Update `OWNER-ACTIONS.md` when owner decisions change, and this file when phases ship.
+
+## 7. Free-tier limits to respect in this plan
+
+Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):
+- Workers Free: 100,000 requests/day, 10 ms CPU. Keep lesson pages static or simple D1 reads.
+- D1 Free: 5M reads/day, 100k writes/day, 500 MB. Lesson progress writes are small; avoid write on every scroll.
+- R2 Free: 10 GB storage, 1M Class A and 10M Class B operations per month. Large videos will use this up fast. Prefer links to YouTube/other host for long recordings, or click-to-load embeds.
+- Email: Apps Script relay soft cap 90 sends/day. Invite and reset emails count. Do not add automatic reminder blasts.
+- JaaS: 25 monthly active users free. Live classes above that cost per user.
+- Groq: shared 80-call daily cap. Do not use AI in the core lesson flow; keep it for chat and the skills check.
+
+## 8. Suggested build order (smallest useful LMS)
+
+1. **3.1** One staff home + invite by email. This removes the most confusion for the least work.
+2. **3.2–3.3** Modules, lessons, live lesson type, progress, My courses. One pilot hybrid course.
+3. **3.4** Course builder, class groups and reports.
+4. **3.5** Hybrid live classes inside the course page.
+5. **3.6** Assignments and certificate rule.
+6. **3.7** Quizzes and exams.
+7. **3.8–3.9** Access rule, data import and retire old pages (`/prospectus/`, `/meet/`, `/portal/activate/`, merge `/fees/` and `/quote/`).
+8. Tutorials move, community tools, question bank and AI grading: only if the owner asks.
+
+## 9. App layout and full feature list
+
+Design rule: do not copy Moodle. Use a modern app shell: a left **sidebar** for the main areas, and **tabs** inside each page for sub-views. The same shell serves learners and staff. Staff see extra menu items based on their role. On a phone the sidebar becomes a bottom bar or a slide-out menu.
+
+Learn from **Thinkific** (course builder and player), **Google Classroom** (simple class work), **TalentLMS** (small admin), **Teachable** (clean dashboard) and **Google Forms** (simple quiz flow). Skip Moodle settings walls, plugin screens and deep gradebooks.
+
+### Course builder instead of a course list
+
+Staff do not see a flat list of 17 courses. They open **Courses → Builder**. Pick a course, then build it from modules, lessons and quizzes:
+
+1. **Course step** — choose a catalogue course (from `data/courses.json`), add a short description, set delivery (self-paced, live or hybrid), set sequential mode on or off, set the certificate rule, publish or keep draft.
+2. **Modules** — add, rename, reorder (up/down buttons, no drag-only), publish or hide one module.
+3. **Lessons** — add a lesson to a module: type (text, video link, file, link, live class), title, body text (plain paragraphs and lists), resource link or upload, optional duration, order, publish switch. A live class lesson links a scheduled session, so hybrid is built in the same list.
+4. **Quizzes and exams tab** — create a quiz (practice) or exam (graded), set pass mark, attempts, timer and result view, write single-choice and true/false questions, reorder, publish and preview.
+5. **Preview** — “View as learner” opens the course exactly as a learner sees it.
+6. **Publish switch** — nothing is visible to learners until a module and at least one lesson, live class or quiz are published.
+
+Not in the builder at first: certificate designer, badges, prerequisite graphs, SCORM, bulk import, question bank with random draw.
+
+### What to do with the 17 courses and learning paths
+
+- Keep the 17 public course pages. They are the marketing catalogue and feed search. No change.
+- Every catalogue course can be built in the builder. Courses with no lessons yet still show the learner: next live class, fee status and materials.
+- **Learning paths** stay as ordered lists of courses (`data/courses.json` paths). In the LMS a learner sees a path as a checklist of its courses with progress per course. Path progress = sum of course progress. No new “path builder” at first; staff edit paths in `data/courses.json`.
+- Do not duplicate course names. The builder picks the existing catalogue course; it does not create a second course record.
+
+### Learner sidebar
+
+| Menu item | What it shows |
+|---|---|
+| Home | Next live class, resume last lesson, fee status, shortcuts |
+| My courses | Enrolled courses with progress bar and continue button |
+| Learning paths | Enrolled or open paths, ordered course checklist with progress |
+| Live classes | Upcoming and past classes, join button |
+| Quizzes and exams | All quizzes and exams across enrolled courses with status |
+| Certificates | Issued certificates with verify code |
+| Payments | Fee balance, receipts, payment history |
+| Profile | Name, email, phone, password reset by email, sign out |
+
+Course page tabs: **Overview · Lessons · Live classes · Quizzes & exams · Assignments · Certificate**.
+
+### Staff sidebar (by role)
+
+| Menu item | Owner | Front desk | Instructor |
+|---|---|---|---|
+| Dashboard | yes | yes | yes |
+| Course builder | yes | no | own courses |
+| Classes and groups | yes | yes | own groups |
+| Students and enrolments | yes | yes | own learners |
+| Attendance | yes | yes | own groups |
+| Payments | yes | yes | no |
+| Enquiries and leads | yes | yes | no |
+| Reports | yes | yes | own courses |
+| Staff and settings | yes | no | no |
+
+### Full feature list to include
+
+**Accounts and access**
+1. One account for students, webinar attendees and staff (email + password, 6-digit email code).
+2. Email confirmation at sign-up. Phone optional.
+3. One sign-in page. Staff role comes from the `staff` table.
+4. Reset password by email only.
+5. Staff invite by email (replaces desk activation codes).
+6. Server-side access check on every lesson, live join, quiz start and submit, file and class join (enrolled, paid or allowed by rule).
+
+**Learner area**
+7. My courses with progress and resume.
+8. Course page with modules and lessons; delivery label for self-paced, live or hybrid.
+9. Lesson page with Previous / Mark done / Next; works without JavaScript.
+10. Learning paths with per-course progress.
+11. Live classes inside the course and in the Live classes menu; date, time, Join and Add to calendar.
+12. Quizzes and exams: practice quiz or graded exam, server-side timer, score, pass status, attempts left; works without JavaScript.
+13. Assignments: submit a link or file, see staff feedback.
+14. Certificates with verify code at `/verify/`.
+15. Payments: balance due, receipts, Paystack or bank transfer.
+16. Profile and password reset.
+
+**Course builder (staff)**
+17. Pick an existing catalogue course.
+18. Set delivery (self-paced, live or hybrid), sequential mode, certificate rule and publish switch.
+19. Add, rename, reorder and publish modules.
+20. Add, edit, reorder and publish lessons: text, video link, file, link, live class.
+21. Plain-text editor (paragraphs and lists, no raw HTML).
+22. Upload small files to R2 under `lms/{course_slug}/…`.
+23. “View as learner” preview.
+24. Quizzes and exams builder: quiz or exam, pass mark, attempts, timer, shuffle, result view, single-choice and true/false questions, reorder, publish, preview, attempts list, grant extra attempt.
+
+**Classes and teaching (staff)**
+25. Class groups: name, start date, schedule, instructor, mode, capacity, status.
+26. Assign learners to a group in one action.
+27. Schedule a live class for a group or course; join with the same account. It can be a live lesson in the module order.
+28. Attendance per class and per learner, online or marked by hand.
+29. Mark lessons done on a learner’s behalf (with an audit log entry).
+
+**Money and records (staff)**
+30. Enrolments list with fee status.
+31. Payments: ledger, receipts, manual mark as paid, Paystack.
+32. Enquiries and leads from the public forms.
+33. Reports per course: enrolled, active, completed, quiz/exam pass rate, fees due, next class; CSV export.
+
+**Public site**
+34. Catalogue, course pages and paths stay public and work without JavaScript.
+35. Public webinars stay open to people without an account.
+36. Apply, corporate training and skills check stay as lead tools.
+37. Chatbot stays owner-gated; no AI in the core lesson flow.
+
+**Explicitly not included**
+- Forums, chat inside courses, comments, social feed.
+- Points, badges, streaks, leaderboards.
+- Mobile app.
+- SCORM, xAPI, plugin marketplace.
+- Automatic reminder or summary emails.
+- Heavy video hosting of our own; use links or click-to-load embeds.
+- Question bank with random draw, multi-answer partial credit, essay or AI grading, camera proctoring, lockdown browser.
+- Moodle-style question types, gradebook formulas and plugin settings.
+- Public learner lists, ratings or testimonials.
+
+## 10. Open questions for the owner
+
+All owner questions are in Phase 3.0. In short:
+
+- Which course is the pilot? Suggest a hybrid course (Certificate in Computer Application) and one path course (Frontend Development).
+- Are text, links and small files enough at first, or is recorded video a must?
+- For hybrid courses: are live classes required to pass, or optional? How many live classes per course?
+- Which quiz question types at first (suggest single choice and true/false)? Suggest pass mark 60% and 2 attempts, set per quiz by staff.
+- What is the exact certificate rule (lessons done, exam passed, live attendance, project approved, fees settled)?
+- Do we keep public webinar booking without an account?
+- Do we retire the tutorials section or move it into the LMS as free lessons?
+- Keep the installation services and corporate quote as separate business pages?
+- Who are the staff roles: owner, front desk, instructor? Who can publish content and mark payments?
+
+## 11. Other open engineering tasks (from the old implementation plan)
+
+The old plans were removed. Their still-open items are kept here.
+
+### Deferred or optional
+
+- [ ] **Split `tools/build.mjs`** into `tools/pages/*.mjs` modules. Housekeeping only; do last or when the file becomes hard to maintain.
+- [ ] **Cloudflare Access for `/portal/admin*`** once a custom domain is on Cloudflare. Blocked on the custom domain; see `SETUP.md` §19.
+- [ ] **Data-driven materials and software catalog.** Deferred: the inline catalog works and is zero-dependency.
+- [ ] **Certificate PDF download polish.** Deferred: zero-dependency PDF generation is not practical; the certificate code and `/verify/` link already work.
+- [ ] **Webinar join-page countdown (optional).** The join page already waits, polls status and opens the room. A plain date and time is enough; any countdown must respect `prefers-reduced-motion`.
+- [ ] **Refund button in the host dashboard.** The `/api/instructor/class/refund` route is live; add a confirm-and-click button beside paid registrants.
+
+### Owner-blocked
+
+Details and current site behaviour are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md). Do not publish stronger claims until the owner answers.
+
+- [ ] **Refund drill.** Owner to run the ₦100 Paystack test-mode drill once (steps in `SETUP.md` §19).
+- [ ] **Growth review point.** Re-read this plan at 20 active students and again at 100.
+- [ ] **Confirm online course list.** Current split: 15 online; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only.
+- [ ] **Confirm on-site corporate coverage wording.** Candidate: Onitsha, Nkpor, Obosi, Awka and nearby towns.
+- [ ] **Confirm corporate quote form and handoff.** The form collects organisation, team size, topic, format and location; owner to confirm the lead email/WhatsApp details are complete.
+- [ ] **Computer skills check review.** Confirm pass mark (80%, 20/25), 25-minute limit, band wording, AI/fallback note tone and the “nothing stored” policy.
+- [ ] **Publicise `/webinar/`.** Share the page on WhatsApp or Facebook when a session is planned.
+- [ ] **Recording and livestreaming.** Stay off while 8x8 treats them as paid entitlements. If the account has them, confirm and enable in the host token.
+
+### Decided not to build (unless the owner changes the decision)
+
+- Automatic “new session scheduled”, “we are live”, reminder, nudge or summary emails. Manual host reminders only; verification, account and invite email stays.
+- Public guest link without registration.
+- Paid 8x8 features (recording, livestreaming, transcription, outbound calls). Tokens keep these `false`.
+- Corporate outreach scripts and marketing add-ons such as a print-to-PDF proposal.
+
+### Checks for any change
+
+```bash
+node tools/build.mjs
+node tools/check.mjs
+node --test tests/
+```
+
+Update `OWNER-ACTIONS.md` when an owner decision or asset changes; update this file when engineering work ships.

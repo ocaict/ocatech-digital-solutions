@@ -2,7 +2,7 @@
 
 Updated 19 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
-Engineering backlog: [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
+Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 
 ## Quick answer checklist
 
