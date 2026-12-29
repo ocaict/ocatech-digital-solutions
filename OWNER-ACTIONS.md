@@ -159,7 +159,7 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
 - [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.
 
-### Phase 3.8 free and paid courses (built 29 December 2026, not deployed yet)
+### Phase 3.8 free and paid courses (built and deployed 29 December 2026)
 
 - [ ] **Hand-check the new pricing and enrolment flow.** In `/staff/` → **Courses** → **Builder**, create a free course and a paid course, publish both with a lesson, then check `/courses/` shows only published courses. As a learner, enrol free in the free course and buy the paid course with a Paystack test key. Check the fee status and **Pay balance** on the course page and My courses. Check the `/fees/` and `/prospectus/` links redirect to `/courses/`. Check tutorials show only YouTube videos. Test at 360 px, desktop and keyboard.
 

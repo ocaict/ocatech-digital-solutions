@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) is built and checked but not committed or deployed yet. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7 and 3.8 are still open. Next: deploy 3.8 after the owner confirms and then start Phase 3.9.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) was committed as `6c89a50`, pushed to `main` and deployed as Worker version `c43e4e4d-3c78-4467-b682-9eff34756702` on 29 December 2026. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7 and 3.8 are still open. Next: deploy 3.8 after the owner confirms and then start Phase 3.9.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -762,7 +762,7 @@ Rules and limits:
 - Access check on start, each answer save and submit: enrolled, paid or allowed, quiz published, attempts left.
 - Tests: access gate, attempt limit, timer expiry, score and pass mark, extra attempt, answer key absent from API responses.
 
-### Phase 3.8 — Free and paid courses (built 29 December 2026; not committed or deployed yet)
+### Phase 3.8 — Free and paid courses (built and deployed 29 December 2026)
 
 Built in this slice: builder Free/Paid choice with one whole-naira price; free self-enrolment and full-price Paystack self-enrolment at `/portal/enrol/?course={slug}`; no plan or deposit options; desk payments labelled “Desk payment”; fee labels Free course, Paid in full and Balance due with a **Pay balance** form on the course page and My courses; public catalogue and course pages show only published courses with a published lesson, and published custom courses are merged into `/courses/`; `/fees/` and `/prospectus/` are retired with 301 redirects to `/courses/`; tutorials build only when they have a YouTube video. Build passed 49 pages, check passed and 336 tests passed. Browser and keyboard hand test is still open.
 
