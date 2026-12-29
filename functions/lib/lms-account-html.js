@@ -168,20 +168,6 @@ export function renderMyCoursesPage({ account, courses = [] }) {
   return layout({ title: "My courses", inner, activeNav: "courses" });
 }
 
-export function renderQuizzesPage() {
-  const inner = `${pageHead("Quizzes and exams", "Quizzes and exams", "Practice quizzes and graded exams for your courses will appear here.")}
-<section class="section">
-  <div class="wrap portal-wrap">
-    <div class="portal-section-card">
-      <h2 class="portal-card-heading">Nothing yet</h2>
-      <p class="text-muted">Quizzes and exams are being added next. Your course lessons and live classes are ready now.</p>
-      <p><a class="button button-small" href="/portal/courses/">Go to my courses</a></p>
-    </div>
-  </div>
-</section>`;
-  return layout({ title: "Quizzes and exams", inner, activeNav: "quizzes" });
-}
-
 export function renderCertificatesPage({ items = [] }) {
   const rows = items.map((item) => {
     let status = "";
@@ -329,13 +315,7 @@ export function renderProfilePage({ account, student, tab = "details", notice = 
         </div>
       </form>
     </div>
-    <div class="portal-section-card">
-      <h2 class="portal-card-heading">Sign out</h2>
-      <p class="text-muted">Sign out of this device. Use the same email and password to sign in again.</p>
-      <form method="post" action="/portal/logout">
-        <button type="submit" class="button button-small button-outline">Sign out</button>
-      </form>
-    </div>`;
+`;
   }
 
   const inner = `${pageHead("My account", "Profile", "Manage your details, password and sign-in email.")}

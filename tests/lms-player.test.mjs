@@ -188,9 +188,7 @@ test("the course page lists published modules in order, escapes text and renders
   assert.ok(!/\sstyle="/.test(html), "no inline styles");
   assert.ok(html.includes("Morning group"));
   assert.ok(html.includes("Hybrid: lessons and live classes"));
-  assert.ok(html.includes("Quizzes and exams"));
-  const quizzes = await (await fetchWorker(get("/portal/quizzes/", cookieA), env)).text();
-  assert.ok(quizzes.includes("Nothing yet"));
+  assert.ok(!html.includes("Quizzes and exams"), "the empty quizzes page stays out of the menu");
   const liveTab = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=live`, cookieA), env)).text();
   assert.ok(liveTab.includes("Add to calendar"));
   env.DB.prepare("UPDATE lms_courses SET require_fees = 1 WHERE course_slug = ?").bind(CERT).run();

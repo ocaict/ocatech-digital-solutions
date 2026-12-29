@@ -3,31 +3,29 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createD1 } from "./helpers/d1.mjs";
 import worker from "../functions/worker.js";
+import { createAccountSession } from "../functions/lib/accounts.js";
+import { createAdminSession } from "../functions/lib/auth.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(root, "dist");
+const schemaSql = readFileSync(path.join(root, "db", "schema.sql"), "utf8");
 
-const legacyRedirects = [
-  ["/learning-paths", "/paths/"],
-  ["/student-portal", "/portal/"],
-  ["/privacy-policy", "/privacy/"],
-  ["/portal/admin", "/staff/"],
-  ["/instructor/dashboard", "/staff/"],
+const removedPaths = [
+  "/learning-paths/",
+  "/student-portal/",
+  "/privacy-policy/",
+  "/portal/admin/",
+  "/instructor/dashboard/",
+  "/instructor/meet/",
+  "/online-classroom/",
+  "/webinar/",
+  "/webinar/join/",
+  "/meet/",
 ];
 
-const workerOnlyPrefixes = [
-  "/api/",
-  "/portal",
-  "/online-classroom",
-  "/learning-paths",
-  "/student-portal",
-  "/privacy-policy",
-  "/instructor/meet",
-  "/instructor/dashboard",
-  "/courses/",
-  "/webinar",
-];
+const workerOnlyPrefixes = ["/api/", "/portal", "/courses/", "/staff"];
 
 function configPatterns() {
   const config = JSON.parse(readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
@@ -51,38 +49,41 @@ function trailingSlashRules() {
   return rules;
 }
 
-test("old public paths redirect permanently to their current pages", async () => {
-  for (const [from, to] of legacyRedirects) {
-    for (const route of [from, `${from}/`]) {
-      const response = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${route}`), {}, {});
+function freshEnv() {
+  const DB = createD1();
+  DB.exec(schemaSql);
+  return {
+    DB,
+    ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
+  };
+}
 
-      assert.equal(response.status, 301, `${route} should be a permanent redirect`);
-      assert.equal(new URL(response.headers.get("location")).pathname, to, `${route} should point to ${to}`);
-      assert.equal(response.headers.get("cache-control"), "public, max-age=3600");
-    }
+test("old paths and pages are gone, with no redirects", async () => {
+  for (const route of removedPaths) {
+    const response = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${route}`), freshEnv(), {});
+    assert.equal(response.status, 404, `${route} should be a normal 404`);
+    assert.equal(response.headers.get("location"), null, `${route} should not redirect`);
   }
-});
 
-test("legacy redirects run through the Worker before static asset 404 handling", () => {
-  const patterns = configPatterns();
-
-  assert.ok(Array.isArray(patterns), "run_worker_first should list the redirect paths");
-  for (const [from] of legacyRedirects) {
-    assert.ok(
-      patterns.some((pattern) => patternMatches(pattern, from)),
-      `${from} should run the Worker first`,
-    );
-    assert.ok(
-      patterns.some((pattern) => patternMatches(pattern, `${from}/`)),
-      `${from}/ should run the Worker first`,
-    );
+  const redirectsFile = readFileSync(path.join(root, "_redirects"), "utf8");
+  for (const word of ["webinar", "/meet", "/review"]) {
+    assert.ok(!redirectsFile.includes(word), `_redirects should not mention ${word}`);
   }
+
+  const sitemap = readFileSync(path.join(distDir, "sitemap.xml"), "utf8");
+  for (const route of ["/webinar/", "/learning-paths", "/student-portal", "/privacy-policy", "/meet/", "/online-classroom"]) {
+    assert.ok(!sitemap.includes(route), `sitemap should not list ${route}`);
+  }
+  assert.ok(!existsSync(path.join(distDir, "webinar")), "old webinar pages should not build");
+  assert.ok(!existsSync(path.join(distDir, "meet")), "old meet page should not build");
 });
 
 test("the student dashboard runs through the Worker for its session check", () => {
   const patterns = configPatterns();
   assert.ok(patterns.some((pattern) => patternMatches(pattern, "/portal")));
   assert.ok(patterns.some((pattern) => patternMatches(pattern, "/portal/login/")));
+  assert.ok(patterns.some((pattern) => patternMatches(pattern, "/staff")));
+  assert.ok(patterns.some((pattern) => patternMatches(pattern, "/staff/")));
 });
 
 test("static pages do not run the Worker first, so cached assets and _redirects serve them", () => {
@@ -107,8 +108,6 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
     "/terms",
     "/payment-success",
     "/success",
-    "/meet",
-    "/review",
   ];
 
   for (const route of staticPages) {
@@ -117,7 +116,7 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
   }
 
   // Paths the Worker itself serves must keep running through it.
-  for (const route of ["/api/apply", "/portal", "/portal/login/", "/online-classroom", "/learning-paths/", "/student-portal", "/privacy-policy", "/instructor/meet", "/instructor/dashboard", "/portal/admin/", "/courses/", "/webinar", "/webinar/"]) {
+  for (const route of ["/api/apply", "/portal", "/portal/login/", "/courses/", "/staff", "/staff/"]) {
     const handledByWorker = patterns.some((pattern) => patternMatches(pattern, route));
     const workerOwned = workerOnlyPrefixes.some((prefix) =>
       route === prefix.replace(/\/$/, "") || route.startsWith(prefix),
@@ -143,9 +142,52 @@ test("every top-level page without a trailing slash redirects with 301", () => {
   }
 });
 
-test("worker-owned paths redirect without relying on _redirects", async () => {
-  for (const route of ["/learning-paths", "/student-portal", "/privacy-policy", "/online-classroom", "/instructor/meet", "/portal/admin", "/instructor/dashboard"]) {
-    const response = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${route}`), {}, {});
-    assert.equal(response.status, 301, `${route} should redirect`);
-  }
+test("each role goes to its own area from the staff and sign-in pages", async () => {
+  const env = freshEnv();
+  env.DB.prepare("INSERT INTO accounts (id, email, name, password_hash, status, email_verified_at) VALUES (1, 'ada@example.com', 'Ada', 'h', 'active', datetime('now'))").run();
+  env.DB.prepare("INSERT INTO staff (staff_id, name, email, role, active) VALUES ('STF-1', 'Owner', 'owner@example.com', 'owner', 1)").run();
+  const learnerCookie = `__Host-ocatech_portal_session=${await createAccountSession(env.DB, 1)}`;
+  const staffToken = await createAdminSession(env.DB, { role: "owner", staffId: "STF-1", actor: "Owner (owner)" });
+  const staffCookie = `__Host-ocatech_admin_session=${staffToken}`;
+  const get = (pathname, cookie = "") => new Request(`https://ict.ocatech.workers.dev${pathname}`, { headers: cookie ? { Cookie: cookie } : {} });
+  const go = (pathname, cookie) => worker.fetch(get(pathname, cookie), env, {});
+
+  // Guest: sign in first.
+  let res = await go("/staff/");
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname + new URL(res.headers.get("location")).search, "/portal/login/?next=%2Fstaff%2F");
+
+  res = await go("/portal/");
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/portal/login/");
+
+  // Learner: no staff area; sign-in page leads to the learning home.
+  res = await go("/staff/", learnerCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/portal/");
+
+  res = await go("/portal/login/", learnerCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/portal/");
+
+  res = await go("/portal/login/?next=%2Fportal%2Fcourses%2F", learnerCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/portal/courses/");
+
+  res = await go("/portal/login/?next=%2Fstaff%2F", learnerCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/portal/");
+
+  // Staff: no learner pages; sign-in page leads to the staff area.
+  res = await go("/portal/", staffCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/staff/");
+
+  res = await go("/portal/profile/", staffCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/staff/");
+
+  res = await go("/portal/login/", staffCookie);
+  assert.equal(res.status, 302);
+  assert.equal(new URL(res.headers.get("location")).pathname, "/staff/");
 });

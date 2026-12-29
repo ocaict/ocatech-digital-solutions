@@ -17,13 +17,12 @@ function topLevelLabels(html) {
     .map((match) => (match[1] || match[2]).replace(/&amp;/g, "&"));
 }
 
-test("header has six clean top-level items in order", () => {
+test("header has five clean top-level items in order", () => {
   const html = renderHeader("/");
   assert.deepEqual(topLevelLabels(html), [
     "Courses",
     "Tutorials",
     "Services",
-    "Webinars",
     "Verify Certificate",
     "About & Contact",
   ]);
@@ -41,12 +40,13 @@ test("header dropdowns carry the expected high-intent links", () => {
   assert.equal((html.match(/<details class="nav-group/g) || []).length, 3);
 });
 
-test("header utility actions are Portal and Apply, with WhatsApp only outside the nav", () => {
+test("header utility actions are Student sign in and Apply, with WhatsApp only outside the nav", () => {
   const html = renderHeader("/");
   const nav = html.match(/<nav id="site-nav"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] || "";
   const actions = nav.match(/<div class="nav-actions">([\s\S]*?)<\/div>/i)?.[1] || "";
 
   assert.ok(actions.includes('href="/portal/login/"'));
+  assert.ok(actions.includes('>Student sign in</a>'));
   assert.ok(actions.includes('href="/apply/"'));
   assert.ok(!/wa\.me|WhatsApp/i.test(nav), "nav should not contain a WhatsApp link");
   assert.match(html, /class="header-wa"[^>]*href="https:\/\/wa\.me\//);
@@ -70,7 +70,7 @@ test("footer links every high-intent page, including skills check and quote", ()
   for (const href of [
     "/courses/", "/paths/", "/fees/", "/computer-skills-check/",
     "/tutorials/", "/services/", "/quote/", "/corporate-training/",
-    "/webinar/", "/verify/", "/about/", "/contact/", "/prospectus/",
+    "/verify/", "/about/", "/contact/", "/prospectus/",
   ]) {
     assert.ok(html.includes(`href="${href}"`), `footer should link to ${href}`);
   }

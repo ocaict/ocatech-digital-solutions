@@ -91,12 +91,6 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), microphone=(), payment=(), usb=()",
 };
 
-const LEGACY_REDIRECTS = {
-  "/learning-paths": "/paths/",
-  "/student-portal": "/portal/",
-  "/privacy-policy": "/privacy/",
-};
-
 function secure(response, extraHeaders = {}) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries({ ...SECURITY_HEADERS, ...extraHeaders })) {
@@ -301,12 +295,43 @@ export default {
 
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
-    // Live classes now live inside the LMS. Old webinar links go to My live classes.
-    if (pathname === "/online-classroom" || pathname === "/webinar" || pathname === "/webinar/join") {
-      return secure(new Response(null, {
-        status: 301,
-        headers: { Location: new URL("/portal/live/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
-      }));
+    // One sign-in page for all roles. Signed-in visitors go to their own area.
+    if ((pathname === "/portal/login" || pathname === "/portal/login/index.html") && (request.method === "GET" || request.method === "HEAD") && env?.DB) {
+      const url = new URL(request.url);
+      const rawNext = String(url.searchParams.get("next") || "");
+      const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "";
+      const staff = await verifyAdminSession(env.DB, request).catch(() => null);
+      if (staff) {
+        const target = /^\/staff(\/|$|\?)/.test(next) ? next : "/staff/";
+        return secure(new Response(null, { status: 302, headers: { Location: new URL(target, request.url).toString(), "Cache-Control": "no-store" } }));
+      }
+      const account = await resolveLmsAccount(request, env);
+      if (account) {
+        const blocked = !next || /^\/staff(\/|$|\?)/.test(next) || /^\/portal\/(login|register|activate|reset)/.test(next);
+        const target = blocked ? "/portal/" : next;
+        return secure(new Response(null, { status: 302, headers: { Location: new URL(target, request.url).toString(), "Cache-Control": "no-store" } }));
+      }
+    }
+
+    // Staff area: staff stay; signed-in learners go to their account; guests sign in.
+    if (pathname === "/staff" && (request.method === "GET" || request.method === "HEAD") && env?.DB) {
+      const staff = await verifyAdminSession(env.DB, request).catch(() => null);
+      if (!staff) {
+        const account = await resolveLmsAccount(request, env);
+        const target = account ? "/portal/" : `/portal/login/?next=${encodeURIComponent("/staff/")}`;
+        return secure(new Response(null, { status: 302, headers: { Location: new URL(target, request.url).toString(), "Cache-Control": "no-store" } }));
+      }
+    }
+
+    // Staff never use learner pages; they go to the staff area.
+    if ((pathname === "/portal" || pathname.startsWith("/portal/")) && env?.DB) {
+      const exempt = ["/portal/login", "/portal/login/index.html", "/portal/register", "/portal/activate", "/portal/reset", "/portal/logout"];
+      if (!exempt.includes(pathname)) {
+        const staff = await verifyAdminSession(env.DB, request).catch(() => null);
+        if (staff) {
+          return secure(new Response(null, { status: 302, headers: { Location: new URL("/staff/", request.url).toString(), "Cache-Control": "no-store" } }));
+        }
+      }
     }
 
     // Public page for a course created in the staff builder.
@@ -329,34 +354,6 @@ export default {
         }));
       }
     }
-    // Old public paths kept alive for search results and shared links.
-    if (LEGACY_REDIRECTS[pathname]) {
-      return secure(new Response(null, {
-        status: 301,
-        headers: { Location: new URL(LEGACY_REDIRECTS[pathname], request.url).toString(), "Cache-Control": "public, max-age=3600" },
-      }));
-    }
-    // The old dashboard linked to a page that was never built.
-    if (pathname === "/instructor/meet") {
-      return secure(new Response(null, {
-        status: 301,
-        headers: { Location: new URL("/staff/?tab=live", request.url).toString(), "Cache-Control": "public, max-age=3600" },
-      }));
-    }
-    // The old staff pages are now one /staff/ area.
-    if (pathname === "/portal/admin") {
-      return secure(new Response(null, {
-        status: 301,
-        headers: { Location: new URL("/staff/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
-      }));
-    }
-    if (pathname === "/instructor/dashboard") {
-      return secure(new Response(null, {
-        status: 301,
-        headers: { Location: new URL("/staff/?tab=live", request.url).toString(), "Cache-Control": "public, max-age=3600" },
-      }));
-    }
-
     // trailing-slash redirect: permanent redirect from /route to /route/ for
     // directory-style pages. this replaces Cloudflare's default 307 temporary
     // redirect with a 301, and avoids an extra round-trip on mobile.
@@ -414,30 +411,15 @@ export default {
       }));
     }
 
-    // Learner account pages: /portal/, /portal/courses/, /portal/quizzes/,
-    // /portal/certificates/ and /portal/profile/.
+    // Learner account pages: /portal/, /portal/courses/, /portal/certificates/ and /portal/profile/.
     const accountPages = {
       "/portal": "home",
       "/portal/index.html": "home",
       "/portal/courses": "courses",
-      "/portal/quizzes": "quizzes",
       "/portal/certificates": "certificates",
       "/portal/profile": "profile",
     };
     if (accountPages[pathname] && (request.method === "GET" || request.method === "HEAD")) {
-      // Signed-in staff who open the learner home go to the staff area.
-      if (pathname === "/portal" || pathname === "/portal/index.html") {
-        const admin = await verifyAdminSession(env.DB, request).catch(() => null);
-        if (admin) {
-          return secure(new Response(null, {
-            status: 302,
-            headers: {
-              Location: new URL("/staff/", request.url).toString(),
-              "Cache-Control": "private, no-store",
-            },
-          }));
-        }
-      }
       return secure(await accountPageGet({ request, env, ctx, params: { page: accountPages[pathname] } }));
     }
     if (pathname === "/portal/profile") {

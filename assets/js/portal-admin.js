@@ -228,6 +228,8 @@
     const instructor = currentStaff?.role === "instructor";
     const enquiriesButton = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === "enquiries");
     const enquiriesPanel = adminTabPanels.find((p) => p.getAttribute("data-admin-panel") === "enquiries");
+    const studentsButton = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === "students");
+    const studentsPanel = adminTabPanels.find((p) => p.getAttribute("data-admin-panel") === "students");
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
     if (staffTabButton) staffTabButton.classList.toggle("hidden", !owner);
     if (staffTabPanel && !owner) staffTabPanel.classList.add("hidden");
@@ -236,11 +238,14 @@
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
     if (enquiriesButton) enquiriesButton.classList.toggle("hidden", instructor);
     if (enquiriesPanel && instructor) enquiriesPanel.classList.add("hidden");
+    if (studentsButton) studentsButton.classList.toggle("hidden", instructor);
+    if (studentsPanel && instructor) studentsPanel.classList.add("hidden");
+    const instructorHidden = [enquiriesButton, studentsButton, staffTabButton, aiTabButton].filter(Boolean);
     if (!owner && (staffTabButton?.classList.contains("active") || aiTabButton?.classList.contains("active"))) {
-      activateAdminTab(instructor ? "live" : "students");
+      activateAdminTab(instructor ? "courses" : "students");
     }
-    if (instructor && enquiriesButton?.classList.contains("active")) {
-      activateAdminTab("live");
+    if (instructor && instructorHidden.some((button) => button.classList.contains("active"))) {
+      activateAdminTab("courses");
     }
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab") || (window.location.hash || "").replace(/^#/, "");
@@ -248,7 +253,7 @@
       const target = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === requestedTab);
       if (target && !target.classList.contains("hidden")) activateAdminTab(requestedTab);
     } else if (instructor) {
-      activateAdminTab("live");
+      activateAdminTab("courses");
     }
     if (owner) {
       loadStaffList();

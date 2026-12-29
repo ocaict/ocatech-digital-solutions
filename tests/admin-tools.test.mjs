@@ -253,10 +253,11 @@ test("built paths, apply and admin pages expose the new controls", () => {
   assert.match(applyHtml, /id="bundle-payment-note"/);
 
   const adminHtml = fs.readFileSync(path.join(distDir, "staff", "index.html"), "utf8");
-  for (const name of ["students", "enquiries", "classes", "attendance", "live", "projects", "staff"]) {
+  for (const name of ["students", "enquiries", "classes", "attendance", "projects", "staff"]) {
     assert.match(adminHtml, new RegExp(`id="admin-panel-${name}"`), `missing ${name} panel`);
     assert.match(adminHtml, new RegExp(`data-admin-tab="${name}"`), `missing ${name} tab`);
   }
+  assert.doesNotMatch(adminHtml, /id="admin-panel-live"/, "old public webinar host panel is gone");
   assert.match(adminHtml, /id="leads-table-body"/);
   assert.match(adminHtml, /id="deskpay-modal"/);
   assert.match(adminHtml, /id="deskpay-course"/);

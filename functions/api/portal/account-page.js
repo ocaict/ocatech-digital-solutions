@@ -1,6 +1,5 @@
 // Worker-rendered learner account pages (Phase 3.6b):
-//   GET  /portal/ , /portal/courses/ , /portal/quizzes/ ,
-//        /portal/certificates/ , /portal/profile/
+//   GET  /portal/ , /portal/courses/ , /portal/certificates/ , /portal/profile/
 //   POST /portal/profile/ (details, password, email change)
 //   POST /portal/logout (form sign-out)
 
@@ -24,7 +23,6 @@ import {
   renderCertificatesPage,
   renderMyCoursesPage,
   renderProfilePage,
-  renderQuizzesPage,
 } from "../../lib/lms-account-html.js";
 import {
   changeAccountPassword,
@@ -114,10 +112,6 @@ export async function onRequestGet(context) {
   if (page === "courses") {
     const home = await getLmsHome(env.DB, account);
     return htmlResponse(renderMyCoursesPage({ account, courses: home.courses || [] }));
-  }
-
-  if (page === "quizzes") {
-    return htmlResponse(renderQuizzesPage());
   }
 
   if (page === "certificates") {

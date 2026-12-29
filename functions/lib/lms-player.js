@@ -60,7 +60,6 @@ const ACCOUNT_NAV = [
   { key: "home", label: "Home", href: "/portal/" },
   { key: "courses", label: "My courses", href: "/portal/courses/" },
   { key: "live", label: "Live classes", href: "/portal/live/" },
-  { key: "quizzes", label: "Quizzes and exams", href: "/portal/quizzes/" },
   { key: "certificates", label: "Certificates", href: "/portal/certificates/" },
   { key: "profile", label: "Profile", href: "/portal/profile/" },
 ];

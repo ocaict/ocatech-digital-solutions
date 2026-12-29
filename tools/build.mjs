@@ -2032,7 +2032,7 @@ function renderPortalLogin() {
 <section class="page-head wrap text-center portal-hero">
   <span class="eyebrow">My account</span>
   <h1>Sign in to your account</h1>
-  <p class="section-lead">See your courses, webinars and fee balance in one place.</p>
+  <p class="section-lead">See your courses, live classes, certificates and profile in one place.</p>
 </section>
 
 <section class="section">
@@ -2068,7 +2068,7 @@ function renderPortalLogin() {
 
   return {
     title: "Sign in to your account | OCATECH Digital Solutions",
-    description: "Sign in to your OCATECH account to see your courses, live webinars and fee balance, or to download your class materials.",
+    description: "Sign in to your OCATECH account to open your courses, live classes, certificates and profile.",
     canonical: urls.for("/portal/login/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["My account", urls.for("/portal/login/")]])],
@@ -2083,7 +2083,7 @@ function renderPortalRegister() {
 <section class="page-head wrap text-center portal-hero">
   <span class="eyebrow">Create account</span>
   <h1>Create your OCATECH account</h1>
-  <p class="section-lead">Use one account for live webinars and, when you enrol, for your courses and materials.</p>
+  <p class="section-lead">Use one account for your courses, live classes, certificates and profile.</p>
 </section>
 
 <section class="section">
@@ -2160,7 +2160,7 @@ function renderPortalRegister() {
 
   return {
     title: "Create your account | OCATECH Digital Solutions",
-    description: "Create a free OCATECH account with your email address. Use it for live webinars and, when you enrol, for your courses and materials.",
+    description: "Create a free OCATECH account with your email address. Use it for your courses, live classes, certificates and profile.",
     canonical: urls.for("/portal/register/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["My account", urls.for("/portal/login/")], ["Create account", urls.for("/portal/register/")]])],
@@ -2955,7 +2955,6 @@ function renderPortalAdmin() {
         <button type="button" class="admin-tab" id="admin-tab-enquiries" role="tab" aria-selected="false" aria-controls="admin-panel-enquiries" data-admin-tab="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></button>
         <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
         <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
-        <button type="button" class="admin-tab" id="admin-tab-live" role="tab" aria-selected="false" aria-controls="admin-panel-live" data-admin-tab="live">Live classes</button>
         <button type="button" class="admin-tab" id="admin-tab-projects" role="tab" aria-selected="false" aria-controls="admin-panel-projects" data-admin-tab="projects">Projects</button>
         <button type="button" class="admin-tab hidden" id="admin-tab-ai" role="tab" aria-selected="false" aria-controls="admin-panel-ai" data-admin-tab="ai">AI model</button>
         <button type="button" class="admin-tab hidden" id="admin-tab-staff" role="tab" aria-selected="false" aria-controls="admin-panel-staff" data-admin-tab="staff">Staff</button>
@@ -3627,10 +3626,6 @@ function renderPortalAdmin() {
       </div>
       </div>
 
-      <div id="admin-panel-live" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-live" data-admin-panel="live">
-        ${renderLiveClassPanel()}
-      </div>
-
       <div id="statement-modal" class="statement-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stmt-title">
         <div class="statement-sheet">
           <div class="statement-sheet-actions no-print">
@@ -3903,7 +3898,7 @@ function renderPortalAdmin() {
     inner,
     jsonLd: [],
     noindex: true,
-    extraScripts: [assets.portalAdmin, assets.instructorDashboard, assets.staffLms],
+    extraScripts: [assets.portalAdmin, assets.staffLms],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }
@@ -5122,7 +5117,7 @@ function renderTutorial(t) {
   };
 }
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/", "/webinar/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -5179,9 +5174,6 @@ const pages = [
   ["fees/index.html", renderFees()],
   ["prospectus/index.html", renderProspectus()],
   ["computer-skills-check/index.html", renderPretest()],
-  ["webinar/index.html", renderWebinar()],
-  ["webinar/join/index.html", renderWebinarJoin()],
-  ["meet/index.html", renderMeet()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/register/index.html", renderPortalRegister()],
@@ -5228,12 +5220,6 @@ const headers = `# Generated by tools/build.mjs
   Service-Worker-Allowed: /
 /manifest.json
   Cache-Control: public, max-age=3600
-# Live rooms stay out of search, and the site-wide policy above lets this page and
-# the 8x8 iframe use camera, microphone and screen share.
-/webinar/join/*
-  X-Robots-Tag: noindex, nofollow
-/meet/*
-  X-Robots-Tag: noindex, nofollow
 # Private pages: keep them out of search results even if a link is shared.
 /instructor/*
   X-Robots-Tag: noindex, nofollow
@@ -5258,7 +5244,7 @@ Sitemap: ${urls.home}/sitemap.xml
 write("manifest.json", json({
   name: "OCATECH Student Portal",
   short_name: "OCATECH",
-  description: "Access your OCATECH student dashboard: view fees, attendance, materials and your digital certificate.",
+  description: "Open your OCATECH account to see your courses, live classes, certificates and profile.",
   start_url: "/portal/",
   display: "standalone",
   orientation: "portrait-primary",
@@ -5306,7 +5292,7 @@ const facts = [
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
-  `- Live webinars: anyone can sign in to their OCATECH account and book a seat at [Live webinars](/webinar/), or verify their email with a 6-digit code. Free webinars are open to all; paid webinars unlock after payment. Each webinar needs its own booking. Sessions are announced on the webinar page or started on demand by the host. Webinar attendance is separate from course progress and certificates.`,
+  `- Live classes: after you enrol, live classes for your courses appear in your learner account under Live classes at /portal/live/. Sign in at /portal/login/, or create a free account at /portal/register/. Live attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}.${moduleFact(course)} Course page: /courses/${course.slug}/`),
   ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
   ...bundleData.map((bundle) => {

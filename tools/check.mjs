@@ -81,7 +81,7 @@ else {
   if (!/"name"\s*:\s*"ict"/.test(config)) fail('wrangler.jsonc: Worker name should be "ict".');
   if (!/"main"\s*:\s*"\.\/functions\/worker\.js"/.test(config)) fail("wrangler.jsonc: main should point to functions/worker.js.");
   const workerFirst = (config.match(/"run_worker_first"\s*:\s*\[([^\]]*)\]/) || [])[1] || "";
-  for (const required of ["/api/*", "/portal", "/online-classroom*", "/instructor/meet*"]) {
+  for (const required of ["/api/*", "/portal", "/staff", "/courses/*"]) {
     if (!workerFirst.includes(`"${required}"`)) {
       fail(`wrangler.jsonc: run_worker_first must include ${required}.`);
     }
@@ -129,10 +129,10 @@ for (const course of courses) {
   });
 }
 
-const expectedNavTop = ["Courses", "Tutorials", "Services", "Webinars", "Verify Certificate", "About & Contact"];
+const expectedNavTop = ["Courses", "Tutorials", "Services", "Verify Certificate", "About & Contact"];
 const requiredFooterLinks = [
   "/courses/", "/paths/", "/fees/", "/computer-skills-check/", "/tutorials/",
-  "/services/", "/quote/", "/corporate-training/", "/webinar/", "/verify/",
+  "/services/", "/quote/", "/corporate-training/", "/verify/",
   "/about/", "/contact/", "/prospectus/",
 ];
 for (const rel of ["index.html", "courses/full-stack-web-development/index.html"]) {
@@ -254,7 +254,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/webinar/join/" || route === "/meet/" || route === "/staff/" || route === "/staff/accept/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/staff/" || route === "/staff/accept/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 
@@ -323,7 +323,7 @@ for (const file of htmlFiles) {
     const pathname = ref.split(/[?#]/)[0];
     if (!pathname || pathname.startsWith("/api/")) continue;
     // Worker-rendered private learner pages are not files in dist/.
-    if (["/portal/", "/portal/courses/", "/portal/quizzes/", "/portal/certificates/", "/portal/profile/", "/portal/live/"].includes(pathname)) continue;
+    if (["/portal/", "/portal/courses/", "/portal/certificates/", "/portal/profile/", "/portal/live/"].includes(pathname)) continue;
     const target = resolveTarget(pathname);
     if (!target || !fs.existsSync(target)) fail(`${rel}: broken local reference ${ref}`);
   }

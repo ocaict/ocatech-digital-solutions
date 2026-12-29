@@ -8,7 +8,6 @@
 /services /services/ 301
 /about /about/ 301
 /contact /contact/ 301
-/webinar /webinar/ 301
 /computer-skills-check /computer-skills-check/ 301
 /quote /quote/ 301
 /prospectus /prospectus/ 301
@@ -19,9 +18,4 @@
 /terms /terms/ 301
 /payment-success /payment-success/ 301
 /success /success/ 301
-/meet /meet/ 301
 /staff /staff/ 301
-
-# Original review redirects (kept for reference)
-/review   https://g.page/r/CYmQp_WwwYMxEBM/review   302
-/review/  https://g.page/r/CYmQp_WwwYMxEBM/review   302

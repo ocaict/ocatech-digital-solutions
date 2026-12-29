@@ -87,7 +87,7 @@ export function header(site, shared, assets, canonicalPath) {
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
       <div class="nav-links">${nav}</div>
       <div class="nav-actions">
-        <a class="nav-portal-link" href="/portal/login/">Portal</a>
+        <a class="nav-portal-link"${canonicalPath.startsWith("/portal") ? ' aria-current="page"' : ""} href="/portal/login/">Student sign in</a>
         <a class="button button-small" href="/apply/" data-track="apply_start">Apply</a>
       </div>
     </nav>

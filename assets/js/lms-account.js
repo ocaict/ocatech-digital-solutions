@@ -6,20 +6,27 @@
     const button = shell.querySelector("[data-account-menu]");
     const sidebar = shell.querySelector("#lms-sidebar");
     const backdrop = shell.querySelector("[data-account-close]");
-    const setOpen = (open) => {
+    const setOpen = (open, moveFocus = true) => {
       if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
       if (sidebar) sidebar.classList.toggle("is-open", open);
       if (backdrop) backdrop.hidden = !open;
       document.body.classList.toggle("lms-drawer-open", open);
+      if (!moveFocus) return;
+      if (open && sidebar) {
+        const first = sidebar.querySelector("a, button");
+        if (first) first.focus();
+      } else if (button) {
+        button.focus();
+      }
     };
     if (button && sidebar) {
       button.addEventListener("click", () => {
         setOpen(button.getAttribute("aria-expanded") !== "true");
       });
       if (backdrop) backdrop.addEventListener("click", () => setOpen(false));
-      sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
+      sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false, false)));
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") setOpen(false);
+        if (event.key === "Escape" && button.getAttribute("aria-expanded") === "true") setOpen(false);
       });
     }
   }

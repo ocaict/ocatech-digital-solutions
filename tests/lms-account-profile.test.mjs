@@ -55,7 +55,7 @@ test("account pages render and profile details, password and email change work",
   const token = await createAccountSession(DB, 1);
   const cookie = `${COOKIE}=${token}`;
 
-  for (const page of ["/portal/", "/portal/courses/", "/portal/quizzes/", "/portal/certificates/", "/portal/profile/"]) {
+  for (const page of ["/portal/", "/portal/courses/", "/portal/certificates/", "/portal/profile/"]) {
     const res = await fetchWorker(get(page, cookie), env);
     assert.equal(res.status, 200, page);
     const html = await res.text();
