@@ -511,7 +511,7 @@ export async function getFeeStatus(db, enrolment) {
     settledKobo = 0;
   }
   const totalKobo = Number(enrolment.total_fee_kobo || 0);
-  if (totalKobo <= 0) return { key: "paid", label: "No fee on record", balance: 0 };
+  if (totalKobo <= 0) return { key: "free", label: "Free course", balance: 0 };
   const balanceKobo = Math.max(0, totalKobo - settledKobo);
   if (balanceKobo === 0) return { key: "paid", label: "Paid in full", balance: 0 };
   const naira = Math.round(balanceKobo / 100).toLocaleString("en-NG");

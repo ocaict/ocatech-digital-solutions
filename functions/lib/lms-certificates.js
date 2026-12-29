@@ -127,12 +127,12 @@ export async function getCertificateEligibility(db, {
 
   let feeStatus = fee;
   if (!preview && !feeStatus && enrolment) feeStatus = await getFeeStatus(db, enrolment);
-  if (preview && !feeStatus) feeStatus = { key: "paid", label: "No fee on record", balance: 0 };
+  if (preview && !feeStatus) feeStatus = { key: "free", label: "Free course", balance: 0 };
 
   const previewDetail = "Checked on each learner's account.";
   const lessonsOk = lessonsTotal > 0 && lessonsDone === lessonsTotal;
   const projectOk = project?.status === "approved";
-  const feesOk = Boolean(feeStatus && (feeStatus.key === "paid" || Number(feeStatus.balance || 0) <= 0));
+  const feesOk = Boolean(feeStatus && (feeStatus.key === "paid" || feeStatus.key === "free" || Number(feeStatus.balance || 0) <= 0));
 
   let examStatus = { total: 0, passed: 0, ok: false, detail: "No exam published yet" };
   if (!preview && slug && rule.require_exam === 1) {
@@ -171,7 +171,7 @@ export async function getCertificateEligibility(db, {
       label: "Fees paid in full",
       required: rule.require_fees === 1,
       ok: preview ? false : feesOk,
-      detail: preview ? previewDetail : feeStatus?.label || "No fee on record",
+      detail: preview ? previewDetail : feeStatus?.label || "Free course",
     },
     {
       key: "exam",

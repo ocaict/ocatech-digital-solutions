@@ -67,11 +67,10 @@
       "POS at the center",
       "Cash at the center"
     ],
-    "installmentsAvailable": true,
     "feesPublished": true,
     "endsOn": null,
     "label": "Launch offer",
-    "feeNote": "Prices are shown on each course page and on the fees page. Installments are available."
+    "feeNote": "Each course has one price, or is Free. Pay the full price once to unlock the course."
   },
   "areasServed": [
     "Onitsha",

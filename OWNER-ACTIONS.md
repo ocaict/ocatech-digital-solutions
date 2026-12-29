@@ -1,6 +1,6 @@
 # Owner decisions and assets
 
-Updated 19 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+Updated 29 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
 Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 
@@ -149,12 +149,22 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Owner decision: instructor scope.** Should instructors see only their own courses and groups? Today all instructors see all courses, attendance and projects.
 - [ ] **Owner decision: desk payments.** Should front desk see payment totals and record desk payments? Today desk can open Students and record payments.
 
-### Phase 3.7 quizzes and exams (built locally 29 December 2026, not deployed yet)
+### Phase 3.7 quizzes and exams (built and deployed 29 December 2026)
 
+- [x] **Migration 039 applied and deployed.** Backup `backups/ocatech_db-before-039-20261229-211523.sql`; migration `039-lms-quizzes.sql` applied to live D1; commit `70bab03`; Worker version `822cc445-0285-4101-9db7-be77f0c33d32`.
 - [ ] **Confirm the exam certificate rule.** Current rule: when *Exam passed* is ticked in the course rule, the learner must pass **every published exam** in that course. Practice quizzes never block the certificate. Tell us if you want one main exam only or a different rule.
 - [ ] **Confirm exam defaults.** New exams use 2 attempts and a 60% pass mark; staff can change both per exam. Time limit is blank (none) unless staff sets it. Shuffle is off unless staff turns it on.
 - [ ] **Confirm open-book wording.** Write a short line in each exam’s instructions to say whether it is open book. There is no camera proctoring or lockdown browser.
-- [ ] **Apply migration 039 and deploy.** Not done yet. Back up D1 first, then apply `db/migrations/039-lms-quizzes.sql` to live D1 and deploy the Worker. Until then, quizzes and exams are local only.
 - [ ] **Hand-check the quiz builder.** In `/staff/` → **Courses** → **Quizzes and exams** as owner or instructor: create a quiz and an exam, add single-choice and true/false questions, preview as learner, publish, reorder, hide, and check the attempts view with the group filter, grant extra attempt and reset attempts.
 - [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
 - [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.
+
+### Phase 3.8 free and paid courses (built 29 December 2026, not deployed yet)
+
+- [ ] **Hand-check the new pricing and enrolment flow.** In `/staff/` → **Courses** → **Builder**, create a free course and a paid course, publish both with a lesson, then check `/courses/` shows only published courses. As a learner, enrol free in the free course and buy the paid course with a Paystack test key. Check the fee status and **Pay balance** on the course page and My courses. Check the `/fees/` and `/prospectus/` links redirect to `/courses/`. Check tutorials show only YouTube videos. Test at 360 px, desktop and keyboard.
+
+- [ ] **Which courses are free or paid?** Default: all 17 courses keep their current fee as paid courses. New courses choose Free or Paid when they are created, and a paid course needs one price above ₦0. Tell us if any course should become free.
+- [ ] **Confirm no instalments.** The plan removes “pay in installments”, 50% first payment, the ₦10,000 seat deposit and all payment plans from the site and the app. Learners pay the full course price before they get access. Existing balances from the old flow stay on record and learners keep access. Confirm this is what you want.
+- [ ] **Confirm the desk rule.** Front desk can add a learner to a paid course and record a payment (cash, POS or transfer), or mark a full waiver. Learners who buy online pay the full price before they get access. Is that right?
+- [ ] **Confirm who records payments.** Owner and front desk can record payments, waivers and refunds. Instructors cannot. This matches today’s rule; tell us if it should change.
+- [ ] **Review the new Terms and Refund policy wording.** Instalment and seat deposit wording comes out. “Tuition is non-refundable after payment” and the refund rule for cancelled classes stay. Read the updated pages before they go live.

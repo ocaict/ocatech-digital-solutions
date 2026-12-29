@@ -65,7 +65,7 @@ import { onRequestGet as staffLmsLivePageGet } from "./api/staff/lms-live-page.j
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { onRequestGet as portalLmsHomeGet } from "./api/portal/lms-home.js";
-import { onRequestGet as portalLmsPageGet } from "./api/portal/lms-page.js";
+import { onRequestGet as portalLmsPageGet, onRequestPostPay as portalLmsPayPost } from "./api/portal/lms-page.js";
 import { onRequestPost as portalLmsProgressPost } from "./api/portal/lms-progress.js";
 import { onRequestGet as portalLmsLiveGet, onRequestPost as portalLmsJoinPost } from "./api/portal/lms-live.js";
 import { onRequestGetList as portalLmsLiveListGet, onRequestGetRoom as portalLmsRoomGet } from "./api/portal/lms-live-page.js";
@@ -80,6 +80,9 @@ import {
 import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCustomCoursePage } from "./lib/custom-course-page.js";
+import { getOpenCourse } from "./lib/lms-enrol.js";
+import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml } from "./lib/public-courses.js";
+import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
 /* Auto-reminders, nudge and summary emails disabled per owner request */
@@ -359,16 +362,59 @@ export default {
       }
     }
 
-    // Public page for a course created in the staff builder.
-    const customCourseMatch = pathname.match(/^\/courses\/([a-z0-9-]+)$/);
-    if (customCourseMatch && (request.method === "GET" || request.method === "HEAD") && env.DB) {
-      const row = await env.DB
-        .prepare("SELECT course_slug, title, summary, fee_kobo, level, duration, delivery FROM lms_courses WHERE course_slug = ? AND is_custom = 1 AND published = 1")
-        .bind(customCourseMatch[1])
-        .first()
-        .catch(() => null);
-      if (row) {
-        const html = renderCustomCoursePage(row);
+    // Public catalogue: show only published courses with published lessons,
+    // and merge published custom courses into the same list.
+    if (pathname === "/courses" && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      const assetRes = await env.ASSETS.fetch(new Request(new URL("/courses/index.html", request.url), request));
+      if (assetRes.ok) {
+        const visible = await listVisibleCourses(env.DB);
+        const html = filterCatalogueHtml(await assetRes.text(), visible);
+        return secure(new Response(html, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=60",
+            "Content-Security-Policy": PORTAL_CSP,
+          },
+        }));
+      }
+    }
+
+    // Public course page. Only a published course with a published lesson is open.
+    const publicCourseMatch = pathname.match(/^\/courses\/([a-z0-9-]+)$/);
+    if (publicCourseMatch && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      const slug = publicCourseMatch[1];
+      const course = await getOpenCourse(env.DB, slug);
+      if (!course) {
+        const missing = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url), request)).catch(() => null);
+        const body = missing ? await missing.text().catch(() => "") : "";
+        return secure(new Response(body || "<!doctype html><html><body><h1>Page not found</h1></body></html>", {
+          status: 404,
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": PORTAL_CSP },
+        }));
+      }
+      if (Number(course.is_custom || 0) === 1) {
+        const html = renderCustomCoursePage({
+          course_slug: course.slug,
+          title: course.title,
+          summary: course.summary,
+          fee_kobo: course.fee_kobo,
+          level: course.level,
+          duration: course.duration,
+          delivery: course.delivery,
+        });
+        return secure(new Response(html, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=60",
+            "Content-Security-Policy": PORTAL_CSP,
+          },
+        }));
+      }
+      const assetRes = await env.ASSETS.fetch(new Request(new URL(`/courses/${slug}/index.html`, request.url), request));
+      if (assetRes.ok) {
+        const html = patchCourseEnrolHtml(await assetRes.text(), course);
         return secure(new Response(html, {
           status: 200,
           headers: {
@@ -445,6 +491,13 @@ export default {
       }));
     }
 
+    // Learner enrolment page: /portal/enrol/?course={slug}
+    if (pathname === "/portal/enrol") {
+      if (request.method === "POST") return secure(await enrolPost({ request, env, ctx, params: {} }));
+      if (request.method === "GET" || request.method === "HEAD") return secure(await enrolGet({ request, env, ctx, params: {} }));
+      return secure(new Response(null, { status: 405, headers: { Allow: "GET, POST" } }));
+    }
+
     // Learner account pages: /portal/, /portal/courses/, /portal/certificates/ and /portal/profile/.
     const accountPages = {
       "/portal": "home",
@@ -462,6 +515,13 @@ export default {
     }
     if (pathname === "/portal/logout") {
       return postOnly(request, env, ctx, accountLogoutPost);
+    }
+
+    // Pay the full outstanding balance of one course (works without JS).
+    const lmsPayMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/pay$/);
+    if (lmsPayMatch) {
+      if (request.method !== "POST") return secure(new Response(null, { status: 405, headers: { Allow: "POST" } }));
+      return secure(await portalLmsPayPost({ request, env, ctx, params: { slug: lmsPayMatch[1] } }));
     }
 
     // Learner LMS pages: /portal/courses/{slug}/ and .../lessons/{id}/.

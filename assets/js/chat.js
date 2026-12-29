@@ -5,10 +5,10 @@
   const copy = {
     name: "OCATECH Admissions Assistant",
     header: "OCATECH Admissions Assistant. Answers about our courses, tuition and center.",
-    greeting: "Hello and welcome to OCATECH! I am your admissions counselor. Feel free to ask about our courses, tuition fees, installment plans, or how to visit our Onitsha center. What would you like to learn?",
+    greeting: "Hello and welcome to OCATECH! I am your admissions counselor. Feel free to ask about our courses, course prices, or how to visit our Onitsha center. What would you like to learn?",
     quickReplies: [
       { label: "Explore Courses", query: "What courses do you offer for beginners and tech careers?" },
-      { label: "Tuition & Installments", query: "How much are course fees and can I pay in installments?" },
+      { label: "Course Prices", query: "How much are course fees?" },
       { label: "Where are you located?", query: "Where is your center located and what are your opening hours?" },
       { label: "Do I need a laptop?", query: "Do I need my own laptop to study at OCATECH?" },
       { label: "Talk on WhatsApp", wa: true },

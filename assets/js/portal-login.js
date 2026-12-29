@@ -8,7 +8,8 @@
   // A safe place to go after sign-in. Same-site paths only; never another site.
   const loginParams = new URLSearchParams(window.location.search);
   const rawNext = String(loginParams.get("next") || "");
-  const nextUrl = rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/portal")
+  const blockedNext = /^\/portal\/(login|register|activate|reset)(\/|$|\?)/.test(rawNext);
+  const nextUrl = rawNext.startsWith("/") && !rawNext.startsWith("//") && !blockedNext
     ? rawNext
     : "/portal/";
 
@@ -87,7 +88,8 @@
         throw new Error(data.message || "Email or password is incorrect.");
       }
 
-      // Staff go to the staff dashboard; everyone else goes to their account.
+      // Staff go to the staff dashboard; everyone else goes to their account
+      // page or the safe next page (for example an enrolment page).
       window.location.href = data.redirect || nextUrl;
     } catch (error) {
       showError(error.message || "Unable to sign in. Check your network and try again.");

@@ -159,7 +159,7 @@
   // Payment calculator & method toggle
   const amountDisplay = document.querySelector("#pay-amount-display");
   const balanceDisplay = document.querySelector("#pay-balance-display");
-  const instOptions = document.querySelector("#installment-options");
+  const instOptions = null;
   const payPreview = document.querySelector("#pay-amount-preview");
   const emailLabel = document.querySelector("#email-label");
   const emailReqStar = document.querySelector("#email-req-star");
@@ -202,35 +202,15 @@
       return;
     }
 
-    const plan = form.elements.payment_plan?.value || "half";
-    let amount = fee;
-    let balance = 0;
-    let note = "";
-
-    if (plan === "half") {
-      amount = Math.round(fee / 2);
-      balance = fee - amount;
-      note = `(Balance of ₦${balance.toLocaleString()} paid mid-course)`;
-    } else if (plan === "deposit") {
-      amount = Math.min(10000, fee);
-      balance = fee - amount;
-      note = `(Balance of ₦${balance.toLocaleString()} paid on Day 1)`;
-    } else {
-      amount = fee;
-      balance = 0;
-      note = "(Full Tuition — 100% complete)";
-    }
-
-    amountDisplay.textContent = `₦${amount.toLocaleString()}`;
-    if (balanceDisplay) balanceDisplay.textContent = note;
+    amountDisplay.textContent = `₦${fee.toLocaleString()}`;
+    if (balanceDisplay) balanceDisplay.textContent = "One payment for the whole course";
     if (submitBtn) {
-      submitBtn.innerHTML = `Pay ₦${amount.toLocaleString()} with Paystack ${arrowSvg}`;
+      submitBtn.innerHTML = `Pay ₦${fee.toLocaleString()} with Paystack ${arrowSvg}`;
     }
   };
 
   if (course) course.addEventListener("change", updatePaymentPreview);
   form.querySelectorAll("input[name='payment_method']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
-  form.querySelectorAll("input[name='payment_plan']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
   updatePaymentPreview();
 
   // Online places exist only for courses that can run without physical lab equipment.

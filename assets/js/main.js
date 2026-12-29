@@ -162,9 +162,4 @@
     return "";
   };
 
-  // Prospectus Print Handler
-  const printProspectusBtn = document.querySelector("#print-prospectus-btn");
-  if (printProspectusBtn) {
-    printProspectusBtn.addEventListener("click", () => window.print());
-  }
 })();

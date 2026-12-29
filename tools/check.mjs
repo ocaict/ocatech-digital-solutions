@@ -131,9 +131,9 @@ for (const course of courses) {
 
 const expectedNavTop = ["Courses", "Tutorials", "Services", "Verify Certificate", "About & Contact"];
 const requiredFooterLinks = [
-  "/courses/", "/paths/", "/fees/", "/computer-skills-check/", "/tutorials/",
+  "/courses/", "/paths/", "/computer-skills-check/", "/tutorials/",
   "/services/", "/quote/", "/corporate-training/", "/verify/",
-  "/about/", "/contact/", "/prospectus/",
+  "/about/", "/contact/",
 ];
 for (const rel of ["index.html", "courses/full-stack-web-development/index.html"]) {
   const file = path.join(dist, rel);
@@ -323,7 +323,7 @@ for (const file of htmlFiles) {
     const pathname = ref.split(/[?#]/)[0];
     if (!pathname || pathname.startsWith("/api/")) continue;
     // Worker-rendered private learner pages are not files in dist/.
-    if (["/portal/", "/portal/courses/", "/portal/certificates/", "/portal/profile/", "/portal/live/"].includes(pathname)) continue;
+    if (["/portal/", "/portal/courses/", "/portal/certificates/", "/portal/profile/", "/portal/live/", "/portal/enrol/"].includes(pathname)) continue;
     const target = resolveTarget(pathname);
     if (!target || !fs.existsSync(target)) fail(`${rel}: broken local reference ${ref}`);
   }

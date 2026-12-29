@@ -553,7 +553,14 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     ${summary ? `<p class="lms-course-summary">${esc(summary)}</p>` : ""}
     ${progressBlock(progress)}
     ${continueUrl && !preview ? `<p><a class="button button-small" href="${esc(continueUrl)}">Continue learning</a></p>` : ""}
-    ${fee && certificateState?.rule?.require_fees ? `<p class="text-muted">Fee status: ${esc(fee.label)}</p>` : ""}
+    ${fee ? `<div class="lms-fee-line">
+      <p class="text-muted">Fee status: ${esc(fee.label)}</p>
+      ${!preview && Number(fee.balance || 0) > 0 ? `
+      <form method="post" action="${esc(base)}/pay">
+        <button type="submit" class="button button-small">Pay balance</button>
+      </form>
+      <p class="text-muted">Pay the full balance once. You can also pay at the centre desk or message us on WhatsApp.</p>` : ""}
+    </div>` : ""}
     <p class="text-muted">${esc(deliveryLabel(delivery))}</p>
     ${group}
   </div>`;

@@ -8328,6 +8328,9 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-module-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
 .lms-module-head .form-group { flex: 1 1 260px; margin: 0; }
 .lms-inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.lms-fee-line { display: grid; gap: 0.5rem; margin: 0.65rem 0; }
+.lms-fee-line p { margin: 0; }
+.lms-inline-form { display: inline; margin: 0; }
 .lms-inline-actions .button, .lms-module-head .button, .lms-lesson-row .button, .lms-upload-label { min-height: 44px; }
 .lms-check-label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
 .lms-check-label input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--orange); }

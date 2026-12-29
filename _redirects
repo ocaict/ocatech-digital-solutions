@@ -1,8 +1,13 @@
-# Redirects for Cloudflare Pages
+# Redirects for Cloudflare static assets
+# Retired pages: send old links to the course catalogue.
+/fees /courses/ 301
+/fees/ /courses/ 301
+/prospectus /courses/ 301
+/prospectus/ /courses/ 301
+
 # Trailing-slash redirects: 301 permanent redirect from non-slash to trailing-slash URLs.
 /courses /courses/ 301
 /apply /apply/ 301
-/fees /fees/ 301
 /verify /verify/ 301
 /tutorials /tutorials/ 301
 /services /services/ 301
@@ -10,7 +15,6 @@
 /contact /contact/ 301
 /computer-skills-check /computer-skills-check/ 301
 /quote /quote/ 301
-/prospectus /prospectus/ 301
 /paths /paths/ 301
 /corporate-training /corporate-training/ 301
 /privacy /privacy/ 301

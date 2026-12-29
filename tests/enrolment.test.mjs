@@ -84,7 +84,7 @@ function baseBody(overrides = {}) {
     phone: PHONE,
     email: "ada@example.com",
     course: COURSE_B.slug,
-    plan: "half",
+    plan: "full",
     sourcePage: "/apply/",
     ...overrides,
   };
@@ -270,7 +270,7 @@ test("the guard does not block a first-time buyer", async () => {
       "SELECT course_slug, amount_paid, status FROM payments",
     ).first();
     assert.equal(payments.course_slug, COURSE_B.slug);
-    assert.equal(payments.amount_paid, Math.round(COURSE_B.fee / 2));
+    assert.equal(payments.amount_paid, COURSE_B.fee);
     assert.equal(payments.status, "pending");
   } finally {
     globalThis.fetch = realFetch;

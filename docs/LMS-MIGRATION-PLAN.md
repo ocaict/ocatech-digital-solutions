@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6, 3.6b and 3.6c are built and deployed. Migrations 037 and 038 are applied to live D1. Phase 3.7 (quizzes and exams) is built locally on 29 December 2026; build, check and 331 tests pass. It is not committed or deployed yet, and migration 039 is not applied to live D1 yet. Next: back up D1, apply migration 039, deploy, then hand test the quiz builder and learner attempts. Then start Phase 3.8 (payments and access).
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) is built and checked but not committed or deployed yet. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7 and 3.8 are still open. Next: deploy 3.8 after the owner confirms and then start Phase 3.9.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -292,7 +292,7 @@ Notes:
 2. Account must be `active`.
 3. The learner must have an `enrolments` row for the course, joined through `students.account_id = account.id`, with status `active` or `completed`. Withdrawn or missing: show a plain “You are not enrolled in this course” page with a link to `/courses/`; return 404 for unknown slug, 403 for not enrolled.
 4. Course must be `published`. Module and lesson must be `published`. Hidden rows return 404.
-5. Fee rule starts as **enrolled only** until the owner picks a tuition rule; the check lives in one function so 3.8 can turn the rule on without touching pages.
+5. Fee rule stays **enrolled only**. Phase 3.8 handles fees before enrolment, so this check does not change.
 6. `group_id` on the enrolment is shown on the course page as the class group name when set.
 
 **Routes and APIs**
@@ -335,7 +335,7 @@ Notes:
 - Link the 2 existing live enrolments to account rows if they are not linked yet.
 
 **Out of scope for 3.3 (next phases)**
-Staff course builder and uploads (3.4), scheduling a live class from the builder and adding live classes in sequence (3.5), assignments and certificate rule (3.6), quizzes and exams with timer (3.7), payment gating (3.8), import of old `materials` and `topic_progress` (3.9).
+Staff course builder and uploads (3.4), scheduling a live class from the builder and adding live classes in sequence (3.5), assignments and certificate rule (3.6), quizzes and exams with timer (3.7), free and paid course enrolment (3.8), import of old `materials` and `topic_progress` (3.9).
 
 **Done when:** a learner signs in, sees My courses, opens a published lesson, marks it done, sees progress change, cannot open a course they are not enrolled in, and the build, check and tests pass. Then hand-test at 360 px and with the keyboard.
 
@@ -390,7 +390,7 @@ Note: staff start and end a course class from `/staff/live/{sessionId}/` (owner 
 4. The session belongs to this course: a published live lesson in a published module, or a published `lms_course_sessions` row whose group is empty or equals the learner's `group_id`.
 5. For a live lesson, the lesson is not locked by sequential mode, and `lessons.published` and the module are published.
 6. Session is not cancelled and is `live` for a token request; scheduled, ended and cancelled return plain state, not a token.
-7. No public webinar booking or payment is required. Course access follows enrolment, the same rule as lessons, until Phase 3.8 adds a fee rule. The public webinar flow and its paid seats are untouched.
+7. No public webinar booking or payment is required. Course access follows enrolment, the same rule as lessons. Phase 3.8 adds free and paid course pricing before enrolment; it does not add a fee gate inside the course. The public webinar flow and its paid seats are untouched.
 8. On a successful join: ensure the account has a `webinar_registrations` row (`ensureAccountWebinarRegistration`), mint a JaaS participant token, and record the join in `webinar_attendance` for this session against that registration. Rate limit joins by hashed IP like `/api/webinar/join` (120/day).
 
 **Routes and APIs**
@@ -457,7 +457,7 @@ CREATE INDEX IF NOT EXISTS idx_lms_course_sessions_group ON lms_course_sessions(
 - Working limit (not a preference): the free JaaS room is single and allows 25 monthly active users. Only one class can run at a time. Scheduling is refused while a class is live, and a second class with the same time waits until the first ends. Mention this in the staff UI.
 
 **Out of scope for 3.5 (next phases)**
-Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), fee-based access (3.8), import of old materials (3.9), recording or livestreaming (owner decision, paid 8x8 features), automatic reminder emails (decided not to build), full learner sidebar (later).
+Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), free and paid course enrolment (3.8), import of old materials (3.9), recording or livestreaming (owner decision, paid 8x8 features), automatic reminder emails (decided not to build), full learner sidebar (later).
 
 **Done when:** staff schedule a live class from the Classes tab (with or without a module); an enrolled learner sees it on the course page and `/portal/live/`, joins with their signed-in account while live, and the join appears in `webinar_attendance` beside manual attendance; a not-enrolled learner or a locked lesson cannot join; public `/webinar/` still works; build, check and tests pass; hand test at 360 px and with the keyboard.
 
@@ -568,7 +568,7 @@ Notes:
 - Confirm the short rule text learners see on the course page (for example “All lessons done and final project approved”).
 
 **Out of scope for 3.6 (next phases)**
-Quizzes and exams (3.7; `require_exam` is reserved), fee-based lesson access (3.8), import of old `materials` and `topic_progress` (3.9), multiple assignments/rubrics/gradebook, PDF certificates, automatic certificate issue or email, automatic reminders, plagiarism checks, camera proctoring.
+Quizzes and exams (3.7; `require_exam` is reserved), free and paid course enrolment (3.8), import of old `materials` and `topic_progress` (3.9), multiple assignments/rubrics/gradebook, PDF certificates, automatic certificate issue or email, automatic reminders, plagiarism checks, camera proctoring.
 
 **Done when:** staff set a project and rule in the builder; a learner sees the project and checklist on the course page, submits a link or file, sees feedback; staff approve or return it; the report shows who is ready; staff issue a certificate only when the rule is met; the code checks at `/verify/`; the old admin Graduate flow is gated for LMS courses; build, check and tests pass; hand test at 360 px and with the keyboard.
 
@@ -727,9 +727,9 @@ Delete only after owner confirms. Take `backups/2026-12-29-before-cleanup.sql` f
 
 **Done when:** `/staff/` uses one sidebar and tabbed shell on phone and desktop; the header no longer covers the heading; stat cards fit at 360 px; each role sees only its links and default page; existing staff tools still work; the old Classes/materials tab is gone; links work without JavaScript; build, check and tests pass; hand test owner, desk and instructor at 360 px, desktop and keyboard. Then start Phase 3.7.
 
-### Phase 3.7 — Quizzes and exams (built locally 29 December 2026)
+### Phase 3.7 — Quizzes and exams (built and deployed 29 December 2026)
 
-**Built locally 29 December 2026.** Not committed, not deployed, and migration 039 is not applied to live D1 yet. Build and check pass; 331 tests pass, including access gate, attempt limits, timer expiry, grading, answer key absent from learner pages, extra attempt, reset, certificate exam rule and report pass rate. Hand test in the browser is not done yet. Migration `db/migrations/039-lms-quizzes.sql` adds `lms_assessments.position` and `lms_attempts.question_order_json`.
+**Built and deployed 29 December 2026.** Commit `70bab03`; Worker version `822cc445-0285-4101-9db7-be77f0c33d32`; migration `039-lms-quizzes.sql` applied to live D1 after backup `backups/ocatech_db-before-039-20261229-211523.sql`. Build and check pass; 331 tests pass, including access gate, attempt limits, timer expiry, grading, answer key absent from learner pages, extra attempt, reset, certificate exam rule and report pass rate. Hand test in the browser is not done yet. Migration `db/migrations/039-lms-quizzes.sql` adds `lms_assessments.position` and `lms_attempts.question_order_json`.
 
 What is built:
 - Staff: **Quizzes and exams** tab in the course builder. Create, edit, reorder, publish/hide and delete quizzes and exams. Settings: title, kind, module (optional), position, pass %, attempts (exams), time limit (blank = none), shuffle, show result, instructions, published. Question editor for single choice and true/false: add, edit, delete, reorder. Preview as learner. Attempts view per quiz with learner, group, started, submitted, score and passed; filter by course group; grant one extra attempt or reset attempts (audit row each).
@@ -762,11 +762,87 @@ Rules and limits:
 - Access check on start, each answer save and submit: enrolled, paid or allowed, quiz published, attempts left.
 - Tests: access gate, attempt limit, timer expiry, score and pass mark, extra attempt, answer key absent from API responses.
 
-### Phase 3.8 — Payments and access
-- Keep Paystack, ledger, receipts and manual “Mark as paid”.
-- Enrolment access rule is one server check used by lessons, files, live join and certificate.
-- Course page shows fee status in plain words: paid, balance due, or plan agreed.
-- Do not build subscriptions or coupons unless the owner asks.
+### Phase 3.8 — Free and paid courses (built 29 December 2026; not committed or deployed yet)
+
+Built in this slice: builder Free/Paid choice with one whole-naira price; free self-enrolment and full-price Paystack self-enrolment at `/portal/enrol/?course={slug}`; no plan or deposit options; desk payments labelled “Desk payment”; fee labels Free course, Paid in full and Balance due with a **Pay balance** form on the course page and My courses; public catalogue and course pages show only published courses with a published lesson, and published custom courses are merged into `/courses/`; `/fees/` and `/prospectus/` are retired with 301 redirects to `/courses/`; tutorials build only when they have a YouTube video. Build passed 49 pages, check passed and 336 tests passed. Browser and keyboard hand test is still open.
+
+**Goal.** Every course is free or paid. A paid course has one price, set when the course is created in the builder. Learners get full access when they enrol: free courses at once, paid courses after they pay the full price. There are no instalments, payment plans, seat deposits or balances that lock lessons. This matches standard LMS apps (Moodle payment enrolment, Teachable, Thinkific): one price per course, paid before enrolment, no fee gate inside the course.
+
+**Why this replaced the earlier 3.8 plan.** The first plan added `access_rule`, `plan_agreed` and `plan_note` to lock lessons inside a course when fees are due. The owner decided: the course is free or paid, the price is set at creation, remove instalment plans and features, and work like an LMS. So:
+- Do not add `access_rule`, `plan_agreed` or `plan_note`. **No database migration is needed.** `lms_courses.fee_kobo` (0 = free, above 0 = paid) and `enrolments.total_fee_kobo` already exist.
+- Do not add a `fee_due` gate. Payment comes before enrolment on a paid course. `getLmsAccess` keeps its current rule: signed in, active account, active or completed enrolment, published course with at least one published lesson.
+- Existing live enrolments keep access, including learners who still owe a balance from the old instalment flow.
+
+**Recommended fee model (standard LMS):**
+- **Access belongs to the enrolment.** Once enrolled, the learner opens every lesson, file, live class, quiz and project. A paid course creates an enrolment only after payment is confirmed or staff adds the learner. There is no half-open course.
+- **One price per course.** Free saves 0. Paid saves one whole-naira price above 0. A later price change applies to new enrolments only; each learner keeps the fee saved on their enrolment (`enrolments.total_fee_kobo`).
+- **Pay before you start on paid courses.** Online, Paystack takes the full price and enrols the learner at once. At the centre, staff enrol after payment (cash, POS or transfer) or mark a full waiver. `/apply/` stays the general application and lead page.
+- **No instalments, deposits, plans, subscriptions or coupons.** Remove the old 50% first payment, ₦10,000 seat deposit and payment plan options from the code and the public copy. Staff can still record money received for a course as a payment record, not a plan.
+- **Staff handle exceptions by hand.** Staff can add a learner to a paid course before payment (for example, a transfer still clearing). The course is then open because the learner is enrolled, and the fee shows as balance due in records. Staff can record the payment or a full waiver, with an audit row.
+
+**Current state (from the code):**
+- `lms_courses.fee_kobo` holds the course fee and is editable in the builder (`createCourse`, `saveCourse` in `functions/lib/lms-staff.js`). `parseFee` already accepts 0. There is no self-enrolment for learners yet: enrolments come from staff, Paystack payment or old portal flows. A learner cannot join a free course by themselves.
+- `enrolments.total_fee_kobo` is the fee saved for one learner. Paystack verify/webhook creates the student and enrolment through `ensureEnrolment` in `functions/lib/payments.js`.
+- Fee status is ledger-based: `getFeeStatus` in `functions/lib/lms.js` and `recomputeEnrolmentBalance` in `functions/lib/payments.js`. It returns paid or due. `/api/portal/pay-balance` pays the full outstanding balance of one enrolment online.
+- Staff record payments, waivers and refunds through `functions/api/portal/admin.js`, opened from the student row on `/staff/` → Students. The course report already shows billed, paid and due. The certificate rule has its own optional `require_fees` switch.
+- Old instalment features are still live: the `/apply/` payment plan radios (50% first instalment, ₦10,000 seat deposit, full), half/deposit maths in `functions/api/pay/init.js`, plan labels in `payments.js` and `assets/js/receipt.js`, “Desk installment” in `admin.js`, installment CSS, the 50/50 card and deposit note on course pages, `/fees/` “Installment plans”, prospectus and chat facts, plus “pay in installments” copy in `content/site.mjs` and `data/site.json`.
+- Public course pages are worker-first (`/courses/*` in `wrangler.jsonc`), so the price and enrolment button can come from the course record. The catalogue fee in `data/courses.json` is still the source for static list pages, `/fees/` and the prospectus.
+
+**What to build:**
+1. **Free or paid at course creation (no migration).**
+   - Use `lms_courses.fee_kobo` as the one price: 0 = free, above 0 = paid. Do not add a second free/paid flag that can disagree with the price.
+   - Builder create-course form: **Free** or **Paid** choice. Paid shows a required price field in naira (whole number above 0, for example 30000). Free hides the price field and saves 0.
+   - Builder course settings: show **Free** or the paid price. Helper text: changing the price affects new enrolments only.
+   - Server checks in `createCourse` and `saveCourse`: Free saves 0; Paid needs a whole-naira price above 0; reject negative, decimal or empty paid prices. Price is saved on the course, never trusted from the browser at checkout.
+   - Price is read from `lms_courses` for the public course page, the enrolment page and checkout when a course row exists. For the 17 catalogue courses, the first save copies the fee from `data/courses.json`. Static list pages (`/courses/`, `/fees/`, `/prospectus/`) still read `data/courses.json`; moving them to the course record belongs to Phase 3.9. Note this in the builder helper text.
+2. **Enrolment flow (learner side).**
+   - Course page shows **Free** or **₦X** and one button: **Enrol free** or **Buy course**. The button opens a small enrolment page (`/portal/enrol/?course={slug}`) that needs sign-in. Signed-out visitors sign in or create an account, then return to it. Plain HTML form, works without JavaScript.
+   - The enrolment page shows the course title, Free or the price, and what happens next: free opens the course at once; paid goes to Paystack and opens the course after payment is confirmed. Already enrolled → link straight to the course, no second charge.
+   - Free enrol: server checks the course is published with content and its price is 0. It finds or creates the student row linked to the account, adds one enrolment with `total_fee_kobo = 0`, writes no ledger row, and opens the course. Enrolling twice does nothing new.
+   - Paid enrol: server starts a Paystack payment for the full course price using the account email. The existing verify/webhook flow records the ledger payment and creates the enrolment with the fee saved. If Paystack is not set, the page says to pay at the centre desk or by WhatsApp.
+   - `/apply/` stays as the enquiry/application page. Remove the payment plan options; “Pay Online” charges the full course price and leads to the same enrolment. Staff still follow up and can enrol from `/staff/`.
+   - Learner home and My courses list only enrolled courses. Add a link to browse the catalogue for a new course.
+3. **Access check stays the same.**
+   - `getLmsAccess` keeps its rule: signed in → active account → active or completed enrolment → published course and content. No `fee_due`, no plan flags.
+   - The gate is at enrolment: a paid course has no enrolment until payment is confirmed or staff adds the learner. Every entry point (course page, lesson, file proxy, live join, quiz/exam, project) already uses this one check.
+   - Existing enrolments keep access, including old balances. Staff can still record payments, waivers and refunds against them.
+   - Certificate `require_fees` stays a separate per-course rule. For paid courses it is normally off because payment comes first; it still catches staff-enrolled balances.
+4. **Fee status in plain words.**
+   - `getFeeStatus`: `free` → “Free course” when the fee is 0; `paid` → “Paid in full”; `due` → “Balance due: ₦X”.
+   - Learner course page Overview and course card: one short fee line. With a balance, show **Pay balance** (existing `/api/portal/pay-balance`, pays the whole balance; no plan or deposit). Without Paystack, say to pay at the desk or by WhatsApp. Show the receipt link after payment.
+   - Staff course report keeps fee, paid and due. Students keeps record payment, mark as paid, full waiver and refund, each with an audit row. No Plan agreed or Remove plan. Rename the desk action to **Record desk payment** and ledger note to “Desk payment”.
+5. **Remove the old instalment flow.**
+   - Public copy and generated pages: `content/site.mjs`, `data/site.json` (`installmentsAvailable`), `tools/build.mjs` (course page 50/50 card and deposit note, `/fees/` “Installment plans”, prospectus “Fees & installments”, chat facts), generated `functions/generated/chat-facts.mjs`. Replace with single-price wording; no “pay in installments”, “Installments available”, “Installment options”, “50 / 50 installment” or seat deposit note.
+   - Terms and refund policy: remove instalment and seat deposit wording. Keep “tuition is non-refundable after payment” and the refund rule for cancelled classes. Mark the new wording for owner review before deploy.
+   - Code: remove `payment_plan` radios from the apply form (`tools/build.mjs`), plan preview maths (`assets/js/form.js`), half/deposit maths in `functions/api/pay/init.js` (always full price; only `full` accepted), installment CSS in `assets/css/styles.css`. Update labels in `payments.js`, `receipt.js` and `pay-balance.js`. Keep old plan values readable for old receipts (`half`, `deposit`, `desk_installment`, `balance_clearance`); new rows write `full` or `balance_clearance`.
+6. **Rules and limits.**
+   - Do not build instalments, payment plans, deposits, subscriptions, coupons, automatic schedules, payment reminders, wallets, tax, multi-currency or a separate fee screen.
+   - One payment pays one course. Unique ledger reference and `UNIQUE(student_id, course_slug)` stop double credit or a second enrolment. Paying while already enrolled returns to the course, no charge.
+   - Refunds and waivers stay manual and audited. A refund does not remove access by itself; staff can withdraw the enrolment if needed. Say so in the confirm text.
+   - No new email is needed for free enrolment. Existing payment receipt and owner alert cover paid enrolment.
+   - Learner sees only their own fee. No price or amount is trusted from the browser.
+7. **Files (expected).**
+   - Pricing and enrolment: `functions/lib/lms-staff.js`, `functions/api/staff/lms.js`, `functions/lib/lms.js`, `functions/lib/lms-player.js`, `functions/lib/lms-account-html.js`, `functions/lib/payments.js`, `functions/api/pay/init.js` (`verify.js`, `webhook.js` reuse), new `functions/api/portal/enrol.js`, new enrolment page handler in `functions/api/portal/` (or `worker.js` route), `worker.js`, `assets/js/staff-lms.js`, `assets/js/lms-account.js`, `tools/build.mjs` (builder form, public course button).
+   - Installment cleanup: `functions/api/portal/admin.js`, `functions/api/portal/pay-balance.js`, `assets/js/form.js`, `assets/js/receipt.js`, `assets/css/styles.css`, `content/site.mjs`, `data/site.json`, `tools/build.mjs`, `functions/generated/chat-facts.mjs` (generated).
+   - No change to `db/schema.sql`; no new migration.
+8. **Tests (`tests/lms-pricing.test.mjs` plus updates to existing tests).**
+   - Course create/save: Free saves 0; Paid needs price above 0; negative, decimal and empty paid price refused; owner and instructor can save, desk refused; price edit does not change existing enrolment fee.
+   - Free enrol: signed out goes to sign-in; signed in creates one enrolment with 0 fee and no ledger row; second click reuses it; enrolled learner opens lessons; paid course cannot be free-enrolled.
+   - Paid enrol: price read from the course record; full price only; half or deposit plan values refused; payment creates enrolment, ledger payment and receipt; webhook and verify both work; no double charge; already enrolled returns to course.
+   - Unpaid account on a paid course is refused at every entry point: course page, lesson, file, live join, quiz start/submit, project submit.
+   - Staff: add course, record desk payment, waiver, refund, each audit row; payment roles unchanged (owner and desk allowed, instructor refused).
+   - Fee labels: free, paid in full, balance due; old balance keeps access; Pay balance pays the full outstanding amount.
+   - Certificate `require_fees` unchanged and separate.
+   - Cleanup: `/apply/` has no payment plan choices; pay init charges the full price; built pages have no “installment” wording (add to `node tools/check.mjs` or a test).
+   - No learner sees another learner's fee data.
+
+**Owner decisions needed (also in `OWNER-ACTIONS.md`):**
+1. Which existing courses stay paid, and which (if any) become free? Default: all 17 keep their current fee. New courses choose Free or Paid at creation.
+2. Confirm no instalments: remove “pay in installments”, the 50% first payment, the ₦10,000 seat deposit and all payment plans from the site. Existing balances from the old flow stay and learners keep access. Review the new wording on Terms and Refund policy.
+3. Confirm the desk rule: front desk can add a learner to a paid course and record payment (or a full waiver). Learners who buy online always pay the full price before they get access.
+4. Confirm who records payments, waivers and refunds: owner and front desk today; instructors no.
+
+**Done when:** the builder creates free and paid courses with a price; learners can enrol free in a free course; paid learners pay the full price online or at the desk before enrolment; no instalment wording or plan choices remain; the course page shows Free or the price and the fee status reads Free course, Paid in full or Balance due; `getLmsAccess` still gives one access decision with no fee gate; build, check and tests pass; hand test at 360 px, desktop and keyboard, with JavaScript on and off. Then start Phase 3.9 (data migration and old pages).
 
 ### Phase 3.9 — Data migration and old pages
 - Backup D1 first: `npx wrangler d1 export ocatech_db --remote --output=backups/...`.
@@ -802,7 +878,7 @@ Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):
 6. **3.6b** Learner account shell, profile and data cleanup (built).
 7. **3.6c** Staff dashboard shell, sidebar and role menus.
 8. **3.7** Quizzes and exams.
-9. **3.8–3.9** Access rule, data import and retire old pages (`/prospectus/`, `/meet/`, `/portal/activate/`, merge `/fees/` and `/quote/`).
+9. **3.8–3.9** Free and paid courses, data import and retire old pages (`/prospectus/`, `/meet/`, `/portal/activate/`, merge `/fees/` and `/quote/`).
 10. Tutorials move, community tools, question bank and AI grading: only if the owner asks.
 
 ## 9. App layout and full feature list

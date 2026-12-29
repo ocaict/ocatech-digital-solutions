@@ -231,7 +231,7 @@ test("bundle enquiry is accepted in person, refused online, and not sent to Pays
       email: "ngozi@example.com",
       course: "it-support-networking",
       mode: "In person",
-      plan: "half",
+      plan: "full",
       consent: true,
     }),
     env,

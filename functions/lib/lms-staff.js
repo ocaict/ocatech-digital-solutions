@@ -182,11 +182,11 @@ export async function getCoursesOverview(db) {
     const row = settings.get(course.slug);
     const mods = moduleCounts.get(course.slug);
     const lessons = lessonCounts.get(course.slug);
-    const storedFee = Math.round(Number(row?.fee_kobo || 0) / 100);
+    const storedFee = row ? Math.round(Number(row.fee_kobo || 0) / 100) : Number(course.fee || 0);
     return {
       ...course,
       title: row?.title || course.title,
-      fee: storedFee > 0 || Number(row?.is_custom || 0) === 1 ? storedFee : course.fee,
+      fee: storedFee,
       is_custom: Boolean(course.is_custom || Number(row?.is_custom || 0) === 1),
       delivery: row?.delivery || "self_paced",
       sequential: Number(row?.sequential || 0) === 1,
@@ -299,9 +299,9 @@ export async function getCourseBuilder(db, slug) {
     course: {
       slug,
       title: settings?.title || courseTitle(slug),
-      fee: Number(settings?.is_custom || 0) === 1
-        ? Math.round(Number(settings?.fee_kobo || 0) / 100)
-        : Math.round(Number(settings?.fee_kobo || 0) / 100) || Number(config.courseCatalog?.[slug]?.fee || 0),
+      fee: settings
+        ? Math.round(Number(settings.fee_kobo || 0) / 100)
+        : Number(config.courseCatalog?.[slug]?.fee || 0),
       is_custom: Number(settings?.is_custom || 0) === 1,
       level: settings?.level || config.courseCatalog?.[slug]?.level || "Beginner",
       duration: settings?.duration || config.courseCatalog?.[slug]?.duration || "",
@@ -389,13 +389,39 @@ function parseFee(value) {
   return Math.round(amount);
 }
 
+/** Paid price: one whole naira amount above 0. Rejects decimals and blank. */
+function parsePaidFee(value) {
+  const raw = String(value ?? "").replace(/[,\s₦₦]/g, "");
+  if (!raw || !/^\d+$/.test(raw)) return NaN;
+  const amount = Number(raw);
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 100000000) return NaN;
+  return amount;
+}
+
+/** Read the Free/Paid choice when the form sends one. */
+function pricingChoice(body) {
+  const raw = String(body?.pricing ?? body?.fee_type ?? "").trim().toLowerCase();
+  return raw === "free" || raw === "paid" ? raw : null;
+}
+
 /** Create a new course record in the builder. Starts as a draft. */
 export async function createCourse(db, body) {
   const title = cleanText(body.title, 120);
   if (title.length < 3) return { ok: false, status: 400, message: "Enter a course title (3 to 120 characters)." };
-  const fee = parseFee(body.fee);
-  if (fee === null || Number.isNaN(fee)) {
-    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+  const pricing = pricingChoice(body);
+  let fee;
+  if (pricing === "free") {
+    fee = 0;
+  } else if (pricing === "paid") {
+    fee = parsePaidFee(body.fee);
+    if (Number.isNaN(fee)) {
+      return { ok: false, status: 400, message: "Enter a whole-naira course price above 0, for example 30000." };
+    }
+  } else {
+    fee = parseFee(body.fee);
+    if (fee === null || Number.isNaN(fee)) {
+      return { ok: false, status: 400, message: "Choose Free or Paid. A paid course needs a price in naira, for example 30000." };
+    }
   }
   const requestedSlug = cleanText(body.slug, 80).toLowerCase();
   const slug = requestedSlug || slugifyTitle(title);
@@ -437,16 +463,27 @@ export async function saveCourse(db, body) {
   if (isCustom && title.length < 3) {
     return { ok: false, status: 400, message: "Enter a course title (3 to 120 characters)." };
   }
-  const parsedFee = parseFee(body.fee);
-  if (Number.isNaN(parsedFee)) {
-    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
-  }
+  const pricing = pricingChoice(body);
   const currentFee = isCustom
     ? Math.round(Number(existing?.fee_kobo || 0) / 100)
     : Math.round(Number(existing?.fee_kobo || 0) / 100) || Number(config.courseCatalog?.[slug]?.fee || 0);
-  const fee = parsedFee === null ? currentFee : parsedFee;
-  if (parsedFee === null && Number(body.fee_required) === 1) {
-    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+  let fee = currentFee;
+  if (pricing === "free") {
+    fee = 0;
+  } else if (pricing === "paid") {
+    fee = parsePaidFee(body.fee);
+    if (Number.isNaN(fee)) {
+      return { ok: false, status: 400, message: "Enter a whole-naira course price above 0, for example 30000." };
+    }
+  } else {
+    const parsedFee = parseFee(body.fee);
+    if (Number.isNaN(parsedFee)) {
+      return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+    }
+    fee = parsedFee === null ? currentFee : parsedFee;
+    if (parsedFee === null && Number(body.fee_required) === 1) {
+      return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+    }
   }
 
   const delivery = DELIVERIES.has(body.delivery) ? body.delivery : "self_paced";

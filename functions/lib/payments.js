@@ -312,10 +312,12 @@ async function ensureEnrolment(db, payment, courseSlug) {
 }
 
 function formatPlanLabel(plan) {
-  if (plan === "half") return "50% 1st Installment";
-  if (plan === "deposit") return "Seat Reservation Deposit";
-  if (plan === "balance_clearance") return "Tuition Balance Clearance";
-  return "Full Tuition Fee";
+  // Old plan values stay readable on old receipts. New rows write full or balance_clearance.
+  if (plan === "half") return "Old payment plan (50%)";
+  if (plan === "deposit") return "Old seat deposit";
+  if (plan === "desk_installment") return "Desk payment";
+  if (plan === "balance_clearance") return "Balance payment";
+  return "Full course fee";
 }
 
 /** Older payment rows predate the mode column; the lead they came from still has it. */
@@ -344,9 +346,9 @@ async function sendPaymentEmail(env, payment, channel) {
     `Email: ${payment.email || "not supplied"}`,
     `Course: ${payment.course}`,
     payment.mode ? `Learning mode: ${payment.mode}` : null,
-    `Payment plan: ${planLabel}`,
-    `Amount paid today: NGN ${Number(payment.amount_paid).toLocaleString()}`,
-    `Remaining course balance: NGN ${remaining.toLocaleString()}`,
+    `Payment type: ${planLabel}`,
+    `Amount paid: NGN ${Number(payment.amount_paid).toLocaleString()}`,
+    remaining > 0 ? `Remaining course balance: NGN ${remaining.toLocaleString()}` : null,
     `Payment channel: ${channel || "online"}`,
     `Time: ${new Date().toISOString()}`,
   ].filter(Boolean);
@@ -400,9 +402,9 @@ async function sendStudentReceiptEmail(env, db, payment) {
     `Student ID: ${payment.student_id}`,
     `Course: ${payment.course}`,
     payment.mode ? `Learning mode: ${payment.mode}` : null,
-    `Payment plan: ${planLabel}`,
+    `Payment type: ${planLabel}`,
     `Amount paid: NGN ${Number(payment.amount_paid).toLocaleString()}`,
-    `Remaining course balance: NGN ${remaining.toLocaleString()}`,
+    remaining > 0 ? `Remaining course balance: NGN ${remaining.toLocaleString()}` : null,
     `Receipt: ${siteUrl}/payment-success/?ref=${encodeURIComponent(payment.reference)}`,
     "",
   ].filter(Boolean);
@@ -620,7 +622,7 @@ export async function fulfilPayment(env, { reference, channel, paidAt, amountKob
       enrolmentId,
       payment.reference,
       expectedKobo,
-      overpaidKobo > 0 ? `${payment.plan} payment (overpaid; refund due)` : `${payment.plan} payment`,
+      overpaidKobo > 0 ? `${formatPlanLabel(payment.plan)} (overpaid; refund due)` : formatPlanLabel(payment.plan),
     ),
 
     db.prepare(

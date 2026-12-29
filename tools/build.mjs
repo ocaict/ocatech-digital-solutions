@@ -35,7 +35,9 @@ const sharedCopy = { ...shared, chat };
 const trackById = new Map(site.tracks.map((track) => [track.id, track]));
 const serviceBySlug = new Map(site.services.map((service) => [service.slug, service]));
 const tutorialData = readJSON("data/tutorials.json");
-const tutorials = tutorialData.tutorials;
+// Public tutorial pages appear only when the tutorial has a YouTube video.
+const hasYoutubeVideo = (t) => typeof t?.youtubeId === "string" && /^[A-Za-z0-9_-]{11}$/.test(t.youtubeId);
+const tutorials = (tutorialData.tutorials || []).filter(hasYoutubeVideo);
 const tutorialBySlug = new Map(tutorials.map((t) => [t.slug, t]));
 const pretestData = readJSON("data/pretest.json");
 
@@ -329,7 +331,7 @@ function courseCard(course, lead = false) {
 
   const priceHtml = `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
 
-  return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-track="${esc(course.track)}">
+  return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-slug="${esc(course.slug)}" data-course-track="${esc(course.track)}">
 <div class="course-card-media">
   <img src="${esc(course.image)}" width="600" height="340" alt="${esc(course.title)}" loading="lazy">
 </div>
@@ -349,7 +351,7 @@ function courseCard(course, lead = false) {
     </div>
   </div>
   <div class="course-card-cta-row">
-    <a class="button button-card-enrol" href="/apply/?course=${esc(course.slug)}">Enrol</a>
+    <a class="button button-card-enrol" href="/portal/enrol/?course=${esc(encodeURIComponent(course.slug))}">Enrol</a>
     <a class="button-card-details" href="${url}">Details <span class="arrow" aria-hidden="true">${svgIcons.arrowNe}</span></a>
   </div>
 </div>
@@ -559,13 +561,12 @@ function renderCourses() {
   </div>
   <div class="banner-actions">
     <a class="button button-small button-quiet" href="/paths/">See learning paths ${svgIcons.arrowRight}</a>
-    <a class="button button-small button-outline" href="/prospectus/">Print Prospectus (A4)</a>
   </div>
 </div>
 </section>
 <section class="section"><div class="wrap">
 <nav class="filters" aria-label="Filter courses by track">${filters}</nav>
-<div id="course-list" class="course-grid">${cards}</div>
+  <div id="course-list" class="course-grid">${cards}<!--course-grid-end--></div>
 <p>${esc(coursesPage.empty)} <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a> and tell us your goal.</p>
 </div></section>`;
   const jsonLd = [
@@ -811,8 +812,8 @@ ${renderBreadcrumbs([["Home", "/"], ["Courses", "/courses/"], [course.title, `/c
   <div class="spec-card">
     <span class="spec-icon" aria-hidden="true">${svgIcons.card}</span>
     <div class="spec-info">
-      <h3>Tuition &amp; Plans</h3>
-      <p>₦${formatNaira(course.fee)} · Installment plans available</p>
+      <h3>Course price</h3>
+      <p><span data-course-spec-price>₦${formatNaira(course.fee)}</span> · One payment for the whole course</p>
     </div>
   </div>
 </div>
@@ -878,70 +879,21 @@ ${modules.length ? "" : `<div class="syllabus-download-banner">
 
 <section class="section section-alt" aria-labelledby="tuition-heading">
 <div class="wrap">
-  <div class="section-head text-center">
-    <span class="eyebrow">Tuition &amp; installments</span>
-    <h2 id="tuition-heading">Fee &amp; payment options</h2>
-    <p class="tuition-lead">Pay the full fee once, or split it into two equal payments.</p>
+<!--enrol-start-->
+<div class="tuition-card" data-course-enrol data-course-slug="${esc(course.slug)}">
+  <div class="tuition-content">
+    <h2 id="tuition-heading">Enrol in this course</h2>
+    <p class="tuition-lead">${site.flags.showFees && course.fee
+      ? `One price for the whole course: <strong data-course-price>₦${formatNaira(course.fee)}</strong>. Pay once to unlock the lessons.`
+      : `This course is <strong data-course-price>Free</strong>. Enrol and start the lessons at once.`}</p>
+    <p class="tuition-note">${esc(site.offer.feeNote)} Payment methods at the centre: ${site.offer.paymentMethods.join(", ")}.</p>
   </div>
-
-  ${site.flags.showFees && course.fee ? `
-  <div class="installments-grid">
-    <div class="installment-plan-card">
-      <div>
-        <span class="plan-tier-badge">Option 1 · Full payment</span>
-        <h3 class="plan-title">Full tuition</h3>
-        <p class="plan-desc">Pay once when you register and settle your fees in full from day one.</p>
-      </div>
-      <div class="plan-price-wrap">
-        <span class="plan-price">₦${formatNaira(course.fee)}</span>
-      </div>
-      <ul class="plan-perks-list">
-        <li><span class="check-mark">&#x2713;</span> Full course access &amp; lab computer</li>
-        <li><span class="check-mark">&#x2713;</span> In-person instructor support</li>
-        <li><span class="check-mark">&#x2713;</span> Stable power supply during classes</li>
-        <li><span class="check-mark">&#x2713;</span> Certificate of completion</li>
-      </ul>
-      <a class="button button-block" href="/apply/?course=${esc(course.slug)}">${esc(sharedCopy.buttons.applyCourse)}</a>
-    </div>
-
-    <div class="installment-plan-card featured-plan">
-      <div>
-        <span class="plan-tier-badge">Option 2 · 2-part split</span>
-        <h3 class="plan-title">50 / 50 installment</h3>
-        <p class="plan-desc">Start with a 50% first payment, then pay the remaining balance halfway through.</p>
-      </div>
-      <div class="plan-price-wrap">
-        <span class="plan-price">₦${formatNaira(Math.round(course.fee * 0.5))} <span class="plan-price-period">to start</span></span>
-        <span class="plan-split-sub">Then ₦${formatNaira(course.fee - Math.round(course.fee * 0.5))} mid-course</span>
-      </div>
-      <ul class="plan-perks-list">
-        <li><span class="check-mark">&#x2713;</span> Start classes with 50% deposit</li>
-        <li><span class="check-mark">&#x2713;</span> Pay the rest halfway through</li>
-        <li><span class="check-mark">&#x2713;</span> Full access to computers &amp; tools</li>
-        <li><span class="check-mark">&#x2713;</span> Certificate upon full completion</li>
-      </ul>
-      <a class="button button-block" href="/apply/?course=${esc(course.slug)}">Apply with 2 payments ${svgIcons.arrowRight}</a>
-    </div>
-  </div>
-  <p class="tuition-note tuition-deposit-note">You can also reserve a seat with a ₦10,000 seat reservation deposit. It counts toward your tuition and is non-refundable. <a href="/refund-policy/">Read the refund policy</a>.</p>
-  ` : `
-  <div class="tuition-card">
-    <div class="tuition-content">
-      <h2 id="tuition-heading">Tuition &amp; Enrolment</h2>
-      <p class="tuition-lead">Learn practical computer and tech skills with an instructor in Onitsha.</p>
-      <p class="tuition-note">${esc(site.offer.feeNote)} Payment methods: ${site.offer.paymentMethods.join(", ")}.</p>
-    </div>
-    <div class="tuition-actions">
-      <a class="button" href="/apply/?course=${esc(course.slug)}">${esc(sharedCopy.buttons.applyCourse)}</a>
-      <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
-    </div>
-  </div>
-  `}
-
-  <div class="tuition-footer-note">
-    <p class="tuition-note">${svgIcons.card} Accepted payment methods: ${site.offer.paymentMethods.join(", ")}.</p>
+  <div class="tuition-actions">
+    <a class="button" data-course-enrol-link href="/portal/enrol/?course=${esc(encodeURIComponent(course.slug))}">${site.flags.showFees && course.fee ? "Buy course" : "Enrol free"}</a>
     <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
   </div>
+</div>
+<!--enrol-end-->
 </div>
 </section>
 
@@ -957,7 +909,7 @@ ${renderFaq(courseFaq)}
 <section class="section closing"><div class="wrap">
 <h2>${esc(courseTemplate.closing.replace("{course}", course.shortName || course.title))}</h2>
 <div class="hero-actions">
-<a class="button" href="/apply/?course=${esc(course.slug)}">${esc(sharedCopy.buttons.applyCourse)}</a>
+<a class="button" href="/portal/enrol/?course=${esc(encodeURIComponent(course.slug))}">Enrol in this course</a>
 <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.course.replace("{course}", course.title)))}">${esc(sharedCopy.buttons.whatsapp)}</a>
 </div>
 <p><a class="text-link" href="/courses/">${esc(sharedCopy.buttons.allCourses)}</a></p>
@@ -1307,23 +1259,9 @@ function renderApply() {
                       <strong>Pay Online with Paystack</strong>
                       <span class="pay-badge-secure">Instant · Card · Transfer · USSD</span>
                     </div>
-                    <p class="pay-option-desc">Secure immediate enrolment. Choose full tuition or an installment plan below:</p>
-                    <div class="installment-chips" id="installment-options">
-                      <label class="inst-chip">
-                        <input type="radio" name="payment_plan" value="half" checked>
-                        <span>50% 1st Installment</span>
-                      </label>
-                      <label class="inst-chip">
-                        <input type="radio" name="payment_plan" value="deposit">
-                        <span>₦10,000 Seat Deposit</span>
-                      </label>
-                      <label class="inst-chip">
-                        <input type="radio" name="payment_plan" value="full">
-                        <span>Full Tuition</span>
-                      </label>
-                    </div>
+                    <p class="pay-option-desc">Pay the full course price once. Your course opens after payment is confirmed.</p>
                     <div class="pay-amount-preview" id="pay-amount-preview">
-                      <span class="preview-label">Amount to pay today:</span>
+                      <span class="preview-label">Amount to pay:</span>
                       <strong class="preview-amount" id="pay-amount-display">Select a course to view fee</strong>
                       <span class="preview-balance" id="pay-balance-display"></span>
                     </div>
@@ -1336,7 +1274,7 @@ function renderApply() {
                     <div class="pay-option-header">
                       <strong>Pay Later / In Person / Center Transfer</strong>
                     </div>
-                    <p class="pay-option-desc">Submit your application now and pay at our center desk (62 New Market Road, Onitsha) via POS, cash, or direct bank transfer before class begins.</p>
+                    <p class="pay-option-desc">Submit your application now and pay the full course price at our center desk (62 New Market Road, Onitsha) via POS, cash, or direct bank transfer before class begins.</p>
                   </div>
                 </label>
               </div>
@@ -1974,7 +1912,7 @@ function renderPaymentSuccess() {
           <strong class="receipt-val" id="rec-mode">Loading...</strong>
         </div>
         <div class="receipt-item">
-          <span class="receipt-label">Payment Plan</span>
+          <span class="receipt-label">Payment Type</span>
           <strong class="receipt-val" id="rec-plan">Loading...</strong>
         </div>
         <div class="receipt-item">
@@ -2418,7 +2356,7 @@ function renderPortalDashboard() {
         <div id="balance-notice" class="portal-balance-alert hidden">
           <p>You have an outstanding tuition balance. You can clear your balance online right now via Paystack or at the center desk (Cash/POS).</p>
           <div class="portal-balance-actions">
-            <button type="button" id="pay-balance-btn" class="button button-pay">Pay Remaining Balance via Paystack</button>
+            <button type="button" id="pay-balance-btn" class="button button-pay">Pay balance</button>
           </div>
         </div>
 
@@ -3149,15 +3087,20 @@ function renderPortalAdmin() {
       <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
         <div class="portal-section-card">
           <h3 class="portal-card-heading">Create a new course</h3>
-          <p class="text-muted">Add a course and set its price. It starts as a draft. Then add modules, lessons and live classes.</p>
+          <p class="text-muted">Add a course and choose Free or Paid. It starts as a draft. Then add modules, lessons and live classes.</p>
           <form id="lms-create-course-form" class="admin-form-grid">
             <div class="form-group">
               <label for="lms-new-course-title">Course title *</label>
               <input type="text" id="lms-new-course-title" maxlength="120" required placeholder="e.g. Certificate in Computer">
             </div>
-            <div class="form-group">
+            <fieldset class="form-group">
+              <legend>Course price *</legend>
+              <label class="lms-check-label" for="lms-new-course-free"><input type="radio" id="lms-new-course-free" name="lms-new-course-pricing" value="free" checked> Free course</label>
+              <label class="lms-check-label" for="lms-new-course-paid"><input type="radio" id="lms-new-course-paid" name="lms-new-course-pricing" value="paid"> Paid course</label>
+            </fieldset>
+            <div class="form-group hidden" id="lms-new-course-fee-wrap">
               <label for="lms-new-course-fee">Price in naira (₦) *</label>
-              <input type="number" id="lms-new-course-fee" min="0" max="100000000" step="500" required placeholder="e.g. 30000">
+              <input type="number" id="lms-new-course-fee" min="1" max="100000000" step="1" placeholder="e.g. 30000">
             </div>
             <div class="form-group">
               <label for="lms-new-course-delivery">Delivery</label>
@@ -3204,10 +3147,15 @@ function renderPortalAdmin() {
                 <input type="text" id="lms-course-title" maxlength="120" placeholder="Course title">
                 <small class="form-help">You can change the title of a course you created in the builder. Catalogue titles stay as set in the course data.</small>
               </div>
-              <div class="form-group">
+              <fieldset class="form-group">
+                <legend>Course price</legend>
+                <label class="lms-check-label" for="lms-free"><input type="radio" id="lms-free" name="lms-pricing" value="free"> Free course</label>
+                <label class="lms-check-label" for="lms-paid"><input type="radio" id="lms-paid" name="lms-pricing" value="paid"> Paid course</label>
+              </fieldset>
+              <div class="form-group hidden" id="lms-fee-wrap">
                 <label for="lms-fee">Price in naira (₦) *</label>
-                <input type="number" id="lms-fee" min="0" max="100000000" step="500" required>
-                <small class="form-help">This price is shown to learners and used for enrolment fees.</small>
+                <input type="number" id="lms-fee" min="1" max="100000000" step="1" placeholder="e.g. 30000">
+                <small class="form-help">One whole-naira price above 0. Changing it affects new enrolments only. Existing learners keep the fee saved on their enrolment.</small>
               </div>
               <div class="form-group">
                 <label for="lms-delivery">Delivery</label>
@@ -3892,226 +3840,6 @@ function renderPortalAdmin() {
 const headerRules = [];
 
 // ── Fees page ─────────────────────────────────────────────────────────────────
-function renderFees() {
-  const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
-  const trackOrder = ["foundation", "web", "design-media", "business", "data-ai", "security-networking"];
-  const byTrack = new Map(trackOrder.map((id) => [id, []]));
-  for (const course of courseData) {
-    if (!byTrack.has(course.track)) byTrack.set(course.track, []);
-    byTrack.get(course.track).push(course);
-  }
-  const sections = [...byTrack.entries()].filter(([, courses]) => courses.length).map(([trackId, courses]) => {
-    const rows = courses.map((course) => {
-      const priceCell = `<span class="fees-price">₦${formatNaira(course.fee)}</span>`;
-      return `<tr><td><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></td><td>${esc(course.level)}</td><td>${priceCell}</td><td><a class="button button-small" href="/apply/?course=${esc(course.slug)}">Apply</a></td></tr>`;
-    }).join("");
-    return `<section class="fees-track-section" aria-labelledby="fees-track-${esc(trackId)}"><h2 id="fees-track-${esc(trackId)}">${esc(trackName(trackId))}</h2><table class="fees-table"><thead><tr><th>Course</th><th>Level</th><th>Fee</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
-  }).join("");
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Course fees", "/fees/"]])}
-<section class="page-head wrap">
-  <h1>Course fees</h1>
-  <p class="course-lead-copy">Clear prices for every course. Installments are available.</p>
-</section>
-
-<section class="section">
-  <div class="wrap fees-wrap">
-    ${sections}
-    <div class="fees-installments">
-      <h2>Installment plans</h2>
-      <p>You can pay in full, split your tuition into two 50/50 payments, or reserve a seat with a ₦10,000 deposit. Payment details are shown clearly during application or at our center desk.</p>
-      <p class="fees-warn">We never ask you to pay into an account sent by anyone else. If you receive such a message, please contact us immediately on WhatsApp.</p>
-      <p>Payment is accepted by ${esc(formatPaymentMethods(site.offer.paymentMethods))}. Read our <a class="text-link" href="/refund-policy/">refund policy</a> and <a class="text-link" href="/terms/">terms of enrolment</a>.</p>
-      <div class="fees-actions-row">
-        <a class="button" href="/apply/">Apply for a course ${svgIcons.arrowRight}</a>
-        <a class="button button-outline" href="/prospectus/">Download / Print Prospectus (A4 PDF)</a>
-      </div>
-    </div>
-  </div>
-</section>`;
-  return {
-    title: "Course fees | OCATECH Digital Solutions",
-    description: "See all 17 course fees at OCATECH Digital Solutions, Onitsha. Installment options available. Apply online or visit us at 62 New Market Road.",
-    canonical: urls.for("/fees/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Course fees", urls.for("/fees/")]])],
-  };
-}
-
-// ── Official Course Prospectus & Admission Handbill (Printable A4) ────────────
-function renderProspectus() {
-  const waUrl = `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent("Hello OCATECH Admissions Desk, I would like to inquire about course enrollment.")}`;
-  const applyUrl = urls.for("/apply/");
-  const waQrSvg = generateSvgQr(waUrl, 84, "#012d96");
-  const webQrSvg = generateSvgQr(applyUrl, 84, "#012d96");
-
-  const page1Tracks = ["foundation", "web", "design-media"];
-  const page2Tracks = ["data-ai", "security-networking", "business"];
-
-  function renderTrackCard(trackId) {
-    const t = trackById.get(trackId);
-    const courses = courseData.filter((c) => c.track === trackId);
-    if (!courses.length) return "";
-
-    const rows = courses.map((c) => `
-      <tr>
-        <td>
-          <div class="prospectus-course-name">${esc(c.title)}</div>
-          <span class="prospectus-course-tools">${esc(c.tools?.slice(0, 3).join(", ") || c.level)}</span>
-        </td>
-        <td class="text-center">${esc(c.duration || "6 weeks")}</td>
-        <td class="text-right prospectus-course-fee">₦${formatNaira(c.fee)}</td>
-      </tr>
-    `).join("");
-
-    return `
-      <div class="prospectus-track-block">
-        <div class="prospectus-track-header">
-          <h3 class="prospectus-track-name">${esc(t?.name || trackId)}</h3>
-          <span class="prospectus-track-badge">${courses.length} Programs</span>
-        </div>
-        <table class="prospectus-course-table">
-          <thead>
-            <tr>
-              <th scope="col">Course Program</th>
-              <th scope="col" class="text-center">Duration</th>
-              <th scope="col" class="text-right">Tuition</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-
-  const p1TrackCards = page1Tracks.map(renderTrackCard).join("");
-  const p2TrackCards = page2Tracks.map(renderTrackCard).join("");
-
-  const inner = `
-<div class="prospectus-wrap">
-  <div class="prospectus-toolbar no-print">
-    <div class="prospectus-toolbar-info">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
-      <span><strong>Print-Ready Prospectus:</strong> Formatted for standard A4 paper or PDF export.</span>
-    </div>
-    <div class="prospectus-toolbar-actions">
-      <button type="button" id="print-prospectus-btn" class="button button-pay">Print / Save as PDF</button>
-      <a href="/courses/" class="button button-outline">See all courses</a>
-    </div>
-  </div>
-
-  <article class="prospectus-sheet" id="prospectus-document">
-    <!-- PAGE 1 HEADER -->
-    <header class="prospectus-brand-row">
-      <div>
-        <h1 class="prospectus-org-title">OCATECH DIGITAL SOLUTIONS</h1>
-        <p class="prospectus-org-tagline">${esc(site.brand.tagline)}</p>
-        <p class="prospectus-org-sub">Practical ICT Training Center · Business Reg. BN 9677251</p>
-        <p class="prospectus-org-sub"><strong>Address:</strong> ${esc(site.contact.addressLine)}, ${esc(site.contact.city)}, ${esc(site.contact.state)}</p>
-      </div>
-      <div class="prospectus-head-badge">
-        <span class="prospectus-badge-pill">Course list &amp; fees</span>
-        <div class="prospectus-head-session">62 New Market Road, Onitsha</div>
-        <div class="prospectus-head-session">Phone: 0816 532 1429</div>
-      </div>
-    </header>
-
-    <!-- KEY TRAINING HIGHLIGHTS -->
-    <div class="prospectus-highlights-grid">
-      <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">One computer per student</h4>
-        <p class="prospectus-hl-desc">Every student uses a desktop computer during practical classes.</p>
-      </div>
-      <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Steady power</h4>
-        <p class="prospectus-hl-desc">Solar inverters and backup power keep classes running.</p>
-      </div>
-      <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Verifiable certificate</h4>
-        <p class="prospectus-hl-desc">Given after you finish your course project, with online certificate check.</p>
-      </div>
-      <div class="prospectus-highlight-box">
-        <h4 class="prospectus-hl-title">Flexible class times</h4>
-        <p class="prospectus-hl-desc">Morning (9AM), Afternoon (1PM), Evening (4PM), and Saturday classes, in person or live online for selected courses.</p>
-      </div>
-    </div>
-
-    <!-- PAGE 1 TRACKS -->
-    <div class="prospectus-tracks-grid">
-      ${p1TrackCards}
-    </div>
-
-    <!-- PAGE BREAK -->
-    <div class="prospectus-page-break"></div>
-
-    <!-- PAGE 2 TRACKS -->
-    <div class="prospectus-tracks-grid">
-      ${p2TrackCards}
-    </div>
-
-    <!-- ADMISSION TERMS & PAYMENT INFO -->
-    <div class="prospectus-info-grid">
-      <div class="prospectus-info-card">
-        <h4 class="prospectus-info-title">Admissions &amp; classes</h4>
-        <ul class="prospectus-info-list">
-          <li><strong>Start any time:</strong> No waiting for a new semester — begin when you register.</li>
-          <li><strong>Beginners welcome:</strong> Starter courses assume zero experience, with an instructor guiding you.</li>
-          <li><strong>Free software setup:</strong> Instructors can install required course programs on your laptop for free.</li>
-          <li><strong>Student portal:</strong> Download class notes, view your student ID, and check fees online.</li>
-        </ul>
-      </div>
-
-      <div class="prospectus-info-card">
-        <h4 class="prospectus-info-title">Fees &amp; installments</h4>
-        <ul class="prospectus-info-list">
-          <li><strong>Clear fees:</strong> Course fees are listed above before you pay.</li>
-          <li><strong>Installments:</strong> Start with a deposit and pay the rest during the course.</li>
-          <li><strong>How to pay:</strong> Cash at the desk, POS, Paystack, or bank transfer.</li>
-          <li><strong>Receipts:</strong> Every payment is recorded with a receipt you can view online.</li>
-        </ul>
-      </div>
-    </div>
-
-    <!-- SCANNABLE QR CODES -->
-    <div class="prospectus-qr-section">
-      <div class="prospectus-qr-box">
-        <div class="prospectus-qr-img">${waQrSvg}</div>
-        <div class="prospectus-qr-text">
-          <h4>Scan for WhatsApp</h4>
-          <p>Ask about classes and fees.<br>WhatsApp: <strong>0816 532 1429</strong></p>
-        </div>
-      </div>
-      <div class="prospectus-qr-box">
-        <div class="prospectus-qr-img">${webQrSvg}</div>
-        <div class="prospectus-qr-text">
-          <h4>Scan to apply</h4>
-          <p>See all courses and apply online.<br>Website: <strong>${esc(urls.home.replace(/^https?:\/\//, ""))}</strong></p>
-        </div>
-      </div>
-    </div>
-
-    <!-- PROSPECTUS FOOTER -->
-    <footer class="prospectus-bottom-bar">
-      <div>
-        <span class="prospectus-address-text">OCATECH DIGITAL SOLUTIONS</span> · 62 New Market Road, Onitsha, Anambra State
-      </div>
-      <div>
-        Mon–Sat: 8:00 AM – 6:00 PM · Verified at ${esc(urls.for("/verify/"))}
-      </div>
-    </footer>
-  </article>
-</div>`;
-
-  return {
-    title: "Course Prospectus & Admission Guide | OCATECH",
-    description: "Download and print the complete OCATECH Digital Solutions course catalog, practical curriculum, tuition fees, and admission guidelines for Onitsha center.",
-    canonical: urls.for("/prospectus/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Course Prospectus", urls.for("/prospectus/")]])],
-  };
-}
 
 // ── Certificate verify page ────────────────────────────────────────────────────
 function renderWebinar() {
@@ -5103,7 +4831,7 @@ function renderTutorial(t) {
   };
 }
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/fees/", "/prospectus/", "/computer-skills-check/", "/verify/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/computer-skills-check/", "/verify/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -5157,8 +4885,6 @@ const pages = [
   ["terms/index.html", renderTerms()],
   ["success/index.html", renderSuccess()],
   ["payment-success/index.html", renderPaymentSuccess()],
-  ["fees/index.html", renderFees()],
-  ["prospectus/index.html", renderProspectus()],
   ["computer-skills-check/index.html", renderPretest()],
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
@@ -5273,7 +4999,7 @@ const facts = [
   `- Contact: WhatsApp ${site.contact.whatsapp.display}. Phones ${site.contact.phones.map((p) => p.display).join(" and ")}. Email ${site.contact.email}.`,
   `- Learning Facilities: In-person training at our Onitsha center. Fully equipped computer lab with desktop computers provided for every student during practical sessions. Reliable uninterrupted power with solar inverters and standby generator so classes are never cut short. Live online classes are also available for selected courses; ask which course the visitor wants to confirm.`,
   `- Admission & Certification: Rolling admissions throughout the year (no waiting for fixed cohorts; you can enroll and start immediately). Morning, afternoon, and flexible schedules available. Recognized, verifiable OCATECH Certificate of Completion awarded upon practical project defense.`,
-  `- Tuition & Payment: Transparent course fees range from ₦30,000 to ₦250,000 depending on the program. Flexible installment payment plans are available (typically a starting deposit with the remainder paid in parts during training). Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [View All Fees](/fees/).`,
+  `- Tuition & Payment: Transparent course fees range from ₦30,000 to ₦250,000 depending on the program. Each course has one price, or is Free. Learners pay the full price once before the course opens; there are no payment plans. Payment methods accepted: Bank transfer, POS at the center, or Cash at the center. See [Browse Courses](/courses/).`,
   `- Laptop Policy: You do NOT need your own laptop to start; desktop computers are provided in the lab for all practical classes. However, having a personal laptop is recommended for practicing at home, and our instructors will install all required software for free on your laptop.`,
   `- Students Welcome: Beginners, students, secondary school leavers, graduates, NYSC members, job seekers, working professionals, traders, and entrepreneurs looking to digitize their operations.`,
   `- Services Offered: CCTV camera installation & mobile remote viewing, Solar & inverter power installation, Software installation & PC optimization, Structured network cabling & Wi-Fi setup, for homes, shops, warehouses, hotels, schools, and offices across Onitsha, Nkpor, Obosi, and Awka.`,

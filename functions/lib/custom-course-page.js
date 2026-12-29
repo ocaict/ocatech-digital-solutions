@@ -3,6 +3,7 @@
 
 import { CSS, HEADER, FOOTER, MAIN } from "../generated/lms-shell.mjs";
 import { config } from "../generated/chat-facts.mjs";
+import { enrolBlock } from "./public-courses.js";
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -29,16 +30,16 @@ export function renderCustomCoursePage(course) {
     provider: { "@type": "EducationalOrganization", name: "OCATECH Digital Solutions", url: siteUrl },
     offers: { "@type": "Offer", price: fee, priceCurrency: "NGN", availability: "https://schema.org/InStock" },
   };
-  const waText = encodeURIComponent(`Hello OCATECH, I would like to know more about the ${title} course.`);
+  const price = fee > 0 ? naira(fee) : "Free";
   const inner = `<main id="main">
 <section class="page-head wrap">
   <span class="eyebrow">Course</span>
   <h1>${esc(title)}</h1>
   <p class="section-lead">${esc(course.summary || "")}</p>
-  <p><strong>${esc(naira(fee))}</strong></p>
+  <p><strong>${esc(price)}</strong></p>
   <div class="hero-actions">
-    <a class="button" href="/apply/">Apply now</a>
-    <a class="button button-wa" href="https://wa.me/2348165321429?text=${waText}">Chat on WhatsApp</a>
+    <a class="button" href="/portal/enrol/?course=${esc(encodeURIComponent(course.course_slug))}">${fee > 0 ? "Buy course" : "Enrol free"}</a>
+    <a class="button button-wa" href="https://wa.me/2348165321429?text=${encodeURIComponent(`Hello OCATECH, I would like to know more about the ${title} course.`)}>Chat on WhatsApp</a>
   </div>
 </section>
 <section class="section"><div class="wrap">
@@ -50,6 +51,7 @@ export function renderCustomCoursePage(course) {
     <p><a class="text-link" href="/courses/">See all courses</a></p>
   </div>
 </div></section>
+${enrolBlock({ slug: course.course_slug, title, feeNaira: fee })}
 </main>`;
   return `<!doctype html>
 <html lang="en">

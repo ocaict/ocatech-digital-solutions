@@ -58,12 +58,14 @@
       }
       if (planEl) {
         planEl.textContent = p.plan === "half"
-          ? "50% 1st Installment"
+          ? "Old payment plan (50%)"
           : p.plan === "deposit"
-          ? "Seat Reservation Deposit"
+          ? "Old seat deposit"
+          : p.plan === "desk_installment"
+          ? "Desk payment"
           : p.plan === "balance_clearance"
-          ? "Balance Clearance"
-          : "Full Tuition Fee";
+          ? "Balance payment"
+          : "Full course fee";
       }
       if (amountEl) amountEl.textContent = `₦${Number(p.amount_paid).toLocaleString()}`;
       if (balanceEl) {

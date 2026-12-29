@@ -110,6 +110,7 @@ async function tryStaffLogin(context, email, password) {
 
   return jsonResponse({
     ok: true,
+    role: "staff",
     staff: { name: member.name, role: member.role },
     redirect: "/staff/",
   }, 200, { "Set-Cookie": createAdminCookie(token) });
@@ -268,6 +269,7 @@ export async function onRequestPost(context) {
     await env.DB.prepare("UPDATE accounts SET last_login_at = datetime('now') WHERE id = ?").bind(account.id).run().catch(() => {});
     return jsonResponse({
       ok: true,
+      role: "learner",
       account: { id: account.id, name: account.name, email: account.email },
       student: student?.student_id ? { student_id: student.student_id, name: student.name || account.name } : null,
     }, 200, { "Set-Cookie": createSessionCookie(token) });

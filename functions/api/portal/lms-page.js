@@ -15,6 +15,8 @@ import {
   resolveLmsAccount,
 } from "../../lib/lms.js";
 import { errorText, noticeText } from "../../lib/lms-account-html.js";
+import { createBalanceCheckout } from "./pay-balance.js";
+import { isSameOrigin } from "../../lib/auth.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import { getLearnerAssessments } from "../../lib/lms-quizzes.js";
 import {
@@ -158,4 +160,39 @@ export async function onRequestGet(context) {
       notice: notice || banner,
     }),
   );
+}
+
+// POST /portal/courses/{slug}/pay: pay the full outstanding balance (works without JS).
+export async function onRequestPostPay(context) {
+  const { request, env, params } = context;
+  if (!env?.DB) return htmlResponse("<h1>Service unavailable</h1>", 503);
+  if (!isSameOrigin(request)) return htmlResponse("<h1>Request blocked</h1>", 403);
+  const account = await resolveLmsAccount(request, env);
+  if (!account) {
+    const url = new URL(request.url);
+    return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
+  }
+  const slug = String(params?.slug || "").toLowerCase();
+  const access = await getLmsAccess(env.DB, account, slug);
+  if (!access.ok) return messageFor(access);
+  const student = await env.DB
+    .prepare("SELECT student_id, name, phone, email FROM students WHERE student_id = ? LIMIT 1")
+    .bind(access.enrolment.student_id)
+    .first()
+    .catch(() => null);
+  const result = student
+    ? await createBalanceCheckout(env, student, access.enrolment)
+    : { ok: false, message: "Student record not found." };
+  if (!result.ok) {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Payment not started",
+        text: result.message || "Could not start the payment.",
+        courseTitle: access.title,
+        courseSlug: slug,
+      }),
+      400,
+    );
+  }
+  return redirectResponse(result.authorization_url, 303);
 }

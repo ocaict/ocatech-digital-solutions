@@ -457,7 +457,7 @@ export async function onRequestPost(context) {
     }
   }
 
-  // 4. Record Offline Payment (Installment at desk)
+  // 4. Record a desk payment (cash, POS or bank transfer)
   if (action === "record-payment") {
     const studentId = clean(body.student_id, 40);
     const amount = Number(body.amount) || 0;
@@ -518,11 +518,11 @@ export async function onRequestPost(context) {
     await env.DB.batch([
       env.DB.prepare(`
         INSERT OR IGNORE INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
-        VALUES (?, ?, 'payment', ?, ?, 'Desk installment')
+        VALUES (?, ?, 'payment', ?, ?, 'Desk payment')
       `).bind(studentId, enrolmentId, ref, amount * 100),
       env.DB.prepare(`
         INSERT INTO payments (reference, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, payment_method, status, channel, paid_at, student_id, enrolment_id, applied_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'desk_installment', 'center_cash_pos', 'success', ?, datetime('now'), ?, ?, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'full', 'center_cash_pos', 'success', ?, datetime('now'), ?, ?, datetime('now'))
       `).bind(
         ref,
         student.name,

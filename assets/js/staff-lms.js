@@ -255,6 +255,25 @@
     }
   }
 
+  function syncPricingFields(radioName, wrapId, inputId) {
+    const choice = document.querySelector(`input[name="${radioName}"]:checked`)?.value || "free";
+    const wrap = document.querySelector(`#${wrapId}`);
+    const input = document.querySelector(`#${inputId}`);
+    const paid = choice === "paid";
+    if (wrap) wrap.classList.toggle("hidden", !paid);
+    if (input) {
+      input.required = paid;
+      if (!paid) input.value = "";
+    }
+  }
+
+  document.querySelectorAll('input[name="lms-pricing"]').forEach((radio) => {
+    radio.addEventListener("change", () => syncPricingFields("lms-pricing", "lms-fee-wrap", "lms-fee"));
+  });
+  document.querySelectorAll('input[name="lms-new-course-pricing"]').forEach((radio) => {
+    radio.addEventListener("change", () => syncPricingFields("lms-new-course-pricing", "lms-new-course-fee-wrap", "lms-new-course-fee"));
+  });
+
   function renderSettings(course) {
     if (!settingsCard) return;
     settingsCard.classList.remove("hidden");
@@ -263,8 +282,14 @@
       titleInput.value = course.title || "";
       titleInput.readOnly = !course.is_custom;
     }
+    const paid = Number(course.fee || 0) > 0;
+    const paidRadio = document.querySelector("#lms-paid");
+    const freeRadio = document.querySelector("#lms-free");
+    if (paidRadio) paidRadio.checked = paid;
+    if (freeRadio) freeRadio.checked = !paid;
     const feeInput = document.querySelector("#lms-fee");
-    if (feeInput) feeInput.value = course.fee ?? 0;
+    if (feeInput) feeInput.value = paid ? course.fee : "";
+    syncPricingFields("lms-pricing", "lms-fee-wrap", "lms-fee");
     document.querySelector("#lms-delivery").value = course.delivery || "self_paced";
     document.querySelector("#lms-sequential").value = course.sequential ? "1" : "0";
     document.querySelector("#lms-certificate-rule").value = course.certificate_rule || "";
@@ -295,6 +320,7 @@
         const data = await postJson("save-course", {
           course_slug: currentSlug,
           title: document.querySelector("#lms-course-title")?.value || "",
+          pricing: document.querySelector('input[name="lms-pricing"]:checked')?.value || "free",
           fee: document.querySelector("#lms-fee")?.value ?? "",
           delivery: document.querySelector("#lms-delivery").value,
           sequential: document.querySelector("#lms-sequential").value === "1",
@@ -329,12 +355,14 @@
       try {
         const data = await postJson("create-course", {
           title: document.querySelector("#lms-new-course-title")?.value || "",
+          pricing: document.querySelector('input[name="lms-new-course-pricing"]:checked')?.value || "free",
           fee: document.querySelector("#lms-new-course-fee")?.value ?? "",
           delivery: document.querySelector("#lms-new-course-delivery")?.value || "hybrid",
           summary: document.querySelector("#lms-new-course-summary")?.value || "",
         });
         setMsg(data.message, "success");
         createCourseForm.reset();
+        syncPricingFields("lms-new-course-pricing", "lms-new-course-fee-wrap", "lms-new-course-fee");
         await loadCourses();
         if (data.course?.slug) {
           courseSelect.value = data.course.slug;

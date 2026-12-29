@@ -5,7 +5,6 @@ export const shared = {
       items: [
         ["All Courses", "/courses/"],
         ["Learning Paths", "/paths/"],
-        ["Course Fees", "/fees/"],
         ["Skills Check", "/computer-skills-check/"],
       ],
     },
@@ -49,9 +48,9 @@ export const shared = {
 
 export const home = {
   seoTitle: "OCATECH Digital Solutions | ICT Training Center in Onitsha",
-  seoDescription: "Computer basics, design, coding, AI, networking and more in Onitsha, or live online. Start any time, pay in installments, finish with a certificate.",
+  seoDescription: "Computer basics, design, coding, AI, networking and more in Onitsha, or live online. Start any time, pay one clear course price, finish with a certificate.",
   h1: "Learn Practical ICT & AI Skills — and Build Real Projects",
-  subheading: "Computer basics, design, coding, AI, networking and more at 62 New Market Road, or live online. Start any time, pay in installments, and finish with a certificate.",
+  subheading: "Computer basics, design, coding, AI, networking and more at 62 New Market Road, or live online. Start any time, pay one clear course price, and finish with a certificate.",
   picker: {
     heading: "What do you want to do?",
     helper: "Pick one and we will show the courses that fit.",
@@ -67,7 +66,7 @@ export const home = {
       ["Protect systems and data", ["cybersecurity", "hardware-maintenance-and-wifi-networking"]],
     ],
   },
-  facts: ["Where: 62 New Market Road, Onitsha", "Classes: in person in Onitsha or live online", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "Installments available"],
+  facts: ["Where: 62 New Market Road, Onitsha", "Classes: in person in Onitsha or live online", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "One clear price per course"],
   leadCourses: {
     heading: "Six courses to start with",
     intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
@@ -114,7 +113,7 @@ export const home = {
     heading: "Why learn at OCATECH",
     items: [
       ["Hands-on from day one.", "You spend your time practising on real tasks, not only listening."],
-      ["Flexible to your life.", "Start any time, learn at our center or live online, and pay by bank transfer, POS, cash or installments."],
+      ["Flexible to your life.", "Start any time, learn at our center or live online, and pay by bank transfer, POS or cash."],
       ["Skills and services in one place.", "The same center that teaches CCTV, networking and software also installs them, so you learn how the work is really done."],
     ],
   },
@@ -353,7 +352,7 @@ export const about = {
       points: [
         "A finished practical project for every course",
         "Admission open all year round",
-        "Installment options and steady power during class",
+        "One clear course price and steady power during class",
       ],
     },
   ],
@@ -363,14 +362,14 @@ export const about = {
     ["Practical learning", "We teach by doing. Every course ends with a real project you can show."],
     ["Start from where you are", "You do not need prior experience for our beginner courses."],
     ["Structured tracks", "Follow a step-by-step career path or take a single course on its own."],
-    ["Flexible entry and payment", "Admission is open all year, with bank transfer, POS, cash and installment options."],
+    ["Flexible entry and payment", "Admission is open all year, with bank transfer, POS and cash at the centre."],
     ["In-person guidance", "Learn at our Onitsha center with hands-on instructor support and stable power supply."],
   ],
   what: "We teach computer applications, AI tools, design, video, digital marketing, data, programming, web development, cybersecurity and networking. We also install software, CCTV and solar power for homes and businesses.",
   how: [
     "We teach by doing. Every course ends with a project you can show.",
     "We start from where you are. You do not need experience for our beginner courses.",
-    "We keep things flexible. You can start any time, learn at our center, and pay by bank transfer, POS, cash or installments.",
+    "We keep things flexible. You can start any time, learn at our center, and pay by bank transfer, POS or cash.",
   ],
   audiences: "Beginners, students, graduates, professionals, entrepreneurs, business owners, job seekers, freelancers and career changers.",
   registered: "OCATECH Digital Solutions is a registered business (BN 9677251).",
@@ -400,7 +399,7 @@ export const apply = {
   benefits: [
     ["Practical training", "Learn with modern software tools and build real projects."],
     ["In person or online", "Learn at our Onitsha center or join live online classes for selected courses."],
-    ["Installment options", "Pay in installments instead of all at once."],
+    ["One clear price", "Pay one price for your course. No hidden charges."],
     ["Certificate of completion", "Finish your course and project to earn a verifiable OCATECH certificate."],
     ["Computers & steady power", "Use centre computers and stable power during in-person practical classes."],
     ["Quick WhatsApp reply", "We confirm your class options quickly on WhatsApp."],
@@ -596,7 +595,7 @@ export const faq = [
   ["Do I need computer experience?", "No. If you are new to computers, start with the Certificate in Computer Application. Each course page clearly lists what you need beforehand."],
   ["When can I start?", "You can start immediately. Admission is open all year round, so you do not have to wait for a new semester or a fixed group to fill up. Once you enrol, you can begin classes on a morning, afternoon, or Saturday schedule that fits your routine."],
   ["Can I attend in person or online?", "Yes. You can attend in person at our Onitsha center, where computers and steady power are provided, or join live online classes. Online places are available for selected courses, so message us on WhatsApp to confirm the course you want."],
-  ["How much do courses cost?", "Fees are shown on every course page and on the Course fees page. You can pay in full or split your fee into a 50% first payment and pay the rest halfway through."],
+  ["How much do courses cost?", "Each course page shows one clear price, or Free when the course is free. You pay the full price once before the course opens."],
   ["How can I pay?", "By bank transfer, POS, or cash at the center, or online via Paystack. Never pay into an account sent by anyone outside OCATECH."],
   ["Do I need my own laptop before enrolling?", "No for in-person classes. Computers and steady power are provided at our Onitsha center. If you choose live online classes, you will need your own computer and an internet connection. Having your own laptop also helps for extra practice."],
   ["What support do I get during my training?", "You get step-by-step guidance from an instructor, feedback on your project, and class notes you can keep. In-person students also get a computer and steady power at the center."],
@@ -631,12 +630,12 @@ export const privacy = {
 
 export const refundPolicy = {
   seoTitle: "Refund Policy | OCATECH Digital Solutions",
-  seoDescription: "Read the tuition and seat deposit refund policy for OCATECH Digital Solutions in Onitsha before making a payment.",
+  seoDescription: "Read the course fee refund policy for OCATECH Digital Solutions in Onitsha before making a payment.",
   h1: "Refund policy",
   sections: [
-    ["Tuition payments", "Once tuition or an installment payment has been made, it is non-refundable. Please confirm your course choice, schedule and fee on the course page or at the center before paying."],
+    ["Course payments", "Once a course payment has been made, it is non-refundable. Please confirm your course choice, schedule and price on the course page or at the center before paying."],
     ["Course switch or deferral", "Before your first class starts, you may switch your tuition once, free of charge, to another course or to a new class batch. The new course must cost the same or more. If it costs more, you pay the difference. If it costs less, the extra amount is not refunded. The ₦10,000 seat reservation deposit stays non-refundable. To request a switch, contact us at the center or on WhatsApp, and we will update your enrolment record."],
-    ["Seat reservation deposit (₦10,000)", "The ₦10,000 seat reservation deposit is non-refundable."],
+
     ["If OCATECH cancels a class", "If OCATECH Digital Solutions cancels a course or session and does not reschedule it to a new date, you are eligible for a refund of the amount you paid for that cancelled course."],
     ["How long refunds take", "Approved refunds are processed within 3–5 business days."],
     ["How to request a refund", "For an eligible refund after a class cancellation by OCATECH, contact us either in person at 62 New Market Road, Onitsha, or on WhatsApp (0816 532 1429) with your payment reference and receipt."],
@@ -648,7 +647,7 @@ export const terms = {
   seoDescription: "Read the enrolment, attendance, lab conduct, materials, and certificate terms for OCATECH Digital Solutions in Onitsha.",
   h1: "Terms of enrolment",
   sections: [
-    ["Enrolment and fees", "Enrolment secures your place in an agreed course and class batch at OCATECH Digital Solutions (62 New Market Road, Onitsha). Tuition and installment details are shown on each course page and on the Course fees page. Refunds are governed by our Refund policy."],
+    ["Enrolment and fees", "Enrolment secures your place in an agreed course and class batch at OCATECH Digital Solutions (62 New Market Road, Onitsha). The course price is shown on each course page. Refunds are governed by our Refund policy."],
     ["Attendance", "Students are expected to attend their scheduled sessions on time. Missed classes cannot be repeated as private 1-on-1 make-up sessions. Class notes and practice files remain available in your Student Portal, and you may review missed topics with an instructor during lab practice time or sit in on an equivalent batch session where space permits."],
     ["Lab conduct and equipment", "Computers and equipment at the training center must be handled with care at all times. Students are expected to follow trainer instructions and respect lab workstations, software setups, and fellow learners."],
     ["Course materials", "Lecture notes, PDFs, templates, and practice files shared in class or through the Student Portal are licensed for your personal study only. They may not be resold, republished, or redistributed."],
@@ -666,8 +665,8 @@ export const chat = {
   name: "OCATECH Assistant",
   closed: "Ask a question",
   header: "OCATECH Assistant. Answers about our courses and services.",
-  greeting: "Hello, welcome to OCATECH. Ask me about our courses, fees, installments, or visiting 62 New Market Road. What would you like to learn?",
-  quickReplies: ["Explore Courses", "Tuition & Installments", "Can I learn online?", "Where are you located?", "Do I need a laptop?", "Talk on WhatsApp"],
+  greeting: "Hello, welcome to OCATECH. Ask me about our courses, fees, or visiting 62 New Market Road. What would you like to learn?",
+  quickReplies: ["Explore Courses", "Course Prices", "Can I learn online?", "Where are you located?", "Do I need a laptop?", "Talk on WhatsApp"],
   placeholder: "Type your question here...",
   footer: "Do not type passwords or bank details. Need a person? Chat on WhatsApp.",
   limit: "You have reached today’s message limit. Please continue with our team on WhatsApp.",
@@ -681,8 +680,8 @@ Tone and Personality:
 - Warm, respectful, polite, and encouraging (natural Nigerian and global English etiquette). Greet visitors warmly when they say hello, good morning, or good afternoon.
 - Conversational and concise: keep replies between 2 and 4 sentences. Avoid long, overwhelming walls of text.
 - Reassuring to beginners: Many visitors worry they do not know computer basics or lack a laptop. Reassure them that our beginner courses start step-by-step from zero, desktop computers are provided in the lab for all practical classes, and our center has stable power supply.
-- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS for the course the visitor asks about. Remind them that flexible installment payment plans are available for all courses.
-- Format links cleanly with markdown so visitors can navigate easily, for example: [View All Fees](/fees/), [Apply Online](/apply/), [Browse Courses](/courses/), or [Our Services](/services/).
+- Specific and transparent: When asked about fees or durations, state the exact figures from the FACTS for the course the visitor asks about. Each course has one price, or is Free. Learners pay the full price once before the course opens; there are no payment plans.
+- Format links cleanly with markdown so visitors can navigate easily, for example: [Browse Courses](/courses/), [Apply Online](/apply/), or [Our Services](/services/).
 - Recommend courses based on what the person wants:
   * Office work, basic computer literacy & confidence -> Certificate in Computer Application
   * Remote work, digital earnings & freelancing -> Graphic Design, Video Editing, or Web Development

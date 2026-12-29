@@ -1,5 +1,6 @@
 import { config } from "../../generated/chat-facts.mjs";
 import { normalizePhone, normalizeEmail, isValidEmail } from "../portal/auth-helper.js";
+import { hasPublishedContent } from "../../lib/lms.js";
 
 const POLICY_VERSION = "2026-12-05";
 
@@ -39,9 +40,14 @@ export async function onRequestPost(context) {
   const rawPhone = clean(body.phone, 30);
   const email = normalizeEmail(body.email);
   const courseSlug = clean(body.course, 80);
-  const plan = ["half", "deposit", "full"].includes(body.plan || body.payment_plan)
-    ? (body.plan || body.payment_plan)
-    : "half";
+  const requestedPlan = String(body.plan || body.payment_plan || "full").trim().toLowerCase();
+  if (requestedPlan !== "full") {
+    return jsonResponse({
+      ok: false,
+      message: "Payment plans are no longer available. Pay the full course price once, or apply to pay at the centre desk.",
+    }, 400);
+  }
+  const plan = "full";
   const requestedMode = clean(body.mode, 40) || "In person";
   const mode = ["In person", "Online"].includes(requestedMode) ? requestedMode : null;
   const sourcePage = clean(body.sourcePage, 120) || "/apply/";
@@ -97,18 +103,34 @@ export async function onRequestPost(context) {
     }, 400);
   }
 
-  const totalFee = Number(course.fee) || 0;
+  // The course record in lms_courses owns the price. Public checkout uses it
+  // when a row exists, and the course must be open (published with a lesson).
+  let totalFee = Number(course.fee) || 0;
+  if (env.DB) {
+    try {
+      const lmsCourse = await env.DB
+        .prepare("SELECT fee_kobo, published FROM lms_courses WHERE course_slug = ?")
+        .bind(courseSlug)
+        .first();
+      if (lmsCourse) {
+        if (Number(lmsCourse.published) !== 1 || !(await hasPublishedContent(env.DB, courseSlug))) {
+          return jsonResponse({ ok: false, message: "This course is not open for enrolment yet." }, 400);
+        }
+        totalFee = Math.round(Number(lmsCourse.fee_kobo || 0) / 100);
+        if (totalFee <= 0) {
+          return jsonResponse({ ok: false, message: "This course is free. Sign in and enrol free from the course page." }, 400);
+        }
+      }
+    } catch (error) {
+      console.error("pay/init: course price lookup failed", error?.message);
+    }
+  }
   if (totalFee <= 0) {
     return jsonResponse({ ok: false, message: "Course fee not configured." }, 400);
   }
 
-  let amountToPay = totalFee;
-  if (plan === "half") {
-    amountToPay = Math.round(totalFee / 2);
-  } else if (plan === "deposit") {
-    amountToPay = Math.min(10000, totalFee);
-  }
-  const balanceDue = Math.max(0, totalFee - amountToPay);
+  const amountToPay = totalFee;
+  const balanceDue = 0;
 
   // Generate unique Paystack reference
   const datePart = Date.now().toString(36).toUpperCase();
@@ -202,11 +224,7 @@ export async function onRequestPost(context) {
   const customerEmail = email;
   const callbackUrl = `${config.siteUrl}/api/pay/verify`;
 
-  const planLabel = plan === "half"
-    ? "50% 1st Installment"
-    : plan === "deposit"
-    ? "Seat Reservation Deposit"
-    : "Full Tuition Fee";
+  const planLabel = "Full course fee";
 
   try {
     const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {
@@ -236,8 +254,7 @@ export async function onRequestPost(context) {
             { display_name: "Phone Number", variable_name: "phone_number", value: rawPhone },
             { display_name: "Course Enrolled", variable_name: "course_title", value: course.title },
             { display_name: "Learning Mode", variable_name: "learning_mode", value: mode },
-            { display_name: "Payment Plan", variable_name: "payment_plan", value: planLabel },
-            { display_name: "Remaining Balance", variable_name: "balance_due", value: `₦${balanceDue.toLocaleString()}` },
+            { display_name: "Payment Type", variable_name: "payment_type", value: planLabel },
           ],
         },
       }),

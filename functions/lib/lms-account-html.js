@@ -52,20 +52,27 @@ function progressBar(progress) {
 
 function courseCard(course) {
   const progress = course.progress || { done: 0, total: 0, percent: 0 };
+  const fee = course.fee || null;
   const actions = course.course_url
     ? `<a class="button button-small" href="${esc(course.continue_url || course.course_url)}">Continue</a>
        <a class="button button-small button-outline" href="${esc(course.course_url)}">Open course</a>`
     : '<span class="lms-pill">Not open yet</span>';
+  const payBalance = fee && Number(fee.balance || 0) > 0 && course.slug
+    ? `<form method="post" action="/portal/courses/${encodeURIComponent(course.slug)}/pay" class="lms-inline-form">
+        <button type="submit" class="button button-small">Pay balance</button>
+      </form>`
+    : "";
   return `<article class="lms-course-item lms-account-course-card">
     <div class="lms-account-course-head">
       <div>
         <h3><a href="${esc(course.course_url || "#")}">${esc(course.title)}</a></h3>
         <p class="lms-lesson-meta">${esc(course.delivery_label || deliveryLabel(course.delivery))}${course.group_name ? ` · ${esc(course.group_name)}` : ""}</p>
+        ${fee ? `<p class="lms-lesson-meta">Fee: ${esc(fee.label)}</p>` : ""}
       </div>
       ${course.status === "completed" ? '<span class="lms-pill lms-pill-done">Completed</span>' : ""}
     </div>
     ${progressBar(progress)}
-    <div class="lms-inline-actions">${actions}</div>
+    <div class="lms-inline-actions">${actions}${payBalance}</div>
   </article>`;
 }
 
