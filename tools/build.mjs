@@ -2912,55 +2912,89 @@ function renderStaffAccept() {
 function renderPortalAdmin() {
   const courseOptions = courseData.map((c) => `<option value="${esc(c.slug)}" data-fee="${Number(c.fee) || 0}">${esc(c.title)} (₦${formatNaira(c.fee)})</option>`).join("");
 
-  const inner = `<section class="page-head wrap portal-hero">
-  <div class="portal-head-row">
-    <div>
-      <span class="eyebrow">Staff area</span>
-      <h1>Staff dashboard</h1>
-      <p class="section-lead">Students, payments, attendance and live classes in one place.</p>
-      <noscript><p class="text-muted">Turn on JavaScript to use the staff area. <a href="/portal/login/">Sign in</a></p></noscript>
-    </div>
-    <div class="portal-head-actions">
-      <span id="admin-actor-badge" class="badge-count hidden"></span>
-      <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden">Sign out</button>
-    </div>
+  const inner = `<div data-lms-account>
+<header class="lms-topbar staff-topbar">
+  <a class="lms-topbar-brand" href="/staff/" aria-label="OCATECH staff home">
+    <img src="/assets/img/logo-192.webp" alt="" width="34" height="35">
+    <span><strong>OCA<span>TECH</span></strong><small>Staff</small></span>
+  </a>
+  <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
+  <div class="staff-topbar-actions">
+    <span id="admin-actor-badge" class="badge-count hidden"></span>
+    <a class="lms-topbar-site" href="/">Main website</a>
+    <button type="button" id="admin-logout-btn" class="button button-small button-quiet hidden" data-admin-logout>Sign out</button>
   </div>
-</section>
+</header>
+<div class="lms-account-shell staff-shell">
+  <aside id="lms-sidebar" class="lms-sidebar" aria-label="Staff menu">
+    <p class="lms-sidebar-title">Staff menu</p>
+    <nav class="lms-sidebar-nav" aria-label="Staff pages">
+      <a href="/staff/?page=overview#admin-page-overview" data-admin-page-link="overview">Overview</a>
+      <a href="/staff/?page=students#admin-page-students" data-admin-page-link="students">Students</a>
+      <a href="/staff/?page=courses#admin-page-courses" data-admin-page-link="courses">Courses</a>
+      <a href="/staff/?page=attendance#admin-page-attendance" data-admin-page-link="attendance">Attendance</a>
+      <a href="/staff/?page=projects#admin-page-projects" data-admin-page-link="projects">Projects</a>
+      <a href="/staff/?page=enquiries#admin-page-enquiries" data-admin-page-link="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></a>
+      <a class="hidden" href="/staff/?page=staff#admin-page-staff" data-admin-page-link="staff">Staff</a>
+      <a class="hidden" href="/staff/?page=ai#admin-page-ai" data-admin-page-link="ai">AI model</a>
+    </nav>
+    <div class="lms-sidebar-foot">
+      <a class="lms-sidebar-site" href="/">Main website</a>
+      <button type="button" class="lms-sidebar-signout" data-admin-logout>Sign out</button>
+    </div>
+  </aside>
+  <div class="lms-sidebar-backdrop" data-account-close hidden></div>
+  <main id="main" class="lms-account-main staff-main">
+    <section class="page-head staff-hero">
+      <div class="portal-head-row">
+        <div>
+          <span class="eyebrow">Staff area</span>
+          <h1>Staff dashboard</h1>
+          <p class="section-lead">Students, payments, attendance and live classes in one place.</p>
+          <noscript><p class="text-muted">Turn on JavaScript to use the staff area. <a href="/portal/login/">Sign in</a></p></noscript>
+        </div>
+      </div>
+    </section>
 
-<section class="section">
-  <div class="wrap portal-wrap">
     <div id="admin-dashboard-section" class="hidden">
-      <div class="metrics-grid admin-metrics-grid">
-        <div class="metric-card">
-          <span class="metric-label">Total Tuition Billed</span>
-          <strong class="metric-val" id="admin-metric-billed">₦0</strong>
+      <div id="admin-page-overview" class="admin-page" data-admin-page="overview">
+        <div class="metrics-grid admin-metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Total Tuition Billed</span>
+            <strong class="metric-val" id="admin-metric-billed">₦0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Total Collected to Date</span>
+            <strong class="metric-val metric-val-highlight" id="admin-metric-collected">₦0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Outstanding Balances</span>
+            <strong class="metric-val text-orange" id="admin-metric-outstanding">₦0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Active / Graduated</span>
+            <strong class="metric-val" id="admin-metric-counts">0 / 0</strong>
+          </div>
         </div>
-        <div class="metric-card">
-          <span class="metric-label">Total Collected to Date</span>
-          <strong class="metric-val metric-val-highlight" id="admin-metric-collected">₦0</strong>
-        </div>
-        <div class="metric-card">
-          <span class="metric-label">Outstanding Balances</span>
-          <strong class="metric-val text-orange" id="admin-metric-outstanding">₦0</strong>
-        </div>
-        <div class="metric-card">
-          <span class="metric-label">Active / Graduated</span>
-          <strong class="metric-val" id="admin-metric-counts">0 / 0</strong>
+        <div class="portal-section-card">
+          <h2 class="portal-card-heading">Quick links</h2>
+          <p class="text-muted">Use the menu to open a staff page. Each role sees only its own pages.</p>
+          <div class="staff-quick-links">
+            <a class="button button-small button-outline" href="/staff/?page=students#admin-page-students" data-admin-page-link="students">Students</a>
+            <a class="button button-small button-outline" href="/staff/?page=courses#admin-page-courses" data-admin-page-link="courses">Courses</a>
+            <a class="button button-small button-outline" href="/staff/?page=attendance#admin-page-attendance" data-admin-page-link="attendance">Attendance</a>
+            <a class="button button-small button-outline" href="/staff/?page=projects#admin-page-projects" data-admin-page-link="projects">Projects</a>
+            <a class="button button-small button-outline" href="/staff/?page=enquiries#admin-page-enquiries" data-admin-page-link="enquiries">Enquiries</a>
+          </div>
         </div>
       </div>
 
-      <div class="admin-tabs" role="tablist" aria-label="Admin sections">
-        <button type="button" class="admin-tab active" id="admin-tab-students" role="tab" aria-selected="true" aria-controls="admin-panel-students" data-admin-tab="students">Students</button>
-        <button type="button" class="admin-tab" id="admin-tab-courses" role="tab" aria-selected="false" aria-controls="admin-panel-courses" data-admin-tab="courses">Courses</button>
-        <button type="button" class="admin-tab" id="admin-tab-enquiries" role="tab" aria-selected="false" aria-controls="admin-panel-enquiries" data-admin-tab="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></button>
-        <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
-        <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
-        <button type="button" class="admin-tab" id="admin-tab-projects" role="tab" aria-selected="false" aria-controls="admin-panel-projects" data-admin-tab="projects">Projects</button>
-        <button type="button" class="admin-tab hidden" id="admin-tab-ai" role="tab" aria-selected="false" aria-controls="admin-panel-ai" data-admin-tab="ai">AI model</button>
-        <button type="button" class="admin-tab hidden" id="admin-tab-staff" role="tab" aria-selected="false" aria-controls="admin-panel-staff" data-admin-tab="staff">Staff</button>
+      <div id="admin-page-students" class="admin-page" data-admin-page="students">
+      <div class="admin-page-tabs" data-admin-tabs="students" aria-label="Students sections">
+        <a class="admin-page-tab is-active" id="admin-tab-students-list" href="/staff/?page=students&amp;tab=students" data-admin-subtab="students" aria-controls="admin-subpanel-students">Students</a>
+        <a class="admin-page-tab" id="admin-tab-walkin" href="/staff/?page=students&amp;tab=walkin" data-admin-subtab="walkin" aria-controls="admin-subpanel-walkin">Walk-in</a>
       </div>
-
-      <div id="admin-panel-students" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-students" data-admin-panel="students">
+      <div id="admin-subpanel-walkin" class="admin-subpanel hidden" data-admin-subpanel="walkin" role="tabpanel" aria-labelledby="admin-tab-walkin">
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Register walk-in student</h2>
         <p class="text-muted">Add a student who paid at the front desk. This creates their Student ID and one-time activation code.</p>
@@ -3012,7 +3046,9 @@ function renderPortalAdmin() {
           </div>
         </form>
       </div>
+      </div>
 
+      <div id="admin-subpanel-students" class="admin-subpanel" data-admin-subpanel="students" role="tabpanel" aria-labelledby="admin-tab-students-list">
       <div class="portal-section-card">
         <div id="auth-status-banner" class="alert-box hidden" role="status"></div>
         <div class="portal-card-header-flex">
@@ -3063,8 +3099,9 @@ function renderPortalAdmin() {
         </div>
       </div>
       </div>
+      </div>
 
-      <div id="admin-panel-enquiries" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-enquiries" data-admin-panel="enquiries">
+      <div id="admin-page-enquiries" class="admin-page" data-admin-page="enquiries">
         <div class="portal-section-card">
           <div class="portal-card-header-flex">
             <div>
@@ -3109,105 +3146,7 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <div id="admin-panel-classes" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-classes" data-admin-panel="classes">
-      <div class="portal-section-card">
-        <h2 class="portal-card-heading">Add class materials</h2>
-        <p class="text-muted">Share notes, practice files, live class links, or recorded videos with students.</p>
-        <div id="mat-msg" class="alert-box hidden" role="alert"></div>
-
-        <form id="mat-form" class="admin-form-grid">
-          <div class="form-group">
-            <label for="mat-course">Select course *</label>
-            <select id="mat-course" required>
-              ${courseOptions}
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="mat-week">Week number *</label>
-            <input type="number" id="mat-week" min="1" max="52" value="1" required>
-          </div>
-          <div class="form-group">
-            <label for="mat-title">Title *</label>
-            <input type="text" id="mat-title" placeholder="e.g. Week 1 live class or notes" required>
-          </div>
-          <div class="form-group">
-            <label for="mat-type">Resource type</label>
-            <select id="mat-type">
-              <option value="pdf">PDF Document / Slides</option>
-              <option value="zip">ZIP Practice Project / Code</option>
-              <option value="software">Software Setup Tool</option>
-              <option value="link">Reference Guide / Link</option>
-              <option value="live">Live class link</option>
-              <option value="video">Recorded video</option>
-            </select>
-          </div>
-          <!-- Upload mode toggle -->
-          <div class="form-group form-col-full">
-            <div class="upload-mode-tabs" role="tablist" aria-label="Resource source">
-              <button type="button" class="upload-tab-btn active" id="mat-tab-url" data-tab="url" role="tab" aria-selected="true">Paste External Link</button>
-              <button type="button" class="upload-tab-btn" id="mat-tab-file" data-tab="file" role="tab" aria-selected="false">Upload PDF / File</button>
-            </div>
-          </div>
-          <!-- URL mode (default) -->
-          <div class="form-group form-col-full" id="mat-url-mode">
-            <label for="mat-url">Resource link *</label>
-            <input type="url" id="mat-url" placeholder="https://meet.example.com/... or https://drive.google.com/...">
-          </div>
-          <!-- File upload mode -->
-          <div class="form-group form-col-full hidden" id="mat-file-mode">
-            <label for="mat-file">Upload File (PDF, ZIP, DOCX, XLSX, PPTX, TXT, CSV, PNG, JPG — max 4 MB)</label>
-            <div class="upload-file-area" id="mat-file-drop">
-              <input type="file" id="mat-file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.txt,.csv,.png,.jpg,.jpeg" class="sr-only" aria-label="Choose files to upload" multiple>
-              <p>Click to choose files or drag and drop here (select multiple)</p>
-              <div class="upload-file-name hidden" id="mat-file-name"></div>
-              <div class="upload-progress hidden" id="mat-upload-progress"><div class="upload-progress-bar" id="mat-progress-bar"></div></div>
-              <div class="upload-status-text hidden" id="mat-upload-status"></div>
-            </div>
-          </div>
-          <div class="form-group form-col-full">
-            <label for="mat-desc">Description / Instructions</label>
-            <textarea id="mat-desc" rows="2" placeholder="Short note on what students should practice with this file…"></textarea>
-          </div>
-          <div class="form-group-btn">
-            <button type="submit" id="mat-submit-btn" class="button">Save material</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Class WhatsApp notice -->
-      <div class="portal-section-card">
-        <h2 class="portal-card-heading">Class WhatsApp notice</h2>
-        <p class="text-muted">Prepare a message and copy phone numbers for a class batch.</p>
-
-        <div class="admin-form-grid">
-          <div class="form-group">
-            <label for="broadcast-batch">Student group</label>
-            <select id="broadcast-batch">
-              <option value="all">All Enrolled Students</option>
-              <option value="Morning (9:00 AM – 12:00 PM)">Morning Batch (9AM–12PM)</option>
-              <option value="Afternoon (1:00 PM – 4:00 PM)">Afternoon Batch (1PM–4PM)</option>
-              <option value="Evening (4:00 PM – 6:00 PM)">Evening Batch (4PM–6PM)</option>
-              <option value="Weekend (Saturdays 9:00 AM – 4:00 PM)">Weekend Batch (Saturdays)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="broadcast-prefix">Announcement Heading</label>
-            <input type="text" id="broadcast-prefix" value="Notice from OCATECH Digital Solutions">
-          </div>
-          <div class="form-group form-col-full">
-            <label for="broadcast-body">Announcement Message *</label>
-            <textarea id="broadcast-body" rows="3" placeholder="Type announcement message to broadcast to class…"></textarea>
-          </div>
-          <div class="form-group form-col-full broadcast-actions-row">
-            <button type="button" id="copy-broadcast-phones-btn" class="button button-small">Copy Phone Numbers for Broadcast</button>
-            <button type="button" id="copy-broadcast-text-btn" class="button button-small button-outline">Copy Formatted Text</button>
-            <span id="broadcast-result-badge" class="badge-count hidden">Copied!</span>
-          </div>
-        </div>
-      </div>
-      </div>
-
-      <div id="admin-panel-courses" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-courses" data-admin-panel="courses">
+      <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
         <div class="portal-section-card">
           <h3 class="portal-card-heading">Create a new course</h3>
           <p class="text-muted">Add a course and set its price. It starts as a draft. Then add modules, lessons and live classes.</p>
@@ -3474,7 +3413,7 @@ function renderPortalAdmin() {
         </div>
       </div>
 
-      <div id="admin-panel-attendance" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-attendance" data-admin-panel="attendance">
+      <div id="admin-page-attendance" class="admin-page" data-admin-page="attendance">
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
@@ -3525,7 +3464,7 @@ function renderPortalAdmin() {
       </div>
       </div>
 
-      <div id="admin-panel-projects" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-projects" data-admin-panel="projects">
+      <div id="admin-page-projects" class="admin-page" data-admin-page="projects">
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>
@@ -3555,13 +3494,19 @@ function renderPortalAdmin() {
 
       </div>
 
-      <div id="admin-panel-ai" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-ai" data-admin-panel="ai"><div class="portal-section-card"><h2 class="portal-card-heading">AI model</h2><div id="ai-model-msg" class="alert-box hidden" role="alert"></div><form id="ai-model-form" class="admin-form-grid"><div class="form-group form-col-full"><label for="ai-model-select">Free Groq model</label><select id="ai-model-select" required></select><small class="form-help">Only free Groq chat models are listed. Paid and enterprise models are hidden.</small></div><div class="form-group-btn"><button type="submit" id="ai-model-submit" class="button">Save model</button></div></form></div></div>
+      <div id="admin-page-ai" class="admin-page" data-admin-page="ai"><div class="portal-section-card"><h2 class="portal-card-heading">AI model</h2><div id="ai-model-msg" class="alert-box hidden" role="alert"></div><form id="ai-model-form" class="admin-form-grid"><div class="form-group form-col-full"><label for="ai-model-select">Free Groq model</label><select id="ai-model-select" required></select><small class="form-help">Only free Groq chat models are listed. Paid and enterprise models are hidden.</small></div><div class="form-group-btn"><button type="submit" id="ai-model-submit" class="button">Save model</button></div></form></div></div>
 
-      <div id="admin-panel-staff" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-staff" data-admin-panel="staff">
+      <div id="admin-page-staff" class="admin-page" data-admin-page="staff">
       <!-- Section 7: Staff Accounts & Audit Log (Owner Only) -->
       <div id="admin-staff-card" class="portal-section-card hidden">
         <h2 class="portal-card-heading">Staff accounts and activity log</h2>
         <p class="text-muted">Invite staff by email. They set their own password from the link. Choose Desk, Instructor or Owner. Every action is recorded under their name.</p>
+        <div class="admin-page-tabs" data-admin-tabs="staff" aria-label="Staff sections">
+          <a class="admin-page-tab is-active" id="admin-tab-staff-accounts" href="/staff/?page=staff&amp;tab=accounts" data-admin-subtab="accounts" aria-controls="admin-subpanel-accounts">Staff</a>
+          <a class="admin-page-tab" id="admin-tab-staff-invites" href="/staff/?page=staff&amp;tab=invites" data-admin-subtab="invites" aria-controls="admin-subpanel-invites">Invites</a>
+          <a class="admin-page-tab" id="admin-tab-staff-audit" href="/staff/?page=staff&amp;tab=audit" data-admin-subtab="audit" aria-controls="admin-subpanel-audit">Audit log</a>
+        </div>
+        <div id="admin-subpanel-invites" class="admin-subpanel hidden" data-admin-subpanel="invites" role="tabpanel" aria-labelledby="admin-tab-staff-invites">
         <div id="staff-msg" class="alert-box hidden" role="alert"></div>
         <div id="staff-invite-link-box" class="alert-box hidden" role="status"></div>
 
@@ -3586,7 +3531,9 @@ function renderPortalAdmin() {
             <button type="submit" id="staff-create-btn" class="button">Send invite email</button>
           </div>
         </form>
+        </div>
 
+        <div id="admin-subpanel-accounts" class="admin-subpanel" data-admin-subpanel="accounts" role="tabpanel" aria-labelledby="admin-tab-staff-accounts">
         <div class="table-responsive">
           <table class="admin-table">
             <thead>
@@ -3603,7 +3550,9 @@ function renderPortalAdmin() {
             </tbody>
           </table>
         </div>
+        </div>
 
+        <div id="admin-subpanel-audit" class="admin-subpanel hidden" data-admin-subpanel="audit" role="tabpanel" aria-labelledby="admin-tab-staff-audit">
         <div class="portal-card-header-flex">
           <h3 class="modal-head-title">Recent staff activity</h3>
           <button type="button" id="refresh-audit-btn" class="button button-small button-quiet">Refresh Log</button>
@@ -3622,6 +3571,7 @@ function renderPortalAdmin() {
               <tr><td colspan="4" class="text-center py-4">Loading recent activity…</td></tr>
             </tbody>
           </table>
+        </div>
         </div>
       </div>
       </div>
@@ -3888,8 +3838,9 @@ function renderPortalAdmin() {
         </div>
       </div>
     </div>
-  </div>
-</section>`;
+  </main>
+</div>
+</div>`;
 
   return {
     title: "Staff dashboard | OCATECH Digital Solutions",
@@ -3898,7 +3849,9 @@ function renderPortalAdmin() {
     inner,
     jsonLd: [],
     noindex: true,
-    extraScripts: [assets.portalAdmin, assets.staffLms],
+    bare: true,
+    bodyClass: "lms-account-body",
+    extraScripts: [assets.portalAdmin, assets.staffLms, assets.lmsAccount],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }

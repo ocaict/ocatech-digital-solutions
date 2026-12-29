@@ -7,7 +7,7 @@
   const passInput = document.querySelector("#admin-password");
   const loginError = document.querySelector("#admin-login-error");
   const loginBtn = document.querySelector("#admin-login-submit");
-  const logoutBtn = document.querySelector("#admin-logout-btn");
+  const logoutBtns = [...document.querySelectorAll("[data-admin-logout]")];
   const actorBadge = document.querySelector("#admin-actor-badge");
   const adminNdpaBox = document.querySelector("#admin-ndpa-box");
   const staffCard = document.querySelector("#admin-staff-card");
@@ -19,8 +19,6 @@
   const refreshAuditBtn = document.querySelector("#refresh-audit-btn");
 
   // Free Groq model picker (owner only)
-  const aiTabButton = document.querySelector("#admin-tab-ai");
-  const aiTabPanel = document.querySelector("#admin-panel-ai");
   const aiModelForm = document.querySelector("#ai-model-form");
   const aiModelSelect = document.querySelector("#ai-model-select");
   const aiModelMsg = document.querySelector("#ai-model-msg");
@@ -44,20 +42,6 @@
   const walkinMsg = document.querySelector("#walkin-msg");
   const walkinSubmitBtn = document.querySelector("#walkin-submit-btn");
 
-  // Add Material Form
-  const matForm = document.querySelector("#mat-form");
-  const matMsg = document.querySelector("#mat-msg");
-  const matSubmitBtn = document.querySelector("#mat-submit-btn");
-  const matTabUrl = document.querySelector("#mat-tab-url");
-  const matTabFile = document.querySelector("#mat-tab-file");
-  const matUrlMode = document.querySelector("#mat-url-mode");
-  const matFileMode = document.querySelector("#mat-file-mode");
-  const matFileDrop = document.querySelector("#mat-file-drop");
-  const matFileInput = document.querySelector("#mat-file");
-  const matFileName = document.querySelector("#mat-file-name");
-  const matUploadProgress = document.querySelector("#mat-upload-progress");
-  const matProgressBar = document.querySelector("#mat-progress-bar");
-  const matUploadStatus = document.querySelector("#mat-upload-status");
 
   // Receipt & Statement Elements
   const receiptAlert = document.querySelector("#admin-receipt-alert");
@@ -93,13 +77,6 @@
   const refreshProjectsBtn = document.querySelector("#refresh-projects-btn");
   const projectsTableBody = document.querySelector("#projects-table-body");
 
-  // Broadcast Elements
-  const broadcastBatch = document.querySelector("#broadcast-batch");
-  const broadcastPrefix = document.querySelector("#broadcast-prefix");
-  const broadcastBody = document.querySelector("#broadcast-body");
-  const copyBroadcastPhonesBtn = document.querySelector("#copy-broadcast-phones-btn");
-  const copyBroadcastTextBtn = document.querySelector("#copy-broadcast-text-btn");
-  const broadcastResultBadge = document.querySelector("#broadcast-result-badge");
 
   // Edit Student Modal Elements
   const editModal = document.querySelector("#edit-student-modal");
@@ -160,11 +137,10 @@
   const deskPayCancel = document.querySelector("#deskpay-cancel");
   const closeDeskPayBtn = document.querySelector("#close-deskpay-btn");
 
-  // Admin tabs and enquiry inbox elements
-  const adminTabButtons = [...document.querySelectorAll("[data-admin-tab]")];
-  const adminTabPanels = [...document.querySelectorAll("[data-admin-panel]")];
-  const staffTabButton = document.querySelector("#admin-tab-staff");
-  const staffTabPanel = document.querySelector("#admin-panel-staff");
+  // Staff pages, page tabs and enquiry inbox elements
+  const adminPageLinks = [...document.querySelectorAll("[data-admin-page-link]")];
+  const adminPages = [...document.querySelectorAll("[data-admin-page]")];
+  const adminPageTabs = [...document.querySelectorAll("[data-admin-tabs]")];
   const leadsTbody = document.querySelector("#leads-table-body");
   const refreshLeadsBtn = document.querySelector("#refresh-leads-btn");
   const leadsMsg = document.querySelector("#leads-msg");
@@ -185,38 +161,125 @@
     return currentStaff?.role === "owner" || currentStaff?.role === "admin";
   }
 
-  function activateAdminTab(name, moveFocus = false) {
-    const target = adminTabButtons.find((button) => button.getAttribute("data-admin-tab") === name);
-    if (!target || target.classList.contains("hidden")) return;
-    for (const button of adminTabButtons) {
-      const active = button === target;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", active ? "true" : "false");
-      button.tabIndex = active ? 0 : -1;
-    }
-    for (const panel of adminTabPanels) {
-      panel.classList.toggle("hidden", panel.getAttribute("data-admin-panel") !== name);
-    }
-    if (moveFocus) target.focus();
+  const ROLE_PAGES = {
+    owner: ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai"],
+    desk: ["overview", "students", "courses", "attendance", "projects", "enquiries"],
+    instructor: ["overview", "courses", "attendance", "projects"],
+  };
+  const ROLE_HOME = { owner: "overview", desk: "overview", instructor: "courses" };
+  const LEGACY_TABS = {
+    classes: { page: "courses", tab: "classes" },
+    live: { page: "courses", tab: "classes" },
+  };
+
+  function roleKey() {
+    if (isOwner()) return "owner";
+    return currentStaff?.role === "instructor" ? "instructor" : "desk";
   }
 
-  for (const button of adminTabButtons) {
-    button.addEventListener("click", () => activateAdminTab(button.getAttribute("data-admin-tab")));
-    button.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      const visible = adminTabButtons.filter((item) => !item.classList.contains("hidden"));
-      const current = visible.indexOf(button);
-      if (current < 0) return;
-      event.preventDefault();
-      let next = current;
-      if (event.key === "ArrowRight") next = (current + 1) % visible.length;
-      if (event.key === "ArrowLeft") next = (current - 1 + visible.length) % visible.length;
-      if (event.key === "Home") next = 0;
-      if (event.key === "End") next = visible.length - 1;
-      activateAdminTab(visible[next].getAttribute("data-admin-tab"), true);
-    });
+  function allowedPages() {
+    return ROLE_PAGES[roleKey()] || ROLE_PAGES.desk;
   }
-  activateAdminTab("students");
+
+  function pageParts(pageName) {
+    const pageEl = adminPages.find((page) => page.getAttribute("data-admin-page") === pageName);
+    if (!pageEl) return { pageEl: null, tabs: [], panels: [] };
+    const tabsRow = pageEl.querySelector("[data-admin-tabs]");
+    const tabs = tabsRow ? [...tabsRow.querySelectorAll("[data-admin-subtab]")] : [];
+    const panels = [...pageEl.querySelectorAll("[data-admin-subpanel]")];
+    return { pageEl, tabs, panels };
+  }
+
+  function activateSubtab(pageName, tabName, moveFocus = false) {
+    const { tabs, panels } = pageParts(pageName);
+    if (!tabs.length) return "";
+    let target = tabs.find((tab) => tab.getAttribute("data-admin-subtab") === tabName);
+    if (!target) target = tabs[0];
+    const activeName = target.getAttribute("data-admin-subtab");
+    for (const tab of tabs) {
+      const active = tab === target;
+      tab.setAttribute("role", "tab");
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+      tab.tabIndex = active ? 0 : -1;
+    }
+    for (const panel of panels) {
+      panel.classList.toggle("hidden", panel.getAttribute("data-admin-subpanel") !== activeName);
+    }
+    if (moveFocus) target.focus();
+    return activeName;
+  }
+
+  function setUrlState(pageName, tabName) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tab");
+      url.searchParams.set("page", pageName);
+      if (tabName) url.searchParams.set("tab", tabName);
+      url.hash = "";
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    } catch {
+      /* URL update is only an improvement. */
+    }
+  }
+
+  function activateAdminPage(name, tabName) {
+    const allowed = allowedPages();
+    let pageName = name;
+    if (!allowed.includes(pageName)) pageName = ROLE_HOME[roleKey()] || "overview";
+    for (const pageEl of adminPages) {
+      const active = pageEl.getAttribute("data-admin-page") === pageName;
+      pageEl.classList.toggle("hidden", !active);
+    }
+    for (const link of adminPageLinks) {
+      if (link.classList.contains("hidden")) continue;
+      const active = link.getAttribute("data-admin-page-link") === pageName;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    const activeTab = activateSubtab(pageName, tabName || "");
+    return { pageName, tab: activeTab };
+  }
+
+  function bindPageControls() {
+    for (const link of adminPageLinks) {
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        const result = activateAdminPage(link.getAttribute("data-admin-page-link"), "");
+        setUrlState(result.pageName, result.tab);
+      });
+    }
+    for (const row of adminPageTabs) {
+      const pageEl = row.closest("[data-admin-page]");
+      const pageName = pageEl?.getAttribute("data-admin-page");
+      const tabs = [...row.querySelectorAll("[data-admin-subtab]")];
+      for (const tab of tabs) {
+        tab.setAttribute("role", "tab");
+        tab.addEventListener("click", (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          const active = activateSubtab(pageName, tab.getAttribute("data-admin-subtab"));
+          setUrlState(pageName, active);
+        });
+        tab.addEventListener("keydown", (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          const current = tabs.indexOf(tab);
+          if (current < 0) return;
+          event.preventDefault();
+          let next = current;
+          if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+          if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+          if (event.key === "Home") next = 0;
+          if (event.key === "End") next = tabs.length - 1;
+          const active = activateSubtab(pageName, tabs[next].getAttribute("data-admin-subtab"), true);
+          setUrlState(pageName, active);
+        });
+      }
+    }
+  }
+  bindPageControls();
 
   function applyStaffPermissions(staff) {
     currentStaff = staff || { role: "owner", actor: "Owner" };
@@ -225,35 +288,43 @@
       actorBadge.classList.remove("hidden");
     }
     const owner = isOwner();
-    const instructor = currentStaff?.role === "instructor";
-    const enquiriesButton = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === "enquiries");
-    const enquiriesPanel = adminTabPanels.find((p) => p.getAttribute("data-admin-panel") === "enquiries");
-    const studentsButton = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === "students");
-    const studentsPanel = adminTabPanels.find((p) => p.getAttribute("data-admin-panel") === "students");
+    const allowed = allowedPages();
+    for (const link of adminPageLinks) {
+      link.classList.toggle("hidden", !allowed.includes(link.getAttribute("data-admin-page-link")));
+    }
+    for (const pageEl of adminPages) {
+      if (!allowed.includes(pageEl.getAttribute("data-admin-page"))) pageEl.classList.add("hidden");
+    }
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
-    if (staffTabButton) staffTabButton.classList.toggle("hidden", !owner);
-    if (staffTabPanel && !owner) staffTabPanel.classList.add("hidden");
-    if (aiTabButton) aiTabButton.classList.toggle("hidden", !owner);
-    if (aiTabPanel && !owner) aiTabPanel.classList.add("hidden");
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
-    if (enquiriesButton) enquiriesButton.classList.toggle("hidden", instructor);
-    if (enquiriesPanel && instructor) enquiriesPanel.classList.add("hidden");
-    if (studentsButton) studentsButton.classList.toggle("hidden", instructor);
-    if (studentsPanel && instructor) studentsPanel.classList.add("hidden");
-    const instructorHidden = [enquiriesButton, studentsButton, staffTabButton, aiTabButton].filter(Boolean);
-    if (!owner && (staffTabButton?.classList.contains("active") || aiTabButton?.classList.contains("active"))) {
-      activateAdminTab(instructor ? "courses" : "students");
-    }
-    if (instructor && instructorHidden.some((button) => button.classList.contains("active"))) {
-      activateAdminTab("courses");
-    }
+
     const params = new URLSearchParams(window.location.search);
-    const requestedTab = params.get("tab") || (window.location.hash || "").replace(/^#/, "");
-    if (requestedTab) {
-      const target = adminTabButtons.find((b) => b.getAttribute("data-admin-tab") === requestedTab);
-      if (target && !target.classList.contains("hidden")) activateAdminTab(requestedTab);
-    } else if (instructor) {
-      activateAdminTab("courses");
+    const rawTab = params.get("tab") || "";
+    const rawHash = (window.location.hash || "").replace(/^#/, "");
+    let requestedPage = params.get("page") || "";
+    let requestedTab = rawTab;
+    if (!requestedPage && rawHash) {
+      if (adminPages.some((page) => page.id === rawHash)) {
+        requestedPage = adminPages.find((page) => page.id === rawHash).getAttribute("data-admin-page");
+      } else if (allowed.includes(rawHash)) {
+        requestedPage = rawHash;
+      }
+    }
+    if (!requestedPage && rawTab) {
+      if (allowed.includes(rawTab)) requestedPage = rawTab;
+      else if (LEGACY_TABS[rawTab]) {
+        requestedPage = LEGACY_TABS[rawTab].page;
+        requestedTab = LEGACY_TABS[rawTab].tab;
+      }
+    }
+    if (!requestedPage) requestedPage = ROLE_HOME[roleKey()] || "overview";
+    if (!allowed.includes(requestedPage)) requestedPage = ROLE_HOME[roleKey()] || "overview";
+    if (requestedTab === requestedPage) requestedTab = "";
+    const active = activateAdminPage(requestedPage, requestedTab);
+    if (params.get("page") || params.get("tab") || rawHash) setUrlState(active.pageName, active.tab);
+    if (rawTab === "classes" || rawTab === "live" || requestedTab === "classes") {
+      const classesTab = document.querySelector("#lms-subtab-classes");
+      if (classesTab) setTimeout(() => classesTab.click(), 0);
     }
     if (owner) {
       loadStaffList();
@@ -283,7 +354,7 @@
 
   function showLogin() {
     if (actorBadge) actorBadge.classList.add("hidden");
-    if (logoutBtn) logoutBtn.classList.add("hidden");
+    for (const btn of logoutBtns) btn.classList.add("hidden");
     if (staffCard) staffCard.classList.add("hidden");
     if (dashboardSection) dashboardSection.classList.add("hidden");
     if (passInput) passInput.value = "";
@@ -300,7 +371,7 @@
   }
 
   function showDashboard() {
-    if (logoutBtn) logoutBtn.classList.remove("hidden");
+    for (const btn of logoutBtns) btn.classList.remove("hidden");
     if (loginSection) loginSection.classList.add("hidden");
     if (dashboardSection) dashboardSection.classList.remove("hidden");
     if (attDateInput && !attDateInput.value) {
@@ -359,8 +430,8 @@
   }
 
   // Admin Logout
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", async (e) => {
+  for (const btn of logoutBtns) {
+    btn.addEventListener("click", async (e) => {
       e.preventDefault();
       try {
         await fetch("/api/portal/admin?action=logout", {
@@ -1643,182 +1714,6 @@
     });
   }
 
-  // Add Material Form Submission
-  // ---- Upload tab toggles ----
-  if (matTabUrl && matTabFile) {
-    function activateMatTab(tab) {
-      if (tab === "url") {
-        matTabUrl.classList.add("active"); matTabUrl.setAttribute("aria-selected", "true");
-        matTabFile.classList.remove("active"); matTabFile.setAttribute("aria-selected", "false");
-        matUrlMode && matUrlMode.classList.remove("hidden");
-        matFileMode && matFileMode.classList.add("hidden");
-      } else {
-        matTabFile.classList.add("active"); matTabFile.setAttribute("aria-selected", "true");
-        matTabUrl.classList.remove("active"); matTabUrl.setAttribute("aria-selected", "false");
-        matFileMode && matFileMode.classList.remove("hidden");
-        matUrlMode && matUrlMode.classList.add("hidden");
-      }
-    }
-    matTabUrl.addEventListener("click", () => activateMatTab("url"));
-    matTabFile.addEventListener("click", () => activateMatTab("file"));
-  }
-
-  // ---- Drag-and-drop + click for admin file picker ----
-  if (matFileDrop && matFileInput) {
-    matFileDrop.addEventListener("click", () => matFileInput.click());
-    matFileDrop.addEventListener("dragover", (e) => { e.preventDefault(); matFileDrop.classList.add("drag-over"); });
-    matFileDrop.addEventListener("dragleave", () => matFileDrop.classList.remove("drag-over"));
-    matFileDrop.addEventListener("drop", (e) => {
-      e.preventDefault();
-      matFileDrop.classList.remove("drag-over");
-      if (e.dataTransfer.files.length) { matFileInput.files = e.dataTransfer.files; updateMatFileName(); }
-    });
-    matFileInput.addEventListener("change", updateMatFileName);
-    function updateMatFileName() {
-      if (matFileInput.files.length && matFileName) {
-        const count = matFileInput.files.length;
-        matFileName.textContent = count === 1
-          ? matFileInput.files[0].name
-          : `${count} files selected`;
-        matFileName.classList.remove("hidden");
-      }
-    }
-  }
-
-  if (matForm) {
-    matForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const course_slug = document.querySelector("#mat-course")?.value;
-      const week_num = Number(document.querySelector("#mat-week")?.value) || 1;
-      const title = document.querySelector("#mat-title")?.value.trim();
-      const description = document.querySelector("#mat-desc")?.value.trim();
-      const file_type = document.querySelector("#mat-type")?.value || "pdf";
-
-      if (matMsg) { matMsg.textContent = ""; matMsg.className = "alert-box hidden"; }
-
-      const isFileMode = matTabFile && matTabFile.classList.contains("active");
-      let download_url = "";
-
-      // --- File upload path (supports multiple files) ---
-      if (isFileMode) {
-        if (!matFileInput || !matFileInput.files.length) {
-          setMsg(matMsg, "Please choose at least one file to upload.", "error"); return;
-        }
-        if (!course_slug || !title) {
-          setMsg(matMsg, "Course and title are required.", "error"); return;
-        }
-
-        const files = Array.from(matFileInput.files);
-        const total = files.length;
-
-        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = `Uploading 0 of ${total}…`; }
-        if (matUploadProgress) matUploadProgress.classList.remove("hidden");
-        if (matProgressBar) matProgressBar.style.width = "0%";
-        if (matUploadStatus) { matUploadStatus.classList.remove("hidden"); }
-
-        // Helper: clean filename into a readable title
-        function fileToTitle(filename) {
-          const base = filename.replace(/\.[^.]+$/, ""); // strip extension
-          return base
-            .replace(/[-_]+/g, " ")
-            .replace(/([a-z])([A-Z])/g, "$1 $2")
-            .replace(/\b\w/g, (c) => c.toUpperCase())
-            .trim();
-        }
-
-        let successCount = 0;
-        const errors = [];
-
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          const fileTitle = total === 1 ? title : `${title} — ${fileToTitle(file.name)}`;
-          const pct = Math.round(((i) / total) * 90);
-
-          if (matSubmitBtn) matSubmitBtn.textContent = `Uploading ${i + 1} of ${total}…`;
-          if (matProgressBar) matProgressBar.style.width = `${pct}%`;
-          if (matUploadStatus) matUploadStatus.textContent = `Uploading: ${file.name}`;
-
-          try {
-            // 1. Upload file to R2
-            const fd = new FormData();
-            fd.append("file", file);
-            fd.append("purpose", "materials");
-            const upRes = await fetch("/api/portal/upload", { method: "POST", credentials: "same-origin", body: fd });
-            if (upRes.status === 401) { window.location.href = "/staff/"; return; }
-            const upData = await upRes.json().catch(() => ({}));
-            if (!upRes.ok || !upData.ok) throw new Error(upData.message || "Upload failed.");
-
-            // 2. Save material record in D1
-            const ext = file.name.split(".").pop().toLowerCase();
-            const detectedType = ["zip", "rar", "7z"].includes(ext) ? "zip"
-              : ["jpg", "jpeg", "png"].includes(ext) ? "link"
-              : ext === "pdf" ? "pdf" : file_type;
-
-            const matRes = await fetch("/api/portal/admin?action=add-material", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "same-origin",
-              body: JSON.stringify({ course_slug, week_num, title: fileTitle, description, download_url: upData.url, file_type: detectedType }),
-            });
-            const matData = await matRes.json().catch(() => ({}));
-            if (!matRes.ok || !matData.ok) throw new Error(matData.message || "Failed to save material.");
-            successCount++;
-          } catch (err) {
-            errors.push(`${file.name}: ${err.message}`);
-          }
-        }
-
-        if (matProgressBar) matProgressBar.style.width = "100%";
-
-        if (errors.length === 0) {
-          setMsg(matMsg, `${successCount} material${successCount > 1 ? "s" : ""} published to student portal!`, "success");
-        } else if (successCount > 0) {
-          setMsg(matMsg, `${successCount} uploaded, ${errors.length} failed: ${errors.join("; ")}`, "error");
-        } else {
-          setMsg(matMsg, `All uploads failed: ${errors.join("; ")}`, "error");
-        }
-
-        matForm.reset();
-        if (matFileName) { matFileName.textContent = ""; matFileName.classList.add("hidden"); }
-        if (matUploadProgress) matUploadProgress.classList.add("hidden");
-        if (matUploadStatus) matUploadStatus.classList.add("hidden");
-        if (matProgressBar) matProgressBar.style.width = "0%";
-        if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
-        return;
-      } else {
-        // --- URL path ---
-        download_url = document.querySelector("#mat-url")?.value.trim();
-        if (!course_slug || !title || !download_url) {
-          setMsg(matMsg, "Course, title, and download URL are required.", "error"); return;
-        }
-        if (matSubmitBtn) { matSubmitBtn.disabled = true; matSubmitBtn.textContent = "Uploading Resource..."; }
-      }
-
-      try {
-        const res = await fetch("/api/portal/admin?action=add-material", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ course_slug, week_num, title, description, download_url, file_type }),
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.message || "Failed to add material.");
-
-        setMsg(matMsg, "Course material published to student portal!", "success");
-        matForm.reset();
-        if (matFileName) { matFileName.textContent = ""; matFileName.classList.add("hidden"); }
-        if (matUploadProgress) matUploadProgress.classList.add("hidden");
-        if (matUploadStatus) matUploadStatus.classList.add("hidden");
-        if (matProgressBar) matProgressBar.style.width = "0%";
-      } catch (err) {
-        setMsg(matMsg, err.message, "error");
-      } finally {
-        if (matSubmitBtn) { matSubmitBtn.disabled = false; matSubmitBtn.textContent = "Publish Resource"; }
-      }
-    });
-  }
-
   // ---- Receipt Alert Banner ----
   function showReceiptAlert(receipt) {
     if (!receiptAlert) return;
@@ -2188,66 +2083,6 @@
         }
       }
     });
-  }
-
-  // ── Class Announcement & Bulk WhatsApp Broadcast ────────────────────────────
-  function getBroadcastStudents() {
-    const target = broadcastBatch?.value || "all";
-    if (target === "all") return allStudents;
-    return allStudents.filter((s) => s.batch_schedule === target);
-  }
-
-  if (copyBroadcastPhonesBtn) {
-    copyBroadcastPhonesBtn.addEventListener("click", async () => {
-      const students = getBroadcastStudents();
-      if (students.length === 0) {
-        alert("No students found in the selected cohort.");
-        return;
-      }
-      const phones = students.map((s) => s.phone).filter(Boolean);
-      const csvPhones = phones.join(", ");
-      try {
-        await navigator.clipboard.writeText(csvPhones);
-        showBroadcastNotice(`Copied ${phones.length} Phone Numbers!`);
-      } catch {
-        window.prompt(`Copy student phone numbers:`, csvPhones);
-      }
-    });
-  }
-
-  if (copyBroadcastTextBtn) {
-    copyBroadcastTextBtn.addEventListener("click", async () => {
-      const heading = broadcastPrefix?.value.trim() || "Notice from OCATECH Digital Solutions";
-      const body = broadcastBody?.value.trim() || "";
-      if (!body) {
-        alert("Please type your announcement message.");
-        return;
-      }
-      const formatted = [
-        `*${heading}*`,
-        "",
-        body,
-        "",
-        "📍 62 New Market Road, Onitsha · Tel: 0816 532 1429",
-        "🌐 Student Portal: https://ict.ocatech.workers.dev/portal/login/",
-      ].join("\n");
-
-      try {
-        await navigator.clipboard.writeText(formatted);
-        showBroadcastNotice("Copied Announcement Text!");
-      } catch {
-        window.prompt(`Copy announcement text:`, formatted);
-      }
-    });
-  }
-
-  function showBroadcastNotice(text) {
-    if (!broadcastResultBadge) return;
-    broadcastResultBadge.textContent = text;
-    broadcastResultBadge.classList.remove("hidden");
-    setTimeout(() => {
-      broadcastResultBadge.classList.add("hidden");
-    }, 3000);
   }
 
   function setMsg(el, msg, type) {

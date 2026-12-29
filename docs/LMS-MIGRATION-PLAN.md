@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 are built and deployed. Migration 037 is applied to live D1. Next: Phase 3.6b (modern LMS dashboard, profile and data cleanup), before Phase 3.7 (quizzes and exams). Phase 3.6b is planned only; no code or live data is changed yet.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 and 3.6b are built and deployed. Migrations 037 and 038 are applied to live D1. Phase 3.6c (staff dashboard shell, sidebar and role menus) is built 29 December 2026; build, check and 327 tests pass. It is not committed or deployed yet. Next: Phase 3.7 (quizzes and exams).
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -572,9 +572,9 @@ Quizzes and exams (3.7; `require_exam` is reserved), fee-based lesson access (3.
 
 **Done when:** staff set a project and rule in the builder; a learner sees the project and checklist on the course page, submits a link or file, sees feedback; staff approve or return it; the report shows who is ready; staff issue a certificate only when the rule is met; the code checks at `/verify/`; the old admin Graduate flow is gated for LMS courses; build, check and tests pass; hand test at 360 px and with the keyboard.
 
-### Phase 3.6b — Modern LMS dashboard, profile and data cleanup (planned, next)
+### Phase 3.6b — Modern LMS dashboard, profile and data cleanup (built 29 December 2026)
 
-**Planned 29 December 2026. No code, schema or live data is changed yet.** Build this before Phase 3.7, so quizzes and exams open inside the new shell.
+**Built 29 December 2026.** Learner account pages use the sidebar shell. See the checklist in §11. The staff shell is Phase 3.6c, next.
 
 **Goal.** Replace the old student portal page with one modern LMS account area. Use a sidebar and tabs on desktop, a top bar and drawer or stacked links on mobile, and real profile settings. Show only LMS data. Remove old portal features, old endpoints and unused data. Then Phase 3.7 adds quizzes and exams to the same shell.
 
@@ -666,11 +666,66 @@ Delete only after owner confirms. Take `backups/2026-12-29-before-cleanup.sql` f
 1. **Demo data:** approve the cleanup table above. Is `Test student` / `its chukwuma` (owner email) test data to delete? Are the 6 unlinked payments and the repeated webinar sessions test data?
 2. **Fees and payments:** keep a small fee balance on the course page and staff payment tools, or remove learner-facing fees completely? Suggested: keep staff payments and show fee balance only when the course rule requires fees; remove the old fee dashboard, statement and online pay button.
 3. **Webinars:** keep public `/webinar/` pages and tables, but remove My webinars from the LMS dashboard? Suggested: yes; add a link to `/webinar/` from Profile or the footer if needed.
-4. **Staff area:** add the sidebar to `/staff/` in this restructure, or do the learner area first and staff after Phase 3.7? Suggested: learner first.
+4. **Staff area:** add the sidebar to `/staff/` in this restructure, or do the learner area first and staff after Phase 3.7? Suggested: learner first. **Decided:** learner first. Staff shell is Phase 3.6c, next.
 5. **Profile email:** allow email change by confirmation code now, or keep email read-only until later? Suggested: code flow now; name, phone and password change are in the first slice.
 6. **LMS draft content and materials:** keep and fix `weeek 1: introduction` / `what is computer`, or clear them? Import the 2 old materials rows into lessons first, or drop them?
 
 **Done when:** a signed-in learner uses one sidebar/tabbed LMS area for Home, courses, live classes, certificates and profile on phone and desktop; profile changes save and sign out works; project submission works from the course page; old portal markup, script and endpoints are gone; retired tables are dropped after a backup; confirmed demo data is deleted; checks and tests pass; hand test at 360 px, desktop and keyboard. Then start Phase 3.7.
+
+### Phase 3.6c — Staff dashboard shell, sidebar and role menus (built 29 December 2026)
+
+**Built 29 December 2026.** `/staff/` now uses the account shell with a sidebar, mobile drawer, page tabs and role menus. Build, check and tests pass (327 tests). Hand test in the browser is not done yet. It is not committed or deployed yet.
+
+**Why this phase.** The learner area has a sidebar and tabs. `/staff/` still uses one long page with a row of tabs. In the owner’s screenshot, the header sits over the page heading and the stat values wrap or clip. The old Classes tab still shows the legacy materials form. Staff need one modern dashboard with a sidebar, tabs inside each page, and a menu that changes by role.
+
+**Goal.** Use the learner account shell style on `/staff/`: sidebar on desktop, top bar with menu button and drawer on mobile, real links that work without JavaScript, the active item marked, and tabs inside each page. Role decides which menu items show. The server still checks every staff action; hiding a link is not security.
+
+**Sidebar (first slice, built from existing panels):**
+
+| Menu item | Content | Owner | Front desk | Instructor |
+|---|---|---|---|---|
+| Overview | Current stat cards: billed, collected, outstanding, active / graduated; quick links | yes | yes | yes |
+| Students | Walk-in registration, student list, payments, certificates | yes | yes | no |
+| Courses | Tabs: Builder, Classes and groups, Reports | yes | yes (Builder hidden) | yes |
+| Attendance | Daily attendance and live class attendance | yes | yes | yes |
+| Projects | Final project review | yes | yes | yes |
+| Enquiries | Leads list | yes | yes | no |
+| Staff | Staff invites, roles and audit log | yes | no | no |
+| AI model | Free Groq model setting | yes | no | no |
+
+- Drop the old **Classes** tab (legacy materials form). Live classes already live in Courses → Classes and groups.
+- Default page by role: Overview for owner and desk, Courses for instructor.
+- Split **Payments** and **Enrolments** into their own sidebar items later, only when those pages exist. Do not show empty links.
+- Sign out sits at the bottom of the sidebar and in the top bar. Show the staff name and role in the top bar.
+
+**Layout and tabs:**
+- `/staff/` shell: top bar (brand, menu button on mobile, staff name and role, sign out), sidebar and main content. Do not show the public site header above the staff shell. If it stays, it must not cover the page heading.
+- Overview: 4 stat cards in one grid that wraps cleanly at 360 px. Fix the header overlap and clipped or wrapped values shown in the owner’s screenshot.
+- Students: tabs **Students** and **Walk-in**; keep payment actions on the student row. Add a **Payments** tab only if the payment tools are split out.
+- Courses: keep **Builder**, **Classes and groups** and **Reports** as tabs, with the course picker above them.
+- Staff: tabs **Staff**, **Invites** and **Audit log** if the current single view is too long.
+- Tab links work without JavaScript. JavaScript adds `role="tab"`, arrow keys and `?tab=` in the URL. Existing `?tab=courses` and `?tab=live` links keep working.
+- Reuse the learner shell drawer and tab script (`assets/js/lms-account.js`) or add a small shared helper. No second copy of the drawer code.
+- Replace the old `admin-tabs` row with the sidebar. Keep `portal-admin.js` actions working with one visible page at a time, and update the `data-admin-tab` hooks or tests.
+- 44 px tap targets, visible focus, one H1, AA contrast. Check 360 px and desktop.
+
+**Role navigation:**
+- Owner: all items.
+- Front desk: Overview, Students, Courses (Builder hidden), Attendance, Projects, Enquiries.
+- Instructor: Overview, Courses, Attendance, Projects. No Students, Enquiries, Staff or AI model.
+- If a hidden item is opened by URL, show a plain “Not available” message or go to the role home. The server API must still refuse the action.
+- Keep the current role rules until the owner confirms instructor scopes (own courses and groups) and whether desk sees payments. See Phase 3.0.
+
+**Files to add or change:**
+- `tools/build.mjs`: replace staff tab markup with shell and sidebar markup; move panels into pages; remove the old Classes/materials tab; update the heading.
+- `assets/css/styles.css`: staff shell, sidebar, drawer, page tabs and metric grid fix; remove old `admin-tabs` styles after no use.
+- `assets/js/portal-admin.js`: route pages instead of tabs; apply the role menu; keep existing actions; set the default page by role.
+- `assets/js/lms-account.js`: shared drawer and tab helper, or a small staff variant if the markup differs.
+- `functions/lib/lms-account-html.js` and learner shell CSS: reuse tokens and layout; do not duplicate CSS.
+- `tests/admin-tools.test.mjs`, `tests/navigation.test.mjs`, `tests/redirects.test.mjs` (existing `?tab=` links), plus new tests for the role menu and tab links.
+- `docs/LMS-MIGRATION-PLAN.md` §9 and §11; `OWNER-ACTIONS.md` if a role decision changes.
+
+**Done when:** `/staff/` uses one sidebar and tabbed shell on phone and desktop; the header no longer covers the heading; stat cards fit at 360 px; each role sees only its links and default page; existing staff tools still work; the old Classes/materials tab is gone; links work without JavaScript; build, check and tests pass; hand test owner, desk and instructor at 360 px, desktop and keyboard. Then start Phase 3.7.
 
 ### Phase 3.7 — Quizzes and exams
 Two kinds in one builder, one table (`lms_assessments.kind`):
@@ -735,9 +790,11 @@ Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):
 3. **3.4** Course builder, class groups and reports.
 4. **3.5** Hybrid live classes inside the course page.
 5. **3.6** Assignments and certificate rule.
-6. **3.7** Quizzes and exams.
-7. **3.8–3.9** Access rule, data import and retire old pages (`/prospectus/`, `/meet/`, `/portal/activate/`, merge `/fees/` and `/quote/`).
-8. Tutorials move, community tools, question bank and AI grading: only if the owner asks.
+6. **3.6b** Learner account shell, profile and data cleanup (built).
+7. **3.6c** Staff dashboard shell, sidebar and role menus.
+8. **3.7** Quizzes and exams.
+9. **3.8–3.9** Access rule, data import and retire old pages (`/prospectus/`, `/meet/`, `/portal/activate/`, merge `/fees/` and `/quote/`).
+10. Tutorials move, community tools, question bank and AI grading: only if the owner asks.
 
 ## 9. App layout and full feature list
 
@@ -784,15 +841,16 @@ Course page tabs: **Overview · Lessons · Live classes · Quizzes & exams · As
 
 | Menu item | Owner | Front desk | Instructor |
 |---|---|---|---|
-| Dashboard | yes | yes | yes |
-| Course builder | yes | no | own courses |
-| Classes and groups | yes | yes | own groups |
-| Students and enrolments | yes | yes | own learners |
-| Attendance | yes | yes | own groups |
-| Payments | yes | yes | no |
-| Enquiries and leads | yes | yes | no |
-| Reports | yes | yes | own courses |
-| Staff and settings | yes | no | no |
+| Overview | yes | yes | yes |
+| Students (walk-in, records, payments) | yes | yes | no |
+| Courses (Builder, Classes and groups, Reports) | yes | yes, Builder hidden | yes |
+| Attendance | yes | yes | yes |
+| Projects | yes | yes | yes |
+| Enquiries | yes | yes | no |
+| Staff | yes | no | no |
+| AI model | yes | no | no |
+
+Payments and Enrolments split into their own sidebar items only when those pages exist. Instructor scopes (own courses and groups) are still open until the owner confirms them.
 
 ### Full feature list to include
 
@@ -923,3 +981,12 @@ Update `OWNER-ACTIONS.md` when an owner decision or asset changes; update this f
 - [x] **Certificate in Computer created as a draft** with default fee ₦30,000 (`lms_courses.is_custom = 1`). Publish it from the builder after adding content.
 - [ ] **Owner confirm the starter course.** Confirm the title “Certificate in Computer”, the default fee ₦30,000, the summary and the content before publishing.
 - [ ] **Hand-check layout.** Check the sidebar and tabs at 360 px, desktop, and keyboard focus.
+
+### Phase 3.6c staff dashboard shell (built 29 December 2026)
+
+- [x] **Sidebar and top bar on `/staff/`.** The old tab row is replaced by a sidebar on desktop and a top bar with drawer on mobile. Links are real links with `/staff/?page=` URLs. The public site header is not shown above the staff shell.
+- [x] **Overview page.** The 4 stat cards use a grid that fits at 360 px, with wrapping values. The header no longer sits over the heading.
+- [x] **Pages and tabs.** Overview, Students (Students, Walk-in), Courses (Builder, Classes and groups, Reports), Attendance, Projects, Enquiries, Staff (Staff, Invites, Audit log) and AI model. Existing `?tab=courses` and `?tab=live` links open Courses.
+- [x] **Role menus.** Owner sees all. Desk sees Overview, Students, Courses (no Builder), Attendance, Projects and Enquiries. Instructor sees Overview, Courses, Attendance and Projects. A hidden page URL opens the role home. APIs still refuse the action.
+- [x] **Remove old Classes tab.** The legacy materials form is gone. Live classes stay in Courses → Classes and groups.
+- [ ] **Hand-check layout.** Check owner, desk and instructor at 360 px, desktop and keyboard focus. Check every existing staff tool still works.

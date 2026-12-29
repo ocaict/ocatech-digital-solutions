@@ -59,8 +59,8 @@ async function saveSetting(env, model) {
 
 test("the built admin page exposes the owner model dropdown", () => {
   const adminHtml = fs.readFileSync(path.join(root, "dist", "staff", "index.html"), "utf8");
-  assert.match(adminHtml, /id="admin-tab-ai"/);
-  assert.match(adminHtml, /id="admin-panel-ai"/);
+  assert.match(adminHtml, /data-admin-page-link="ai"/);
+  assert.match(adminHtml, /id="admin-page-ai"/);
   assert.match(adminHtml, /id="ai-model-select"/);
   assert.match(adminHtml, /id="ai-model-submit"/);
   const adminJs = fs.readFileSync(path.join(root, "assets", "js", "portal-admin.js"), "utf8");

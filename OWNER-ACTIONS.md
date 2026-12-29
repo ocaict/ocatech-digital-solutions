@@ -142,3 +142,9 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Confirm the starter course details.** Check the title “Certificate in Computer”, the ₦30,000 price and the short summary. Add modules and lessons, then publish it.
 - [ ] **Confirm profile settings behaviour.** Learners can change name/phone, password, and email (code to the new email plus a notice to the old email).
 - [ ] **Hand-check the new learner pages.** Sign in as a learner and check the sidebar and course tabs on a phone (360 px) and desktop, including keyboard focus.
+
+### Phase 3.6c staff dashboard shell (built 29 December 2026, not deployed yet)
+
+- [ ] **Hand-check the staff dashboard.** Sign in as owner, desk and instructor. Check the menu, pages and tabs on a phone (360 px), desktop and keyboard. Check the stat cards fit and the heading is not covered.
+- [ ] **Owner decision: instructor scope.** Should instructors see only their own courses and groups? Today all instructors see all courses, attendance and projects.
+- [ ] **Owner decision: desk payments.** Should front desk see payment totals and record desk payments? Today desk can open Students and record payments.

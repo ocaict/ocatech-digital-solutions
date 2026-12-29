@@ -40,13 +40,13 @@ test("header dropdowns carry the expected high-intent links", () => {
   assert.equal((html.match(/<details class="nav-group/g) || []).length, 3);
 });
 
-test("header utility actions are Student sign in and Apply, with WhatsApp only outside the nav", () => {
+test("header utility actions are Sign in and Apply, with WhatsApp only outside the nav", () => {
   const html = renderHeader("/");
   const nav = html.match(/<nav id="site-nav"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] || "";
   const actions = nav.match(/<div class="nav-actions">([\s\S]*?)<\/div>/i)?.[1] || "";
 
   assert.ok(actions.includes('href="/portal/login/"'));
-  assert.ok(actions.includes('>Student sign in</a>'));
+  assert.ok(actions.includes('>Sign in</a>'));
   assert.ok(actions.includes('href="/apply/"'));
   assert.ok(!/wa\.me|WhatsApp/i.test(nav), "nav should not contain a WhatsApp link");
   assert.match(html, /class="header-wa"[^>]*href="https:\/\/wa\.me\//);

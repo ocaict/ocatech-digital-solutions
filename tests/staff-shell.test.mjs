@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const adminHtml = fs.readFileSync(path.join(root, "dist", "staff", "index.html"), "utf8");
+const adminJs = fs.readFileSync(path.join(root, "assets", "js", "portal-admin.js"), "utf8");
+const styles = fs.readFileSync(path.join(root, "assets", "css", "styles.css"), "utf8");
+
+test("staff page uses the account shell with a sidebar and no public site header", () => {
+  assert.match(adminHtml, /data-lms-account/);
+  assert.match(adminHtml, /class="lms-topbar staff-topbar"/);
+  assert.match(adminHtml, /id="lms-sidebar"/);
+  assert.match(adminHtml, /data-account-menu/);
+  assert.match(adminHtml, /id="admin-dashboard-section"/);
+  assert.doesNotMatch(adminHtml, /class="site-header"/);
+  assert.doesNotMatch(adminHtml, /class="admin-tabs"/);
+});
+
+test("sidebar links are real links and every menu item has a page", () => {
+  for (const name of ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai"]) {
+    assert.match(adminHtml, new RegExp(`href="/staff/\\?page=${name}#admin-page-${name}" data-admin-page-link="${name}"`));
+  }
+  assert.match(adminHtml, /<a class="hidden" href="\/staff\/\?page=staff#admin-page-staff" data-admin-page-link="staff">/);
+  assert.match(adminHtml, /<a class="hidden" href="\/staff\/\?page=ai#admin-page-ai" data-admin-page-link="ai">/);
+});
+
+test("students and staff pages have tab links that work as URLs", () => {
+  assert.match(adminHtml, /data-admin-tabs="students"/);
+  assert.match(adminHtml, /href="\/staff\/\?page=students&amp;tab=students" data-admin-subtab="students"/);
+  assert.match(adminHtml, /href="\/staff\/\?page=students&amp;tab=walkin" data-admin-subtab="walkin"/);
+  assert.match(adminHtml, /id="admin-subpanel-students"/);
+  assert.match(adminHtml, /id="admin-subpanel-walkin"/);
+  assert.match(adminHtml, /data-admin-tabs="staff"/);
+  for (const name of ["accounts", "invites", "audit"]) {
+    assert.match(adminHtml, new RegExp(`href="/staff/\\?page=staff&amp;tab=${name}" data-admin-subtab="${name}"`));
+  }
+});
+
+test("role menus match the plan and keep legacy tab URLs working", () => {
+  assert.match(adminJs, /owner: \["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai"\]/);
+  assert.match(adminJs, /desk: \["overview", "students", "courses", "attendance", "projects", "enquiries"\]/);
+  assert.match(adminJs, /instructor: \["overview", "courses", "attendance", "projects"\]/);
+  assert.match(adminJs, /ROLE_HOME = \{ owner: "overview", desk: "overview", instructor: "courses" \}/);
+  assert.match(adminJs, /classes: \{ page: "courses", tab: "classes" \}/);
+  assert.match(adminJs, /live: \{ page: "courses", tab: "classes" \}/);
+  assert.match(adminJs, /params\.get\("page"\)/);
+  assert.match(adminJs, /data-admin-page-link/);
+  assert.match(adminJs, /data-admin-subtab/);
+});
+
+test("staff layout fixes are in the stylesheet", () => {
+  assert.match(styles, /\.admin-metrics-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
+  assert.match(styles, /\.admin-metrics-grid \.metric-val \{[^}]*overflow-wrap: anywhere/s);
+  assert.match(styles, /\.staff-main #admin-dashboard-section/);
+  assert.match(styles, /\.admin-page-tabs/);
+  assert.doesNotMatch(styles, /\.admin-tabs \{/);
+});

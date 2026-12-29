@@ -87,7 +87,7 @@ export function header(site, shared, assets, canonicalPath) {
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
       <div class="nav-links">${nav}</div>
       <div class="nav-actions">
-        <a class="nav-portal-link"${canonicalPath.startsWith("/portal") ? ' aria-current="page"' : ""} href="/portal/login/">Student sign in</a>
+        <a class="nav-portal-link"${canonicalPath.startsWith("/portal") ? ' aria-current="page"' : ""} href="/portal/login/">Sign in</a>
         <a class="button button-small" href="/apply/" data-track="apply_start">Apply</a>
       </div>
     </nav>
@@ -224,6 +224,9 @@ export function mobileActionBar(site, shared) {
 }
 
 export function page(site, shared, assets, meta, inner, jsonLd = []) {
+  if (meta.bare) {
+    return shell({ ...meta, assets, body: inner, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
+  }
   const canonicalPath = new URL(meta.canonical).pathname;
   const chatEnabled = Boolean(site.flags.enableChatbot);
   const body = `${header(site, shared, assets, canonicalPath)}
