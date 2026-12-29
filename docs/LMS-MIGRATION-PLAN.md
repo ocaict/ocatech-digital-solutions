@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.5 are built and deployed. Phase 3.6 is built, uncommitted and not deployed; migration 037 is not applied yet.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 are built and deployed. Migration 037 is applied to live D1.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -463,7 +463,7 @@ Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), fee
 
 ### Phase 3.6 — Progress, assignments and certificates
 
-**Built 29 December 2026 (uncommitted, not deployed yet).** Migration `db/migrations/037-lms-project-certificates.sql` adds the project and rule fields to `lms_courses` (not applied to live D1 yet). Defaults used because the owner said to use what is applicable to the LMS: one final project per course; owner and instructors review projects; owner and front desk issue certificates when the rule is met; late projects are accepted with a due-date note; lessons and final project are required by default, fees are optional per course, and the exam check stays reserved for Phase 3.7. Build, check and tests pass (321 tests); the browser and keyboard hand test is not done yet.
+**Built and deployed 29 December 2026** (commit `98c7916`; worker version `e3088b68-c91b-4154-a7ba-f9c8438b3b48`; migration `037-lms-project-certificates.sql` applied to live D1 after backup `backups/2026-12-29-before-037.sql`; checks passed). Migration `db/migrations/037-lms-project-certificates.sql` adds the project and rule fields to `lms_courses`. Defaults used because the owner said to use what is applicable to the LMS: one final project per course; owner and instructors review projects; owner and front desk issue certificates when the rule is met; late projects are accepted with a due-date note; lessons and final project are required by default, fees are optional per course, and the exam check stays reserved for Phase 3.7. Build, check and tests pass (321 tests); the browser and keyboard hand test is not done yet.
 
 **Why this phase.** Lesson progress works (`lms_progress`, live lessons done after the class ends). A learner can submit one capstone project on `/portal/` through `/api/portal/submit-project`, stored in `project_submissions` (one row per enrolment). Staff review it in the admin **Projects** tab. Staff issue a certificate with the **Graduate** action in `admin.js`: it marks the enrolment completed and inserts a row in `certificates` with `code = enrolment_id`, which `/verify/` already checks. But the course page still says **Nothing yet** for both assignments and certificates. The builder’s certificate rule is free text only and is not enforced. This phase connects the pieces and keeps the existing code and `/verify/` format.
 

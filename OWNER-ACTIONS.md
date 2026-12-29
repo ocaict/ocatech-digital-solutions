@@ -125,9 +125,9 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Try one live class.** On `/staff/` → **Courses** → **Classes and groups**, schedule a class (in a module or extra), open **Start class** as owner or instructor, then check the learner sees it on the course page and `/portal/live/` and can join with the same account.
 - [ ] **Check the room settings.** Joining a course class needs the same JaaS keys as the public webinar (`JAAS_PRIVATE_KEY`, `JAAS_APP_ID`, `JAAS_KEY_ID`, `JAAS_DOMAIN`). If they are missing, the page says which key is missing.
 
-### Phase 3.6 projects and certificates (built 29 December 2026; not deployed yet)
+- [x] **Migration 037 applied** on 29 December 2026 after backup `backups/2026-12-29-before-037.sql`. Phase 3.6 deployed on 29 December 2026 (worker version `e3088b68-c91b-4154-a7ba-f9c8438b3b48`).
 
-- [ ] **Apply migration 037 before deploy:** back up D1, then run `npx wrangler d1 execute ocatech_db --remote --file=db/migrations/037-lms-project-certificates.sql`.
+### Phase 3.6 projects and certificates (built and deployed 29 December 2026)
 - [ ] **Try the project and certificate flow.** In `/staff/` → **Courses** → **Builder**, set the final project and rule for one course. As a learner, submit the project from the course page. In **Reports**, approve the project and issue the certificate when ready. Check the code on `/verify/`.
 - [ ] **Certificate rule per course (defaults now used).** Default is *All lessons done* and *Final project approved* required; *Fees paid in full* optional per course; live attendance is not required (already decided); *Exam passed* arrives with Phase 3.7. You can tick each course differently in the builder. Tell us if fees should be required for any course.
 - [ ] **One final project per course for now.** Confirm this is enough at first, or ask for several assignments with separate due dates and feedback later.
