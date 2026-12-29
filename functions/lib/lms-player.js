@@ -196,10 +196,16 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
 }
 
 /** Course overview page: progress, modules, lessons, live classes, placeholders. */
-export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveLessons = [], fee = null }) {
+export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveLessons = [], fee = null, basePath = null, preview = false, notice = "" }) {
+  const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
     : "";
+  const previewNote = preview
+    ? '<p class="alert-box alert-info" role="status">Preview: this is what learners see. Progress is not saved here.</p>'
+    : "";
+  const homeHref = preview ? `/staff/?tab=courses&course=${encodeURIComponent(slug)}` : "/portal/";
+  const homeLabel = preview ? "Back to builder" : "My home";
   const moduleCards = modules.length
     ? modules
         .map((module) => {
@@ -207,7 +213,7 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
             ? module.lessons
                 .map((lesson) => {
                   const state = states.get(lesson.id) || { locked: false, complete: false };
-                  const href = `/portal/courses/${encodeURIComponent(slug)}/lessons/${lesson.id}/`;
+                  const href = `${base}/lessons/${lesson.id}/`;
                   const meta = `${kindLabel(lesson.kind)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}`;
                   if (state.locked) {
                     return `<li class="lms-lesson-item is-locked">
@@ -262,7 +268,7 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
                   ? "Cancelled"
                   : "Ended";
           return `<li class="lms-live-item">
-            <a class="lms-lesson-title" href="/portal/courses/${encodeURIComponent(slug)}/lessons/${lesson.id}/">${esc(lesson.title)}</a>
+            <a class="lms-lesson-title" href="${base}/lessons/${lesson.id}/">${esc(lesson.title)}</a>
             <span class="lms-lesson-meta">${esc(stateText)}</span>
             ${action}
           </li>`;
@@ -273,18 +279,20 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">My course</span>
+      <span class="eyebrow">${preview ? "Course preview" : "My course"}</span>
       <h1>${esc(title)}</h1>
       <p class="section-lead">${esc(deliveryLabel(delivery))}</p>
       ${group}
     </div>
     <div class="portal-head-actions">
-      <a class="button button-small button-outline" href="/portal/">My home</a>
+      <a class="button button-small button-outline" href="${esc(homeHref)}">${esc(homeLabel)}</a>
     </div>
   </div>
 </section>
 <section class="section">
   <div class="wrap portal-wrap">
+    ${previewNote}
+    ${notice ? `<p class="alert-box alert-info" role="status">${esc(notice)}</p>` : ""}
     <div class="portal-section-card">
       <h2 class="portal-card-heading">Your progress</h2>
       ${progressBlock(progress)}
@@ -319,9 +327,12 @@ export function renderLessonPage({
   locked = false,
   prev = null,
   next = null,
+  basePath = null,
+  preview = false,
 }) {
-  const courseUrl = `/portal/courses/${encodeURIComponent(slug)}/`;
-  const lessonUrl = `/portal/courses/${encodeURIComponent(slug)}/lessons/${lesson.id}/`;
+  const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
+  const courseUrl = `${base}/`;
+  const lessonUrl = `${base}/lessons/${lesson.id}/`;
   const session =
     lesson.kind === "live"
       ? sessionBlock({
@@ -345,17 +356,22 @@ export function renderLessonPage({
     </div>`;
   } else {
     // Live lessons count as done after the class ends, so they have no tick box.
-    const form = lesson.kind === "live"
-      ? '<p class="lms-save-note">Live classes count as done after the class ends.</p>'
-      : `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${next ? `/portal/courses/${encodeURIComponent(slug)}/lessons/${next.id}/` : courseUrl}">
+    let form = "";
+    if (preview) {
+      form = '<p class="lms-save-note">Preview: learners can mark this lesson done here.</p>';
+    } else if (lesson.kind === "live") {
+      form = '<p class="lms-save-note">Live classes count as done after the class ends.</p>';
+    } else {
+      form = `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${next ? `${base}/lessons/${next.id}/` : courseUrl}">
       <input type="hidden" name="done" value="${isDone ? "0" : "1"}">
       <button type="submit" class="button button-small${isDone ? " button-outline" : ""}" data-lms-progress-btn>${isDone ? "Mark not done" : "Mark done"}</button>
     </form>`;
+    }
     const prevLink = prev
-      ? `<a class="button button-small button-outline" href="/portal/courses/${encodeURIComponent(slug)}/lessons/${prev.id}/">Previous</a>`
+      ? `<a class="button button-small button-outline" href="${base}/lessons/${prev.id}/">Previous</a>`
       : '<span class="lms-nav-spacer"></span>';
     const nextLink = next
-      ? `<a class="button button-small" href="/portal/courses/${encodeURIComponent(slug)}/lessons/${next.id}/">Next</a>`
+      ? `<a class="button button-small" href="${base}/lessons/${next.id}/">Next</a>`
       : `<a class="button button-small button-outline" href="${courseUrl}">Back to course</a>`;
     mainBlock = `<div class="portal-section-card lms-lesson-card" data-lms-lesson="${lesson.id}">
       ${bodyHtml ? `<div class="lms-body">${bodyHtml}</div>` : '<p class="text-muted">This lesson has no reading text. Use the resource below.</p>'}
@@ -376,7 +392,7 @@ export function renderLessonPage({
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">${esc(courseTitle)}${moduleTitle ? ` · ${esc(moduleTitle)}` : ""}</span>
+      <span class="eyebrow">${preview ? "Preview · " : ""}${esc(courseTitle)}${moduleTitle ? ` · ${esc(moduleTitle)}` : ""}</span>
       <h1>${esc(lesson.title)}</h1>
       <p class="section-lead">${esc(meta)}</p>
     </div>
@@ -398,6 +414,6 @@ export function renderLessonPage({
   return layout({
     title: `${lesson.title} | ${courseTitle}`,
     inner,
-    withPlayerScript: !locked,
+    withPlayerScript: !locked && !preview,
   });
 }

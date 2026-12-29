@@ -116,6 +116,7 @@ const assets = {
   portalDashboard: copyHashed("assets/js/portal-dashboard.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   staffAccept: copyHashed("assets/js/staff-accept.js"),
+  staffLms: copyHashed("assets/js/staff-lms.js"),
   lmsPlayer: copyHashed("assets/js/lms-player.js"),
   pretest: copyHashed("assets/js/pretest.js"),
   webinar: copyHashed("assets/js/webinar.js"),
@@ -2949,6 +2950,7 @@ function renderPortalAdmin() {
 
       <div class="admin-tabs" role="tablist" aria-label="Admin sections">
         <button type="button" class="admin-tab active" id="admin-tab-students" role="tab" aria-selected="true" aria-controls="admin-panel-students" data-admin-tab="students">Students</button>
+        <button type="button" class="admin-tab" id="admin-tab-courses" role="tab" aria-selected="false" aria-controls="admin-panel-courses" data-admin-tab="courses">Courses</button>
         <button type="button" class="admin-tab" id="admin-tab-enquiries" role="tab" aria-selected="false" aria-controls="admin-panel-enquiries" data-admin-tab="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></button>
         <button type="button" class="admin-tab" id="admin-tab-classes" role="tab" aria-selected="false" aria-controls="admin-panel-classes" data-admin-tab="classes">Classes</button>
         <button type="button" class="admin-tab" id="admin-tab-attendance" role="tab" aria-selected="false" aria-controls="admin-panel-attendance" data-admin-tab="attendance">Attendance</button>
@@ -3203,6 +3205,163 @@ function renderPortalAdmin() {
           </div>
         </div>
       </div>
+      </div>
+
+      <div id="admin-panel-courses" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-courses" data-admin-panel="courses">
+        <div class="portal-section-card">
+          <h2 class="portal-card-heading">Course builder</h2>
+          <p class="text-muted">Pick a course from the catalogue, then add modules, lessons and live classes. Nothing shows to learners until you publish it.</p>
+          <div id="lms-msg" class="alert-box hidden" role="alert"></div>
+          <div class="lms-builder-toolbar">
+            <div class="form-group">
+              <label for="lms-course-select">Course</label>
+              <select id="lms-course-select"><option value="">Loading courses…</option></select>
+            </div>
+            <div class="lms-subtabs" role="tablist" aria-label="Course tools">
+              <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true">Builder</button>
+              <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false">Classes and groups</button>
+              <button type="button" class="lms-subtab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false">Reports</button>
+            </div>
+          </div>
+          <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
+        </div>
+
+        <div id="lms-view-builder" data-lms-panel="builder">
+          <div id="lms-course-settings" class="portal-section-card hidden">
+            <h3 class="portal-card-heading">Course settings</h3>
+            <form id="lms-settings-form" class="admin-form-grid">
+              <div class="form-group">
+                <label for="lms-delivery">Delivery</label>
+                <select id="lms-delivery">
+                  <option value="self_paced">Self-paced (lessons only)</option>
+                  <option value="live">Live classes</option>
+                  <option value="hybrid">Hybrid (lessons and live classes)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="lms-sequential">Lesson order</label>
+                <select id="lms-sequential">
+                  <option value="0">Open (any lesson in any order)</option>
+                  <option value="1">Sequential (finish the earlier lesson first)</option>
+                </select>
+              </div>
+              <div class="form-group form-col-full">
+                <label for="lms-certificate-rule">Certificate rule (optional)</label>
+                <input type="text" id="lms-certificate-rule" maxlength="500" placeholder="e.g. All lessons done and exam passed">
+              </div>
+              <div class="form-group form-col-full">
+                <label for="lms-summary">Course summary</label>
+                <textarea id="lms-summary" rows="2" maxlength="600"></textarea>
+              </div>
+              <div class="form-group form-col-full">
+                <label class="lms-check-label" for="lms-published"><input type="checkbox" id="lms-published"> Publish this course for enrolled learners</label>
+                <small class="form-help">Publish a module and at least one lesson or live class first.</small>
+              </div>
+              <div class="form-group-btn">
+                <button type="submit" id="lms-settings-submit" class="button">Save course settings</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="lms-modules-wrap" class="hidden">
+            <div class="portal-section-card">
+              <h3 class="portal-card-heading">Add a module</h3>
+              <form id="lms-add-module-form" class="admin-form-grid">
+                <div class="form-group">
+                  <label for="lms-new-module-title">Module title</label>
+                  <input type="text" id="lms-new-module-title" maxlength="160" required placeholder="e.g. Week 1: Computer basics">
+                </div>
+                <div class="form-group-btn">
+                  <button type="submit" class="button button-small">Add module</button>
+                </div>
+              </form>
+            </div>
+            <div id="lms-modules"></div>
+          </div>
+        </div>
+
+        <div id="lms-view-classes" class="hidden" data-lms-panel="classes">
+          <div class="portal-section-card">
+            <h3 class="portal-card-heading">Class groups</h3>
+            <p class="text-muted">A group is one class or cohort. Set a teacher, start date, schedule and capacity, then put learners in it.</p>
+            <form id="lms-group-form" class="admin-form-grid">
+              <input type="hidden" id="lms-group-id">
+              <div class="form-group">
+                <label for="lms-group-name">Group name *</label>
+                <input type="text" id="lms-group-name" maxlength="120" required placeholder="e.g. Morning batch">
+              </div>
+              <div class="form-group">
+                <label for="lms-group-start">Start date</label>
+                <input type="date" id="lms-group-start">
+              </div>
+              <div class="form-group">
+                <label for="lms-group-schedule">Schedule</label>
+                <input type="text" id="lms-group-schedule" maxlength="200" placeholder="e.g. Mondays and Wednesdays, 9am">
+              </div>
+              <div class="form-group">
+                <label for="lms-group-instructor">Instructor</label>
+                <select id="lms-group-instructor"><option value="">Not assigned</option></select>
+              </div>
+              <div class="form-group">
+                <label for="lms-group-mode">Mode</label>
+                <input type="text" id="lms-group-mode" maxlength="60" placeholder="e.g. In person or online">
+              </div>
+              <div class="form-group">
+                <label for="lms-group-capacity">Capacity</label>
+                <input type="number" id="lms-group-capacity" min="0" step="1" placeholder="e.g. 20">
+              </div>
+              <div class="form-group">
+                <label for="lms-group-status">Status</label>
+                <select id="lms-group-status">
+                  <option value="planned">Planned</option>
+                  <option value="active" selected>Active</option>
+                  <option value="finished">Finished</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="form-group-btn">
+                <button type="submit" id="lms-group-submit" class="button">Save group</button>
+                <button type="button" id="lms-group-cancel" class="button button-quiet button-small hidden">Cancel edit</button>
+              </div>
+            </form>
+          </div>
+          <div id="lms-groups-list"></div>
+          <div id="lms-assign-card" class="portal-section-card hidden">
+            <h3 class="portal-card-heading" id="lms-assign-title">Assign learners</h3>
+            <p class="text-muted">Tick the learners in this group. Save puts them in the group and takes unticked learners out of it.</p>
+            <div id="lms-assign-learners" class="lms-assign-list"></div>
+            <div class="lms-inline-actions">
+              <button type="button" id="lms-assign-save" class="button button-small">Save group members</button>
+              <button type="button" id="lms-assign-cancel" class="button button-quiet button-small">Close</button>
+            </div>
+          </div>
+          <div class="portal-section-card">
+            <h3 class="portal-card-heading">Live class attendance</h3>
+            <p class="text-muted">Mark attendance by hand for a live lesson. Online joins from the live class room are shown beside it.</p>
+            <div class="lms-builder-toolbar">
+              <div class="form-group">
+                <label for="lms-att-select">Live class</label>
+                <select id="lms-att-select"><option value="">No live classes yet</option></select>
+              </div>
+              <div class="form-group-btn">
+                <button type="button" id="lms-att-load" class="button button-small button-outline">Load attendance</button>
+              </div>
+            </div>
+            <div id="lms-att-body"></div>
+            <div id="lms-att-actions" class="lms-inline-actions hidden">
+              <button type="button" id="lms-att-save" class="button button-small">Save attendance</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lms-view-reports" class="hidden" data-lms-panel="reports">
+          <div class="portal-section-card">
+            <h3 class="portal-card-heading">Course report</h3>
+            <p class="text-muted">Enrolments, fees and the next live class for this course. Quiz and exam pass rates arrive with quizzes in Phase 3.7.</p>
+            <div id="lms-report-body"><p class="text-muted">Open a course to see its report.</p></div>
+            <p><a id="lms-report-export" class="button button-small button-outline hidden" href="/api/staff/lms/export" download>Download CSV</a></p>
+          </div>
+        </div>
       </div>
 
       <div id="admin-panel-attendance" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-attendance" data-admin-panel="attendance">
@@ -3633,7 +3792,7 @@ function renderPortalAdmin() {
     inner,
     jsonLd: [],
     noindex: true,
-    extraScripts: [assets.portalAdmin, assets.instructorDashboard],
+    extraScripts: [assets.portalAdmin, assets.instructorDashboard, assets.staffLms],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }

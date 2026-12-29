@@ -11,6 +11,7 @@ import { createD1 } from "./helpers/d1.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
 const migrationSql = fs.readFileSync(path.join(root, "db", "migrations", "034-lms-core.sql"), "utf8");
+const migration35Sql = fs.readFileSync(path.join(root, "db", "migrations", "035-lms-builder.sql"), "utf8");
 
 const LMS_TABLES = [
   "lms_courses",
@@ -45,7 +46,7 @@ test("fresh schema has all LMS tables and enrolments.group_id", () => {
   assert.ok(columns(DB, "enrolments").includes("group_id"));
 });
 
-test("migration 034 adds the same tables and columns as schema.sql", () => {
+test("migrations 034 and 035 add the same tables and columns as schema.sql", () => {
   const migrated = createD1();
   migrated.exec(`
     CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT);
@@ -57,6 +58,7 @@ test("migration 034 adds the same tables and columns as schema.sql", () => {
     );
   `);
   migrated.exec(migrationSql);
+  migrated.exec(migration35Sql);
 
   const fresh = freshDb();
   for (const table of LMS_TABLES) {

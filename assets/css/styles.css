@@ -8324,3 +8324,36 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-nav-spacer { flex: 1 1 auto; }
 .lms-back { margin: 1rem 0 0; }
 .lms-lesson-actions .button, .lms-lesson-nav .button, .lms-live-item .button, .lms-course-item .button { min-height: 44px; }
+
+/* Staff course builder, groups and reports (Phase 3.4) */
+.lms-builder-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; justify-content: space-between; margin-top: 0.75rem; }
+.lms-builder-toolbar .form-group { flex: 1 1 260px; margin: 0; }
+.lms-subtabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lms-subtab { min-height: 44px; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.lms-subtab.active { background: var(--dashboard-accent, var(--orange)); color: var(--navy-text, #071125); border-color: var(--dashboard-accent, var(--orange)); font-weight: 600; }
+.lms-subtab:focus-visible, .lms-check-label input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lms-module-card { display: grid; gap: 0.75rem; }
+.lms-module-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.lms-module-head .form-group { flex: 1 1 260px; margin: 0; }
+.lms-inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.lms-inline-actions .button, .lms-module-head .button, .lms-lesson-row .button, .lms-upload-label { min-height: 44px; }
+.lms-check-label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.lms-check-label input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--orange); }
+.lms-builder-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.lms-builder-lesson { border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; background: var(--surface-2); display: grid; gap: 0.5rem; }
+.lms-lesson-row { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; justify-content: space-between; align-items: center; }
+.lms-lesson-row .lms-lesson-title { display: block; color: var(--text); }
+.lms-lesson-row .lms-lesson-meta { margin-left: 0.35rem; }
+.lms-lesson-edit summary, .lms-lesson-add summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--orange); font-weight: 600; }
+.lms-lesson-edit .admin-form-grid, .lms-lesson-add .admin-form-grid { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.lms-upload-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+.lms-upload-label { display: inline-flex; align-items: center; cursor: pointer; }
+.lms-assign-list { display: grid; gap: 0.25rem; margin: 0.75rem 0; max-height: 320px; overflow-y: auto; }
+.lms-assign-row { width: 100%; align-items: flex-start; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.lms-group-card h4 { margin: 0 0 0.35rem; }
+.lms-report-list { margin: 1rem 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+@media (max-width: 480px) {
+  .lms-builder-toolbar, .lms-module-head { flex-direction: column; align-items: stretch; }
+  .lms-subtab { flex: 1 1 auto; }
+  .lms-lesson-row { align-items: flex-start; }
+}

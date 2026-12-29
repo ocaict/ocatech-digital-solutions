@@ -69,6 +69,19 @@ export async function getEnrolment(db, accountId, slug) {
     .first();
 }
 
+/** A course is open to learners only when a published module has a published lesson. */
+export async function hasPublishedContent(db, slug) {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1`,
+    )
+    .bind(slug)
+    .first();
+  return Number(row?.n || 0) > 0;
+}
+
 export async function getCourseSettings(db, slug) {
   return db
     .prepare(
@@ -103,7 +116,7 @@ export async function getLmsAccess(db, account, slug) {
     };
   }
   const course = await getCourseSettings(db, safeSlug);
-  if (!course || Number(course.published) !== 1) {
+  if (!course || Number(course.published) !== 1 || !(await hasPublishedContent(db, safeSlug))) {
     return {
       ok: false,
       status: 404,

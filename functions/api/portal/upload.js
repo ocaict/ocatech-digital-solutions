@@ -6,6 +6,7 @@ import {
   verifyAdminSession,
   clean,
 } from "./auth-helper.js";
+import { config } from "../../generated/chat-facts.mjs";
 
 // Students hand in documents, slides and images. Archives and plain text are
 // staff-only, so a student cannot store large bundles or arbitrary files.
@@ -117,13 +118,26 @@ export async function onRequestPost(context) {
   }
 
   const requestedPurpose = clean(formData.get("purpose") || "materials", 30);
-  const purpose = ["materials", "submissions", "receipts"].includes(requestedPurpose)
+  const purpose = ["materials", "submissions", "receipts", "lms"].includes(requestedPurpose)
     ? requestedPurpose
     : "materials";
 
   // Students may only submit their own work. Course materials and receipts are staff actions.
   if (uploaderType === "student" && purpose !== "submissions") {
     return jsonResponse({ ok: false, message: "Students can only upload project submissions." }, 403);
+  }
+
+  // LMS lesson files live under lms/<course_slug>/... and need an owner or instructor.
+  let lmsCourse = "";
+  if (purpose === "lms") {
+    const role = adminSession?.role;
+    if (!["owner", "admin", "instructor"].includes(role)) {
+      return jsonResponse({ ok: false, message: "Only the owner or an instructor can upload lesson files." }, 403);
+    }
+    lmsCourse = clean(formData.get("course"), 80).toLowerCase();
+    if (!/^[a-z0-9-]{2,80}$/.test(lmsCourse) || !config.courseCatalog?.[lmsCourse]) {
+      return jsonResponse({ ok: false, message: "Choose a course from the catalogue for this file." }, 400);
+    }
   }
 
   if (uploaderType === "student") {
@@ -145,7 +159,9 @@ export async function onRequestPost(context) {
 
   // Private objects are namespaced by owner so reads can be authorised by prefix.
   const privateScope = purpose === "submissions" || purpose === "receipts";
-  const scope = privateScope && uploaderType === "student" ? `${purpose}/${uploaderId}` : purpose;
+  const scope = purpose === "lms"
+    ? `lms/${lmsCourse}`
+    : privateScope && uploaderType === "student" ? `${purpose}/${uploaderId}` : purpose;
   const safeBaseName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 50);
   const timestamp = Date.now().toString(36);
   const randomSuffix = Math.random().toString(36).slice(2, 6);

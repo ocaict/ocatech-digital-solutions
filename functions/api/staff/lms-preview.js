@@ -1,0 +1,105 @@
+// GET /staff/preview/{slug}/ and /staff/preview/{slug}/lessons/{id}/
+// Staff-only "View as learner" preview (Phase 3.4). Shows the published tree
+// with the learner layout, without saving progress.
+
+import { verifyAdminSession } from "../../lib/auth.js";
+import {
+  getCourseSettings,
+  getCourseTree,
+  getLessonDetail,
+  lessonStates,
+  neighbours,
+  progressSummary,
+} from "../../lib/lms.js";
+import { isCatalogueSlug, courseTitle } from "../../lib/lms-staff.js";
+import {
+  htmlResponse,
+  redirectResponse,
+  renderCoursePage,
+  renderLessonPage,
+  renderMessagePage,
+} from "../../lib/lms-player.js";
+
+export async function onRequestGet(context) {
+  const { request, env, params } = context;
+  if (!env?.DB) return htmlResponse("<h1>Service unavailable</h1>", 503);
+
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    const url = new URL(request.url);
+    return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
+  }
+
+  const slug = String(params?.slug || "").toLowerCase();
+  if (!isCatalogueSlug(slug)) {
+    return htmlResponse(
+      renderMessagePage({ heading: "Course not found", text: "We could not find that course in the catalogue." }),
+      404,
+    );
+  }
+
+  const title = courseTitle(slug);
+  const basePath = `/staff/preview/${slug}`;
+  const tree = await getCourseTree(env.DB, slug);
+  const settings = await getCourseSettings(env.DB, slug);
+  const doneSet = new Set();
+  const progress = progressSummary(tree, doneSet);
+  const states = lessonStates(tree, doneSet, settings?.sequential);
+
+  if (params?.lessonId) {
+    const lesson = await getLessonDetail(env.DB, slug, Number(params.lessonId));
+    if (!lesson) {
+      return htmlResponse(
+        renderMessagePage({
+          heading: "Lesson not found",
+          text: "This lesson is hidden or does not exist.",
+          courseTitle: title,
+          courseSlug: slug,
+        }),
+        404,
+      );
+    }
+    const state = states.get(Number(lesson.id)) || { locked: false, complete: false };
+    const { prev, next } = neighbours(tree, lesson.id, states);
+    return htmlResponse(
+      renderLessonPage({
+        slug,
+        courseTitle: title,
+        moduleTitle: lesson.module_title,
+        lesson,
+        progress,
+        isDone: false,
+        locked: state.locked,
+        prev,
+        next,
+        basePath,
+        preview: true,
+      }),
+    );
+  }
+
+  const liveLessons = tree.lessons.filter((lesson) => lesson.kind === "live");
+  const unpublished = !settings || Number(settings.published) !== 1;
+  const noContent = progress.total === 0;
+  const notice = unpublished
+    ? "This course is not published yet. Learners cannot see it until you publish a module and at least one lesson."
+    : noContent
+      ? "No lessons are published yet. Publish a module and a lesson to show content here."
+      : "";
+  return htmlResponse(
+    renderCoursePage({
+      slug,
+      title,
+      delivery: settings?.delivery || "self_paced",
+      enrolment: null,
+      modules: tree.modules,
+      progress,
+      states,
+      liveLessons,
+      fee: null,
+      basePath,
+      preview: true,
+      notice,
+    }),
+  );
+}

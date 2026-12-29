@@ -1,0 +1,229 @@
+// Staff LMS API (Phase 3.4): course builder, modules, lessons, class groups,
+// live-class attendance and course reports. GET for reads, POST for writes.
+// Owner and instructors build courses. All signed-in staff see groups,
+// attendance and reports.
+
+import { verifyAdminSession, jsonResponse, isSameOrigin } from "../../lib/auth.js";
+import {
+  addLesson,
+  addModule,
+  assignGroup,
+  audit,
+  canBuildCourses,
+  cleanText,
+  courseReportCsv,
+  deleteLesson,
+  deleteModule,
+  getCourseBuilder,
+  getCourseReport,
+  getCoursesOverview,
+  getGroupsView,
+  getLiveAttendance,
+  isCatalogueSlug,
+  markAttendance,
+  moveLesson,
+  moveModule,
+  roleOf,
+  saveCourse,
+  saveGroup,
+  toInt,
+  updateLesson,
+  updateModule,
+} from "../../lib/lms-staff.js";
+
+const BUILDER_ACTIONS = new Set([
+  "save-course",
+  "add-module",
+  "update-module",
+  "move-module",
+  "delete-module",
+  "add-lesson",
+  "update-lesson",
+  "move-lesson",
+  "delete-lesson",
+]);
+
+async function readJsonBody(request, limit = 30000) {
+  const raw = await request.text();
+  if (raw.length > limit) return null;
+  if (!raw) return {};
+  try {
+    const body = JSON.parse(raw);
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+async function requireStaff(context) {
+  const { request, env } = context;
+  if (!env?.DB) return { error: jsonResponse({ ok: false, message: "Storage unavailable." }, 503) };
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) return { error: jsonResponse({ ok: false, message: "Staff sign-in required." }, 401) };
+  return { session, env, request };
+}
+
+function niceError(error, fallback) {
+  console.error("staff lms error:", error);
+  return jsonResponse({ ok: false, message: fallback }, 500);
+}
+
+export async function onRequestGet(context) {
+  const auth = await requireStaff(context);
+  if (auth.error) return auth.error;
+  const { env, request, session } = auth;
+  const url = new URL(request.url);
+  const action = cleanText(url.searchParams.get("action"), 40) || "courses";
+
+  try {
+    if (action === "courses") {
+      return jsonResponse({ ok: true, courses: await getCoursesOverview(env.DB), role: roleOf(session) });
+    }
+
+    if (action === "course") {
+      if (!canBuildCourses(session)) {
+        return jsonResponse({ ok: false, message: "Only the owner or an instructor can open the course builder." }, 403);
+      }
+      const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      const data = await getCourseBuilder(env.DB, slug);
+      return jsonResponse({ ok: true, ...data });
+    }
+
+    if (action === "groups") {
+      const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      const data = await getGroupsView(env.DB, slug);
+      return jsonResponse({ ok: true, ...data });
+    }
+
+    if (action === "attendance") {
+      const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      const sessionId = toInt(url.searchParams.get("session"), 0);
+      const data = await getLiveAttendance(env.DB, slug, sessionId);
+      if (!data) return jsonResponse({ ok: false, message: "Live class not found for this course." }, 404);
+      return jsonResponse({ ok: true, ...data });
+    }
+
+    if (action === "report") {
+      const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      return jsonResponse({ ok: true, report: await getCourseReport(env.DB, slug) });
+    }
+
+    return jsonResponse({ ok: false, message: "Unknown action." }, 400);
+  } catch (error) {
+    return niceError(error, "Could not load the staff course data.");
+  }
+}
+
+export async function onRequestPost(context) {
+  const auth = await requireStaff(context);
+  if (auth.error) return auth.error;
+  const { env, request, session } = auth;
+  if (!isSameOrigin(request)) return jsonResponse({ ok: false, message: "Request blocked." }, 403);
+
+  const url = new URL(request.url);
+  const action = cleanText(url.searchParams.get("action"), 40);
+  const body = await readJsonBody(request);
+  if (!body) return jsonResponse({ ok: false, message: "Invalid request body." }, 400);
+
+  if (BUILDER_ACTIONS.has(action) && !canBuildCourses(session)) {
+    return jsonResponse({ ok: false, message: "Only the owner or an instructor can change course content." }, 403);
+  }
+
+  const actor = session.actor || session.name || roleOf(session);
+  let result;
+  try {
+    switch (action) {
+      case "save-course":
+        result = await saveCourse(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-save-course", body.course_slug, { published: result.course.published, delivery: result.course.delivery });
+        break;
+      case "add-module":
+        result = await addModule(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-add-module", body.course_slug, { title: result.module.title });
+        break;
+      case "update-module":
+        result = await updateModule(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-update-module", String(body.id), { title: result.module.title, published: result.module.published });
+        break;
+      case "move-module":
+        result = await moveModule(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-move-module", String(body.id), { direction: body.direction });
+        break;
+      case "delete-module":
+        result = await deleteModule(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-delete-module", String(body.id));
+        break;
+      case "add-lesson":
+        result = await addLesson(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-add-lesson", String(result.lesson.module_id), { title: result.lesson.title, kind: result.lesson.kind });
+        break;
+      case "update-lesson":
+        result = await updateLesson(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-update-lesson", String(body.id), { title: result.lesson.title, kind: result.lesson.kind, published: Number(result.lesson.published) === 1 });
+        break;
+      case "move-lesson":
+        result = await moveLesson(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-move-lesson", String(body.id), { direction: body.direction });
+        break;
+      case "delete-lesson":
+        result = await deleteLesson(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-delete-lesson", String(body.id));
+        break;
+      case "save-group":
+        result = await saveGroup(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-save-group", body.course_slug || String(body.id || ""), { name: body.name });
+        break;
+      case "assign-group":
+        result = await assignGroup(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-assign-group", String(body.group_id), { count: result.count });
+        break;
+      case "mark-attendance":
+        result = await markAttendance(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-mark-attendance", `${body.course_slug}:${body.session_id}`, { date: result.date, saved: result.saved });
+        break;
+      default:
+        return jsonResponse({ ok: false, message: "Unknown action." }, 400);
+    }
+  } catch (error) {
+    return niceError(error, "Could not save the change. Please try again.");
+  }
+
+  if (!result?.ok) {
+    return jsonResponse({ ok: false, message: result?.message || "Could not save the change." }, result?.status || 400);
+  }
+  return jsonResponse(result);
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
+
+export async function onRequestExport(context) {
+  const auth = await requireStaff(context);
+  if (auth.error) return auth.error;
+  const { env, request } = auth;
+  const url = new URL(request.url);
+  const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) {
+    return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+  }
+  try {
+    const { header, rows } = await courseReportCsv(env.DB, slug);
+    const body = `\uFEFF${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="ocatech-${slug}-report.csv"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (error) {
+    return niceError(error, "Could not build the report.");
+  }
+}

@@ -1,0 +1,449 @@
+// Phase 3.4 staff course builder, class groups, live attendance, reports,
+// preview and LMS file upload.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { createD1 } from "./helpers/d1.mjs";
+import worker from "../functions/worker.js";
+import { onRequestGet as lmsGet, onRequestPost as lmsPost, onRequestExport as lmsExport } from "../functions/api/staff/lms.js";
+import { onRequestPost as uploadPost } from "../functions/api/portal/upload.js";
+import { createAdminSession, ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
+import { createAccountSession } from "../functions/lib/accounts.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
+const CERT = "certificate-in-computer-application";
+const FRONT = "frontend-development";
+const ORIGIN = "https://ict.ocatech.workers.dev";
+
+function freshEnv() {
+  const DB = createD1();
+  DB.exec(schemaSql);
+  DB.prepare("INSERT INTO accounts (id, email, name, password_hash, status) VALUES (1, 'ada@example.com', 'Ada', 'h', 'active')").run();
+  DB.prepare("INSERT INTO accounts (id, email, name, password_hash, status) VALUES (2, 'bola@example.com', 'Bola', 'h', 'active')").run();
+  DB.prepare("INSERT INTO students (student_id, name, phone, email, account_id) VALUES ('OCA-1', 'Ada', '08012345678', 'ada@example.com', 1)").run();
+  DB.prepare("INSERT INTO students (student_id, name, phone, email, account_id) VALUES ('OCA-2', 'Bola', '08012345679', 'bola@example.com', 2)").run();
+  DB.prepare(
+    "INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status) VALUES ('E-1', 'OCA-1', ?, 'Certificate in Computer Application', 3000000, 'active')",
+  ).bind(CERT).run();
+  DB.prepare(
+    "INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status) VALUES ('E-2', 'OCA-2', ?, 'Frontend Development', 1000000, 'active')",
+  ).bind(FRONT).run();
+  DB.prepare(
+    "INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo) VALUES ('OCA-1', 'E-1', 'payment', 'PAY-1', 1200000)",
+  ).run();
+  return { DB, IP_SALT: "test-salt", BUCKET: null };
+}
+
+async function addStaff(DB, id, name, role) {
+  DB.prepare("INSERT INTO staff (staff_id, name, email, role, active) VALUES (?, ?, ?, ?, 1)")
+    .bind(id, name, `${id.toLowerCase()}@ocatech.com.ng`, role)
+    .run();
+  const token = await createAdminSession(DB, { role, staffId: id, actor: `${name} (${role})` });
+  return `${ADMIN_COOKIE_NAME}=${token}`;
+}
+
+function getRequest(action, cookie, extra = "") {
+  return new Request(`${ORIGIN}/api/staff/lms?action=${action}${extra}`, {
+    headers: cookie ? { Cookie: cookie } : {},
+  });
+}
+
+function postRequest(action, cookie, body) {
+  return new Request(`${ORIGIN}/api/staff/lms?action=${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: ORIGIN, ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+async function apiGet(env, action, cookie, extra = "") {
+  return lmsGet({ request: getRequest(action, cookie, extra), env });
+}
+
+async function apiPost(env, action, cookie, body) {
+  return lmsPost({ request: postRequest(action, cookie, body), env });
+}
+
+async function buildPublishedCourse(env, cookie) {
+  const mod = await (await apiPost(env, "add-module", cookie, { course_slug: CERT, title: "Week 1" })).json();
+  await apiPost(env, "update-module", cookie, { id: mod.module.id, title: "Week 1", published: true });
+  const lesson = await (await apiPost(env, "add-lesson", cookie, {
+    module_id: mod.module.id,
+    title: "Lesson one",
+    kind: "text",
+    body: "First lesson body.",
+    published: true,
+  })).json();
+  const saved = await (await apiPost(env, "save-course", cookie, {
+    course_slug: CERT,
+    delivery: "hybrid",
+    sequential: false,
+    summary: "A short summary.",
+    published: true,
+  })).json();
+  return { mod, lesson, saved };
+}
+
+function fetchWorker(request, env) {
+  return worker.fetch(request, env, { waitUntil() {} });
+}
+
+test("staff LMS API requires sign-in and limits the builder to owner and instructor", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const desk = await addStaff(env.DB, "STF-2", "Desk One", "desk");
+  const instructor = await addStaff(env.DB, "STF-3", "Teacher One", "instructor");
+
+  const anon = await apiGet(env, "courses", "");
+  assert.equal(anon.status, 401);
+
+  const ownerList = await apiGet(env, "courses", owner);
+  assert.equal(ownerList.status, 200);
+  const list = await ownerList.json();
+  assert.ok(list.courses.some((course) => course.slug === CERT));
+  assert.equal(list.role, "owner");
+
+  const deskBuilder = await apiGet(env, "course", desk, `&course=${CERT}`);
+  assert.equal(deskBuilder.status, 403);
+  const deskSave = await apiPost(env, "save-course", desk, { course_slug: CERT, published: false });
+  assert.equal(deskSave.status, 403);
+
+  const instructorBuilder = await apiGet(env, "course", instructor, `&course=${CERT}`);
+  assert.equal(instructorBuilder.status, 200);
+
+  // Cross-site writes are refused.
+  const crossSite = await lmsPost({
+    request: new Request(`${ORIGIN}/api/staff/lms?action=add-module`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example", Cookie: owner },
+      body: JSON.stringify({ course_slug: CERT, title: "Bad" }),
+    }),
+    env,
+  });
+  assert.equal(crossSite.status, 403);
+});
+
+test("publishing a course needs a published module and lesson, and learners see it through the worker", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+
+  const early = await apiPost(env, "save-course", owner, { course_slug: CERT, published: true });
+  assert.equal(early.status, 400);
+  assert.match((await early.json()).message, /Publish a module and at least one lesson/i);
+
+  const mod = await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Week 1" })).json();
+  assert.equal(mod.ok, true);
+  assert.equal(mod.module.published, false);
+
+  // A draft lesson inside a draft module still does not unlock the course.
+  const draftLesson = await (await apiPost(env, "add-lesson", owner, {
+    module_id: mod.module.id,
+    title: "Draft lesson",
+    kind: "text",
+    body: "Draft body.",
+    published: false,
+  })).json();
+  assert.equal(draftLesson.ok, true);
+  const stillBlocked = await apiPost(env, "save-course", owner, { course_slug: CERT, published: true });
+  assert.equal(stillBlocked.status, 400);
+
+  await apiPost(env, "update-module", owner, { id: mod.module.id, published: true });
+  await apiPost(env, "update-lesson", owner, { id: draftLesson.lesson.id, published: true });
+  const published = await apiPost(env, "save-course", owner, {
+    course_slug: CERT,
+    delivery: "hybrid",
+    sequential: false,
+    summary: "Short summary.",
+    published: true,
+  });
+  assert.equal(published.status, 200);
+  assert.equal((await published.json()).course.published, true);
+
+  const learnerCookie = `__Host-ocatech_portal_session=${await createAccountSession(env.DB, 1)}`;
+  const page = await fetchWorker(new Request(`${ORIGIN}/portal/courses/${CERT}/`, { headers: { Cookie: learnerCookie } }), env);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Draft lesson/);
+  assert.match(html, /Short summary|Hybrid: lessons and live classes/);
+
+  // A published course with no published lesson is hidden again from learners.
+  await apiPost(env, "update-lesson", owner, { id: draftLesson.lesson.id, published: false });
+  const hidden = await fetchWorker(new Request(`${ORIGIN}/portal/courses/${CERT}/`, { headers: { Cookie: learnerCookie } }), env);
+  assert.equal(hidden.status, 404);
+});
+
+test("modules and lessons can be renamed, reordered and deleted safely", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+
+  const m1 = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "First" })).json()).module;
+  const m2 = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Second" })).json()).module;
+  await apiPost(env, "move-module", owner, { id: m2.id, direction: "up" });
+  const builder1 = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.equal(builder1.modules[0].title, "Second");
+  assert.equal(builder1.modules[1].title, "First");
+
+  await apiPost(env, "update-module", owner, { id: m1.id, title: "Renamed first", published: true });
+  const l1 = (await (await apiPost(env, "add-lesson", owner, { module_id: m1.id, title: "Alpha", kind: "text", body: "A", published: true })).json()).lesson;
+  const l2 = (await (await apiPost(env, "add-lesson", owner, { module_id: m1.id, title: "Beta", kind: "text", body: "B", published: true })).json()).lesson;
+  await apiPost(env, "move-lesson", owner, { id: l2.id, direction: "up" });
+  const builder2 = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  const renamed = builder2.modules.find((module) => module.id === m1.id);
+  assert.equal(renamed.title, "Renamed first");
+  assert.equal(renamed.lessons[0].title, "Beta");
+
+  // Deleting a module that still has lessons is refused.
+  const blockedDelete = await apiPost(env, "delete-module", owner, { id: m1.id });
+  assert.equal(blockedDelete.status, 409);
+
+  await apiPost(env, "delete-lesson", owner, { id: l1.id });
+  const builder3 = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.equal(builder3.lessons.filter((lesson) => lesson.module_id === m1.id).length, 1);
+
+  // Audit trail records the builder actions under the staff name.
+  const audit = await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action LIKE 'lms-%'").first();
+  assert.ok(audit.n >= 5);
+});
+
+test("a live lesson can pick a scheduled class or schedule a new one in the same form", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const mod = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Live week" })).json()).module;
+
+  env.DB.prepare("INSERT INTO webinar_sessions (id, title, status, scheduled_at, scheduled_end_at) VALUES (10, 'Existing class', 'scheduled', '2099-02-01T10:00:00Z', '2099-02-01T11:00:00Z')").run();
+  const picked = await (await apiPost(env, "add-lesson", owner, {
+    module_id: mod.id,
+    title: "Join the live class",
+    kind: "live",
+    session_id: 10,
+    published: true,
+  })).json();
+  assert.equal(picked.ok, true);
+  assert.equal(picked.lesson.session_id, 10);
+  assert.equal(picked.lesson.live_state, "scheduled");
+
+  const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const created = await (await apiPost(env, "add-lesson", owner, {
+    module_id: mod.id,
+    title: "New live class",
+    kind: "live",
+    session_at: future,
+    duration_minutes: 45,
+    published: true,
+  })).json();
+  assert.equal(created.ok, true);
+  assert.ok(created.lesson.session_id > 10);
+  const session = await env.DB.prepare("SELECT title, status, scheduled_at FROM webinar_sessions WHERE id = ?")
+    .bind(created.lesson.session_id)
+    .first();
+  assert.equal(session.title, "New live class");
+  assert.equal(session.status, "scheduled");
+  assert.ok(session.scheduled_at);
+
+  const missing = await apiPost(env, "add-lesson", owner, {
+    module_id: mod.id,
+    title: "No class set",
+    kind: "live",
+    published: true,
+  });
+  assert.equal(missing.status, 400);
+
+  const badLink = await apiPost(env, "add-lesson", owner, {
+    module_id: mod.id,
+    title: "Bad link",
+    kind: "link",
+    resource_url: "javascript:alert(1)",
+    published: true,
+  });
+  assert.equal(badLink.status, 400);
+});
+
+test("groups and learner assignment work in one action for the course", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const desk = await addStaff(env.DB, "STF-2", "Desk One", "desk");
+
+  env.DB.prepare("INSERT INTO staff (staff_id, name, email, role, active) VALUES ('STF-3', 'Teacher One', 'teacher@ocatech.com.ng', 'instructor', 1)").run();
+
+  // Desk staff may create groups even though they cannot build courses.
+  const created = await apiPost(env, "save-group", desk, {
+    course_slug: CERT,
+    name: "Morning group",
+    start_date: "2027-01-05",
+    schedule: "Mondays 9am",
+    instructor_staff_id: "STF-3",
+    mode: "In person",
+    capacity: 20,
+    status: "active",
+  });
+  assert.equal(created.status, 200);
+  const groupId = (await created.json()).group.id;
+
+  const assigned = await apiPost(env, "assign-group", desk, { group_id: groupId, enrolment_ids: ["E-1"] });
+  assert.equal(assigned.status, 200);
+  const row = await env.DB.prepare("SELECT group_id FROM enrolments WHERE enrolment_id = 'E-1'").first();
+  assert.equal(row.group_id, groupId);
+
+  // A learner from another course cannot join this group.
+  const wrongCourse = await apiPost(env, "assign-group", desk, { group_id: groupId, enrolment_ids: ["E-2"] });
+  assert.equal(wrongCourse.status, 400);
+
+  const view = await (await apiGet(env, "groups", desk, `&course=${CERT}`)).json();
+  assert.equal(view.groups.length, 1);
+  assert.equal(view.groups[0].instructor_name, "Teacher One");
+  assert.equal(view.groups[0].member_count, 1);
+  assert.equal(view.learners.find((learner) => learner.enrolment_id === "E-1").group_name, "Morning group");
+
+  // Saving with nobody ticked takes the learner out again.
+  const removed = await apiPost(env, "assign-group", desk, { group_id: groupId, enrolment_ids: [] });
+  assert.equal(removed.status, 200);
+  const cleared = await env.DB.prepare("SELECT group_id FROM enrolments WHERE enrolment_id = 'E-1'").first();
+  assert.equal(cleared.group_id, null);
+});
+
+test("live class attendance shows online joins and saves manual marks into attendance", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const mod = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Week 1" })).json()).module;
+  env.DB.prepare("INSERT INTO webinar_sessions (id, title, status, scheduled_at, scheduled_end_at) VALUES (5, 'Live intro', 'scheduled', '2099-03-02T09:00:00Z', '2099-03-02T10:00:00Z')").run();
+  await apiPost(env, "add-lesson", owner, { module_id: mod.id, title: "Live intro", kind: "live", session_id: 5, published: true });
+  env.DB.prepare("INSERT INTO webinar_attendance (session_id, email, name) VALUES (5, 'ada@example.com', 'Ada')").run();
+
+  const before = await (await apiGet(env, "attendance", owner, `&course=${CERT}&session=5`)).json();
+  assert.equal(before.session.date, "2099-03-02");
+  assert.equal(before.learners[0].attendance_status, "unrecorded");
+  assert.equal(before.learners[0].joined_online, true);
+  assert.equal(before.online[0].email, "ada@example.com");
+
+  const saved = await apiPost(env, "mark-attendance", owner, {
+    course_slug: CERT,
+    session_id: 5,
+    records: [{ enrolment_id: "E-1", status: "present" }, { enrolment_id: "E-2", status: "present" }],
+  });
+  assert.equal(saved.status, 200);
+  const stored = await env.DB.prepare("SELECT status FROM attendance WHERE enrolment_id = 'E-1' AND date = '2099-03-02'").first();
+  assert.equal(stored.status, "present");
+  // E-2 belongs to another course, so it is skipped.
+  const other = await env.DB.prepare("SELECT COUNT(*) AS n FROM attendance WHERE enrolment_id = 'E-2'").first();
+  assert.equal(other.n, 0);
+
+  const after = await (await apiGet(env, "attendance", owner, `&course=${CERT}&session=5`)).json();
+  assert.equal(after.learners[0].attendance_status, "present");
+
+  // Saving again updates the row instead of failing on the unique key.
+  const updated = await apiPost(env, "mark-attendance", owner, {
+    course_slug: CERT,
+    session_id: 5,
+    records: [{ enrolment_id: "E-1", status: "absent" }],
+  });
+  assert.equal(updated.status, 200);
+  const changed = await env.DB.prepare("SELECT status FROM attendance WHERE enrolment_id = 'E-1' AND date = '2099-03-02'").first();
+  assert.equal(changed.status, "absent");
+});
+
+test("course report and CSV export show enrolments, fees and the next class", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  await buildPublishedCourse(env, owner);
+  env.DB.prepare("INSERT INTO webinar_sessions (id, title, status, scheduled_at, scheduled_end_at) VALUES (7, 'Live week 1', 'scheduled', '2099-04-01T10:00:00Z', '2099-04-01T11:00:00Z')").run();
+  const mod = await env.DB.prepare("SELECT id FROM lms_modules WHERE course_slug = ?").bind(CERT).first();
+  await apiPost(env, "add-lesson", owner, { module_id: mod.id, title: "Live week 1", kind: "live", session_id: 7, published: true });
+
+  const report = (await (await apiGet(env, "report", owner, `&course=${CERT}`)).json()).report;
+  assert.equal(report.enrolled, 1);
+  assert.equal(report.active, 1);
+  assert.equal(report.completed, 0);
+  assert.equal(report.fees.billed, 30000);
+  assert.equal(report.fees.paid, 12000);
+  assert.equal(report.fees.due, 18000);
+  assert.equal(report.quiz_pass_rate, null);
+  assert.equal(report.next_class.title, "Live week 1");
+  assert.equal(report.lessons.published, 2);
+
+  const csvRes = await lmsExport({ request: new Request(`${ORIGIN}/api/staff/lms/export?course=${CERT}`, { headers: { Cookie: owner } }), env });
+  assert.equal(csvRes.status, 200);
+  assert.match(csvRes.headers.get("Content-Type"), /text\/csv/);
+  assert.match(csvRes.headers.get("Content-Disposition"), /ocatech-.*report\.csv/);
+  const csvText = await csvRes.text();
+  assert.match(csvText, /"Ada"/);
+  assert.match(csvText, /"18000"/);
+  const anonCsv = await lmsExport({ request: new Request(`${ORIGIN}/api/staff/lms/export?course=${CERT}`), env });
+  assert.equal(anonCsv.status, 401);
+});
+
+test("staff preview shows published content to staff only and hides the mark-done form", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  await buildPublishedCourse(env, owner);
+  const mod = await env.DB.prepare("SELECT id FROM lms_modules WHERE course_slug = ?").bind(CERT).first();
+  const draft = (await (await apiPost(env, "add-lesson", owner, { module_id: mod.id, title: "Hidden draft", kind: "text", body: "Secret", published: false })).json()).lesson;
+  env.DB.prepare("INSERT INTO lms_lessons (module_id, title, kind, published) VALUES (?, 'Draft only', 'text', 0)").bind(mod.id).run();
+
+  const anon = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/`), env);
+  assert.equal(anon.status, 302);
+  assert.match(anon.headers.get("Location"), /\/portal\/login\/\?next=/);
+
+  const course = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/`, { headers: { Cookie: owner } }), env);
+  assert.equal(course.status, 200);
+  const html = await course.text();
+  assert.match(html, /Preview: this is what learners see/);
+  assert.match(html, /Lesson one/);
+  assert.ok(!html.includes("Hidden draft"));
+  assert.ok(!html.includes("Draft only"));
+  assert.ok(!/\sstyle="/.test(html));
+
+  const lesson = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/lessons/${draft.id}/`, { headers: { Cookie: owner } }), env);
+  assert.equal(lesson.status, 404);
+
+  const lessonRow = await env.DB.prepare("SELECT id FROM lms_lessons WHERE title = 'Lesson one' AND module_id = ?").bind(mod.id).first();
+  const lessonPage = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/lessons/${lessonRow.id}/`, { headers: { Cookie: owner } }), env);
+  assert.equal(lessonPage.status, 200);
+  const lessonHtml = await lessonPage.text();
+  assert.match(lessonHtml, /Preview: learners can mark this lesson done/);
+  assert.ok(!lessonHtml.includes('data-lms-progress-form'));
+
+  const unknown = await fetchWorker(new Request(`${ORIGIN}/staff/preview/not-a-course/`, { headers: { Cookie: owner } }), env);
+  assert.equal(unknown.status, 404);
+});
+
+test("LMS lesson file uploads go under lms/<course>/ for owner and instructor only", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const desk = await addStaff(env.DB, "STF-2", "Desk One", "desk");
+  const stored = [];
+  env.BUCKET = {
+    async put(key, stream, options) {
+      stored.push({ key, options });
+      return {};
+    },
+  };
+
+  async function upload(cookie, fields) {
+    const form = new FormData();
+    form.append("file", new File(["hello"], "notes.pdf", { type: "application/pdf" }));
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+    const request = new Request(`${ORIGIN}/api/portal/upload`, {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: ORIGIN },
+      body: form,
+    });
+    return uploadPost({ request, env });
+  }
+
+  const ok = await upload(owner, { purpose: "lms", course: CERT });
+  assert.equal(ok.status, 200);
+  const data = await ok.json();
+  assert.match(data.key, new RegExp(`^lms/${CERT}/`));
+  assert.equal(stored[0].options.httpMetadata.contentType, "application/pdf");
+
+  const deskUpload = await upload(desk, { purpose: "lms", course: CERT });
+  assert.equal(deskUpload.status, 403);
+
+  const badCourse = await upload(owner, { purpose: "lms", course: "not-a-course" });
+  assert.equal(badCourse.status, 400);
+});

@@ -517,7 +517,8 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   sequential INTEGER NOT NULL DEFAULT 0,
   certificate_rule TEXT,
   published INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  summary TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (

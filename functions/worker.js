@@ -59,6 +59,8 @@ import { onRequestPost as portalTopicProgressPost } from "./api/portal/topic-pro
 import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from "./api/portal/admin.js";
 import { onRequestPost as staffInvitePost } from "./api/staff/invite.js";
 import { onRequestGet as staffAcceptGet, onRequestPost as staffAcceptPost } from "./api/staff/accept.js";
+import { onRequestGet as staffLmsGet, onRequestPost as staffLmsPost, onRequestExport as staffLmsExport } from "./api/staff/lms.js";
+import { onRequestGet as staffLmsPreviewGet } from "./api/staff/lms-preview.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { onRequestGet as portalLmsHomeGet } from "./api/portal/lms-home.js";
@@ -218,6 +220,15 @@ export default {
 
     // Staff invites (owner invites by email; invited staff set a password)
     if (pathname === "/api/staff/invite") return postOnly(request, env, ctx, staffInvitePost);
+    if (pathname === "/api/staff/lms") {
+      if (request.method === "POST") return postOnly(request, env, ctx, staffLmsPost);
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET or POST for this request." }, 405, { Allow: "GET, POST" });
+      return secure(await staffLmsGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/staff/lms/export") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405, { Allow: "GET" });
+      return secure(await staffLmsExport({ request, env, ctx, params: {} }));
+    }
     if (pathname === "/api/staff/accept") {
       if (request.method === "POST") return postOnly(request, env, ctx, staffAcceptPost);
       if (request.method !== "GET") return json({ ok: false, message: "Use GET or POST for this request." }, 405, { Allow: "GET, POST" });
@@ -312,6 +323,15 @@ export default {
           }));
         }
       }
+    }
+
+    // Staff course preview: /staff/preview/{slug}/ and .../lessons/{id}/.
+    const lmsPreviewMatch = pathname.match(/^\/staff\/preview\/([a-z0-9-]+)(?:\/lessons\/(\d+))?$/);
+    if (lmsPreviewMatch && (request.method === "GET" || request.method === "HEAD")) {
+      return secure(await staffLmsPreviewGet({
+        request, env, ctx,
+        params: { slug: lmsPreviewMatch[1], lessonId: lmsPreviewMatch[2] },
+      }));
     }
 
     // Learner LMS pages: /portal/courses/{slug}/ and .../lessons/{id}/.

@@ -1,0 +1,1063 @@
+// Staff LMS reads and writes for the course builder, class groups, attendance
+// and reports (Phase 3.4). Every function takes validated plain values and
+// returns plain JSON-safe objects. Rules:
+//   - Course names stay in data/courses.json; only catalogue slugs are allowed.
+//   - A course is published only when a published module has a published lesson.
+//   - Instructors and the owner build courses; all staff manage groups and attendance.
+
+import { config } from "../generated/chat-facts.mjs";
+import { scheduleWebinarSession, parseSqlUtc } from "./webinar.js";
+import { formatWhen } from "./lms.js";
+
+export const DELIVERIES = new Set(["self_paced", "live", "hybrid"]);
+export const LESSON_KINDS = new Set(["text", "video", "file", "link", "live"]);
+export const GROUP_STATUSES = new Set(["planned", "active", "finished", "cancelled"]);
+export const ATTENDANCE_STATUSES = new Set(["present", "absent"]);
+
+const SLUG_RE = /^[a-z0-9-]{2,80}$/;
+
+export function roleOf(session) {
+  if (session?.role === "owner" || session?.role === "admin") return "owner";
+  if (session?.role === "instructor") return "instructor";
+  return "desk";
+}
+
+export function canBuildCourses(session) {
+  const role = roleOf(session);
+  return role === "owner" || role === "instructor";
+}
+
+export function isCatalogueSlug(slug) {
+  return typeof slug === "string" && SLUG_RE.test(slug) && Boolean(config.courseCatalog?.[slug]);
+}
+
+export function catalogueList() {
+  const slugs = Array.isArray(config.courseSlugs) ? config.courseSlugs : Object.keys(config.courseCatalog || {});
+  return slugs
+    .filter((slug) => config.courseCatalog?.[slug])
+    .map((slug) => ({
+      slug,
+      title: config.courseCatalog[slug].title,
+      fee: Number(config.courseCatalog[slug].fee || 0),
+      duration: config.courseCatalog[slug].duration || "",
+    }));
+}
+
+export function courseTitle(slug) {
+  return config.courseCatalog?.[slug]?.title || slug;
+}
+
+export function cleanText(value, max = 200) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+}
+
+export function toInt(value, fallback = 0) {
+  const n = Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function boolInt(value) {
+  return value === true || value === 1 || value === "1" || value === "true" || value === "on" ? 1 : 0;
+}
+
+function isHttpUrl(value) {
+  return /^https?:\/\/[^\s]+$/i.test(String(value || "").trim());
+}
+
+function dateOnly(value) {
+  const text = cleanText(value, 20);
+  if (!text) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return text;
+}
+
+export function sqlUtcNow() {
+  return new Date().toISOString().replace("T", " ").slice(0, 19);
+}
+
+/* ------------------------------------------------------------------ */
+/* Course overview and builder data                                    */
+/* ------------------------------------------------------------------ */
+
+/** All catalogue courses with LMS counts for the staff course picker. */
+export async function getCoursesOverview(db) {
+  const { results: settingsRows } = await db
+    .prepare("SELECT course_slug, delivery, sequential, published, summary, updated_at FROM lms_courses")
+    .all();
+  const settings = new Map((settingsRows || []).map((row) => [row.course_slug, row]));
+
+  const { results: moduleRows } = await db
+    .prepare(
+      `SELECT course_slug,
+              SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS modules_published,
+              COUNT(*) AS modules_total
+       FROM lms_modules GROUP BY course_slug`,
+    )
+    .all();
+  const moduleCounts = new Map((moduleRows || []).map((row) => [row.course_slug, row]));
+
+  const { results: lessonRows } = await db
+    .prepare(
+      `SELECT m.course_slug,
+              SUM(CASE WHEN l.published = 1 AND m.published = 1 THEN 1 ELSE 0 END) AS lessons_published,
+              COUNT(*) AS lessons_total
+       FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+       GROUP BY m.course_slug`,
+    )
+    .all();
+  const lessonCounts = new Map((lessonRows || []).map((row) => [row.course_slug, row]));
+
+  return catalogueList().map((course) => {
+    const row = settings.get(course.slug);
+    const mods = moduleCounts.get(course.slug);
+    const lessons = lessonCounts.get(course.slug);
+    return {
+      ...course,
+      delivery: row?.delivery || "self_paced",
+      sequential: Number(row?.sequential || 0) === 1,
+      published: Number(row?.published || 0) === 1,
+      summary: row?.summary || "",
+      updated_at: row?.updated_at || null,
+      modules_total: Number(mods?.modules_total || 0),
+      modules_published: Number(mods?.modules_published || 0),
+      lessons_total: Number(lessons?.lessons_total || 0),
+      lessons_published: Number(lessons?.lessons_published || 0),
+    };
+  });
+}
+
+/** Full builder tree for one catalogue course, including drafts. */
+export async function getCourseBuilder(db, slug) {
+  const settings =
+    (await db
+      .prepare(
+        "SELECT course_slug, delivery, sequential, certificate_rule, published, summary, updated_at FROM lms_courses WHERE course_slug = ?",
+      )
+      .bind(slug)
+      .first()) || null;
+
+  const { results: moduleRows } = await db
+    .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+    .bind(slug)
+    .all();
+  const { results: lessonRows } = await db
+    .prepare(
+      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.resource_url, l.session_id,
+              l.duration_minutes, l.position, l.published,
+              s.title AS session_title, s.status AS session_status,
+              s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
+              s.cancelled_at AS session_cancelled_at
+       FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       LEFT JOIN webinar_sessions s ON s.id = l.session_id
+       WHERE m.course_slug = ?
+       ORDER BY m.position ASC, m.id ASC, l.position ASC, l.id ASC`,
+    )
+    .bind(slug)
+    .all();
+
+  const modules = (moduleRows || []).map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    position: Number(row.position || 0),
+    published: Number(row.published || 0) === 1,
+    lessons: [],
+  }));
+  const byId = new Map(modules.map((module) => [module.id, module]));
+
+  const lessons = [];
+  for (const raw of lessonRows || []) {
+    const lesson = {
+      id: Number(raw.id),
+      module_id: Number(raw.module_id),
+      title: raw.title,
+      kind: raw.kind,
+      body: raw.body || "",
+      resource_url: raw.resource_url || "",
+      session_id: raw.session_id ? Number(raw.session_id) : null,
+      duration_minutes: raw.duration_minutes == null ? null : Number(raw.duration_minutes),
+      position: Number(raw.position || 0),
+      published: Number(raw.published || 0) === 1,
+      session_title: raw.session_title || null,
+      session_status: raw.session_status || null,
+      session_cancelled_at: raw.session_cancelled_at || null,
+      session_scheduled_at: raw.session_scheduled_at || null,
+      session_scheduled_end_at: raw.session_scheduled_end_at || null,
+    };
+    if (raw.kind === "live" && lesson.session_id) {
+      lesson.live_state = raw.session_cancelled_at
+        ? "cancelled"
+        : raw.session_status === "live"
+          ? "live"
+          : raw.session_status === "ended"
+            ? "ended"
+            : "scheduled";
+      lesson.when = formatWhen(raw.session_scheduled_at);
+    }
+    byId.get(lesson.module_id)?.lessons.push(lesson);
+    lessons.push(lesson);
+  }
+
+  const { results: groups } = await db
+    .prepare(
+      `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
+              g.mode, g.capacity, g.status, st.name AS instructor_name,
+              (SELECT COUNT(*) FROM enrolments e WHERE e.group_id = g.id) AS member_count
+       FROM lms_groups g
+       LEFT JOIN staff st ON st.staff_id = g.instructor_staff_id
+       WHERE g.course_slug = ?
+       ORDER BY g.id DESC`,
+    )
+    .bind(slug)
+    .all();
+
+  const { results: sessions } = await db
+    .prepare(
+      `SELECT id, title, status, scheduled_at, scheduled_end_at
+       FROM webinar_sessions
+       WHERE cancelled_at IS NULL AND status IN ('scheduled', 'live')
+         AND (status = 'live' OR scheduled_at >= datetime('now', '-1 day'))
+       ORDER BY scheduled_at ASC, id ASC
+       LIMIT 50`,
+    )
+    .all();
+
+  const { results: instructors } = await db
+    .prepare("SELECT staff_id, name, role FROM staff WHERE active = 1 AND role IN ('owner', 'instructor') ORDER BY name ASC")
+    .all();
+
+  return {
+    course: {
+      slug,
+      title: courseTitle(slug),
+      delivery: settings?.delivery || "self_paced",
+      sequential: Number(settings?.sequential || 0) === 1,
+      certificate_rule: settings?.certificate_rule || "",
+      published: Number(settings?.published || 0) === 1,
+      summary: settings?.summary || "",
+      updated_at: settings?.updated_at || null,
+    },
+    modules,
+    lessons,
+    groups: (groups || []).map((group) => ({
+      ...group,
+      id: Number(group.id),
+      capacity: group.capacity == null ? null : Number(group.capacity),
+      member_count: Number(group.member_count || 0),
+    })),
+    sessions: (sessions || []).map((session) => ({
+      id: Number(session.id),
+      title: session.title,
+      status: session.status,
+      scheduled_at: session.scheduled_at || null,
+      scheduled_end_at: session.scheduled_end_at || null,
+      when: formatWhen(session.scheduled_at),
+    })),
+    instructors: instructors || [],
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Audit                                                               */
+/* ------------------------------------------------------------------ */
+
+export async function audit(env, actor, action, target, detail) {
+  try {
+    await env.DB.prepare("INSERT INTO admin_audit (actor, action, target, detail) VALUES (?, ?, ?, ?)")
+      .bind(actor || null, action, target || null, detail ? JSON.stringify(detail).slice(0, 1000) : null)
+      .run();
+  } catch (error) {
+    console.error("lms staff audit write failed:", error);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Course settings                                                     */
+/* ------------------------------------------------------------------ */
+
+export async function hasPublishableContent(db, slug) {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1`,
+    )
+    .bind(slug)
+    .first();
+  return Number(row?.n || 0) > 0;
+}
+
+export async function saveCourse(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+
+  const delivery = DELIVERIES.has(body.delivery) ? body.delivery : "self_paced";
+  const sequential = boolInt(body.sequential);
+  const certificateRule = cleanText(body.certificate_rule, 500) || null;
+  const summary = cleanText(body.summary, 600) || null;
+  const published = boolInt(body.published);
+
+  if (published && !(await hasPublishableContent(db, slug))) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Publish a module and at least one lesson or live class before publishing the course.",
+    };
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO lms_courses (course_slug, delivery, sequential, certificate_rule, published, summary, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(course_slug) DO UPDATE SET
+         delivery = excluded.delivery,
+         sequential = excluded.sequential,
+         certificate_rule = excluded.certificate_rule,
+         published = excluded.published,
+         summary = excluded.summary,
+         updated_at = datetime('now')`,
+    )
+    .bind(slug, delivery, sequential, certificateRule, published, summary)
+    .run();
+
+  return {
+    ok: true,
+    message: published ? "Course saved and published." : "Course saved as a draft.",
+    course: { slug, delivery, sequential: sequential === 1, certificate_rule: certificateRule || "", summary: summary || "", published: published === 1 },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Modules                                                             */
+/* ------------------------------------------------------------------ */
+
+async function getModule(db, id) {
+  return db
+    .prepare(
+      `SELECT m.id, m.course_slug, m.title, m.position, m.published
+       FROM lms_modules m WHERE m.id = ?`,
+    )
+    .bind(Number(id))
+    .first();
+}
+
+export async function addModule(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  const title = cleanText(body.title, 160);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a module title." };
+
+  const last = await db
+    .prepare("SELECT COALESCE(MAX(position), 0) AS pos FROM lms_modules WHERE course_slug = ?")
+    .bind(slug)
+    .first();
+  const position = Number(last?.pos || 0) + 1;
+  const inserted = await db
+    .prepare("INSERT INTO lms_modules (course_slug, title, position, published) VALUES (?, ?, ?, 0)")
+    .bind(slug, title, position)
+    .run();
+  return {
+    ok: true,
+    message: "Module added. It stays hidden until you publish it.",
+    module: { id: Number(inserted?.meta?.last_row_id || 0), course_slug: slug, title, position, published: false },
+  };
+}
+
+export async function updateModule(db, body) {
+  const module = await getModule(db, body.id);
+  if (!module) return { ok: false, status: 404, message: "Module not found." };
+  const title = body.title === undefined ? module.title : cleanText(body.title, 160);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a module title." };
+  const published = body.published === undefined ? Number(module.published || 0) : boolInt(body.published);
+  await db
+    .prepare("UPDATE lms_modules SET title = ?, published = ? WHERE id = ?")
+    .bind(title, published, module.id)
+    .run();
+  return { ok: true, message: "Module saved.", module: { ...module, title, published: published === 1 } };
+}
+
+export async function moveModule(db, body) {
+  const module = await getModule(db, body.id);
+  if (!module) return { ok: false, status: 404, message: "Module not found." };
+  const dir = body.direction === "up" ? -1 : 1;
+  const { results } = await db
+    .prepare("SELECT id, position FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+    .bind(module.course_slug)
+    .all();
+  const list = results || [];
+  const index = list.findIndex((row) => Number(row.id) === Number(module.id));
+  const swapWith = index + dir;
+  if (index === -1 || swapWith < 0 || swapWith >= list.length) {
+    return { ok: true, message: "Module order unchanged." };
+  }
+  [list[index], list[swapWith]] = [list[swapWith], list[index]];
+  await db.batch(
+    list.map((row, i) => db.prepare("UPDATE lms_modules SET position = ? WHERE id = ?").bind(i + 1, row.id)),
+  );
+  return { ok: true, message: "Module order saved." };
+}
+
+export async function deleteModule(db, body) {
+  const module = await getModule(db, body.id);
+  if (!module) return { ok: false, status: 404, message: "Module not found." };
+  const count = await db
+    .prepare("SELECT COUNT(*) AS n FROM lms_lessons WHERE module_id = ?")
+    .bind(module.id)
+    .first();
+  if (Number(count?.n || 0) > 0) {
+    return { ok: false, status: 409, message: "Remove the lessons in this module first." };
+  }
+  await db.prepare("DELETE FROM lms_modules WHERE id = ?").bind(module.id).run();
+  return { ok: true, message: "Module deleted." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Lessons                                                             */
+/* ------------------------------------------------------------------ */
+
+async function getLesson(db, id) {
+  const row = await db
+    .prepare(
+      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.resource_url, l.session_id,
+              l.duration_minutes, l.position, l.published, m.course_slug,
+              s.title AS session_title, s.status AS session_status,
+              s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
+              s.cancelled_at AS session_cancelled_at
+       FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+       LEFT JOIN webinar_sessions s ON s.id = l.session_id
+       WHERE l.id = ?`,
+    )
+    .bind(Number(id))
+    .first();
+  if (!row) return null;
+  if (row.kind === "live" && row.session_id) {
+    row.live_state = row.session_cancelled_at
+      ? "cancelled"
+      : row.session_status === "live"
+        ? "live"
+        : row.session_status === "ended"
+          ? "ended"
+          : "scheduled";
+    row.when = formatWhen(row.session_scheduled_at);
+  }
+  return row;
+}
+
+function validateResource(slug, kind, resourceUrl) {
+  const value = cleanText(resourceUrl, 500);
+  if (kind === "link" || kind === "video") {
+    if (!isHttpUrl(value)) return { ok: false, message: "Enter a full web link that starts with https://" };
+    return { ok: true, value };
+  }
+  if (kind === "file") {
+    if (!value) return { ok: false, message: "Add a file upload or a full web link." };
+    if (isHttpUrl(value)) return { ok: true, value };
+    if (value.startsWith(`lms/${slug}/`) && !value.includes("..")) return { ok: true, value };
+    return { ok: false, message: "Upload a file for this course or paste a full web link." };
+  }
+  // Text and live lessons may carry an optional web link.
+  if (value && !isHttpUrl(value)) return { ok: false, message: "Enter a full web link that starts with https://" };
+  return { ok: true, value: value || null };
+}
+
+/** Resolve the session for a live lesson, creating one when a new time is given. */
+async function resolveLiveSession(db, slug, body, title, durationMinutes) {
+  const sessionId = toInt(body.session_id, 0);
+  if (sessionId > 0) {
+    const session = await db
+      .prepare("SELECT id FROM webinar_sessions WHERE id = ? AND cancelled_at IS NULL")
+      .bind(sessionId)
+      .first();
+    if (!session) return { ok: false, message: "Pick a live class that is scheduled." };
+    return { ok: true, sessionId: Number(session.id) };
+  }
+  const rawAt = cleanText(body.session_at, 40);
+  if (!rawAt) return { ok: false, message: "Pick a live class or set a date and time for a new one." };
+  const start = new Date(rawAt);
+  if (Number.isNaN(start.getTime())) return { ok: false, message: "Choose a valid date and time for the live class." };
+  if (start.getTime() < Date.now() - 60 * 1000) {
+    return { ok: false, message: "Choose a time in the future for the live class." };
+  }
+  const result = await scheduleWebinarSession(db, {
+    createNew: true,
+    title: title || `${courseTitle(slug)} live class`,
+    scheduledAt: start,
+    durationMinutes: durationMinutes || 60,
+    maxRegistrants: 0,
+    isPaid: false,
+    priceCents: 0,
+  }).catch((error) => {
+    console.error("lms live session create failed:", error);
+    return { ok: false, reason: "unavailable" };
+  });
+  if (!result.ok) {
+    if (result.reason === "live") {
+      return { ok: false, status: 409, message: "End the live class that is running before scheduling a new one." };
+    }
+    return { ok: false, status: 503, message: "Could not create the live class right now. Try again." };
+  }
+  return { ok: true, sessionId: Number(result.session?.id || 0) };
+}
+
+export async function addLesson(db, body) {
+  const moduleId = toInt(body.module_id, 0);
+  const module = await getModule(db, moduleId);
+  if (!module) return { ok: false, status: 404, message: "Module not found." };
+  if (!isCatalogueSlug(module.course_slug)) return { ok: false, status: 400, message: "Unknown course." };
+
+  const title = cleanText(body.title, 160);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a lesson title." };
+  const kind = LESSON_KINDS.has(body.kind) ? body.kind : "text";
+  const text = cleanText(body.body, 8000) || null;
+  const duration = body.duration_minutes === "" || body.duration_minutes == null ? null : Math.min(600, Math.max(0, toInt(body.duration_minutes, 0)));
+  const published = boolInt(body.published);
+
+  let resourceUrl = null;
+  let sessionId = null;
+  if (kind === "live") {
+    const resolved = await resolveLiveSession(db, module.course_slug, body, title, duration);
+    if (!resolved.ok) return { ok: false, status: resolved.status || 400, message: resolved.message };
+    sessionId = resolved.sessionId;
+  } else {
+    const checked = validateResource(module.course_slug, kind, body.resource_url);
+    if (!checked.ok) return { ok: false, status: 400, message: checked.message };
+    resourceUrl = checked.value;
+  }
+
+  const last = await db
+    .prepare("SELECT COALESCE(MAX(position), 0) AS pos FROM lms_lessons WHERE module_id = ?")
+    .bind(module.id)
+    .first();
+  const position = Number(last?.pos || 0) + 1;
+  const inserted = await db
+    .prepare(
+      `INSERT INTO lms_lessons
+         (module_id, title, kind, body, resource_url, session_id, duration_minutes, position, published)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(module.id, title, kind, text, resourceUrl, sessionId, duration, position, published)
+    .run();
+
+  const lesson = await getLesson(db, Number(inserted?.meta?.last_row_id || 0));
+  return {
+    ok: true,
+    message: published ? "Lesson added and published." : "Lesson added as a draft.",
+    lesson,
+  };
+}
+
+export async function updateLesson(db, body) {
+  const lesson = await getLesson(db, body.id);
+  if (!lesson) return { ok: false, status: 404, message: "Lesson not found." };
+
+  const title = body.title === undefined ? lesson.title : cleanText(body.title, 160);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a lesson title." };
+  const kind = body.kind === undefined ? lesson.kind : LESSON_KINDS.has(body.kind) ? body.kind : lesson.kind;
+  const text = body.body === undefined ? lesson.body : cleanText(body.body, 8000) || null;
+  const duration =
+    body.duration_minutes === undefined
+      ? lesson.duration_minutes
+      : body.duration_minutes === "" || body.duration_minutes == null
+        ? null
+        : Math.min(600, Math.max(0, toInt(body.duration_minutes, 0)));
+  const published = body.published === undefined ? Number(lesson.published || 0) : boolInt(body.published);
+
+  let resourceUrl = lesson.resource_url || null;
+  let sessionId = lesson.session_id || null;
+  if (kind === "live") {
+    const sessionChanged = body.session_id !== undefined || body.session_at !== undefined;
+    if (sessionChanged || !sessionId) {
+      const resolved = await resolveLiveSession(db, lesson.course_slug, body, title, duration);
+      if (!resolved.ok) return { ok: false, status: resolved.status || 400, message: resolved.message };
+      sessionId = resolved.sessionId;
+    }
+    resourceUrl = null;
+  } else {
+    sessionId = null;
+    if (body.resource_url !== undefined || body.kind !== undefined) {
+      const checked = validateResource(lesson.course_slug, kind, body.resource_url ?? lesson.resource_url);
+      if (!checked.ok) return { ok: false, status: 400, message: checked.message };
+      resourceUrl = checked.value;
+    }
+  }
+
+  await db
+    .prepare(
+      `UPDATE lms_lessons
+       SET title = ?, kind = ?, body = ?, resource_url = ?, session_id = ?, duration_minutes = ?, published = ?
+       WHERE id = ?`,
+    )
+    .bind(title, kind, text, resourceUrl, sessionId, duration, published, lesson.id)
+    .run();
+
+  const updated = await getLesson(db, lesson.id);
+  return { ok: true, message: "Lesson saved.", lesson: updated };
+}
+
+export async function moveLesson(db, body) {
+  const lesson = await getLesson(db, body.id);
+  if (!lesson) return { ok: false, status: 404, message: "Lesson not found." };
+  const dir = body.direction === "up" ? -1 : 1;
+  const { results } = await db
+    .prepare("SELECT id FROM lms_lessons WHERE module_id = ? ORDER BY position ASC, id ASC")
+    .bind(lesson.module_id)
+    .all();
+  const list = results || [];
+  const index = list.findIndex((row) => Number(row.id) === Number(lesson.id));
+  const swapWith = index + dir;
+  if (index === -1 || swapWith < 0 || swapWith >= list.length) {
+    return { ok: true, message: "Lesson order unchanged." };
+  }
+  [list[index], list[swapWith]] = [list[swapWith], list[index]];
+  await db.batch(
+    list.map((row, i) => db.prepare("UPDATE lms_lessons SET position = ? WHERE id = ?").bind(i + 1, row.id)),
+  );
+  return { ok: true, message: "Lesson order saved." };
+}
+
+export async function deleteLesson(db, body) {
+  const lesson = await getLesson(db, body.id);
+  if (!lesson) return { ok: false, status: 404, message: "Lesson not found." };
+  await db.batch([
+    db.prepare("DELETE FROM lms_progress WHERE lesson_id = ?").bind(lesson.id),
+    db.prepare("DELETE FROM lms_lessons WHERE id = ?").bind(lesson.id),
+  ]);
+  return { ok: true, message: "Lesson deleted." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Class groups and learners                                           */
+/* ------------------------------------------------------------------ */
+
+export async function listLearners(db, slug) {
+  const { results } = await db
+    .prepare(
+      `SELECT e.enrolment_id, e.student_id, e.course_slug, e.status, e.group_id, e.total_fee_kobo,
+              e.enrolled_at, s.name, s.email, g.name AS group_name,
+              COALESCE((
+                SELECT SUM(CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
+                                WHEN l.kind = 'refund' THEN -l.amount_kobo ELSE 0 END)
+                FROM ledger_entries l WHERE l.enrolment_id = e.enrolment_id
+              ), 0) AS settled_kobo
+       FROM enrolments e
+       JOIN students s ON s.student_id = e.student_id
+       LEFT JOIN lms_groups g ON g.id = e.group_id
+       WHERE e.course_slug = ? AND e.status IN ('active', 'completed')
+       ORDER BY s.name ASC, e.enrolment_id ASC`,
+    )
+    .bind(slug)
+    .all();
+  return (results || []).map((row) => ({
+    enrolment_id: row.enrolment_id,
+    student_id: row.student_id,
+    status: row.status,
+    group_id: row.group_id == null ? null : Number(row.group_id),
+    group_name: row.group_name || null,
+    name: row.name,
+    email: row.email || "",
+    total_fee: Math.round(Number(row.total_fee_kobo || 0) / 100),
+    paid: Math.round(Number(row.settled_kobo || 0) / 100),
+    balance_due: Math.max(0, Math.round((Number(row.total_fee_kobo || 0) - Number(row.settled_kobo || 0)) / 100)),
+  }));
+}
+
+/** Groups, learners, instructors and live lessons for the Classes view. */
+export async function getGroupsView(db, slug) {
+  const { results: groups } = await db
+    .prepare(
+      `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
+              g.mode, g.capacity, g.status, st.name AS instructor_name,
+              (SELECT COUNT(*) FROM enrolments e WHERE e.group_id = g.id) AS member_count
+       FROM lms_groups g
+       LEFT JOIN staff st ON st.staff_id = g.instructor_staff_id
+       WHERE g.course_slug = ?
+       ORDER BY g.id DESC`,
+    )
+    .bind(slug)
+    .all();
+  const { results: instructors } = await db
+    .prepare("SELECT staff_id, name, role FROM staff WHERE active = 1 AND role IN ('owner', 'instructor') ORDER BY name ASC")
+    .all();
+  const { results: liveLessons } = await db
+    .prepare(
+      `SELECT l.id, l.title, l.session_id, s.status AS session_status,
+              s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
+              s.cancelled_at AS session_cancelled_at
+       FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       LEFT JOIN webinar_sessions s ON s.id = l.session_id
+       WHERE m.course_slug = ? AND l.kind = 'live' AND l.session_id IS NOT NULL
+       ORDER BY s.scheduled_at DESC, l.id DESC`,
+    )
+    .bind(slug)
+    .all();
+
+  return {
+    groups: (groups || []).map((group) => ({
+      ...group,
+      id: Number(group.id),
+      capacity: group.capacity == null ? null : Number(group.capacity),
+      member_count: Number(group.member_count || 0),
+    })),
+    learners: await listLearners(db, slug),
+    instructors: instructors || [],
+    liveLessons: (liveLessons || []).map((lesson) => ({
+      id: Number(lesson.id),
+      title: lesson.title,
+      session_id: Number(lesson.session_id),
+      session_status: lesson.session_status || null,
+      session_cancelled_at: lesson.session_cancelled_at || null,
+      scheduled_at: lesson.session_scheduled_at || null,
+      scheduled_end_at: lesson.session_scheduled_end_at || null,
+      when: formatWhen(lesson.session_scheduled_at),
+    })),
+  };
+}
+
+export async function saveGroup(db, body) {
+  const id = toInt(body.id, 0);
+  const name = cleanText(body.name, 120);
+  if (name.length < 2) return { ok: false, status: 400, message: "Enter a group name." };
+  const startDate = dateOnly(body.start_date);
+  if (cleanText(body.start_date, 20) && !startDate) {
+    return { ok: false, status: 400, message: "Enter the start date as YYYY-MM-DD." };
+  }
+  const schedule = cleanText(body.schedule, 200) || null;
+  const mode = cleanText(body.mode, 60) || null;
+  const capacity = body.capacity === "" || body.capacity == null ? null : Math.max(0, toInt(body.capacity, 0));
+  const status = GROUP_STATUSES.has(body.status) ? body.status : "active";
+
+  let instructorId = cleanText(body.instructor_staff_id, 40) || null;
+  if (instructorId) {
+    const staff = await db
+      .prepare("SELECT staff_id FROM staff WHERE staff_id = ? AND active = 1")
+      .bind(instructorId)
+      .first();
+    if (!staff) return { ok: false, status: 400, message: "Choose a staff member from the list." };
+  } else {
+    instructorId = null;
+  }
+
+  if (id > 0) {
+    const existing = await db.prepare("SELECT id FROM lms_groups WHERE id = ?").bind(id).first();
+    if (!existing) return { ok: false, status: 404, message: "Group not found." };
+    await db
+      .prepare(
+        `UPDATE lms_groups
+         SET name = ?, start_date = ?, schedule = ?, instructor_staff_id = ?, mode = ?, capacity = ?, status = ?
+         WHERE id = ?`,
+      )
+      .bind(name, startDate, schedule, instructorId, mode, capacity, status, id)
+      .run();
+    return { ok: true, message: "Group saved.", group: { id } };
+  }
+
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  const inserted = await db
+    .prepare(
+      `INSERT INTO lms_groups
+         (course_slug, name, start_date, schedule, instructor_staff_id, mode, capacity, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(slug, name, startDate, schedule, instructorId, mode, capacity, status)
+    .run();
+  return {
+    ok: true,
+    message: "Group created.",
+    group: { id: Number(inserted?.meta?.last_row_id || 0), course_slug: slug, name },
+  };
+}
+
+/** Put the chosen learners in one group and take the rest out of it. */
+export async function assignGroup(db, body) {
+  const groupId = toInt(body.group_id, 0);
+  const group = await db.prepare("SELECT id, course_slug FROM lms_groups WHERE id = ?").bind(groupId).first();
+  if (!group) return { ok: false, status: 404, message: "Group not found." };
+
+  const raw = Array.isArray(body.enrolment_ids) ? body.enrolment_ids : [];
+  const wanted = [...new Set(raw.map((value) => cleanText(value, 60)).filter(Boolean))].slice(0, 1000);
+
+  const { results: current } = await db
+    .prepare("SELECT enrolment_id FROM enrolments WHERE course_slug = ? AND group_id = ?")
+    .bind(group.course_slug, groupId)
+    .all();
+  const before = new Set((current || []).map((row) => row.enrolment_id));
+
+  if (wanted.length) {
+    const placeholders = wanted.map(() => "?").join(", ");
+    const { results: allowed } = await db
+      .prepare(
+        `SELECT enrolment_id FROM enrolments
+         WHERE course_slug = ? AND status IN ('active', 'completed') AND enrolment_id IN (${placeholders})`,
+      )
+      .bind(group.course_slug, ...wanted)
+      .all();
+    const valid = new Set((allowed || []).map((row) => row.enrolment_id));
+    if (valid.size !== wanted.length) {
+      return { ok: false, status: 400, message: "Some learners are not enrolled in this course." };
+    }
+  }
+
+  const statements = [];
+  for (const enrolmentId of before) {
+    if (!wanted.includes(enrolmentId)) {
+      statements.push(db.prepare("UPDATE enrolments SET group_id = NULL WHERE enrolment_id = ?").bind(enrolmentId));
+    }
+  }
+  for (const enrolmentId of wanted) {
+    statements.push(
+      db.prepare("UPDATE enrolments SET group_id = ? WHERE enrolment_id = ? AND course_slug = ?")
+        .bind(groupId, enrolmentId, group.course_slug),
+    );
+  }
+  if (statements.length) await db.batch(statements);
+
+  return { ok: true, message: `Group updated: ${wanted.length} learner${wanted.length === 1 ? "" : "s"} in ${group.course_slug}.`, count: wanted.length };
+}
+
+/* ------------------------------------------------------------------ */
+/* Live class attendance                                               */
+/* ------------------------------------------------------------------ */
+
+function sessionDate(session) {
+  const text = session?.scheduled_at || session?.started_at || "";
+  const match = String(text).match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : new Date().toISOString().slice(0, 10);
+}
+
+/** Attendance for one live lesson: course learners, manual status and webinar joiners. */
+export async function getLiveAttendance(db, slug, sessionId) {
+  const id = toInt(sessionId, 0);
+  const session = await db
+    .prepare(
+      `SELECT s.id, s.title, s.status, s.scheduled_at, s.scheduled_end_at, s.started_at, s.cancelled_at
+       FROM webinar_sessions s
+       JOIN lms_lessons l ON l.session_id = s.id
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE s.id = ? AND m.course_slug = ?
+       LIMIT 1`,
+    )
+    .bind(id, slug)
+    .first();
+  if (!session) return null;
+
+  const date = sessionDate(session);
+  const learners = await listLearners(db, slug);
+  const { results: marks } = await db
+    .prepare(
+      `SELECT a.enrolment_id, a.status FROM attendance a
+       JOIN enrolments e ON e.enrolment_id = a.enrolment_id
+       WHERE e.course_slug = ? AND a.date = ?`,
+    )
+    .bind(slug, date)
+    .all();
+  const markMap = new Map((marks || []).map((row) => [row.enrolment_id, row.status]));
+
+  const { results: joined } = await db
+    .prepare("SELECT name, email, joined_at FROM webinar_attendance WHERE session_id = ? ORDER BY joined_at ASC")
+    .bind(id)
+    .all();
+  const joinedEmails = new Set((joined || []).map((row) => String(row.email || "").trim().toLowerCase()));
+
+  return {
+    session: {
+      id: Number(session.id),
+      title: session.title,
+      status: session.cancelled_at ? "cancelled" : session.status,
+      date,
+      scheduled_at: session.scheduled_at || null,
+      when: formatWhen(session.scheduled_at),
+    },
+    learners: learners.map((learner) => ({
+      ...learner,
+      attendance_status: markMap.get(learner.enrolment_id) || "unrecorded",
+      joined_online: joinedEmails.has(String(learner.email || "").trim().toLowerCase()),
+    })),
+    online: (joined || []).map((row) => ({ name: row.name || "", email: row.email || "", joined_at: row.joined_at || "" })),
+  };
+}
+
+export async function markAttendance(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  const sessionId = toInt(body.session_id, 0);
+  const session = await db
+    .prepare(
+      `SELECT s.id, s.scheduled_at, s.started_at
+       FROM webinar_sessions s
+       JOIN lms_lessons l ON l.session_id = s.id
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE s.id = ? AND m.course_slug = ?
+       LIMIT 1`,
+    )
+    .bind(sessionId, slug)
+    .first();
+  if (!session) return { ok: false, status: 404, message: "Live class not found for this course." };
+
+  const date = dateOnly(body.date) || sessionDate(session);
+  const raw = Array.isArray(body.records) ? body.records : [];
+  if (!raw.length) return { ok: false, status: 400, message: "Choose at least one learner." };
+
+  const statements = [];
+  let saved = 0;
+  for (const item of raw.slice(0, 1000)) {
+    const enrolmentId = cleanText(item?.enrolment_id, 60);
+    const status = ATTENDANCE_STATUSES.has(item?.status) ? item.status : null;
+    if (!enrolmentId || !status) continue;
+    const enrolment = await db
+      .prepare("SELECT enrolment_id, student_id FROM enrolments WHERE enrolment_id = ? AND course_slug = ?")
+      .bind(enrolmentId, slug)
+      .first();
+    if (!enrolment) continue;
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO attendance (student_id, enrolment_id, date, status)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(enrolment_id, date) DO UPDATE SET status = excluded.status`,
+        )
+        .bind(enrolment.student_id, enrolmentId, date, status),
+    );
+    saved += 1;
+  }
+  if (!statements.length) return { ok: false, status: 400, message: "No valid attendance rows were sent." };
+  await db.batch(statements);
+  return { ok: true, message: `Attendance saved for ${saved} learner${saved === 1 ? "" : "s"} on ${date}.`, saved, date };
+}
+
+/* ------------------------------------------------------------------ */
+/* Reports                                                             */
+/* ------------------------------------------------------------------ */
+
+export async function getCourseReport(db, slug) {
+  const learners = await listLearners(db, slug);
+  const active = learners.filter((row) => row.status === "active");
+  const completed = learners.filter((row) => row.status === "completed");
+
+  const moduleRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published
+       FROM lms_modules WHERE course_slug = ?`,
+    )
+    .bind(slug)
+    .first();
+  const lessonRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN l.published = 1 AND m.published = 1 THEN 1 ELSE 0 END) AS published
+       FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ?`,
+    )
+    .bind(slug)
+    .first();
+
+  const nextClass = await db
+    .prepare(
+      `SELECT l.id AS lesson_id, l.title, s.id AS session_id, s.status,
+              s.scheduled_at, s.scheduled_end_at
+       FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       JOIN webinar_sessions s ON s.id = l.session_id
+       WHERE m.course_slug = ? AND l.kind = 'live' AND l.published = 1 AND m.published = 1
+         AND s.cancelled_at IS NULL AND (s.status = 'live' OR s.scheduled_at >= datetime('now', '-30 minutes'))
+       ORDER BY s.scheduled_at ASC, s.id ASC
+       LIMIT 1`,
+    )
+    .bind(slug)
+    .first();
+
+  const { results: groupRows } = await db
+    .prepare(
+      `SELECT g.id, g.name, g.status,
+              (SELECT COUNT(*) FROM enrolments e WHERE e.group_id = g.id) AS member_count
+       FROM lms_groups g WHERE g.course_slug = ? ORDER BY g.id DESC`,
+    )
+    .bind(slug)
+    .all();
+
+  const totalBilled = learners.reduce((sum, row) => sum + row.total_fee, 0);
+  const totalPaid = learners.reduce((sum, row) => sum + row.paid, 0);
+  const totalDue = learners.reduce((sum, row) => sum + row.balance_due, 0);
+
+  return {
+    slug,
+    title: courseTitle(slug),
+    enrolled: learners.length,
+    active: active.length,
+    completed: completed.length,
+    fees: {
+      billed: totalBilled,
+      paid: totalPaid,
+      due: totalDue,
+      learners_with_balance: learners.filter((row) => row.balance_due > 0).length,
+    },
+    modules: {
+      total: Number(moduleRow?.total || 0),
+      published: Number(moduleRow?.published || 0),
+    },
+    lessons: {
+      total: Number(lessonRow?.total || 0),
+      published: Number(lessonRow?.published || 0),
+    },
+    // Quizzes and exams arrive in Phase 3.7, so there is no pass rate yet.
+    quiz_pass_rate: null,
+    next_class: nextClass
+      ? {
+          lesson_id: Number(nextClass.lesson_id),
+          session_id: Number(nextClass.session_id),
+          title: nextClass.title,
+          status: nextClass.status,
+          when: formatWhen(nextClass.scheduled_at),
+          scheduled_at: nextClass.scheduled_at || null,
+        }
+      : null,
+    groups: (groupRows || []).map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      status: row.status,
+      member_count: Number(row.member_count || 0),
+    })),
+    generated_at: new Date().toISOString(),
+  };
+}
+
+/** CSV rows for one course report: one row per learner. */
+export async function courseReportCsv(db, slug) {
+  const report = await getCourseReport(db, slug);
+  const learners = await listLearners(db, slug);
+  const header = [
+    "course",
+    "learner",
+    "student_id",
+    "email",
+    "status",
+    "group",
+    "total_fee",
+    "paid",
+    "balance_due",
+    "enrolled_at",
+  ];
+  const rows = learners.map((row) => [
+    report.title,
+    row.name,
+    row.student_id,
+    row.email,
+    row.status,
+    row.group_name || "",
+    row.total_fee,
+    row.paid,
+    row.balance_due,
+    row.enrolled_at || "",
+  ]);
+  return { report, header, rows };
+}
+
+/** Kept for callers that need the UTC ISO time for a scheduled class. */
+export function isScheduledLater(value) {
+  const date = parseSqlUtc(value);
+  return Boolean(date && date.getTime() > Date.now());
+}
