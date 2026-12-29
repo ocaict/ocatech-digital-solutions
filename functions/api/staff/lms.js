@@ -15,6 +15,7 @@ import {
   cancelClass,
   cleanText,
   courseReportCsv,
+  createCourse,
   deleteLesson,
   deleteModule,
   endClass,
@@ -24,7 +25,7 @@ import {
   getGroupsView,
   getLiveAttendance,
   hostClass,
-  isCatalogueSlug,
+  isKnownCourse,
   issueCertificateForEnrolment,
   markAttendance,
   moveLesson,
@@ -41,6 +42,7 @@ import {
 } from "../../lib/lms-staff.js";
 
 const BUILDER_ACTIONS = new Set([
+  "create-course",
   "save-course",
   "add-module",
   "update-module",
@@ -99,21 +101,21 @@ export async function onRequestGet(context) {
         return jsonResponse({ ok: false, message: "Only the owner or an instructor can open the course builder." }, 403);
       }
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
-      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
       const data = await getCourseBuilder(env.DB, slug);
       return jsonResponse({ ok: true, ...data });
     }
 
     if (action === "groups") {
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
-      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
       const data = await getGroupsView(env.DB, slug);
       return jsonResponse({ ok: true, ...data });
     }
 
     if (action === "attendance") {
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
-      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
       const sessionId = toInt(url.searchParams.get("session"), 0);
       const data = await getLiveAttendance(env.DB, slug, sessionId);
       if (!data) return jsonResponse({ ok: false, message: "Live class not found for this course." }, 404);
@@ -122,7 +124,7 @@ export async function onRequestGet(context) {
 
     if (action === "report") {
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
-      if (!isCatalogueSlug(slug)) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
       return jsonResponse({ ok: true, report: await getCourseReport(env.DB, slug) });
     }
 
@@ -161,6 +163,10 @@ export async function onRequestPost(context) {
   let result;
   try {
     switch (action) {
+      case "create-course":
+        result = await createCourse(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-create-course", result.course.slug, { title: result.course.title, fee: result.course.fee });
+        break;
       case "save-course":
         result = await saveCourse(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-save-course", body.course_slug, { published: result.course.published, delivery: result.course.delivery });
@@ -267,7 +273,7 @@ export async function onRequestExport(context) {
   const { env, request } = auth;
   const url = new URL(request.url);
   const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) {
+  if (!(await isKnownCourse(env.DB, slug))) {
     return jsonResponse({ ok: false, message: "Unknown course." }, 404);
   }
   try {

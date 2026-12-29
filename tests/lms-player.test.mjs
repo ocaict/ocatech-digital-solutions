@@ -172,7 +172,7 @@ test("the access gate blocks other learners, disabled accounts, unknown and unpu
 test("the course page lists published modules in order, escapes text and renders without JS", async () => {
   const env = freshEnv();
   const cookieA = await cookieFor(env.DB, 1);
-  const res = await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env);
+  const res = await fetchWorker(get(`/portal/courses/${CERT}/?tab=lessons`, cookieA), env);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Content-Security-Policy").includes("script-src 'self'"), true);
   assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
@@ -186,13 +186,17 @@ test("the course page lists published modules in order, escapes text and renders
   assert.ok(!html.includes("Draft lesson"));
   assert.ok(!html.includes("Hidden lesson"));
   assert.ok(!/\sstyle="/.test(html), "no inline styles");
-  assert.ok(html.includes("0 of 3 lessons done"));
-  assert.ok(html.includes("Fee status: Balance due: ₦30,000"));
   assert.ok(html.includes("Morning group"));
   assert.ok(html.includes("Hybrid: lessons and live classes"));
   assert.ok(html.includes("Quizzes and exams"));
-  assert.ok(html.includes("Nothing yet."));
-  assert.ok(html.includes("Add to calendar"));
+  const quizzes = await (await fetchWorker(get("/portal/quizzes/", cookieA), env)).text();
+  assert.ok(quizzes.includes("Nothing yet"));
+  const liveTab = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=live`, cookieA), env)).text();
+  assert.ok(liveTab.includes("Add to calendar"));
+  env.DB.prepare("UPDATE lms_courses SET require_fees = 1 WHERE course_slug = ?").bind(CERT).run();
+  const overview = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=overview`, cookieA), env)).text();
+  assert.ok(overview.includes("0 of 3 lessons done"));
+  assert.ok(overview.includes("Fee status: Balance due: ₦30,000"));
 });
 
 test("mark done works as a plain form post and as a JSON fetch without touching other accounts", async () => {
@@ -211,9 +215,10 @@ test("mark done works as a plain form post and as a JSON fetch without touching 
   const marked = await env.DB.prepare("SELECT COUNT(*) AS n FROM lms_progress WHERE account_id = 1").first();
   assert.equal(marked.n, 1);
 
-  const courseHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
-  assert.ok(courseHtml.includes("1 of 3 lessons done"));
+  const courseHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=lessons`, cookieA), env)).text();
   assert.ok(courseHtml.includes("lms-pill-done"));
+  const courseOverview = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=overview`, cookieA), env)).text();
+  assert.ok(courseOverview.includes("1 of 3 lessons done"));
 
   const lessonHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
   assert.equal((lessonHtml.match(/<h1\b/g) || []).length, 1);
@@ -327,11 +332,11 @@ test("sequential courses lock later lessons until earlier work is done", async (
   assert.equal(liveOpen.status, 200);
   assert.ok(!(await liveOpen.text()).includes("This lesson is locked"));
 
-  const beforeEnd = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  const beforeEnd = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=overview`, cookieA), env)).text();
   assert.ok(beforeEnd.includes("2 of 3 lessons done"));
 
   env.DB.prepare("UPDATE webinar_sessions SET status = 'ended' WHERE id = 1").run();
-  const afterEnd = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  const afterEnd = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=overview`, cookieA), env)).text();
   assert.ok(afterEnd.includes("3 of 3 lessons done"));
 });
 
@@ -346,7 +351,7 @@ test("live lessons show join, calendar or ended state from the session", async (
   assert.ok(!scheduled.includes("data-lms-progress-form"));
 
   env.DB.prepare("UPDATE webinar_sessions SET status = 'live' WHERE id = 1").run();
-  const live = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  const live = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=live`, cookieA), env)).text();
   assert.ok(live.includes("Join class"));
   assert.ok(live.includes(`/portal/courses/${CERT}/live/1/`));
   assert.ok(!live.includes("/webinar/join/"));

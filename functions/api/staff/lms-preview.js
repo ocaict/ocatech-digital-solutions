@@ -13,7 +13,7 @@ import {
   progressSummary,
 } from "../../lib/lms.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
-import { isCatalogueSlug, courseTitle } from "../../lib/lms-staff.js";
+import { courseTitle, getCourseTitle, isKnownCourse } from "../../lib/lms-staff.js";
 import {
   htmlResponse,
   redirectResponse,
@@ -33,14 +33,14 @@ export async function onRequestGet(context) {
   }
 
   const slug = String(params?.slug || "").toLowerCase();
-  if (!isCatalogueSlug(slug)) {
+  if (!(await isKnownCourse(env.DB, slug))) {
     return htmlResponse(
       renderMessagePage({ heading: "Course not found", text: "We could not find that course in the catalogue." }),
       404,
     );
   }
 
-  const title = courseTitle(slug);
+  const title = await getCourseTitle(env.DB, slug);
   const basePath = `/staff/preview/${slug}`;
   const tree = await getCourseTree(env.DB, slug);
   const settings = await getCourseSettings(env.DB, slug);
@@ -87,6 +87,8 @@ export async function onRequestGet(context) {
     doneSet,
     preview: true,
   });
+  const url = new URL(request.url);
+  const tab = String(url.searchParams.get("tab") || "overview");
   const unpublished = !settings || Number(settings.published) !== 1;
   const noContent = progress.total === 0;
   const notice = unpublished
@@ -108,6 +110,7 @@ export async function onRequestGet(context) {
       certificateState,
       basePath,
       preview: true,
+      tab,
       notice,
     }),
   );

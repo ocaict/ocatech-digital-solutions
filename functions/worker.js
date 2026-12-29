@@ -70,8 +70,15 @@ import { onRequestPost as portalLmsProgressPost } from "./api/portal/lms-progres
 import { onRequestGet as portalLmsLiveGet, onRequestPost as portalLmsJoinPost } from "./api/portal/lms-live.js";
 import { onRequestGetList as portalLmsLiveListGet, onRequestGetRoom as portalLmsRoomGet } from "./api/portal/lms-live-page.js";
 import { resolveLmsAccount } from "./lib/lms.js";
-import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
-import { resolveAccount } from "./lib/accounts.js";
+import { isSameOrigin, verifyAdminSession } from "./lib/auth.js";
+import { PORTAL_CSP } from "./lib/lms-player.js";
+import {
+  onRequestGet as accountPageGet,
+  onRequestPostLogout as accountLogoutPost,
+  onRequestPostProfile as accountProfilePost,
+} from "./api/portal/account-page.js";
+import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
+import { renderCustomCoursePage } from "./lib/custom-course-page.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
 /* Auto-reminders, nudge and summary emails disabled per owner request */
@@ -268,6 +275,18 @@ export default {
     }
     if (pathname === "/api/portal/lms/join") return postOnly(request, env, ctx, portalLmsJoinPost);
 
+    // Learner final project form (moved from the old dashboard).
+    const lmsProjectMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/project$/);
+    if (lmsProjectMatch) {
+      if (request.method !== "POST") {
+        return secure(new Response(null, { status: 405, headers: { Allow: "POST" } }));
+      }
+      return secure(await lmsProjectPost({
+        request, env, ctx,
+        params: { slug: lmsProjectMatch[1] },
+      }));
+    }
+
     // Learner LMS pages and the mark-done form (Phase 3.3).
     const lmsProgressMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)\/progress$/);
     if (lmsProgressMatch) {
@@ -282,12 +301,33 @@ export default {
 
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
-    // The old classroom page is now the public webinar page.
-    if (pathname === "/online-classroom") {
+    // Live classes now live inside the LMS. Old webinar links go to My live classes.
+    if (pathname === "/online-classroom" || pathname === "/webinar" || pathname === "/webinar/join") {
       return secure(new Response(null, {
         status: 301,
-        headers: { Location: new URL("/webinar/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+        headers: { Location: new URL("/portal/live/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
       }));
+    }
+
+    // Public page for a course created in the staff builder.
+    const customCourseMatch = pathname.match(/^\/courses\/([a-z0-9-]+)$/);
+    if (customCourseMatch && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      const row = await env.DB
+        .prepare("SELECT course_slug, title, summary, fee_kobo, level, duration, delivery FROM lms_courses WHERE course_slug = ? AND is_custom = 1 AND published = 1")
+        .bind(customCourseMatch[1])
+        .first()
+        .catch(() => null);
+      if (row) {
+        const html = renderCustomCoursePage(row);
+        return secure(new Response(html, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=60",
+            "Content-Security-Policy": PORTAL_CSP,
+          },
+        }));
+      }
     }
     // Old public paths kept alive for search results and shared links.
     if (LEGACY_REDIRECTS[pathname]) {
@@ -374,6 +414,39 @@ export default {
       }));
     }
 
+    // Learner account pages: /portal/, /portal/courses/, /portal/quizzes/,
+    // /portal/certificates/ and /portal/profile/.
+    const accountPages = {
+      "/portal": "home",
+      "/portal/index.html": "home",
+      "/portal/courses": "courses",
+      "/portal/quizzes": "quizzes",
+      "/portal/certificates": "certificates",
+      "/portal/profile": "profile",
+    };
+    if (accountPages[pathname] && (request.method === "GET" || request.method === "HEAD")) {
+      // Signed-in staff who open the learner home go to the staff area.
+      if (pathname === "/portal" || pathname === "/portal/index.html") {
+        const admin = await verifyAdminSession(env.DB, request).catch(() => null);
+        if (admin) {
+          return secure(new Response(null, {
+            status: 302,
+            headers: {
+              Location: new URL("/staff/", request.url).toString(),
+              "Cache-Control": "private, no-store",
+            },
+          }));
+        }
+      }
+      return secure(await accountPageGet({ request, env, ctx, params: { page: accountPages[pathname] } }));
+    }
+    if (pathname === "/portal/profile") {
+      return postOnly(request, env, ctx, accountProfilePost);
+    }
+    if (pathname === "/portal/logout") {
+      return postOnly(request, env, ctx, accountLogoutPost);
+    }
+
     // Learner LMS pages: /portal/courses/{slug}/ and .../lessons/{id}/.
     const lmsLessonMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)$/);
     const lmsCourseMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)$/);
@@ -395,33 +468,6 @@ export default {
           ? { slug: lmsLessonMatch[1], lessonId: lmsLessonMatch[2] }
           : { slug: lmsCourseMatch[1] },
       }));
-    }
-
-    // The student dashboard is a static page. Check the session before it is
-    // served, so a signed-out visitor is sent to the sign-in page.
-    if ((pathname === "/portal" || pathname === "/portal/index.html")
-      && (request.method === "GET" || request.method === "HEAD")) {
-      const student = await resolveStudent(request, env);
-      const account = student ? null : await resolveAccount(request, env);
-      if (student || account) {
-        const asset = await env.ASSETS.fetch(request);
-        const headers = new Headers(asset.headers);
-        headers.set("Cache-Control", "private, no-store");
-        return new Response(asset.body, {
-          status: asset.status,
-          statusText: asset.statusText,
-          headers,
-        });
-      }
-      const staff = await verifyAdminSession(env.DB, request);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: new URL(staff ? "/staff/" : "/portal/login/", request.url).toString(),
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
     }
 
     return env.ASSETS.fetch(request);

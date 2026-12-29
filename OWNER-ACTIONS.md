@@ -134,3 +134,11 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Who reviews projects and who issues certificates (defaults now used).** Owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve. Tell us if this should change.
 - [ ] **Late project (default now used).** A late project is accepted with a “Due date passed” note. Tell us if you want late projects blocked.
 - [ ] **Certificate note for learners.** Confirm the short text shown on the course page and in the builder for each course (for example “All lessons done and final project approved”).
+
+### Phase 3.6b account pages, cleanup and starter course (29 December 2026)
+
+- [x] **Live demo data deleted.** All demo students, accounts, payments, ledger rows, leads, webinars and LMS test content were removed after backup `backups/2026-12-29-before-cleanup.sql`. The owner staff login (`ocatechskill@gmail.com`) was kept.
+- [x] **Starter course added.** **Certificate in Computer** is in the course builder as a draft with a default fee of ₦30,000.
+- [ ] **Confirm the starter course details.** Check the title “Certificate in Computer”, the ₦30,000 price and the short summary. Add modules and lessons, then publish it.
+- [ ] **Confirm profile settings behaviour.** Learners can change name/phone, password, and email (code to the new email plus a notice to the old email).
+- [ ] **Hand-check the new learner pages.** Sign in as a learner and check the sidebar and course tabs on a phone (360 px) and desktop, including keyboard focus.

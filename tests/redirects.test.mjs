@@ -25,6 +25,8 @@ const workerOnlyPrefixes = [
   "/privacy-policy",
   "/instructor/meet",
   "/instructor/dashboard",
+  "/courses/",
+  "/webinar",
 ];
 
 function configPatterns() {
@@ -88,7 +90,6 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
   const staticPages = [
     "/",
     "/courses",
-    "/courses/",
     "/apply",
     "/fees",
     "/verify",
@@ -96,7 +97,6 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
     "/services",
     "/about",
     "/contact",
-    "/webinar",
     "/computer-skills-check",
     "/quote",
     "/prospectus",
@@ -117,7 +117,7 @@ test("static pages do not run the Worker first, so cached assets and _redirects 
   }
 
   // Paths the Worker itself serves must keep running through it.
-  for (const route of ["/api/apply", "/portal", "/portal/login/", "/online-classroom", "/learning-paths/", "/student-portal", "/privacy-policy", "/instructor/meet", "/instructor/dashboard", "/portal/admin/"]) {
+  for (const route of ["/api/apply", "/portal", "/portal/login/", "/online-classroom", "/learning-paths/", "/student-portal", "/privacy-policy", "/instructor/meet", "/instructor/dashboard", "/portal/admin/", "/courses/", "/webinar", "/webinar/"]) {
     const handledByWorker = patterns.some((pattern) => patternMatches(pattern, route));
     const workerOwned = workerOnlyPrefixes.some((prefix) =>
       route === prefix.replace(/\/$/, "") || route.startsWith(prefix),

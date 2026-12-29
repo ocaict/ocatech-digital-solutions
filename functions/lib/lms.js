@@ -85,7 +85,7 @@ export async function hasPublishedContent(db, slug) {
 export async function getCourseSettings(db, slug) {
   return db
     .prepare(
-      `SELECT course_slug, delivery, sequential, certificate_rule, published, summary,
+      `SELECT course_slug, title, fee_kobo, is_custom, delivery, sequential, certificate_rule, published, summary,
               project_title, project_instructions, project_due_date, project_published,
               require_lessons, require_project, require_exam, require_fees
        FROM lms_courses WHERE course_slug = ?`,
@@ -119,20 +119,21 @@ export async function getLmsAccess(db, account, slug) {
     };
   }
   const course = await getCourseSettings(db, safeSlug);
+  const title = catalogue?.title || course?.title || enrolment.course_title || safeSlug;
   if (!course || Number(course.published) !== 1 || !(await hasPublishedContent(db, safeSlug))) {
     return {
       ok: false,
       status: 404,
       reason: "unpublished",
       slug: safeSlug,
-      title: catalogue?.title || enrolment.course_title || safeSlug,
+      title,
     };
   }
   return {
     ok: true,
     enrolment,
     course,
-    title: catalogue?.title || enrolment.course_title || safeSlug,
+    title,
   };
 }
 
@@ -423,7 +424,7 @@ export async function getLmsLiveList(db, account) {
   const { results } = await db
     .prepare(
       `SELECT e.enrolment_id, e.course_slug, e.course_title, e.group_id, g.name AS group_name,
-              c.sequential, c.published
+              c.sequential, c.published, c.title AS lms_title
        FROM students s
        JOIN enrolments e ON e.student_id = s.student_id
        JOIN lms_courses c ON c.course_slug = e.course_slug
@@ -441,7 +442,7 @@ export async function getLmsLiveList(db, account) {
     seen.add(row.enrolment_id);
     const slug = row.course_slug;
     if (!(await hasPublishedContent(db, slug))) continue;
-    const title = config.courseCatalog?.[slug]?.title || row.course_title || slug;
+    const title = config.courseCatalog?.[slug]?.title || row.lms_title || row.course_title || slug;
     const classes = await getCourseLiveClasses(db, slug, {
       accountId: account.id,
       sequential: Boolean(row.sequential),
@@ -527,7 +528,7 @@ export async function getLmsHome(db, account) {
     .prepare(
       `SELECT e.enrolment_id, e.student_id, e.course_slug, e.course_title, e.status,
               e.total_fee_kobo, e.enrolled_at, e.group_id, g.name AS group_name,
-              c.delivery, c.sequential, c.published
+              c.delivery, c.sequential, c.published, c.title AS lms_title
        FROM students s
        JOIN enrolments e ON e.student_id = s.student_id
        LEFT JOIN lms_courses c ON c.course_slug = e.course_slug
@@ -547,13 +548,17 @@ export async function getLmsHome(db, account) {
     if (seen.has(row.enrolment_id)) continue;
     seen.add(row.enrolment_id);
     const slug = row.course_slug;
-    const title = config.courseCatalog?.[slug]?.title || row.course_title || slug;
+    const title = config.courseCatalog?.[slug]?.title || row.lms_title || row.course_title || slug;
     const published = Number(row.published || 0) === 1;
     const fee = await getFeeStatus(db, row);
     if (!firstFee) firstFee = { course: title, ...fee };
     const entry = {
       slug,
       title,
+      enrolment_id: row.enrolment_id,
+      student_id: row.student_id,
+      total_fee_kobo: Number(row.total_fee_kobo || 0),
+      status: row.status || "active",
       delivery: row.delivery || "self_paced",
       delivery_label: deliveryLabel(row.delivery || "self_paced"),
       published,

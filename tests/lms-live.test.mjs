@@ -225,15 +225,16 @@ test("extra classes are visible to the whole course or one group, and do not cou
   const dayo = await cookieFor(env.DB, 4);
 
   // Ada (Morning group) sees the whole-course class and her group class, not the Evening draft.
-  const adaCourse = await (await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env)).text();
+  const adaCourse = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=live`, ada), env)).text();
   assert.ok(adaCourse.includes("Extra whole course"));
   assert.ok(adaCourse.includes("Extra morning group"));
   assert.ok(!adaCourse.includes("Extra evening group"));
   // The ended live lesson counts as done; extra classes do not change the lesson count.
-  assert.ok(adaCourse.includes("1 of 3 lessons done"));
+  const adaOverview = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=overview`, ada), env)).text();
+  assert.ok(adaOverview.includes("1 of 3 lessons done"));
 
   // Dayo (Evening group) sees the whole-course class but not the Morning group class.
-  const dayoCourse = await (await fetchWorker(get(`/portal/courses/${CERT}/`, dayo), env)).text();
+  const dayoCourse = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=live`, dayo), env)).text();
   assert.ok(dayoCourse.includes("Extra whole course"));
   assert.ok(!dayoCourse.includes("Extra morning group"));
   assert.ok(!dayoCourse.includes("Extra evening group"));

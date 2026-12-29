@@ -24,8 +24,9 @@ import {
 export const VERIFY_CODE_TTL_MS = 15 * 60 * 1000;
 export const RESET_CODE_TTL_MS = 60 * 60 * 1000;
 export const VERIFY_RESEND_COOLDOWN_MS = 60 * 1000;
+export const EMAIL_CHANGE_TTL_MS = 15 * 60 * 1000;
 
-const ACCOUNT_COLUMNS = `id, email, name, phone, password_hash, email_verified_at, status, created_at, last_login_at`;
+const ACCOUNT_COLUMNS = `id, email, pending_email, name, phone, password_hash, email_verified_at, status, created_at, last_login_at`;
 const STUDENT_COLUMNS = `student_id, name, phone, email, password_hash, email_verified_at, email_verified_by,
   status, enrolled_at, notes, account_id`;
 
@@ -286,6 +287,61 @@ export function cooldownSeconds(token, cooldownMs = VERIFY_RESEND_COOLDOWN_MS) {
   if (!Number.isFinite(created)) return 0;
   const left = Math.ceil((created + cooldownMs - Date.now()) / 1000);
   return left > 0 ? left : 0;
+}
+
+/** Issue a 6-digit code for a pending new email address. Old codes are replaced. */
+export async function issueEmailChangeCode(db, accountId, pendingEmail) {
+  const code = generateNumericCode(6);
+  const digest = await tokenHash(normalizeRecoveryCode(code));
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + EMAIL_CHANGE_TTL_MS).toISOString();
+  await db
+    .prepare("DELETE FROM email_change_tokens WHERE account_id = ? AND used_at IS NULL")
+    .bind(accountId)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO email_change_tokens (account_id, token_hash, pending_email, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(accountId, digest, normalizeEmail(pendingEmail), expiresAt, createdAt)
+    .run();
+  await db.prepare("UPDATE accounts SET pending_email = ? WHERE id = ?").bind(normalizeEmail(pendingEmail), accountId).run();
+  return { code, expiresAt };
+}
+
+/** Newest unused email-change code, used for resend cooldown. */
+export async function latestEmailChangeToken(db, accountId) {
+  return db
+    .prepare(
+      "SELECT id, created_at, expires_at FROM email_change_tokens WHERE account_id = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1",
+    )
+    .bind(accountId)
+    .first()
+    .catch(() => null);
+}
+
+/** Redeem a pending email-change code. Single-use. */
+export async function consumeEmailChangeCode(db, accountId, pendingEmail, code) {
+  const normalized = normalizeRecoveryCode(code);
+  if (!normalized) return false;
+  const digest = await tokenHash(normalized);
+  const email = normalizeEmail(pendingEmail);
+  const row = await db
+    .prepare(
+      `SELECT id, expires_at FROM email_change_tokens
+       WHERE account_id = ? AND pending_email = ? AND token_hash = ? AND used_at IS NULL`,
+    )
+    .bind(accountId, email, digest)
+    .first()
+    .catch(() => null);
+  if (!row) return false;
+  if (new Date(row.expires_at) < new Date()) return false;
+  const claimed = await db
+    .prepare("UPDATE email_change_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL")
+    .bind(row.id)
+    .run();
+  return Number(claimed?.meta?.changes || 0) === 1;
 }
 
 /**

@@ -14,7 +14,8 @@ export function projectStatusLabel(status) {
   return PROJECT_STATUS_LABELS[status] || "Not submitted";
 }
 
-const SETTINGS_COLUMNS = `course_slug, delivery, sequential, certificate_rule, published, summary, updated_at,
+const SETTINGS_COLUMNS = `course_slug, title, fee_kobo, level, duration, track, is_custom,
+  delivery, sequential, certificate_rule, published, summary, updated_at,
   project_title, project_instructions, project_due_date, project_published,
   require_lessons, require_project, require_exam, require_fees`;
 

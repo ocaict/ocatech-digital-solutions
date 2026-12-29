@@ -14,6 +14,7 @@
 
   const settingsCard = document.querySelector("#lms-course-settings");
   const settingsForm = document.querySelector("#lms-settings-form");
+  const createCourseForm = document.querySelector("#lms-create-course-form");
   const modulesWrap = document.querySelector("#lms-modules-wrap");
   const modulesList = document.querySelector("#lms-modules");
   const addModuleForm = document.querySelector("#lms-add-module-form");
@@ -237,6 +238,13 @@
   function renderSettings(course) {
     if (!settingsCard) return;
     settingsCard.classList.remove("hidden");
+    const titleInput = document.querySelector("#lms-course-title");
+    if (titleInput) {
+      titleInput.value = course.title || "";
+      titleInput.readOnly = !course.is_custom;
+    }
+    const feeInput = document.querySelector("#lms-fee");
+    if (feeInput) feeInput.value = course.fee ?? 0;
     document.querySelector("#lms-delivery").value = course.delivery || "self_paced";
     document.querySelector("#lms-sequential").value = course.sequential ? "1" : "0";
     document.querySelector("#lms-certificate-rule").value = course.certificate_rule || "";
@@ -266,6 +274,8 @@
       try {
         const data = await postJson("save-course", {
           course_slug: currentSlug,
+          title: document.querySelector("#lms-course-title")?.value || "",
+          fee: document.querySelector("#lms-fee")?.value ?? "",
           delivery: document.querySelector("#lms-delivery").value,
           sequential: document.querySelector("#lms-sequential").value === "1",
           certificate_rule: document.querySelector("#lms-certificate-rule").value,
@@ -281,6 +291,34 @@
         });
         setMsg(data.message, "success");
         loadBuilder(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+
+  if (createCourseForm) {
+    createCourseForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setMsg("");
+      const button = document.querySelector("#lms-create-course-submit");
+      if (button) button.disabled = true;
+      try {
+        const data = await postJson("create-course", {
+          title: document.querySelector("#lms-new-course-title")?.value || "",
+          fee: document.querySelector("#lms-new-course-fee")?.value ?? "",
+          delivery: document.querySelector("#lms-new-course-delivery")?.value || "hybrid",
+          summary: document.querySelector("#lms-new-course-summary")?.value || "",
+        });
+        setMsg(data.message, "success");
+        createCourseForm.reset();
+        await loadCourses();
+        if (data.course?.slug) {
+          courseSelect.value = data.course.slug;
+          selectCourse(data.course.slug);
+        }
       } catch (error) {
         setMsg(error.message, "error");
       } finally {

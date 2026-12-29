@@ -57,6 +57,29 @@ export function isCatalogueSlug(slug) {
   return typeof slug === "string" && SLUG_RE.test(slug) && Boolean(config.courseCatalog?.[slug]);
 }
 
+/** True for a catalogue course or a course created in the builder. */
+export async function isKnownCourse(db, slug) {
+  if (typeof slug !== "string" || !SLUG_RE.test(slug)) return false;
+  if (config.courseCatalog?.[slug]) return true;
+  try {
+    const row = await db.prepare("SELECT 1 AS n FROM lms_courses WHERE course_slug = ?").bind(slug).first();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+/** Best title for a course: catalogue, custom course row, or the slug. */
+export async function getCourseTitle(db, slug) {
+  if (config.courseCatalog?.[slug]?.title) return config.courseCatalog[slug].title;
+  try {
+    const row = await db.prepare("SELECT title FROM lms_courses WHERE course_slug = ?").bind(slug).first();
+    return row?.title || slug;
+  } catch {
+    return slug;
+  }
+}
+
 export function catalogueList() {
   const slugs = Array.isArray(config.courseSlugs) ? config.courseSlugs : Object.keys(config.courseCatalog || {});
   return slugs
@@ -115,7 +138,7 @@ export function sqlUtcNow() {
 /** All catalogue courses with LMS counts for the staff course picker. */
 export async function getCoursesOverview(db) {
   const { results: settingsRows } = await db
-    .prepare("SELECT course_slug, delivery, sequential, published, summary, updated_at FROM lms_courses")
+    .prepare("SELECT course_slug, title, fee_kobo, level, duration, track, is_custom, delivery, sequential, published, summary, updated_at FROM lms_courses")
     .all();
   const settings = new Map((settingsRows || []).map((row) => [row.course_slug, row]));
 
@@ -140,12 +163,31 @@ export async function getCoursesOverview(db) {
     .all();
   const lessonCounts = new Map((lessonRows || []).map((row) => [row.course_slug, row]));
 
-  return catalogueList().map((course) => {
+  const list = catalogueList();
+  const seen = new Set(list.map((course) => course.slug));
+  for (const row of settingsRows || []) {
+    if (seen.has(row.course_slug) || Number(row.is_custom || 0) !== 1) continue;
+    seen.add(row.course_slug);
+    list.push({
+      slug: row.course_slug,
+      title: row.title || row.course_slug,
+      fee: Math.round(Number(row.fee_kobo || 0) / 100),
+      duration: row.duration || "",
+      level: row.level || "Beginner",
+      track: row.track || "foundation",
+      is_custom: true,
+    });
+  }
+  return list.map((course) => {
     const row = settings.get(course.slug);
     const mods = moduleCounts.get(course.slug);
     const lessons = lessonCounts.get(course.slug);
+    const storedFee = Math.round(Number(row?.fee_kobo || 0) / 100);
     return {
       ...course,
+      title: row?.title || course.title,
+      fee: storedFee > 0 || Number(row?.is_custom || 0) === 1 ? storedFee : course.fee,
+      is_custom: Boolean(course.is_custom || Number(row?.is_custom || 0) === 1),
       delivery: row?.delivery || "self_paced",
       sequential: Number(row?.sequential || 0) === 1,
       published: Number(row?.published || 0) === 1,
@@ -256,7 +298,14 @@ export async function getCourseBuilder(db, slug) {
   return {
     course: {
       slug,
-      title: courseTitle(slug),
+      title: settings?.title || courseTitle(slug),
+      fee: Number(settings?.is_custom || 0) === 1
+        ? Math.round(Number(settings?.fee_kobo || 0) / 100)
+        : Math.round(Number(settings?.fee_kobo || 0) / 100) || Number(config.courseCatalog?.[slug]?.fee || 0),
+      is_custom: Number(settings?.is_custom || 0) === 1,
+      level: settings?.level || config.courseCatalog?.[slug]?.level || "Beginner",
+      duration: settings?.duration || config.courseCatalog?.[slug]?.duration || "",
+      track: settings?.track || "foundation",
       delivery: settings?.delivery || "self_paced",
       sequential: Number(settings?.sequential || 0) === 1,
       certificate_rule: settings?.certificate_rule || "",
@@ -321,9 +370,84 @@ export async function hasPublishableContent(db, slug) {
   return Number(row?.n || 0) > 0;
 }
 
+function slugifyTitle(title) {
+  return String(title || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+}
+
+function parseFee(value) {
+  const raw = String(value ?? "").replace(/[,\s₦]/g, "");
+  if (!raw) return null;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return NaN;
+  return Math.round(amount);
+}
+
+/** Create a new course record in the builder. Starts as a draft. */
+export async function createCourse(db, body) {
+  const title = cleanText(body.title, 120);
+  if (title.length < 3) return { ok: false, status: 400, message: "Enter a course title (3 to 120 characters)." };
+  const fee = parseFee(body.fee);
+  if (fee === null || Number.isNaN(fee)) {
+    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+  }
+  const requestedSlug = cleanText(body.slug, 80).toLowerCase();
+  const slug = requestedSlug || slugifyTitle(title);
+  if (!SLUG_RE.test(slug)) {
+    return { ok: false, status: 400, message: "Enter a short course address using letters, numbers and dashes." };
+  }
+  if (await isKnownCourse(db, slug)) {
+    return { ok: false, status: 409, message: "A course with this address already exists." };
+  }
+  const delivery = DELIVERIES.has(body.delivery) ? body.delivery : "hybrid";
+  const summary = cleanText(body.summary, 600) || null;
+  const level = cleanText(body.level, 40) || "Beginner";
+  const duration = cleanText(body.duration, 60) || "Flexible pace";
+  const track = cleanText(body.track, 40) || "foundation";
+
+  await db
+    .prepare(
+      `INSERT INTO lms_courses
+         (course_slug, title, fee_kobo, level, duration, track, is_custom, delivery,
+          sequential, certificate_rule, published, summary, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, 0, NULL, 0, ?, datetime('now'))`,
+    )
+    .bind(slug, title, fee * 100, level, duration, track, delivery, summary)
+    .run();
+  return {
+    ok: true,
+    message: "Course created as a draft. Add modules and lessons, then publish it.",
+    course: { slug, title, fee, fee_kobo: fee * 100, delivery, is_custom: true, level, duration, track, summary: summary || "", published: false },
+  };
+}
+
 export async function saveCourse(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Choose a course from the catalogue or create one first." };
+  const existing = await getCourseCertificateSettings(db, slug);
+  const isCustom = Number(existing?.is_custom || 0) === 1;
+  const currentTitle = config.courseCatalog?.[slug]?.title || existing?.title || slug;
+  const title = isCustom ? (cleanText(body.title, 120) || existing?.title || "") : currentTitle;
+  if (isCustom && title.length < 3) {
+    return { ok: false, status: 400, message: "Enter a course title (3 to 120 characters)." };
+  }
+  const parsedFee = parseFee(body.fee);
+  if (Number.isNaN(parsedFee)) {
+    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+  }
+  const currentFee = isCustom
+    ? Math.round(Number(existing?.fee_kobo || 0) / 100)
+    : Math.round(Number(existing?.fee_kobo || 0) / 100) || Number(config.courseCatalog?.[slug]?.fee || 0);
+  const fee = parsedFee === null ? currentFee : parsedFee;
+  if (parsedFee === null && Number(body.fee_required) === 1) {
+    return { ok: false, status: 400, message: "Enter the course price in naira, for example 30000." };
+  }
 
   const delivery = DELIVERIES.has(body.delivery) ? body.delivery : "self_paced";
   const sequential = boolInt(body.sequential);
@@ -364,12 +488,19 @@ export async function saveCourse(db, body) {
   await db
     .prepare(
       `INSERT INTO lms_courses (
-         course_slug, delivery, sequential, certificate_rule, published, summary, updated_at,
+         course_slug, title, fee_kobo, level, duration, track, is_custom,
+         delivery, sequential, certificate_rule, published, summary, updated_at,
          project_title, project_instructions, project_due_date, project_published,
          require_lessons, require_project, require_exam, require_fees
        )
-       VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_slug) DO UPDATE SET
+         title = excluded.title,
+         fee_kobo = excluded.fee_kobo,
+         level = COALESCE(excluded.level, level),
+         duration = COALESCE(excluded.duration, duration),
+         track = COALESCE(excluded.track, track),
+         is_custom = excluded.is_custom,
          delivery = excluded.delivery,
          sequential = excluded.sequential,
          certificate_rule = excluded.certificate_rule,
@@ -386,7 +517,12 @@ export async function saveCourse(db, body) {
          updated_at = datetime('now')`,
     )
     .bind(
-      slug, delivery, sequential, certificateRule, published, summary,
+      slug, title, fee * 100,
+      cleanText(body.level, 40) || existing?.level || config.courseCatalog?.[slug]?.level || "Beginner",
+      cleanText(body.duration, 60) || existing?.duration || config.courseCatalog?.[slug]?.duration || "Flexible pace",
+      cleanText(body.track, 40) || existing?.track || "foundation",
+      isCustom ? 1 : 0,
+      delivery, sequential, certificateRule, published, summary,
       projectTitle, projectInstructions, projectDueDate, projectPublished,
       requireLessons, requireProject, requireExam, requireFees,
     )
@@ -397,6 +533,9 @@ export async function saveCourse(db, body) {
     message: published ? "Course saved and published." : "Course saved as a draft.",
     course: {
       slug,
+      title,
+      fee,
+      is_custom: isCustom,
       delivery,
       sequential: sequential === 1,
       certificate_rule: certificateRule || "",
@@ -430,7 +569,7 @@ async function getModule(db, id) {
 
 export async function addModule(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
   const title = cleanText(body.title, 160);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a module title." };
 
@@ -567,7 +706,7 @@ async function resolveLiveSession(db, slug, body, title, durationMinutes) {
   }
   const result = await scheduleWebinarSession(db, {
     createNew: true,
-    title: title || `${courseTitle(slug)} live class`,
+    title: title || `${await getCourseTitle(db, slug)} live class`,
     scheduledAt: start,
     durationMinutes: durationMinutes || 60,
     maxRegistrants: 0,
@@ -590,7 +729,7 @@ export async function addLesson(db, body) {
   const moduleId = toInt(body.module_id, 0);
   const module = await getModule(db, moduleId);
   if (!module) return { ok: false, status: 404, message: "Module not found." };
-  if (!isCatalogueSlug(module.course_slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, module.course_slug))) return { ok: false, status: 400, message: "Unknown course." };
 
   const title = cleanText(body.title, 160);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a lesson title." };
@@ -913,7 +1052,7 @@ export async function saveGroup(db, body) {
   }
 
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
   const inserted = await db
     .prepare(
       `INSERT INTO lms_groups
@@ -1038,7 +1177,7 @@ function parseClassStart(value) {
 /** Schedule a live class: inside a module as a live lesson, or as an extra class. */
 export async function scheduleClass(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
   const title = cleanText(body.title, 120);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a class title." };
   const parsed = parseClassStart(body.session_at);
@@ -1128,7 +1267,7 @@ export async function scheduleClass(db, body) {
 /** Change the title, time, duration, group or visibility of a scheduled class. */
 export async function updateClass(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
   const source = body.source === "extra" ? "extra" : "lesson";
   const id = toInt(body.id, 0);
   const target = await getClassTarget(db, slug, source, id);
@@ -1199,7 +1338,7 @@ export async function updateClass(db, body) {
 /** Cancel a scheduled class so it never runs. */
 export async function cancelClass(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
   const source = body.source === "extra" ? "extra" : "lesson";
   const id = toInt(body.id, 0);
   const target = await getClassTarget(db, slug, source, id);
@@ -1379,7 +1518,7 @@ export async function getLiveAttendance(db, slug, sessionId) {
 
 export async function markAttendance(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
   const sessionId = toInt(body.session_id, 0);
   const session = await db
     .prepare(
@@ -1438,7 +1577,7 @@ export async function markAttendance(db, body) {
 
 export async function reviewProject(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
   const enrolmentId = cleanText(body.enrolment_id, 60);
   if (!enrolmentId) return { ok: false, status: 400, message: "Choose a learner submission." };
   const rawStatus = cleanText(body.status, 30);
@@ -1474,7 +1613,7 @@ export async function reviewProject(db, body) {
 /** Issue a certificate for one enrolment after the shared rule check passes. */
 export async function issueCertificateForEnrolment(db, body) {
   const slug = cleanText(body.course_slug, 80).toLowerCase();
-  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
   const enrolmentId = cleanText(body.enrolment_id, 60);
   if (!enrolmentId) return { ok: false, status: 400, message: "Choose a learner." };
   const row = await db
@@ -1514,7 +1653,7 @@ export async function getCourseReport(db, slug) {
         enrolment_id: row.enrolment_id,
         student_id: row.student_id,
         course_slug: slug,
-        course_title: courseTitle(slug),
+        course_title: settings?.title || (await getCourseTitle(db, slug)),
         total_fee_kobo: row.total_fee * 100,
         status: row.status,
       },
@@ -1614,7 +1753,7 @@ export async function getCourseReport(db, slug) {
 
   return {
     slug,
-    title: courseTitle(slug),
+    title: await getCourseTitle(db, slug),
     enrolled: learners.length,
     active: active.length,
     completed: completed.length,

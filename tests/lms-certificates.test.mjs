@@ -319,7 +319,7 @@ test("project review roles, audit, feedback escape and resubmission work", async
   const auditReview = await DB.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action = 'lms-review-project'").first();
   assert.equal(auditReview.n, 1);
 
-  const page = await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env);
+  const page = await fetchWorker(get(`/portal/courses/${CERT}/?tab=project`, ada), env);
   const html = await page.text();
   assert.ok(html.includes("Final project"));
   assert.ok(html.includes("Customer record sheet"));
@@ -328,11 +328,12 @@ test("project review roles, audit, feedback escape and resubmission work", async
   assert.ok(html.includes("Needs work"));
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(!html.includes("<script>alert(1)</script>"));
-  assert.ok(html.includes(`/portal/?course=${CERT}#project-submission-wrap`));
-  assert.ok(html.includes("All lessons done"));
-  assert.ok(html.includes("Final project approved"));
+  assert.ok(html.includes(`action="/portal/courses/${CERT}/project"`));
   assert.ok(!/\sstyle="/.test(html), "no inline styles");
-  assert.ok(html.includes("Not yet"), "rule items show the learner is not ready");
+  const certHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=certificate`, ada), env)).text();
+  assert.ok(certHtml.includes("All lessons done"));
+  assert.ok(certHtml.includes("Final project approved"));
+  assert.ok(certHtml.includes("Not yet"), "rule items show the learner is not ready");
 
   const approved = await staffApiPost(env, "review-project", owner, {
     course_slug: CERT,
@@ -345,7 +346,7 @@ test("project review roles, audit, feedback escape and resubmission work", async
   assert.equal(row.status, "approved");
   assert.equal(row.trainer_feedback, "Looks good");
 
-  const approvedPage = await (await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env)).text();
+  const approvedPage = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=project`, ada), env)).text();
   assert.ok(approvedPage.includes("Approved"));
   assert.ok(approvedPage.includes("Looks good"));
   assert.ok(approvedPage.includes("Update project"));
@@ -370,17 +371,18 @@ test("project review roles, audit, feedback escape and resubmission work", async
   assert.equal(after.results[0].status, "pending");
 
   // Staff preview renders the project and rule without a learner submit link.
-  const preview = await fetchWorker(get(`/staff/preview/${CERT}/`, owner), env);
+  const preview = await fetchWorker(get(`/staff/preview/${CERT}/?tab=project`, owner), env);
   assert.equal(preview.status, 200);
   const previewHtml = await preview.text();
   assert.ok(previewHtml.includes("Final project"));
   assert.ok(previewHtml.includes("Customer record sheet"));
-  assert.ok(previewHtml.includes("Readiness is checked on each learner's account."));
+  const previewCert = await (await fetchWorker(get(`/staff/preview/${CERT}/?tab=certificate`, owner), env)).text();
+  assert.ok(previewCert.includes("Readiness is checked on each learner's account."));
   assert.ok(!previewHtml.includes(`/portal/?course=${CERT}`));
 
   // A hidden project says so quietly.
   DB.prepare("UPDATE lms_courses SET project_published = 0 WHERE course_slug = ?").bind(CERT).run();
-  const hiddenPage = await (await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env)).text();
+  const hiddenPage = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=project`, ada), env)).text();
   assert.ok(hiddenPage.includes("No final project is posted for this course yet."));
   assert.ok(!hiddenPage.includes("Customer record sheet"));
 });
@@ -465,10 +467,11 @@ test("certificate issue is role-gated, rule-gated, idempotent and verifies", asy
   assert.equal(none.n, 0);
 
   // Learner page shows the issued code and link; no submit button any more.
-  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env)).text();
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=certificate`, ada), env)).text();
   assert.ok(html.includes("Certificate code: <strong>E-1</strong>"));
   assert.ok(html.includes("/verify/?code=E-1"));
-  assert.ok(html.includes("Update project"));
+  const projectHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=project`, ada), env)).text();
+  assert.ok(projectHtml.includes("This course is not active, so the project form is closed."));
 
   // Report carries readiness and project rows.
   const reportRes = await staffApiGet(env, "report", owner, `&course=${CERT}`);
@@ -537,7 +540,7 @@ test("legacy admin Graduate is gated by the LMS rule and legacy courses still gr
   assert.equal(again.body.certificate.code, "E-3");
 
   // The learner page for Chidi now shows the certificate code.
-  const page = await (await fetchWorker(get(`/portal/courses/${FRONT}/`, chidi), env)).text();
+  const page = await (await fetchWorker(get(`/portal/courses/${FRONT}/?tab=certificate`, chidi), env)).text();
   assert.ok(page.includes("Certificate code: <strong>E-3</strong>"));
 
   // A legacy course with no LMS course row keeps the old Graduate flow.
@@ -560,11 +563,11 @@ test("a course with no rule ticked shows a quiet certificate message", async () 
   const owner = await addStaff(DB, "STF-1", "Owner One", "owner");
   const ada = await cookieFor(DB, 1);
   DB.prepare("UPDATE lms_courses SET require_lessons = 0, require_project = 0, require_fees = 0, require_exam = 0 WHERE course_slug = ?").bind(CERT).run();
-  const page = await fetchWorker(get(`/portal/courses/${CERT}/`, ada), env);
+  const page = await fetchWorker(get(`/portal/courses/${CERT}/?tab=certificate`, ada), env);
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.ok(html.includes("No certificate requirements are set for this course yet."));
-  const preview = await fetchWorker(get(`/staff/preview/${CERT}/`, owner), env);
+  const preview = await fetchWorker(get(`/staff/preview/${CERT}/?tab=certificate`, owner), env);
   assert.equal(preview.status, 200);
   assert.ok((await preview.text()).includes("No certificate requirements are set for this course yet."));
 });

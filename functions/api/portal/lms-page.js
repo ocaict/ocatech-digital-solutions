@@ -2,6 +2,7 @@
 // Server-rendered learner course player (Phase 3.3). Works without JS.
 
 import {
+  continueTarget,
   getCourseLiveClasses,
   getCourseTree,
   getDoneSet,
@@ -13,6 +14,7 @@ import {
   progressSummary,
   resolveLmsAccount,
 } from "../../lib/lms.js";
+import { errorText, noticeText } from "../../lib/lms-account-html.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import {
   htmlResponse,
@@ -125,10 +127,19 @@ export async function onRequestGet(context) {
     doneSet,
     fee,
   });
+  const url = new URL(request.url);
+  const tab = String(url.searchParams.get("tab") || "overview");
+  const saved = String(url.searchParams.get("saved") || "");
+  const error = String(url.searchParams.get("error") || "");
+  const notice = saved === "project_saved" ? noticeText(saved) : "";
+  const banner = error ? errorText(error) : "";
+  const target = continueTarget(tree, states);
+  const continueUrl = target ? `/portal/courses/${slug}/lessons/${target.id}/` : null;
   return htmlResponse(
     renderCoursePage({
       slug,
       title: access.title,
+      summary: access.course.summary || "",
       delivery: access.course.delivery,
       enrolment: access.enrolment,
       modules: tree.modules,
@@ -137,6 +148,9 @@ export async function onRequestGet(context) {
       liveClasses,
       fee,
       certificateState,
+      tab,
+      continueUrl,
+      notice: notice || banner,
     }),
   );
 }

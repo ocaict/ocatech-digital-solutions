@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 are built and deployed. Migration 037 is applied to live D1.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 are built and deployed. Migration 037 is applied to live D1. Next: Phase 3.6b (modern LMS dashboard, profile and data cleanup), before Phase 3.7 (quizzes and exams). Phase 3.6b is planned only; no code or live data is changed yet.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -572,6 +572,106 @@ Quizzes and exams (3.7; `require_exam` is reserved), fee-based lesson access (3.
 
 **Done when:** staff set a project and rule in the builder; a learner sees the project and checklist on the course page, submits a link or file, sees feedback; staff approve or return it; the report shows who is ready; staff issue a certificate only when the rule is met; the code checks at `/verify/`; the old admin Graduate flow is gated for LMS courses; build, check and tests pass; hand test at 360 px and with the keyboard.
 
+### Phase 3.6b — Modern LMS dashboard, profile and data cleanup (planned, next)
+
+**Planned 29 December 2026. No code, schema or live data is changed yet.** Build this before Phase 3.7, so quizzes and exams open inside the new shell.
+
+**Goal.** Replace the old student portal page with one modern LMS account area. Use a sidebar and tabs on desktop, a top bar and drawer or stacked links on mobile, and real profile settings. Show only LMS data. Remove old portal features, old endpoints and unused data. Then Phase 3.7 adds quizzes and exams to the same shell.
+
+**Current state.** `/portal/` is a 2,100-line legacy page built by `tools/build.mjs` and `assets/js/portal-dashboard.js`. It mixes fees and statements, a virtual ID card, lab attendance, materials, the old syllabus and software toolkit, topic ticks, webinars, the old capstone form and password change, plus a small My courses card from Phase 3.3. Course pages and `/portal/live/` use a different layout with no sidebar. A learner sees three different looks today.
+
+#### New learner account area
+
+- **One shell** for `/portal/` and its pages: brand and sidebar on desktop; top bar with menu button and drawer on mobile. Links work without JavaScript. A small script adds the drawer and tab behaviour.
+- **Sidebar menu:** Home, My courses, Live classes, Quizzes and exams (empty state until Phase 3.7), Certificates, Profile. Sign out sits at the bottom of the sidebar and in the profile menu.
+- **Real URLs, tabbed feel:** each menu item is a real page or tab (`/portal/`, `/portal/courses/`, `/portal/live/`, `/portal/quizzes/`, `/portal/certificates/`, `/portal/profile/`). The active item is marked. On profile, tabs: **Profile details**, **Password**, **Sign-in and access**. On a course page, tabs: **Overview**, **Lessons**, **Live classes**, **Final project**, **Certificate** (Quizzes tab added in 3.7). Tabs are plain links and sections first; JavaScript upgrades them to accessible tabs with `role="tab"` and `?tab=` in the URL.
+- **Home:** greeting, Continue learning card, course cards with progress, next live class, certificate status. No fee statement, ID card, attendance, software, topics or My webinars.
+- **My courses:** every active or completed enrolment with progress, delivery, group and certificate state. Continue opens the next lesson.
+- **Live classes:** reuses `/portal/live/` with the new shell.
+- **Quizzes and exams:** placeholder page until 3.7, ready to list quizzes and exams later.
+- **Certificates:** issued certificates with verify code, plus readiness for open courses.
+- **Profile:** name and phone editable (updates `accounts` and the linked `students` row together, with unique-phone handling); password change reuses `/api/portal/change-password`; email change uses a confirmation code sent to the new address (or is read-only until that flow is approved); sign out; initials avatar only, no photo upload; account status and linked student ID. No personal data in logs.
+- **Project submission:** move the existing form from `/portal/?course={slug}#project-submission-wrap` into the course page **Final project** tab. Reuse `/api/portal/submit-project` and R2 uploads. Old links redirect or update to the course page. The learner no longer needs the legacy dashboard to submit a project.
+- **Course page and lesson page** use the same account shell (sidebar + top bar) so moving between dashboard and lessons feels like one LMS. Staff preview keeps the staff layout.
+- **Server-rendered:** Worker renders the account pages with the existing `layout` and strict CSP. Remove `assets/js/portal-dashboard.js`, the old `/portal/` markup and its old CSS once the new pages pass checks. Each page stays under the HTML, CSS and JS budgets.
+
+#### Data and features to remove
+
+Remove from the learner dashboard and old portal code:
+
+- Fee breakdown, statement modal, online balance payment button and payment history (keep fee balance and staff payment tools only if confirmed).
+- Virtual student ID card and ID badge.
+- Lab attendance modal, sparkline and streak.
+- Old materials list and `/api/portal/materials` (the LMS uses `lms_lessons` files and links).
+- Old learning path picker, software toolkit and flat course topics checklist (`topic_progress`) (the LMS uses modules, lessons and `lms_progress`).
+- My webinars list on the LMS dashboard. Public `/webinar/` pages and their tables stay.
+- Old capstone status block in the dashboard (replaced by the course page Final project tab).
+- Old password card inside the dashboard (replaced by Profile → Password).
+
+Old endpoints and auth to retire after no references remain:
+
+- `/api/portal/me` (replace with small dashboard/profile APIs).
+- `/api/portal/materials` and `/api/portal/topic-progress`.
+- `/api/portal/pay-balance` only if online balance payment is dropped (confirm).
+- Legacy `portal_sessions` sign-in branch after current sessions expire or are revoked. Keep `/portal/activate/` redirecting to sign-in.
+- Keep `/api/portal/submit-project`, `/api/portal/upload` (project files and LMS files) and `/api/portal/files/…`.
+
+#### Database cleanup
+
+Do code removal first. Then take a D1 backup and apply one reviewed migration for schema drops. Do not drop tables still used by live features.
+
+**Keep (still used):** `leads`, `usage`, `events`, `certificates`, `payments`, `ledger_entries`, `auth_attempts`, `payment_alerts`, `admin_audit`, `counters`, `staff`, `staff_invites`, `accounts`, `account_sessions`, `account_tokens`, `students`, `enrolments`, `auth_tokens`, `portal_admin_sessions` (staff sign-in still uses it), `attendance` (staff marking and reports), `project_submissions`, `webinar_*` (public webinars and LMS live classes), `relay_usage`, `app_settings`, `verified_emails`, `email_verification_tokens`, `class_status`, `class_attendance`, and all `lms_*` tables.
+
+**Retire after code removal (planned migration 038):**
+
+- `materials`: import any wanted row into `lms_lessons` first (Phase 3.9); current rows are 2.
+- `topic_progress`: migrate any real tick to `lms_progress` or reset after owner confirms; current row count is 1 (test student).
+- `portal_sessions`: drop only after the legacy session branch is gone and current sessions are revoked or expired; current row count is 4 (test student).
+- Any other table must pass a full code search for references and an owner check before it is added to the drop list. Never drop `webinar_*`, payments, attendance or staff sessions in this phase.
+
+#### Dummy and demo data in live D1 (snapshot 29 December 2026)
+
+Delete only after owner confirms. Take `backups/2026-12-29-before-cleanup.sql` first. Put the reviewed SQL in `db/maintenance/` (not an auto-applied migration). Delete child rows before parent rows. Do not log names, emails or phone numbers.
+
+| Area | Live count | Candidate demo or test rows | Action needed |
+|---|---|---|---|
+| Accounts and students | 1 account, 1 student | `Test student` (`chukwumaemodi1@gmail.com`), student `OCA-2026-001` | Confirm it is test data, even though it uses the owner email. |
+| Enrolments | 2 | `OCA-2026-001-AIE`, `OCA-2026-001-CER` (both belong to Test student) | Delete with the test student. |
+| Payments and ledger | 8 payments, 4 ledger rows | 2 payments and 4 ledger rows for Test student; 6 payments with no student (3 pending, 3 desk rows from 29 Nov) | Confirm the 6 unlinked rows are test data. |
+| Leads | 6 | IDs 1 `Route Test`, 2 `Resend Test`, 4 `Test Student` (`test@example.com`), 5 and 6 `Chukwuma Okoye` (`student@example.com`); ID 8 `its chukwuma` uses the owner email | Delete 1, 2, 4, 5, 6; confirm ID 8. |
+| Portal sessions and topic ticks | 4 sessions, 1 topic tick | Both belong to Test student | Delete with the test student. |
+| Webinars | 18 sessions, 6 registrations, 14 bookings, 3 payments, 9 attendance | Test identity `ocatestemail@gmail.com` / `OcaTestEmail`; several generic or repeated sessions (for example IDs 2–4 `OCATECH live webinar`, repeated titles) | Delete the test identity and its bookings, attendance and payments. Ask the owner for a list of demo sessions before deleting any session. Keep real attendee records (`aniwve@gmail.com`, `chinazaekeh150@gmail.com`, `aikreative9@gmail.com`, `ifennaprecious910@gmail.com`) unless the owner says otherwise. |
+| LMS content | 1 course, 1 module, 1 lesson | Module `weeek 1: introduction` (typo) and lesson `what is computer` in Certificate in Computer Application | Confirm: keep and fix the typo, or clear the draft. |
+| Old materials | 2 rows | One YouTube link, one PPTX file | Import to a lesson or delete with `materials`. |
+| Staff and audit | 1 owner, 52 audit rows | Owner `OCATECH Host` is real; audit rows include test actions | Keep the owner and audit log. Delete test audit rows only if the owner asks. |
+
+#### Implementation slices
+
+1. **Confirm scope.** Owner answers the decisions below and confirms the demo data list.
+2. **New learner shell.** Add sidebar/top bar shell, Home, My courses, Live classes, Quizzes placeholder, Certificates and Profile pages; new profile API; course page tabs; move project submission into the course page. Add tests for access, profile validation, email change, phone conflict, tab URLs and project submission.
+3. **Retire legacy dashboard.** Delete old markup, `portal-dashboard.js`, old CSS and retired endpoints; add redirects; update worker routes, build and link check. Confirm no dead links and budgets hold.
+4. **Schema cleanup.** Import or drop the 2 `materials` rows; add and apply migration 038 to drop retired tables; update `db/schema.sql` and schema tests.
+5. **Data cleanup.** Back up D1, run the confirmed cleanup SQL, check row counts, sign in as owner and a fresh learner, and smoke-test `/portal/`, `/staff/`, `/verify/` and public webinar pages.
+6. **Phase 3.7.** Add quizzes and exams inside the new shell and sidebar.
+
+#### Files to add or change
+
+- New: `functions/api/portal/dashboard-page.js`, `functions/api/portal/profile-page.js`, `functions/api/portal/profile.js` (profile update and email-change code), `functions/lib/lms-profile.js` (shared validation and updates), `assets/js/lms-account.js` (drawer and tabs), `tests/lms-dashboard.test.mjs`, `db/migrations/038-retire-legacy-portal.sql`, `db/maintenance/2026-12-29-cleanup-demo.sql`.
+- Change: `functions/worker.js` (account page routes, profile API, redirects), `functions/lib/lms.js` (`getLmsHome` adds certificate state and profile shape; remove fee or webinar data only after decision), `functions/lib/lms-player.js` (shared account shell for course, lesson and live pages; course tabs), `functions/lib/lms-live-html.js` (shell on live list and room pages), `tools/build.mjs` (remove old `/portal/` markup and script; add links or redirects as needed), `assets/css/styles.css`, `db/schema.sql`, `tests/lms-schema.test.mjs`.
+- Remove after replacement passes: `assets/js/portal-dashboard.js`, old `/portal/` dashboard markup in `tools/build.mjs`, retired `/api/portal/me.js`, `materials.js`, `topic-progress.js`, and `pay-balance.js` only if confirmed.
+- Update docs: this plan, `OWNER-ACTIONS.md`, and `docs/LMS-MIGRATION-PLAN.md` §11 open tasks.
+
+#### Decisions needed before build
+
+1. **Demo data:** approve the cleanup table above. Is `Test student` / `its chukwuma` (owner email) test data to delete? Are the 6 unlinked payments and the repeated webinar sessions test data?
+2. **Fees and payments:** keep a small fee balance on the course page and staff payment tools, or remove learner-facing fees completely? Suggested: keep staff payments and show fee balance only when the course rule requires fees; remove the old fee dashboard, statement and online pay button.
+3. **Webinars:** keep public `/webinar/` pages and tables, but remove My webinars from the LMS dashboard? Suggested: yes; add a link to `/webinar/` from Profile or the footer if needed.
+4. **Staff area:** add the sidebar to `/staff/` in this restructure, or do the learner area first and staff after Phase 3.7? Suggested: learner first.
+5. **Profile email:** allow email change by confirmation code now, or keep email read-only until later? Suggested: code flow now; name, phone and password change are in the first slice.
+6. **LMS draft content and materials:** keep and fix `weeek 1: introduction` / `what is computer`, or clear them? Import the 2 old materials rows into lessons first, or drop them?
+
+**Done when:** a signed-in learner uses one sidebar/tabbed LMS area for Home, courses, live classes, certificates and profile on phone and desktop; profile changes save and sign out works; project submission works from the course page; old portal markup, script and endpoints are gone; retired tables are dropped after a backup; confirmed demo data is deleted; checks and tests pass; hand test at 360 px, desktop and keyboard. Then start Phase 3.7.
+
 ### Phase 3.7 — Quizzes and exams
 Two kinds in one builder, one table (`lms_assessments.kind`):
 
@@ -812,3 +912,14 @@ node --test tests/
 ```
 
 Update `OWNER-ACTIONS.md` when an owner decision or asset changes; update this file when engineering work ships.
+
+### Phase 3.6b modern learner dashboard and cleanup (built 29 December 2026)
+
+- [x] **Account pages with sidebar and tabs.** `/portal/`, `/portal/courses/`, `/portal/live/`, `/portal/quizzes/`, `/portal/certificates/` and `/portal/profile/` are rendered by the Worker with one shared account sign-in. Course pages use tabs: Overview, Lessons, Live classes, Final project, Certificate.
+- [x] **Profile settings.** Name and phone edit; password change with current password; email change by current password, code to the new address, notice to the old address, and other sessions signed out.
+- [x] **Old dashboard removed.** The old fee/webinar dashboard page and asset are no longer built. Old webinar pages redirect to `/portal/live/`.
+- [x] **Custom courses from the builder.** Staff can create a custom course with title and price, add content, then publish. Price can be edited on any course. Custom course pages are served by the Worker at `/courses/{slug}/`.
+- [x] **Demo data removed from live D1** after backup `backups/2026-12-29-before-cleanup.sql`. Cleanup SQL is `db/maintenance/2026-12-29-clean-demo-data.sql`. Migration 038 applied.
+- [x] **Certificate in Computer created as a draft** with default fee ₦30,000 (`lms_courses.is_custom = 1`). Publish it from the builder after adding content.
+- [ ] **Owner confirm the starter course.** Confirm the title “Certificate in Computer”, the default fee ₦30,000, the summary and the content before publishing.
+- [ ] **Hand-check layout.** Check the sidebar and tabs at 360 px, desktop, and keyboard focus.

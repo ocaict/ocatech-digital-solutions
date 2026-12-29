@@ -165,11 +165,12 @@ test("publishing a course needs a published module and lesson, and learners see 
   assert.equal((await published.json()).course.published, true);
 
   const learnerCookie = `__Host-ocatech_portal_session=${await createAccountSession(env.DB, 1)}`;
-  const page = await fetchWorker(new Request(`${ORIGIN}/portal/courses/${CERT}/`, { headers: { Cookie: learnerCookie } }), env);
+  const page = await fetchWorker(new Request(`${ORIGIN}/portal/courses/${CERT}/?tab=lessons`, { headers: { Cookie: learnerCookie } }), env);
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /Draft lesson/);
-  assert.match(html, /Short summary|Hybrid: lessons and live classes/);
+  const overview = await (await fetchWorker(new Request(`${ORIGIN}/portal/courses/${CERT}/?tab=overview`, { headers: { Cookie: learnerCookie } }), env)).text();
+  assert.match(overview, /Short summary|Hybrid: lessons and live classes/);
 
   // A published course with no published lesson is hidden again from learners.
   await apiPost(env, "update-lesson", owner, { id: draftLesson.lesson.id, published: false });
@@ -388,7 +389,7 @@ test("staff preview shows published content to staff only and hides the mark-don
   assert.equal(anon.status, 302);
   assert.match(anon.headers.get("Location"), /\/portal\/login\/\?next=/);
 
-  const course = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/`, { headers: { Cookie: owner } }), env);
+  const course = await fetchWorker(new Request(`${ORIGIN}/staff/preview/${CERT}/?tab=lessons`, { headers: { Cookie: owner } }), env);
   assert.equal(course.status, 200);
   const html = await course.text();
   assert.match(html, /Preview: this is what learners see/);

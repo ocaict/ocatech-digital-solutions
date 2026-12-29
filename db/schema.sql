@@ -181,7 +181,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   email_verified_at TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  last_login_at TEXT
+  last_login_at TEXT,
+  pending_email TEXT
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email ON accounts(lower(trim(email)));
@@ -207,6 +208,18 @@ CREATE TABLE IF NOT EXISTS account_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_account_tokens_account ON account_tokens(account_id, kind);
 CREATE INDEX IF NOT EXISTS idx_account_tokens_hash ON account_tokens(token_hash);
+
+CREATE TABLE IF NOT EXISTS email_change_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  pending_email TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_email_change_tokens_account ON email_change_tokens(account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_email_change_tokens_hash ON email_change_tokens(token_hash);
 
 -- A student is a person. Course, batch, fee and money live on `enrolments` and
 -- `ledger_entries` (migration 015). Never re-add course or money columns here.
@@ -526,7 +539,13 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   require_lessons INTEGER NOT NULL DEFAULT 1,
   require_project INTEGER NOT NULL DEFAULT 0,
   require_exam INTEGER NOT NULL DEFAULT 0,
-  require_fees INTEGER NOT NULL DEFAULT 0
+  require_fees INTEGER NOT NULL DEFAULT 0,
+  title TEXT,
+  fee_kobo INTEGER NOT NULL DEFAULT 0,
+  level TEXT,
+  duration TEXT,
+  track TEXT,
+  is_custom INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (

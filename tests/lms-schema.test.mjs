@@ -14,6 +14,7 @@ const migrationSql = fs.readFileSync(path.join(root, "db", "migrations", "034-lm
 const migration35Sql = fs.readFileSync(path.join(root, "db", "migrations", "035-lms-builder.sql"), "utf8");
 const migration36Sql = fs.readFileSync(path.join(root, "db", "migrations", "036-lms-live-classes.sql"), "utf8");
 const migration37Sql = fs.readFileSync(path.join(root, "db", "migrations", "037-lms-project-certificates.sql"), "utf8");
+const migration38Sql = fs.readFileSync(path.join(root, "db", "migrations", "038-lms-custom-courses-profile.sql"), "utf8");
 
 const LMS_TABLES = [
   "lms_courses",
@@ -49,7 +50,7 @@ test("fresh schema has all LMS tables and enrolments.group_id", () => {
   assert.ok(columns(DB, "enrolments").includes("group_id"));
 });
 
-test("migrations 034 to 037 add the same tables and columns as schema.sql", () => {
+test("migrations 034 to 038 add the same tables and columns as schema.sql", () => {
   const migrated = createD1();
   migrated.exec(`
     CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT);
@@ -64,6 +65,7 @@ test("migrations 034 to 037 add the same tables and columns as schema.sql", () =
   migrated.exec(migration35Sql);
   migrated.exec(migration36Sql);
   migrated.exec(migration37Sql);
+  migrated.exec(migration38Sql);
 
   const fresh = freshDb();
   for (const table of LMS_TABLES) {

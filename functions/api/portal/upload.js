@@ -135,8 +135,16 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "Only the owner or an instructor can upload lesson files." }, 403);
     }
     lmsCourse = clean(formData.get("course"), 80).toLowerCase();
-    if (!/^[a-z0-9-]{2,80}$/.test(lmsCourse) || !config.courseCatalog?.[lmsCourse]) {
-      return jsonResponse({ ok: false, message: "Choose a course from the catalogue for this file." }, 400);
+    let known = /^[a-z0-9-]{2,80}$/.test(lmsCourse) && Boolean(config.courseCatalog?.[lmsCourse]);
+    if (!known && /^[a-z0-9-]{2,80}$/.test(lmsCourse) && env.DB) {
+      try {
+        known = Boolean(await env.DB.prepare("SELECT 1 AS n FROM lms_courses WHERE course_slug = ?").bind(lmsCourse).first());
+      } catch {
+        known = false;
+      }
+    }
+    if (!known) {
+      return jsonResponse({ ok: false, message: "Choose a course from the catalogue or builder for this file." }, 400);
     }
   }
 

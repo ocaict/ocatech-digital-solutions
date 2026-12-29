@@ -104,7 +104,7 @@ export function renderLiveListPage({ upcoming = [], past = [] }) {
     ${section("Past classes", past, "No past classes yet.")}
   </div>
 </section>`;
-  return layout({ title: "Live classes", inner });
+  return layout({ title: "Live classes", inner, activeNav: "live" });
 }
 
 function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, state, backHref = "", backLabel = "" }) {
@@ -162,9 +162,17 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
 </section>`;
 }
 
-function roomPage({ title, inner, env }) {
+function roomPage({ title, inner, env, isHost = false }) {
   const { extraHead, scriptTags } = jaasHead(env);
-  return layout({ title, inner, withLiveScript: true, extraHead, scriptTags });
+  return layout({
+    title,
+    inner,
+    withLiveScript: true,
+    extraHead,
+    scriptTags,
+    activeNav: isHost ? "" : "live",
+    shell: isHost ? "site" : "account",
+  });
 }
 
 /** Learner room page for one course live class. */
@@ -207,6 +215,7 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env }) {
     title: `${liveClass.title} | ${courseTitle}`,
     inner,
     env,
+    isHost: false,
   });
 }
 
@@ -221,5 +230,5 @@ export function renderStaffRoomPage({ sessionId, title = "Live class", env }) {
     backHref: "/staff/?tab=courses",
     backLabel: "Back to staff",
   });
-  return roomPage({ title: `${title} | Host room`, inner, env });
+  return roomPage({ title: `${title} | Host room`, inner, env, isHost: true });
 }

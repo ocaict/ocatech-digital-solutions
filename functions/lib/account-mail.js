@@ -48,6 +48,57 @@ export async function sendStaffInviteEmail(env, { staff, inviteUrl }) {
   });
 }
 
+/** Send a confirmation code to the new email address. */
+export async function sendEmailChangeCodeEmail(env, { account, newEmail, code }) {
+  if (!accountEmailReady(env)) return false;
+  const text = [
+    `Hello ${account.name || "there"},`,
+    "",
+    "Use this code to confirm your new OCATECH account email address:",
+    "",
+    `    ${code}`,
+    "",
+    "The code works once and expires in 15 minutes.",
+    "Your current email stays active until you enter this code.",
+    "If you did not ask for this, you can ignore this email and tell us on WhatsApp.",
+    "",
+    `Sign in: ${SITE_URL}/portal/login/`,
+    "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+  ].join("\n");
+  return sendTransactionalEmail(env, {
+    from: fromAddress(env),
+    fromName: "OCATECH Digital Solutions",
+    to: newEmail,
+    subject: "Confirm your new OCATECH email address",
+    text,
+  });
+}
+
+/** Security notice to the old email address after a change is confirmed. */
+export async function sendEmailChangedNoticeEmail(env, { account, oldEmail, newEmail }) {
+  if (!accountEmailReady(env) || !oldEmail) return false;
+  const text = [
+    `Hello ${account.name || "there"},`,
+    "",
+    "Your OCATECH account email address was changed.",
+    "",
+    `New email: ${newEmail}`,
+    "",
+    "If you did not make this change, message us on WhatsApp at once:",
+    "https://wa.me/2348165321429",
+    "",
+    `Sign in: ${SITE_URL}/portal/login/`,
+    "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+  ].join("\n");
+  return sendTransactionalEmail(env, {
+    from: fromAddress(env),
+    fromName: "OCATECH Digital Solutions",
+    to: oldEmail,
+    subject: "Your OCATECH email address was changed",
+    text,
+  });
+}
+
 export async function sendVerifyCodeEmail(env, { account, code, alreadyVerified = false }) {
   if (!accountEmailReady(env)) return false;
   const subject = alreadyVerified

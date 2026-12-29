@@ -17,6 +17,7 @@ import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";
 import { onRequestPost as logout } from "../functions/api/portal/logout.js";
 import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
+import { createAccountSession } from "../functions/lib/accounts.js";
 import {
   ADMIN_COOKIE_NAME,
   COOKIE_NAME,
@@ -514,11 +515,13 @@ test("the student dashboard page requires a session and sends visitors to sign i
   assert.equal(new URL(signedOut.headers.get("location")).pathname, "/portal/login/");
   assert.equal(signedOut.headers.get("cache-control"), "no-store");
 
-  const token = await createSession(env.DB, studentId);
-  const cookie = createSessionCookie(token).split(";")[0];
+  env.DB.prepare("INSERT INTO accounts (id, email, name, password_hash, status) VALUES (1, 'ada@example.com', 'Ada Lovelace', 'h', 'active')").run();
+  env.DB.prepare("UPDATE students SET account_id = 1 WHERE student_id = ?").bind(studentId).run();
+  const token = await createAccountSession(env.DB, 1);
+  const cookie = `${COOKIE_NAME}=${token}`;
   const signedIn = await worker.fetch(pageRequest({ Cookie: cookie }), env, { waitUntil() {} });
   assert.equal(signedIn.status, 200);
-  assert.match(await signedIn.text(), /dashboard/);
+  assert.match(await signedIn.text(), /My learning/);
   assert.equal(signedIn.headers.get("cache-control"), "private, no-store");
 
   const adminToken = await createAdminSession(env.DB);

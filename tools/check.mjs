@@ -322,6 +322,8 @@ for (const file of htmlFiles) {
     }
     const pathname = ref.split(/[?#]/)[0];
     if (!pathname || pathname.startsWith("/api/")) continue;
+    // Worker-rendered private learner pages are not files in dist/.
+    if (["/portal/", "/portal/courses/", "/portal/quizzes/", "/portal/certificates/", "/portal/profile/", "/portal/live/"].includes(pathname)) continue;
     const target = resolveTarget(pathname);
     if (!target || !fs.existsSync(target)) fail(`${rel}: broken local reference ${ref}`);
   }
