@@ -13,6 +13,7 @@ import {
   progressSummary,
 } from "../../lib/lms.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
+import { getLearnerAssessments, getQuizPreviewData } from "../../lib/lms-quizzes.js";
 import { courseTitle, getCourseTitle, isKnownCourse } from "../../lib/lms-staff.js";
 import {
   htmlResponse,
@@ -20,6 +21,7 @@ import {
   renderCoursePage,
   renderLessonPage,
   renderMessagePage,
+  renderQuizLandingPage,
 } from "../../lib/lms-player.js";
 
 export async function onRequestGet(context) {
@@ -81,6 +83,7 @@ export async function onRequestGet(context) {
   }
 
   const liveClasses = await getCourseLiveClasses(env.DB, slug, { allGroups: true });
+  const quizzes = await getLearnerAssessments(env.DB, slug, null, { sequential: false });
   const certificateState = await getCertificateEligibility(env.DB, {
     settings,
     tree,
@@ -106,12 +109,55 @@ export async function onRequestGet(context) {
       progress,
       states,
       liveClasses,
+      quizzes,
       fee: null,
       certificateState,
       basePath,
       preview: true,
       tab,
       notice,
+    }),
+  );
+}
+
+/** GET /staff/preview/{slug}/quizzes/{id}/ — staff view of a published quiz start page. */
+export async function onRequestQuizGet(context) {
+  const { request, env, params } = context;
+  if (!env?.DB) return htmlResponse("<h1>Service unavailable</h1>", 503);
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    const url = new URL(request.url);
+    return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
+  }
+  const slug = String(params?.slug || "").toLowerCase();
+  if (!(await isKnownCourse(env.DB, slug))) {
+    return htmlResponse(
+      renderMessagePage({ heading: "Course not found", text: "We could not find that course in the catalogue." }),
+      404,
+    );
+  }
+  const data = await getQuizPreviewData(env.DB, slug, params?.quizId);
+  if (!data) {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Quiz not found",
+        text: "This quiz is hidden or does not exist.",
+        courseTitle: await getCourseTitle(env.DB, slug),
+        courseSlug: slug,
+      }),
+      404,
+    );
+  }
+  const title = await getCourseTitle(env.DB, slug);
+  return htmlResponse(
+    renderQuizLandingPage({
+      slug,
+      courseTitle: title,
+      quiz: data.assessment,
+      questionCount: data.questions.length,
+      preview: true,
+      basePath: `/staff/preview/${slug}`,
+      notice: "Preview: learners see this page without the preview note.",
     }),
   );
 }

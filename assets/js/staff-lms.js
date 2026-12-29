@@ -63,6 +63,17 @@
   const reportProjects = document.querySelector("#lms-report-projects");
   const reportExport = document.querySelector("#lms-report-export");
 
+  const quizMsg = document.querySelector("#lms-quiz-msg");
+  const quizNewBtn = document.querySelector("#lms-quiz-new");
+  const quizReloadBtn = document.querySelector("#lms-quiz-reload");
+  const quizEditor = document.querySelector("#lms-quiz-editor");
+  const quizList = document.querySelector("#lms-quiz-list");
+  const quizAttemptsCard = document.querySelector("#lms-quiz-attempts-card");
+  const quizAttempts = document.querySelector("#lms-quiz-attempts");
+  const quizAttemptsTitle = document.querySelector("#lms-quiz-attempts-title");
+  const quizAttemptsClose = document.querySelector("#lms-quiz-attempts-close");
+  const quizGroupFilter = document.querySelector("#lms-quiz-group-filter");
+
   const KIND_LABELS = {
     text: "Reading",
     video: "Video link",
@@ -79,6 +90,13 @@
   let groupsData = null;
   let assignGroupId = null;
   let attendanceData = null;
+  let quizzes = [];
+  let editingQuizId = null;
+  let editingQuiz = null;
+  let editingQuestionId = null;
+  let attemptsQuizId = null;
+  let attemptsQuiz = null;
+  let attemptsGroup = "";
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
   const canIssue = () => ["owner", "admin", "desk"].includes(role);
@@ -155,7 +173,7 @@
   /* ---------------------------------------------------------------- */
 
   function setView(name) {
-    if (name === "builder" && !canBuild()) name = "classes";
+    if ((name === "builder" || name === "quizzes") && !canBuild()) name = "classes";
     currentView = name;
     for (const button of subtabButtons) {
       const active = button.getAttribute("data-lms-view") === name;
@@ -173,6 +191,7 @@
     if (currentView === "builder" && canBuild()) loadBuilder(currentSlug);
     else if (currentView === "classes") loadGroups(currentSlug);
     else if (currentView === "reports") loadReport(currentSlug);
+    else if (currentView === "quizzes" && canBuild()) loadQuizzes(currentSlug);
   }
 
   for (const button of subtabButtons) {
@@ -203,6 +222,7 @@
   }
 
   function selectCourse(slug) {
+    if (currentSlug !== (slug || "")) resetQuizState();
     currentSlug = slug || "";
     if (!currentSlug) {
       settingsCard?.classList.add("hidden");
@@ -255,8 +275,8 @@
     document.querySelector("#lms-require-fees").checked = Boolean(course.require_fees);
     const examBox = document.querySelector("#lms-require-exam");
     if (examBox) {
-      examBox.checked = false;
-      examBox.disabled = true;
+      examBox.checked = Boolean(course.require_exam);
+      examBox.disabled = false;
     }
     document.querySelector("#lms-project-title").value = course.project_title || "";
     document.querySelector("#lms-project-instructions").value = course.project_instructions || "";
@@ -287,6 +307,7 @@
           project_published: document.querySelector("#lms-project-published").checked,
           require_lessons: document.querySelector("#lms-require-lessons").checked,
           require_project: document.querySelector("#lms-require-project").checked,
+          require_exam: document.querySelector("#lms-require-exam")?.checked || false,
           require_fees: document.querySelector("#lms-require-fees").checked,
         });
         setMsg(data.message, "success");
@@ -1072,6 +1093,7 @@
     const ruleSummary = [
       rule.require_lessons ? "lessons done" : "",
       rule.require_project ? "project approved" : "",
+      rule.require_exam ? "exam passed" : "",
       rule.require_fees ? "fees paid" : "",
     ].filter(Boolean).join(", ") || "no checks ticked";
     const projectNote = project.published && project.title
@@ -1165,6 +1187,11 @@
     const groups = report.groups.length
       ? report.groups.map((group) => `${esc(group.name)} (${group.member_count})`).join(", ")
       : "No groups yet";
+    const quizReport = report.quizzes || { total: 0, published: 0, attempts: 0, passed: 0, pass_rate: null, items: [] };
+    const quizItems = (quizReport.items || []).map((item) => `${esc(item.title)} (${item.kind === "exam" ? "Exam" : "Quiz"}, ${item.published ? "published" : "draft"}, ${item.question_count} question${item.question_count === 1 ? "" : "s"}, ${item.attempts} attempt${item.attempts === 1 ? "" : "s"}, ${item.passed} passed)`).join("; ");
+    const quizSummary = quizReport.total
+      ? `${quizReport.published} of ${quizReport.total} published.${quizReport.pass_rate != null ? ` Exam pass rate: ${quizReport.pass_rate}% (${quizReport.passed} of ${quizReport.attempts} submitted exam attempts passed).` : " No submitted exam attempts yet."}${quizItems ? ` ${quizItems}.` : ""}`
+      : "No quizzes or exams yet.";
     reportBody.innerHTML = `<div class="metrics-grid admin-metrics-grid">
       <div class="metric-card"><span class="metric-label">Enrolled</span><strong class="metric-val">${report.enrolled}</strong></div>
       <div class="metric-card"><span class="metric-label">Active</span><strong class="metric-val">${report.active}</strong></div>
@@ -1174,7 +1201,7 @@
     <ul class="lms-report-list">
       <li><strong>Fees:</strong> billed ${naira(report.fees.billed)}, paid ${naira(report.fees.paid)}, due ${naira(report.fees.due)} across ${report.fees.learners_with_balance} learner${report.fees.learners_with_balance === 1 ? "" : "s"}.</li>
       <li><strong>Lessons:</strong> ${report.lessons.published} of ${report.lessons.total} published in ${report.modules.published} of ${report.modules.total} published modules.</li>
-      <li><strong>Quiz and exam pass rate:</strong> Not available yet (quizzes arrive in Phase 3.7).</li>
+      <li><strong>Quizzes and exams:</strong> ${quizSummary}</li>
       <li><strong>Next class:</strong> ${next}</li>
       <li><strong>Groups:</strong> ${groups}</li>
     </ul>
@@ -1185,6 +1212,518 @@
       reportExport.href = `/api/staff/lms/export?course=${encodeURIComponent(report.slug)}`;
       reportExport.classList.remove("hidden");
     }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Quizzes and exams (Phase 3.7)                                    */
+  /* ---------------------------------------------------------------- */
+
+  function quizSetMsg(text, kind = "success") {
+    if (!quizMsg) return;
+    if (!text) {
+      quizMsg.textContent = "";
+      quizMsg.className = "alert-box hidden";
+      return;
+    }
+    quizMsg.textContent = text;
+    quizMsg.className = `alert-box alert-${kind === "error" ? "error" : "success"}`;
+  }
+
+  function resetQuizState() {
+    quizzes = [];
+    editingQuizId = null;
+    editingQuiz = null;
+    editingQuestionId = null;
+    attemptsQuizId = null;
+    attemptsQuiz = null;
+    attemptsGroup = "";
+    if (quizMsg) quizSetMsg("");
+    if (quizEditor) quizEditor.innerHTML = "";
+    if (quizList) quizList.innerHTML = "";
+    if (quizAttemptsCard) quizAttemptsCard.classList.add("hidden");
+    if (quizAttempts) quizAttempts.innerHTML = "";
+  }
+
+  function quizKindName(kind) {
+    return kind === "exam" ? "Exam" : "Practice quiz";
+  }
+
+  async function loadQuizzes(slug) {
+    if (!currentSlug || !canBuild()) return;
+    try {
+      if (!builder || builder.course?.slug !== slug) {
+        builder = await getJson(`/api/staff/lms?action=course&course=${encodeURIComponent(slug)}`);
+      }
+      await reloadQuizData();
+    } catch (error) {
+      quizSetMsg(error.message, "error");
+    }
+  }
+
+  async function reloadQuizData() {
+    const data = await getJson(`/api/staff/lms?action=quizzes&course=${encodeURIComponent(currentSlug)}`);
+    quizzes = data.assessments || [];
+    renderQuizList();
+    if (editingQuizId != null) {
+      if (editingQuizId > 0) {
+        editingQuiz = await getJson(`/api/staff/lms?action=quiz&id=${editingQuizId}`);
+      }
+      renderQuizEditor();
+    }
+    if (attemptsQuizId > 0) {
+      attemptsQuiz = await getJson(`/api/staff/lms?action=quiz&id=${attemptsQuizId}`);
+      renderAttemptsCard();
+    }
+  }
+
+  function renderQuizList() {
+    if (!quizList) return;
+    if (!quizzes.length) {
+      quizList.innerHTML = '<div class="portal-section-card"><p class="text-muted">No quizzes or exams yet. Use “New quiz or exam” to add one.</p></div>';
+      return;
+    }
+    const items = quizzes
+      .map((item) => {
+        const meta = [
+          quizKindName(item.kind),
+          item.module_title ? `Module: ${item.module_title}` : "Whole course",
+          `${item.question_count} question${item.question_count === 1 ? "" : "s"}`,
+          item.kind === "exam" ? `${item.max_attempts} attempt${item.max_attempts === 1 ? "" : "s"}` : "Unlimited attempts",
+          `Pass mark ${item.pass_percent}%`,
+          item.time_limit_minutes ? `${item.time_limit_minutes} min` : "No time limit",
+          `Position ${item.position}`,
+        ].join(" · ");
+        return `<div class="lms-project-review lms-quiz-admin-item">
+          <p><strong>${esc(item.title)}</strong> <span class="lms-pill ${item.published ? "lms-pill-done" : ""}">${item.published ? "Published" : "Draft"}</span></p>
+          <p class="lms-lesson-meta">${esc(meta)} · ${item.attempt_count} attempt${item.attempt_count === 1 ? "" : "s"}</p>
+          <div class="lms-inline-actions">
+            <button type="button" class="button button-small" data-lms-quiz-action="edit" data-id="${item.id}">Edit</button>
+            <button type="button" class="button button-small button-outline" data-lms-quiz-action="attempts" data-id="${item.id}">Attempts</button>
+            <button type="button" class="button button-small button-outline" data-lms-quiz-action="toggle" data-id="${item.id}" data-published="${item.published ? "1" : "0"}">${item.published ? "Hide" : "Publish"}</button>
+            <button type="button" class="button button-small button-quiet" data-lms-quiz-action="up" data-id="${item.id}">Move up</button>
+            <button type="button" class="button button-small button-quiet" data-lms-quiz-action="down" data-id="${item.id}">Move down</button>
+            <button type="button" class="button button-small button-quiet" data-lms-quiz-action="delete" data-id="${item.id}" data-title="${esc(item.title)}">Delete</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+    quizList.innerHTML = `<div class="portal-section-card"><h3 class="portal-card-heading">Course quizzes and exams</h3><div class="lms-quiz-admin-list">${items}</div></div>`;
+  }
+
+  function moduleOptions(selectedId) {
+    const mods = builder?.modules || [];
+    return '<option value="">Whole course (no module)</option>' + mods
+      .map((m) => `<option value="${m.id}"${Number(selectedId) === Number(m.id) ? " selected" : ""}>${esc(m.title)}${m.published ? "" : " (draft)"}</option>`)
+      .join("");
+  }
+
+  function renderQuestionForm(questions) {
+    const editing = editingQuestionId ? questions.find((q) => Number(q.id) === Number(editingQuestionId)) : null;
+    const kind = editing?.kind || "single";
+    const options = editing?.options && editing.kind === "single" ? editing.options : [];
+    const correct = editing ? Number(editing.correct) : 0;
+    const optionInputs = [0, 1, 2, 3]
+      .map((i) => `<div class="form-group"><label for="lms-q-option-${i + 1}">Option ${i + 1}${i < 2 ? " *" : ""}</label><input type="text" id="lms-q-option-${i + 1}" data-quiz-option maxlength="200" value="${esc(options[i] || "")}"></div>`)
+      .join("");
+    const singleCorrect = [0, 1, 2, 3]
+      .map((i) => `<option value="${i + 1}"${editing && correct === i ? " selected" : ""}>Option ${i + 1}</option>`)
+      .join("");
+    const tfCorrect = `<option value="0"${editing && correct === 0 ? " selected" : ""}>True</option><option value="1"${editing && correct === 1 ? " selected" : ""}>False</option>`;
+    return `<form id="lms-question-form" class="admin-form-grid" data-question-id="${editing?.id || ""}">
+      <input type="hidden" name="id" value="${editing?.id || ""}">
+      <div class="form-group"><label for="lms-q-kind">Question kind</label><select id="lms-q-kind"><option value="single"${kind === "single" ? " selected" : ""}>Single choice (one correct answer)</option><option value="truefalse"${kind === "truefalse" ? " selected" : ""}>True or false</option></select></div>
+      <div class="form-group"><label for="lms-q-points">Points</label><input type="number" id="lms-q-points" min="1" max="10" step="1" value="${Number(editing?.points || 1)}"></div>
+      <div class="form-group form-col-full"><label for="lms-q-prompt">Question *</label><textarea id="lms-q-prompt" rows="2" maxlength="500" required>${esc(editing?.prompt || "")}</textarea></div>
+      <div class="form-col-full lms-question-kind-block${kind === "single" ? "" : " hidden"}" data-quiz-kind-block="single">
+        <div class="admin-form-grid">${optionInputs}
+        <div class="form-group"><label for="lms-q-correct-single">Correct answer</label><select id="lms-q-correct-single">${singleCorrect}</select></div></div>
+      </div>
+      <div class="form-col-full lms-question-kind-block${kind === "truefalse" ? "" : " hidden"}" data-quiz-kind-block="truefalse">
+        <div class="form-group"><label for="lms-q-correct-tf">Correct answer</label><select id="lms-q-correct-tf">${tfCorrect}</select></div>
+      </div>
+      <div class="form-group-btn">
+        <button type="submit" class="button button-small">${editing ? "Save question" : "Add question"}</button>
+        ${editing ? '<button type="button" class="button button-quiet button-small" data-lms-question-action="cancel">Cancel edit</button>' : ""}
+      </div>
+    </form>`;
+  }
+
+  function syncQuestionKindFields() {
+    if (!quizEditor) return;
+    const kindSel = quizEditor.querySelector("#lms-q-kind");
+    if (!kindSel) return;
+    const kind = kindSel.value;
+    quizEditor.querySelectorAll("[data-quiz-kind-block]").forEach((block) => {
+      block.classList.toggle("hidden", block.getAttribute("data-quiz-kind-block") !== kind);
+    });
+  }
+
+  function renderQuizEditor() {
+    if (!quizEditor) return;
+    if (!editingQuiz) {
+      quizEditor.innerHTML = "";
+      return;
+    }
+    const quiz = editingQuiz.quiz || {};
+    const questions = editingQuiz.questions || [];
+    const isNew = !quiz.id;
+    const form = `<form id="lms-quiz-form" class="admin-form-grid lms-quiz-editor-form">
+      <input type="hidden" name="id" value="${quiz.id || ""}">
+      <div class="form-group form-col-full"><label for="lms-quiz-title">Title *</label><input type="text" id="lms-quiz-title" maxlength="160" required value="${esc(quiz.title || "")}" placeholder="e.g. Windows basics quiz"></div>
+      <div class="form-group"><label for="lms-quiz-kind">Kind</label><select id="lms-quiz-kind"><option value="quiz"${quiz.kind === "exam" ? "" : " selected"}>Practice quiz (unlimited attempts)</option><option value="exam"${quiz.kind === "exam" ? " selected" : ""}>Exam (graded, attempt limit)</option></select></div>
+      <div class="form-group"><label for="lms-quiz-module">Module (optional)</label><select id="lms-quiz-module">${moduleOptions(quiz.module_id)}</select><small class="form-help">Sequential courses open a module quiz after all lessons in that module are done.</small></div>
+      <div class="form-group"><label for="lms-quiz-pass">Pass mark (%)</label><input type="number" id="lms-quiz-pass" min="1" max="100" step="1" required value="${Number(quiz.pass_percent || 60)}"></div>
+      <div class="form-group"><label for="lms-quiz-attempts">Attempts (exams only)</label><input type="number" id="lms-quiz-attempts" min="1" max="20" step="1" value="${Number(quiz.max_attempts || 2)}"><small class="form-help">Quizzes always allow unlimited attempts.</small></div>
+      <div class="form-group"><label for="lms-quiz-time">Time limit in minutes (blank = none)</label><input type="number" id="lms-quiz-time" min="1" max="480" step="1" value="${quiz.time_limit_minutes ? Number(quiz.time_limit_minutes) : ""}"></div>
+      <div class="form-group"><label for="lms-quiz-position">Position in course</label><input type="number" id="lms-quiz-position" min="1" max="999" step="1" value="${Number(quiz.position || quizzes.length + 1)}"></div>
+      <div class="form-group"><label for="lms-quiz-show">Show learners after submit</label><select id="lms-quiz-show"><option value="score"${quiz.show_result === "score" ? " selected" : ""}>Score only</option><option value="score_and_answers"${quiz.show_result === "score_and_answers" ? " selected" : ""}>Score and answers</option><option value="none"${quiz.show_result === "none" ? " selected" : ""}>Nothing</option></select></div>
+      <div class="form-group form-col-full"><label for="lms-quiz-instructions">Instructions (optional)</label><textarea id="lms-quiz-instructions" rows="3" maxlength="2000" placeholder="Plain text. Add a note that the exam is open book.">${esc(quiz.instructions || "")}</textarea></div>
+      <div class="form-group"><label class="lms-check-label" for="lms-quiz-shuffle"><input type="checkbox" id="lms-quiz-shuffle"${quiz.shuffle_questions ? " checked" : ""}> Shuffle questions</label></div>
+      <div class="form-group"><label class="lms-check-label" for="lms-quiz-published"><input type="checkbox" id="lms-quiz-published"${quiz.published ? " checked" : ""}> Published (show to learners)</label></div>
+      <div class="form-group-btn"><button type="submit" class="button button-small">${isNew ? "Save quiz" : "Save quiz settings"}</button> <button type="button" class="button button-quiet button-small" data-lms-quiz-cancel-edit>Cancel</button></div>
+    </form>`;
+    let questionsBlock = "";
+    if (!isNew) {
+      const qList = questions.length
+        ? `<div class="lms-module-card lms-quiz-question-list">${questions
+            .map((q) => `<div class="lms-project-review" data-question-id="${q.id}">
+              <p><strong>${esc(q.prompt)}</strong></p>
+              <p class="lms-lesson-meta">${q.kind === "truefalse" ? "True/False" : "Single choice"} · ${q.points} point${q.points === 1 ? "" : "s"}${q.kind === "single" ? ` · Options: ${q.options.map(esc).join(" / ")}` : ""} · Correct: ${esc(q.options[q.correct] ?? "—")}</p>
+              <div class="lms-inline-actions">
+                <button type="button" class="button button-small" data-lms-question-action="edit" data-id="${q.id}">Edit</button>
+                <button type="button" class="button button-small button-quiet" data-lms-question-action="up" data-id="${q.id}">Move up</button>
+                <button type="button" class="button button-small button-quiet" data-lms-question-action="down" data-id="${q.id}">Move down</button>
+                <button type="button" class="button button-small button-quiet" data-lms-question-action="delete" data-id="${q.id}">Delete</button>
+              </div>
+            </div>`)
+            .join("")}</div>`
+        : '<p class="text-muted">No questions yet. Add at least one before publishing.</p>';
+      questionsBlock = `<div class="portal-section-card">
+        <h3 class="portal-card-heading">Questions (${questions.length})</h3>
+        ${qList}
+        <p><a class="button button-small button-outline" href="/staff/preview/${encodeURIComponent(currentSlug)}/quizzes/${quiz.id}/" target="_blank" rel="noopener noreferrer">Preview as learner</a></p>
+        <h4 class="lms-form-subhead" id="lms-question-form-title">${editingQuestionId ? "Edit question" : "Add a question"}</h4>
+        ${renderQuestionForm(questions)}
+      </div>`;
+    }
+    quizEditor.innerHTML = form + questionsBlock;
+  }
+
+  async function openAttempts(id) {
+    if (!quizAttemptsCard) return;
+    attemptsQuizId = id;
+    attemptsGroup = "";
+    attemptsQuiz = await getJson(`/api/staff/lms?action=quiz&id=${id}`);
+    renderAttemptsCard();
+    quizAttemptsCard.scrollIntoView({ block: "start" });
+  }
+
+  function renderAttemptsCard() {
+    if (!quizAttemptsCard || !attemptsQuiz) return;
+    const quiz = attemptsQuiz.quiz;
+    const attempts = attemptsQuiz.attempts || [];
+    const groupNames = new Set();
+    for (const group of attemptsQuiz.groups || []) groupNames.add(group.name);
+    for (const attempt of attempts) if (attempt.group_name) groupNames.add(attempt.group_name);
+    if (quizGroupFilter) {
+      quizGroupFilter.innerHTML = '<option value="">All learners</option>' + [...groupNames]
+        .map((name) => `<option value="${esc(name)}"${attemptsGroup === name ? " selected" : ""}>${esc(name)}</option>`)
+        .join("") + `<option value="__none"${attemptsGroup === "__none" ? " selected" : ""}>No group</option>`;
+    }
+    if (quizAttemptsTitle) quizAttemptsTitle.textContent = `Attempts: ${quiz.title}`;
+    renderAttemptsTable();
+    quizAttemptsCard.classList.remove("hidden");
+  }
+
+  function renderAttemptsTable() {
+    if (!quizAttempts || !attemptsQuiz) return;
+    const attempts = (attemptsQuiz.attempts || []).filter((attempt) => {
+      if (!attemptsGroup) return true;
+      if (attemptsGroup === "__none") return !attempt.group_name;
+      return attempt.group_name === attemptsGroup;
+    });
+    if (!attempts.length) {
+      quizAttempts.innerHTML = '<p class="text-muted">No attempts for this filter yet.</p>';
+      return;
+    }
+    const rows = attempts
+      .map((attempt) => `<tr>
+        <td>${esc(attempt.learner_name)}<br><span class="text-muted">${esc(attempt.learner_email)}</span></td>
+        <td>${esc(attempt.group_name || "No group")}</td>
+        <td>${esc(niceDate(attempt.started_at))}</td>
+        <td>${attempt.submitted_at ? esc(niceDate(attempt.submitted_at)) : "In progress"}</td>
+        <td>${attempt.score_percent == null ? "—" : `${Number(attempt.score_percent)}%`}</td>
+        <td>${attempt.passed == null ? "—" : attempt.passed ? "Passed" : "Not passed"}</td>
+        <td><div class="lms-inline-actions">
+          <button type="button" class="button button-small button-outline" data-lms-attempt-action="grant" data-account="${attempt.account_id}" data-name="${esc(attempt.learner_name)}">Grant extra attempt</button>
+          <button type="button" class="button button-small button-quiet" data-lms-attempt-action="reset" data-account="${attempt.account_id}" data-name="${esc(attempt.learner_name)}">Reset attempts</button>
+        </div></td>
+      </tr>`)
+      .join("");
+    quizAttempts.innerHTML = `<div class="lms-table-wrap"><table class="lms-table">
+      <thead><tr><th>Learner</th><th>Group</th><th>Started</th><th>Submitted</th><th>Score</th><th>Passed</th><th>Actions</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+  }
+
+  if (quizNewBtn) {
+    quizNewBtn.addEventListener("click", () => {
+      quizSetMsg("");
+      if (!currentSlug) return;
+      editingQuestionId = null;
+      editingQuizId = 0;
+      editingQuiz = {
+        quiz: {
+          id: 0,
+          course_slug: currentSlug,
+          title: "",
+          kind: "quiz",
+          instructions: "",
+          pass_percent: 60,
+          time_limit_minutes: null,
+          max_attempts: 2,
+          shuffle_questions: false,
+          show_result: "score",
+          published: false,
+          module_id: null,
+          position: quizzes.length + 1,
+        },
+        questions: [],
+      };
+      renderQuizEditor();
+      const titleInput = quizEditor?.querySelector("#lms-quiz-title");
+      if (titleInput) titleInput.focus();
+    });
+  }
+
+  if (quizReloadBtn) quizReloadBtn.addEventListener("click", () => { quizSetMsg(""); loadQuizzes(currentSlug); });
+  if (quizAttemptsClose) {
+    quizAttemptsClose.addEventListener("click", () => {
+      attemptsQuizId = null;
+      attemptsQuiz = null;
+      quizAttemptsCard?.classList.add("hidden");
+    });
+  }
+  if (quizGroupFilter) {
+    quizGroupFilter.addEventListener("change", () => {
+      attemptsGroup = quizGroupFilter.value;
+      renderAttemptsTable();
+    });
+  }
+
+  if (quizEditor) {
+    quizEditor.addEventListener("change", (event) => {
+      if (event.target && event.target.id === "lms-q-kind") syncQuestionKindFields();
+    });
+
+    quizEditor.addEventListener("click", async (event) => {
+      const cancelBtn = event.target.closest("[data-lms-quiz-cancel-edit]");
+      if (cancelBtn) {
+        editingQuizId = null;
+        editingQuiz = null;
+        editingQuestionId = null;
+        renderQuizEditor();
+        return;
+      }
+      const qBtn = event.target.closest("[data-lms-question-action]");
+      if (!qBtn || !editingQuiz?.quiz?.id) return;
+      const action = qBtn.getAttribute("data-lms-question-action");
+      const id = Number(qBtn.getAttribute("data-id") || 0);
+      if (action === "cancel") {
+        editingQuestionId = null;
+        renderQuizEditor();
+        return;
+      }
+      try {
+        if (action === "edit") {
+          editingQuestionId = id;
+          renderQuizEditor();
+          return;
+        }
+        if (action === "delete") {
+          if (!window.confirm("Delete this question? Learner answers for it are also removed.")) return;
+          const data = await postJson("delete-question", { id });
+          quizSetMsg(data.message, "success");
+          editingQuestionId = null;
+          await reloadQuizData();
+          return;
+        }
+        if (action === "up" || action === "down") {
+          await postJson("move-question", { id, direction: action });
+          await reloadQuizData();
+        }
+      } catch (error) {
+        quizSetMsg(error.message, "error");
+      }
+    });
+
+    quizEditor.addEventListener("submit", async (event) => {
+      const form = event.target;
+      if (!form || !currentSlug) return;
+      if (form.id === "lms-quiz-form") {
+        event.preventDefault();
+        quizSetMsg("");
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+          const data = await postJson("save-quiz", {
+            id: Number(form.querySelector('[name="id"]')?.value || 0),
+            course_slug: currentSlug,
+            title: form.querySelector("#lms-quiz-title")?.value || "",
+            kind: form.querySelector("#lms-quiz-kind")?.value || "quiz",
+            module_id: form.querySelector("#lms-quiz-module")?.value || "",
+            pass_percent: form.querySelector("#lms-quiz-pass")?.value ?? "",
+            max_attempts: form.querySelector("#lms-quiz-attempts")?.value ?? "",
+            time_limit_minutes: form.querySelector("#lms-quiz-time")?.value ?? "",
+            position: form.querySelector("#lms-quiz-position")?.value || "",
+            show_result: form.querySelector("#lms-quiz-show")?.value || "score",
+            instructions: form.querySelector("#lms-quiz-instructions")?.value || "",
+            shuffle_questions: Boolean(form.querySelector("#lms-quiz-shuffle")?.checked),
+            published: Boolean(form.querySelector("#lms-quiz-published")?.checked),
+          });
+          quizSetMsg(data.message, "success");
+          if (data.quiz?.id) editingQuizId = Number(data.quiz.id);
+          await reloadQuizData();
+        } catch (error) {
+          quizSetMsg(error.message, "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+      if (form.id === "lms-question-form") {
+        event.preventDefault();
+        if (!editingQuiz?.quiz?.id) return;
+        quizSetMsg("");
+        const kind = form.querySelector("#lms-q-kind")?.value || "single";
+        let options = [];
+        let correct = 0;
+        if (kind === "truefalse") {
+          correct = Number(form.querySelector("#lms-q-correct-tf")?.value || 0);
+        } else {
+          const values = [1, 2, 3, 4].map((i) => (form.querySelector(`#lms-q-option-${i}`)?.value || "").trim());
+          const chosen = Number(form.querySelector("#lms-q-correct-single")?.value || 1) - 1;
+          if (!values[chosen]) {
+            quizSetMsg("Choose a correct answer from the filled options.", "error");
+            return;
+          }
+          const compact = [];
+          let compactCorrect = -1;
+          values.forEach((text, i) => {
+            if (text) {
+              if (i === chosen) compactCorrect = compact.length;
+              compact.push(text);
+            }
+          });
+          if (compact.length < 2) {
+            quizSetMsg("Add at least two answer choices.", "error");
+            return;
+          }
+          options = compact;
+          correct = compactCorrect;
+        }
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+          const data = await postJson("save-question", {
+            id: Number(form.querySelector('[name="id"]')?.value || 0),
+            assessment_id: Number(editingQuiz.quiz.id),
+            kind,
+            prompt: form.querySelector("#lms-q-prompt")?.value || "",
+            points: form.querySelector("#lms-q-points")?.value || 1,
+            options,
+            correct,
+          });
+          quizSetMsg(data.message, "success");
+          editingQuestionId = null;
+          await reloadQuizData();
+        } catch (error) {
+          quizSetMsg(error.message, "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+    });
+  }
+
+  if (quizList) {
+    quizList.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-lms-quiz-action]");
+      if (!btn || !currentSlug) return;
+      const action = btn.getAttribute("data-lms-quiz-action");
+      const id = Number(btn.getAttribute("data-id") || 0);
+      try {
+        if (action === "edit") {
+          editingQuestionId = null;
+          editingQuizId = id;
+          await reloadQuizData();
+          return;
+        }
+        if (action === "attempts") {
+          await openAttempts(id);
+          return;
+        }
+        if (action === "toggle") {
+          const published = btn.getAttribute("data-published") !== "1";
+          const data = await postJson("save-quiz", { id, published });
+          quizSetMsg(data.message, "success");
+          await reloadQuizData();
+          return;
+        }
+        if (action === "up" || action === "down") {
+          await postJson("move-quiz", { id, direction: action });
+          await reloadQuizData();
+          return;
+        }
+        if (action === "delete") {
+          const title = btn.getAttribute("data-title") || "this quiz";
+          if (!window.confirm(`Delete “${title}”? Its questions and all learner attempts will be removed.`)) return;
+          const data = await postJson("delete-quiz", { id });
+          quizSetMsg(data.message, "success");
+          if (editingQuizId === id) {
+            editingQuizId = null;
+            editingQuiz = null;
+            editingQuestionId = null;
+            renderQuizEditor();
+          }
+          if (attemptsQuizId === id) {
+            attemptsQuizId = null;
+            attemptsQuiz = null;
+            quizAttemptsCard?.classList.add("hidden");
+          }
+          await reloadQuizData();
+        }
+      } catch (error) {
+        quizSetMsg(error.message, "error");
+      }
+    });
+  }
+
+  if (quizAttempts) {
+    quizAttempts.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-lms-attempt-action]");
+      if (!btn || !attemptsQuiz?.quiz?.id) return;
+      const action = btn.getAttribute("data-lms-attempt-action");
+      const accountId = Number(btn.getAttribute("data-account") || 0);
+      const name = btn.getAttribute("data-name") || "this learner";
+      try {
+        if (action === "grant") {
+          if (!window.confirm(`Grant one extra attempt to ${name}?`)) return;
+          const data = await postJson("grant-attempt", { assessment_id: attemptsQuiz.quiz.id, account_id: accountId });
+          quizSetMsg(data.message, "success");
+          await reloadQuizData();
+          return;
+        }
+        if (action === "reset") {
+          if (!window.confirm(`Reset all attempts for ${name}? This removes their scores for this quiz.`)) return;
+          const data = await postJson("reset-attempts", { assessment_id: attemptsQuiz.quiz.id, account_id: accountId });
+          quizSetMsg(data.message, "success");
+          await reloadQuizData();
+        }
+      } catch (error) {
+        quizSetMsg(error.message, "error");
+      }
+    });
   }
 
   /* ---------------------------------------------------------------- */
@@ -1203,6 +1742,8 @@
     if (!canBuild()) {
       const builderTab = document.querySelector("#lms-subtab-builder");
       if (builderTab) builderTab.classList.add("hidden");
+      const quizzesTab = document.querySelector("#lms-subtab-quizzes");
+      if (quizzesTab) quizzesTab.classList.add("hidden");
       settingsCard?.classList.add("hidden");
       modulesWrap?.classList.add("hidden");
       currentView = "classes";

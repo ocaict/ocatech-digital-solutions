@@ -40,6 +40,18 @@ import {
   updateLesson,
   updateModule,
 } from "../../lib/lms-staff.js";
+import {
+  deleteQuestion,
+  deleteQuiz,
+  getQuizDetail,
+  grantExtraAttempt,
+  listQuizzes,
+  moveQuestion,
+  moveQuiz,
+  resetAttempts,
+  saveQuestion,
+  saveQuiz,
+} from "../../lib/lms-quiz-staff.js";
 
 const BUILDER_ACTIONS = new Set([
   "create-course",
@@ -57,6 +69,14 @@ const BUILDER_ACTIONS = new Set([
   "cancel-class",
   "host-class",
   "end-class",
+  "save-quiz",
+  "delete-quiz",
+  "move-quiz",
+  "save-question",
+  "delete-question",
+  "move-question",
+  "grant-attempt",
+  "reset-attempts",
 ]);
 
 async function readJsonBody(request, limit = 30000) {
@@ -126,6 +146,25 @@ export async function onRequestGet(context) {
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
       if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
       return jsonResponse({ ok: true, report: await getCourseReport(env.DB, slug) });
+    }
+
+    if (action === "quizzes") {
+      if (!canBuildCourses(session)) {
+        return jsonResponse({ ok: false, message: "Only the owner or an instructor can open the quiz editor." }, 403);
+      }
+      const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
+      if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
+      return jsonResponse({ ok: true, assessments: await listQuizzes(env.DB, slug) });
+    }
+
+    if (action === "quiz") {
+      if (!canBuildCourses(session)) {
+        return jsonResponse({ ok: false, message: "Only the owner or an instructor can open the quiz editor." }, 403);
+      }
+      const id = toInt(url.searchParams.get("id"), 0);
+      const detail = await getQuizDetail(env.DB, id);
+      if (!detail) return jsonResponse({ ok: false, message: "Quiz not found." }, 404);
+      return jsonResponse({ ok: true, ...detail });
     }
 
     return jsonResponse({ ok: false, message: "Unknown action." }, 400);
@@ -242,6 +281,38 @@ export async function onRequestPost(context) {
       case "issue-certificate":
         result = await issueCertificateForEnrolment(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-issue-certificate", `${body.course_slug}:${body.enrolment_id}`, { code: result.certificate?.code || null, already: Boolean(result.already) });
+        break;
+      case "save-quiz":
+        result = await saveQuiz(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-save-quiz", String(result.quiz?.id || body.id || ""), { title: result.quiz?.title, kind: result.quiz?.kind, published: result.quiz?.published });
+        break;
+      case "delete-quiz":
+        result = await deleteQuiz(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-delete-quiz", String(body.id));
+        break;
+      case "move-quiz":
+        result = await moveQuiz(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-move-quiz", String(body.id), { direction: body.direction });
+        break;
+      case "save-question":
+        result = await saveQuestion(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-save-question", `${body.assessment_id}:${result.question?.id || ""}`, { kind: result.question?.kind });
+        break;
+      case "delete-question":
+        result = await deleteQuestion(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-delete-question", String(body.id));
+        break;
+      case "move-question":
+        result = await moveQuestion(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-move-question", String(body.id), { direction: body.direction });
+        break;
+      case "grant-attempt":
+        result = await grantExtraAttempt(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-grant-attempt", `${body.assessment_id}:${body.account_id}`);
+        break;
+      case "reset-attempts":
+        result = await resetAttempts(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-reset-attempts", `${body.assessment_id}:${body.account_id}`);
         break;
       default:
         return jsonResponse({ ok: false, message: "Unknown action." }, 400);

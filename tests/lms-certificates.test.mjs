@@ -148,8 +148,8 @@ test("course settings validate project and certificate flags and return them to 
     published: true,
     require_exam: true,
   });
-  assert.equal(exam.status, 400);
-  assert.match((await exam.json()).message, /Phase 3\.7/);
+  assert.equal(exam.status, 200);
+  assert.equal((await exam.json()).course.require_exam, true);
 
   const projectMissing = await staffApiPost(env, "save-course", owner, {
     course_slug: CERT,

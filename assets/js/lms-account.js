@@ -42,6 +42,24 @@
       urlInput.value = linkInput.value.trim();
     });
   }
+  document.querySelectorAll("[data-quiz-timer]").forEach((timer) => {
+    const text = timer.querySelector("[data-quiz-timer-text]");
+    let seconds = Number(timer.getAttribute("data-seconds") || 0);
+    if (!text || !Number.isFinite(seconds) || seconds <= 0) return;
+    const paint = () => {
+      const minutes = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      text.textContent = `${minutes}:${String(rest).padStart(2, "0")}`;
+      timer.classList.toggle("is-low", seconds <= 60);
+    };
+    paint();
+    const id = setInterval(() => {
+      seconds = Math.max(0, seconds - 1);
+      paint();
+      if (seconds <= 0) clearInterval(id);
+    }, 1000);
+  });
+
   if (fileInput && urlInput) {
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files && fileInput.files[0];

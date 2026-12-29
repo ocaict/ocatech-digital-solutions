@@ -60,6 +60,7 @@ const ACCOUNT_NAV = [
   { key: "home", label: "Home", href: "/portal/" },
   { key: "courses", label: "My courses", href: "/portal/courses/" },
   { key: "live", label: "Live classes", href: "/portal/live/" },
+  { key: "quizzes", label: "Quizzes and exams", href: "/portal/quizzes/" },
   { key: "certificates", label: "Certificates", href: "/portal/certificates/" },
   { key: "profile", label: "Profile", href: "/portal/profile/" },
 ];
@@ -286,7 +287,7 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
 }
 
 /** Course overview page: progress, modules, lessons, live classes, project, certificate. */
-export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null }) {
+export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], quizzes = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
@@ -385,6 +386,52 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
   const allLiveLink = preview
     ? ""
     : '<p class="lms-live-more"><a class="text-link" href="/portal/live/">See all my live classes</a></p>';
+
+  const quizBlock = quizzes.length
+    ? `<ul class="lms-quiz-list">${quizzes
+        .map((item) => {
+          const kindText = item.kind === "exam" ? "Exam" : "Practice quiz";
+          const metaParts = [`${Number(item.question_count || 0)} question${Number(item.question_count || 0) === 1 ? "" : "s"}`];
+          if (item.kind === "exam") metaParts.push(`Pass mark ${Number(item.pass_percent || 60)}%`);
+          if (item.time_limit_minutes) metaParts.push(`${Number(item.time_limit_minutes)} min`);
+          const meta = `${kindText} · ${metaParts.join(" · ")}`;
+          if (item.locked) {
+            return `<li class="lms-quiz-item is-locked">
+              <span class="lms-lesson-title">${esc(item.title)}</span>
+              <span class="lms-lesson-meta">${esc(meta)}</span>
+              <span class="lms-pill">Locked</span>
+              <span class="lms-lock-note">Finish the lessons in this module first.</span>
+            </li>`;
+          }
+          const quizHref = `${base}/quizzes/${item.id}/`;
+          const stateBits = [];
+          if (preview) {
+            stateBits.push('<span class="text-muted">Preview: learners start from here.</span>');
+          } else if (item.in_progress_id) {
+            stateBits.push(`<a class="button button-small" href="${quizHref}attempt/${item.in_progress_id}/">Continue ${item.kind === "exam" ? "exam" : "quiz"}</a>`);
+          } else if (item.kind === "exam" && Number(item.attempts_left || 0) <= 0) {
+            stateBits.push('<span class="lms-pill">No attempts left</span>');
+          } else {
+            stateBits.push(`<a class="button button-small" href="${quizHref}">${item.attempts_used > 0 ? (item.kind === "exam" ? "Start new attempt" : "Retake quiz") : (item.kind === "exam" ? "Start exam" : "Start quiz")}</a>`);
+          }
+          if (item.latest_submitted_id) {
+            stateBits.push(`<a class="text-link" href="${quizHref}attempt/${item.latest_submitted_id}/">View last result</a>`);
+          }
+          const tags = [];
+          if (item.kind === "exam" && item.passed) tags.push('<span class="lms-pill lms-pill-done">Passed</span>');
+          if (item.best_percent != null) tags.push(`<span class="lms-pill">Best score: ${Number(item.best_percent)}%</span>`);
+          if (!preview && item.kind === "exam") {
+            tags.push(`<span class="lms-lesson-meta">Attempts left: ${Number(item.attempts_left || 0)} of ${Number(item.attempts_allowed || 0)}</span>`);
+          }
+          return `<li class="lms-quiz-item">
+            <a class="lms-lesson-title" href="${quizHref}">${esc(item.title)}</a>
+            <span class="lms-lesson-meta">${esc(meta)}</span>
+            <span class="lms-quiz-tags">${tags.join(" ")}</span>
+            <span class="lms-quiz-actions">${stateBits.join(" ")}</span>
+          </li>`;
+        })
+        .join("")}</ul>`
+    : '<p class="text-muted">No quizzes or exams are published for this course yet.</p>';
 
   const projectSettings = certificateState?.project_settings || { title: "", instructions: "", due_date: "", published: false };
   const project = certificateState?.project || null;
@@ -492,6 +539,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     ["overview", "Overview"],
     ["lessons", "Lessons"],
     ["live", "Live classes"],
+    ["quizzes", "Quizzes and exams"],
     ["project", "Final project"],
     ["certificate", "Certificate"],
   ];
@@ -517,6 +565,10 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     ${liveBlock}
     ${allLiveLink}
   </div>`;
+  const quizzesPanel = `<div class="portal-section-card">
+    <h2 class="portal-card-heading">Quizzes and exams</h2>
+    ${quizBlock}
+  </div>`;
   const projectPanel = `<div class="portal-section-card">
     <h2 class="portal-card-heading">Final project</h2>
     ${projectBlock}
@@ -530,6 +582,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     overview: overviewPanel,
     lessons: lessonsPanel,
     live: livePanel,
+    quizzes: quizzesPanel,
     project: projectPanel,
     certificate: certificatePanel,
   };
@@ -556,6 +609,273 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
   </div>
 </section>`;
   return layout({ title, inner, activeNav: preview ? "courses" : "courses" });
+}
+
+const SHOW_RESULT_LABELS = {
+  score: "Score shown after submit",
+  score_and_answers: "Score and answers shown after submit",
+  none: "Result not shown",
+};
+
+function quizKindText(kind) {
+  return kind === "exam" ? "Exam" : "Practice quiz";
+}
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Quiz or exam start page: instructions, attempts and the start form. */
+export function renderQuizLandingPage({
+  slug,
+  courseTitle,
+  quiz,
+  questionCount = 0,
+  locked = false,
+  preview = false,
+  basePath = null,
+  notice = "",
+  errorText = "",
+  state = {},
+}) {
+  const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
+  const quizUrl = `${base}/quizzes/${quiz.id}/`;
+  const backUrl = `${base}/?tab=quizzes`;
+  const kindText = quizKindText(quiz.kind);
+  const instructions = quiz.instructions
+    ? `<div class="lms-project-instructions">${renderLessonBody(quiz.instructions)}</div>`
+    : "";
+  const inProgressId = state.in_progress_id || null;
+  const latestId = state.latest_submitted_id || null;
+  const best = state.best_percent;
+  const attemptsLine =
+    quiz.kind === "exam"
+      ? `${Number(state.attempts_used || 0)} of ${Number(state.attempts_allowed || quiz.max_attempts || 2)} used. Attempts left: ${Number(state.attempts_left || 0)}.`
+      : "Unlimited attempts.";
+  const tags = [];
+  if (quiz.kind === "exam" && state.passed) tags.push('<span class="lms-pill lms-pill-done">Passed</span>');
+  if (best != null && quiz.show_result !== "none") tags.push(`<span class="lms-pill">Best score: ${Number(best)}%</span>`);
+
+  let actionBlock = "";
+  if (locked) {
+    actionBlock = `<div class="alert-box alert-info" role="status">Finish the lessons in this module first, then come back to this ${quiz.kind === "exam" ? "exam" : "quiz"}.</div>`;
+  } else if (preview) {
+    actionBlock = '<p class="text-muted">Preview: learners start the attempt from this page.</p>';
+  } else if (inProgressId) {
+    actionBlock = `<div class="alert-box alert-info" role="status">
+        <p>You have an attempt in progress.</p>
+        <p><a class="button button-small" href="${quizUrl}attempt/${inProgressId}/">Continue attempt</a></p>
+        ${state.in_progress_expired ? '<p>Time ran out. Open the attempt to submit your saved answers.</p>' : ""}
+      </div>`;
+  } else if (quiz.kind === "exam" && Number(state.attempts_left || 0) <= 0) {
+    actionBlock = `<div class="alert-box alert-info" role="status">
+        <p>No attempts left. Ask your instructor for an extra attempt.</p>
+      </div>`;
+  } else if (questionCount < 1) {
+    actionBlock = '<p class="text-muted">This quiz has no questions yet.</p>';
+  } else {
+    const label =
+      Number(state.attempts_used || 0) > 0
+        ? quiz.kind === "exam"
+          ? "Start new attempt"
+          : "Retake quiz"
+        : quiz.kind === "exam"
+          ? "Start exam"
+          : "Start quiz";
+    actionBlock = `<form method="post" action="${quizUrl}" class="lms-quiz-start-form">
+      <input type="hidden" name="action" value="start">
+      <button type="submit" class="button">${label}</button>
+      <p class="form-help">${quiz.kind === "exam" ? "The timer starts when you begin. Check the time limit below." : "Your score is saved when you submit."}</p>
+    </form>`;
+  }
+
+  const lastResult =
+    latestId && !inProgressId && !preview
+      ? `<p><a class="text-link" href="${quizUrl}attempt/${latestId}/">View last result</a></p>`
+      : "";
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">${preview ? "Preview · " : ""}${esc(courseTitle)} · ${esc(kindText)}</span>
+      <h1>${esc(quiz.title)}</h1>
+      <p class="section-lead">${esc(kindText)}${quiz.module_title ? ` · ${esc(quiz.module_title)}` : ""}</p>
+    </div>
+    <div class="portal-head-actions">
+      <a class="button button-small button-outline" href="${esc(backUrl)}">Back to course</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap portal-wrap">
+    ${notice ? `<p class="alert-box alert-info" role="status">${esc(notice)}</p>` : ""}
+    ${errorText ? `<p class="alert-box alert-error" role="alert">${esc(errorText)}</p>` : ""}
+    <div class="portal-section-card">
+      <h2 class="portal-card-heading">About this ${quiz.kind === "exam" ? "exam" : "quiz"}</h2>
+      ${tags.length ? `<p class="lms-quiz-tags">${tags.join(" ")}</p>` : ""}
+      ${instructions}
+      <dl class="lms-profile-list">
+        <div><dt>Questions</dt><dd>${Number(questionCount)}</dd></div>
+        <div><dt>Pass mark</dt><dd>${Number(quiz.pass_percent || 60)}%</dd></div>
+        <div><dt>Attempts</dt><dd>${esc(attemptsLine)}</dd></div>
+        <div><dt>Time limit</dt><dd>${quiz.time_limit_minutes ? `${Number(quiz.time_limit_minutes)} minutes` : "No time limit"}</dd></div>
+        <div><dt>Results</dt><dd>${esc(SHOW_RESULT_LABELS[quiz.show_result] || SHOW_RESULT_LABELS.score)}</dd></div>
+      </dl>
+    </div>
+    <div class="portal-section-card">
+      ${actionBlock}
+      ${lastResult}
+      <p class="lms-back"><a class="text-link" href="${esc(backUrl)}">Back to course quizzes</a></p>
+    </div>
+  </div>
+</section>`;
+  return layout({ title: quiz.title, inner, activeNav: "courses" });
+}
+
+/** One question per page. No answer key is sent to the browser. */
+export function renderQuizQuestionPage({
+  slug,
+  courseTitle,
+  quiz,
+  attempt,
+  question,
+  index = 0,
+  total = 1,
+  selected = null,
+  timeLeftSeconds = null,
+  basePath = null,
+  errorText = "",
+}) {
+  const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
+  const action = `${base}/quizzes/${quiz.id}/attempt/${attempt.id}/`;
+  const quizUrl = `${base}/quizzes/${quiz.id}/`;
+  const kindText = quizKindText(quiz.kind);
+  const isLast = Number(index) >= Number(total) - 1;
+  const options = (question.options || [])
+    .map(
+      (option, optionIndex) => `<label class="lms-quiz-option" for="quiz-choice-${optionIndex}">
+        <input type="radio" id="quiz-choice-${optionIndex}" name="choice" value="${optionIndex}"${Number(selected) === optionIndex ? " checked" : ""}>
+        <span>${esc(option)}</span>
+      </label>`,
+    )
+    .join("");
+  const timer =
+    timeLeftSeconds != null
+      ? `<p class="lms-quiz-timer" data-quiz-timer data-seconds="${Number(timeLeftSeconds)}" role="timer">Time left: <span data-quiz-timer-text>${esc(formatClock(timeLeftSeconds))}</span></p>
+        <p class="form-help">The timer is checked by the server. When time runs out, your saved answers are submitted.</p>`
+      : "";
+  const prevButton =
+    Number(index) > 0
+      ? '<button type="submit" name="go" value="prev" class="button button-small button-outline">Previous</button>'
+      : "";
+  const nextButton = !isLast
+    ? '<button type="submit" name="go" value="next" class="button button-small">Next</button>'
+    : "";
+  const submitButton = `<button type="submit" name="go" value="submit" class="button button-small${isLast ? "" : " button-outline"}">Submit attempt</button>`;
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">${esc(courseTitle)} · ${esc(kindText)}</span>
+      <h1>${esc(quiz.title)}</h1>
+      <p class="section-lead">Question ${Number(index) + 1} of ${Number(total)}</p>
+    </div>
+    <div class="portal-head-actions">
+      <a class="button button-small button-outline" href="${esc(quizUrl)}">Back to ${quiz.kind === "exam" ? "exam" : "quiz"}</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap portal-wrap">
+    ${errorText ? `<p class="alert-box alert-error" role="alert">${esc(errorText)}</p>` : ""}
+    ${timer}
+    <div class="portal-section-card lms-quiz-card">
+      <form method="post" action="${esc(action)}" class="lms-quiz-form">
+        <input type="hidden" name="question_id" value="${Number(question.id)}">
+        <input type="hidden" name="index" value="${Number(index)}">
+        <fieldset class="lms-quiz-fieldset">
+          <legend class="lms-quiz-prompt">${esc(question.prompt)}</legend>
+          <div class="lms-quiz-options">${options}</div>
+        </fieldset>
+        <p class="form-help">Choose one answer. You can skip a question and come back with Previous.</p>
+        <div class="lms-quiz-nav">
+          ${prevButton}
+          ${nextButton}
+          ${submitButton}
+        </div>
+      </form>
+    </div>
+  </div>
+</section>`;
+  return layout({ title: `${quiz.title} · Question ${Number(index) + 1}`, inner, activeNav: "courses" });
+}
+
+/** Result page after submit. Answers only show when show_result allows them. */
+export function renderQuizResultPage({
+  slug,
+  courseTitle,
+  quiz,
+  attempt,
+  result,
+  canRetry = false,
+  basePath = null,
+}) {
+  const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
+  const quizUrl = `${base}/quizzes/${quiz.id}/`;
+  const backUrl = `${base}/?tab=quizzes`;
+  const kindText = quizKindText(quiz.kind);
+  const scoreBlock = result.showScore
+    ? `<div class="lms-quiz-score">
+        <p class="lms-quiz-score-value">${Number(result.scorePercent)}%</p>
+        <p class="text-muted">${Number(result.scorePoints)} of ${Number(result.totalPoints)} points</p>
+        ${quiz.kind === "exam" ? `<p><span class="lms-pill ${result.passed ? "lms-pill-done" : ""}">${result.passed ? "Passed" : "Not passed"}</span> Pass mark: ${Number(result.passPercent)}%</p>` : '<p class="text-muted">Practice quiz. This does not block your certificate.</p>'}
+      </div>`
+    : '<p class="text-muted" role="status">Your attempt was submitted.</p>';
+  const review = result.showAnswers && result.review.length
+    ? `<h2 class="portal-card-heading">Your answers</h2>
+      <ol class="lms-quiz-review">${result.review
+        .map((item, i) => {
+          const yourAnswer = item.response == null ? "Not answered" : item.options[item.response] ?? "Not answered";
+          const correctAnswer = item.options[item.correct] ?? "";
+          return `<li class="lms-quiz-review-item">
+            <p><strong>${Number(i) + 1}. ${esc(item.prompt)}</strong></p>
+            <p>Your answer: ${esc(yourAnswer)}</p>
+            <p>Correct answer: ${esc(correctAnswer)}</p>
+            <p><span class="lms-pill ${item.is_correct ? "lms-pill-done" : ""}">${item.is_correct ? "Correct" : "Wrong"}</span> ${Number(item.awarded)} of ${Number(item.points)} point${Number(item.points) === 1 ? "" : "s"}</p>
+          </li>`;
+        })
+        .join("")}</ol>`
+    : result.showAnswers
+      ? '<p class="text-muted">No questions to review.</p>'
+      : "";
+  const retry = canRetry
+    ? `<p><a class="button button-small" href="${quizUrl}">${quiz.kind === "exam" ? "Start new attempt" : "Retake quiz"}</a></p>`
+    : "";
+  const inner = `<section class="page-head wrap portal-hero">
+  <div class="portal-head-row">
+    <div>
+      <span class="eyebrow">${esc(courseTitle)} · ${esc(kindText)}</span>
+      <h1>${esc(quiz.title)}</h1>
+      <p class="section-lead">Attempt result</p>
+    </div>
+    <div class="portal-head-actions">
+      <a class="button button-small button-outline" href="${esc(backUrl)}">Back to course</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-section-card">
+      <h2 class="portal-card-heading">Result</h2>
+      ${scoreBlock}
+      ${retry}
+    </div>
+    ${review ? `<div class="portal-section-card">${review}</div>` : ""}
+    <p class="lms-back"><a class="text-link" href="${esc(backUrl)}">Back to course quizzes</a></p>
+  </div>
+</section>`;
+  return layout({ title: `${quiz.title} · Result`, inner, activeNav: "courses" });
 }
 
 /** One lesson page with body, resource, mark done form and Previous/Next. */

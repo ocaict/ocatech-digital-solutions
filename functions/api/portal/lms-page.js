@@ -16,6 +16,7 @@ import {
 } from "../../lib/lms.js";
 import { errorText, noticeText } from "../../lib/lms-account-html.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
+import { getLearnerAssessments } from "../../lib/lms-quizzes.js";
 import {
   htmlResponse,
   redirectResponse,
@@ -119,6 +120,9 @@ export async function onRequestGet(context) {
     sequential: Boolean(access.course.sequential),
     groupId: access.enrolment.group_id,
   });
+  const quizzes = await getLearnerAssessments(env.DB, slug, account.id, {
+    sequential: Boolean(access.course.sequential),
+  });
   const fee = await getFeeStatus(env.DB, access.enrolment);
   const certificateState = await getCertificateEligibility(env.DB, {
     enrolment: access.enrolment,
@@ -146,6 +150,7 @@ export async function onRequestGet(context) {
       progress,
       states,
       liveClasses,
+      quizzes,
       fee,
       certificateState,
       tab,

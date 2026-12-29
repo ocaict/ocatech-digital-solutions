@@ -13,6 +13,7 @@ import {
   resolveLmsAccount,
 } from "../../lib/lms.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
+import { getAccountQuizzes } from "../../lib/lms-quizzes.js";
 import {
   htmlResponse,
   redirectResponse,
@@ -23,6 +24,7 @@ import {
   renderCertificatesPage,
   renderMyCoursesPage,
   renderProfilePage,
+  renderQuizzesPage,
 } from "../../lib/lms-account-html.js";
 import {
   changeAccountPassword,
@@ -112,6 +114,11 @@ export async function onRequestGet(context) {
   if (page === "courses") {
     const home = await getLmsHome(env.DB, account);
     return htmlResponse(renderMyCoursesPage({ account, courses: home.courses || [] }));
+  }
+
+  if (page === "quizzes") {
+    const groups = await getAccountQuizzes(env.DB, account);
+    return htmlResponse(renderQuizzesPage({ groups }));
   }
 
   if (page === "certificates") {

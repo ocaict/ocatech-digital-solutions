@@ -616,7 +616,8 @@ CREATE TABLE IF NOT EXISTS lms_assessments (
   show_result TEXT NOT NULL DEFAULT 'score'
     CHECK (show_result IN ('score', 'score_and_answers', 'none')),
   published INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  position INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS lms_questions (
@@ -644,7 +645,8 @@ CREATE TABLE IF NOT EXISTS lms_attempts (
   passed INTEGER,
   status TEXT NOT NULL DEFAULT 'in_progress'
     CHECK (status IN ('in_progress', 'submitted')),
-  extra_attempt_granted INTEGER NOT NULL DEFAULT 0
+  extra_attempt_granted INTEGER NOT NULL DEFAULT 0,
+  question_order_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lms_answers (

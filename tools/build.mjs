@@ -3189,6 +3189,7 @@ function renderPortalAdmin() {
               <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true">Builder</button>
               <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false">Classes and groups</button>
               <button type="button" class="lms-subtab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false">Reports</button>
+              <button type="button" class="lms-subtab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false">Quizzes and exams</button>
             </div>
           </div>
           <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
@@ -3234,7 +3235,7 @@ function renderPortalAdmin() {
                 <label class="lms-check-label" for="lms-require-lessons"><input type="checkbox" id="lms-require-lessons" checked> All lessons done</label>
                 <label class="lms-check-label" for="lms-require-project"><input type="checkbox" id="lms-require-project"> Final project approved</label>
                 <label class="lms-check-label" for="lms-require-fees"><input type="checkbox" id="lms-require-fees"> Fees paid in full</label>
-                <label class="lms-check-label lms-check-disabled" for="lms-require-exam"><input type="checkbox" id="lms-require-exam" disabled> Exam passed (arrives with quizzes in Phase 3.7)</label>
+                <label class="lms-check-label" for="lms-require-exam"><input type="checkbox" id="lms-require-exam"> Exam passed</label>
               </fieldset>
               <div class="form-group form-col-full">
                 <h4 class="lms-form-subhead">Final project</h4>
@@ -3404,11 +3405,43 @@ function renderPortalAdmin() {
         <div id="lms-view-reports" class="hidden" data-lms-panel="reports">
           <div class="portal-section-card">
             <h3 class="portal-card-heading">Course report</h3>
-            <p class="text-muted">Enrolments, fees and the next live class for this course. Quiz and exam pass rates arrive with quizzes in Phase 3.7.</p>
+            <p class="text-muted">Enrolments, fees, the next live class and quiz and exam pass rates for this course.</p>
             <div id="lms-report-body"><p class="text-muted">Open a course to see its report.</p></div>
             <div id="lms-report-readiness" class="lms-report-section"></div>
             <div id="lms-report-projects" class="lms-report-section"></div>
             <p><a id="lms-report-export" class="button button-small button-outline hidden" href="/api/staff/lms/export" download>Download CSV</a></p>
+          </div>
+        </div>
+
+        <div id="lms-view-quizzes" class="hidden" data-lms-panel="quizzes">
+          <div class="portal-section-card">
+            <div class="portal-card-header-flex">
+              <div>
+                <h3 class="portal-card-heading">Quizzes and exams</h3>
+                <p class="text-muted">Create practice quizzes and graded exams for this course. Publish an assessment to show it to learners. Quizzes have unlimited attempts. Exams use the attempt limit you set.</p>
+              </div>
+            </div>
+            <div id="lms-quiz-msg" class="alert-box hidden" role="alert"></div>
+            <div class="lms-inline-actions">
+              <button type="button" id="lms-quiz-new" class="button button-small">New quiz or exam</button>
+              <button type="button" id="lms-quiz-reload" class="button button-small button-quiet">Refresh</button>
+            </div>
+            <div id="lms-quiz-editor"></div>
+          </div>
+          <div id="lms-quiz-list"></div>
+          <div id="lms-quiz-attempts-card" class="portal-section-card hidden">
+            <div class="portal-card-header-flex">
+              <div>
+                <h3 class="portal-card-heading" id="lms-quiz-attempts-title">Attempts</h3>
+                <p class="text-muted">Learner, started, submitted, score and pass mark. Filter by course group.</p>
+              </div>
+              <button type="button" id="lms-quiz-attempts-close" class="button button-small button-quiet">Close attempts</button>
+            </div>
+            <div class="form-group" id="lms-quiz-attempts-filter-wrap">
+              <label for="lms-quiz-group-filter">Group</label>
+              <select id="lms-quiz-group-filter"><option value="">All learners</option></select>
+            </div>
+            <div id="lms-quiz-attempts"></div>
           </div>
         </div>
       </div>

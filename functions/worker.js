@@ -60,7 +60,7 @@ import { onRequestGet as portalAdminGet, onRequestPost as portalAdminPost } from
 import { onRequestPost as staffInvitePost } from "./api/staff/invite.js";
 import { onRequestGet as staffAcceptGet, onRequestPost as staffAcceptPost } from "./api/staff/accept.js";
 import { onRequestGet as staffLmsGet, onRequestPost as staffLmsPost, onRequestExport as staffLmsExport } from "./api/staff/lms.js";
-import { onRequestGet as staffLmsPreviewGet } from "./api/staff/lms-preview.js";
+import { onRequestGet as staffLmsPreviewGet, onRequestQuizGet as staffLmsQuizPreviewGet } from "./api/staff/lms-preview.js";
 import { onRequestGet as staffLmsLivePageGet } from "./api/staff/lms-live-page.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
@@ -78,6 +78,7 @@ import {
   onRequestPostProfile as accountProfilePost,
 } from "./api/portal/account-page.js";
 import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
+import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCustomCoursePage } from "./lib/custom-course-page.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
@@ -269,6 +270,30 @@ export default {
     }
     if (pathname === "/api/portal/lms/join") return postOnly(request, env, ctx, portalLmsJoinPost);
 
+    // Learner quiz and exam pages and forms (Phase 3.7).
+    const lmsQuizMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/quizzes\/(\d+)(?:\/attempt\/(\d+))?$/);
+    if (lmsQuizMatch) {
+      const quizParams = { slug: lmsQuizMatch[1], id: lmsQuizMatch[2], attemptId: lmsQuizMatch[3] };
+      if (request.method === "POST") {
+        return secure(await portalLmsQuizPost({ request, env, ctx, params: quizParams }));
+      }
+      if (request.method === "GET" || request.method === "HEAD") {
+        const account = await resolveLmsAccount(request, env);
+        if (!account) {
+          const search = new URL(request.url).search;
+          return secure(new Response(null, {
+            status: 302,
+            headers: {
+              Location: new URL(`/portal/login/?next=${encodeURIComponent(originalPathname + search)}`, request.url).toString(),
+              "Cache-Control": "no-store",
+            },
+          }));
+        }
+        return secure(await portalLmsQuizGet({ request, env, ctx, params: quizParams }));
+      }
+      return secure(new Response(null, { status: 405, headers: { Allow: "GET, POST" } }));
+    }
+
     // Learner final project form (moved from the old dashboard).
     const lmsProjectMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/project$/);
     if (lmsProjectMatch) {
@@ -402,6 +427,15 @@ export default {
       }));
     }
 
+    // Staff quiz preview: /staff/preview/{slug}/quizzes/{id}/.
+    const lmsQuizPreviewMatch = pathname.match(/^\/staff\/preview\/([a-z0-9-]+)\/quizzes\/(\d+)$/);
+    if (lmsQuizPreviewMatch && (request.method === "GET" || request.method === "HEAD")) {
+      return secure(await staffLmsQuizPreviewGet({
+        request, env, ctx,
+        params: { slug: lmsQuizPreviewMatch[1], quizId: lmsQuizPreviewMatch[2] },
+      }));
+    }
+
     // Staff course preview: /staff/preview/{slug}/ and .../lessons/{id}/.
     const lmsPreviewMatch = pathname.match(/^\/staff\/preview\/([a-z0-9-]+)(?:\/lessons\/(\d+))?$/);
     if (lmsPreviewMatch && (request.method === "GET" || request.method === "HEAD")) {
@@ -416,6 +450,7 @@ export default {
       "/portal": "home",
       "/portal/index.html": "home",
       "/portal/courses": "courses",
+      "/portal/quizzes": "quizzes",
       "/portal/certificates": "certificates",
       "/portal/profile": "profile",
     };

@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6 and 3.6b are built and deployed. Migrations 037 and 038 are applied to live D1. Phase 3.6c (staff dashboard shell, sidebar and role menus) is built 29 December 2026; build, check and 327 tests pass. It is not committed or deployed yet. Next: Phase 3.7 (quizzes and exams).
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.6, 3.6b and 3.6c are built and deployed. Migrations 037 and 038 are applied to live D1. Phase 3.7 (quizzes and exams) is built locally on 29 December 2026; build, check and 331 tests pass. It is not committed or deployed yet, and migration 039 is not applied to live D1 yet. Next: back up D1, apply migration 039, deploy, then hand test the quiz builder and learner attempts. Then start Phase 3.8 (payments and access).
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -727,7 +727,16 @@ Delete only after owner confirms. Take `backups/2026-12-29-before-cleanup.sql` f
 
 **Done when:** `/staff/` uses one sidebar and tabbed shell on phone and desktop; the header no longer covers the heading; stat cards fit at 360 px; each role sees only its links and default page; existing staff tools still work; the old Classes/materials tab is gone; links work without JavaScript; build, check and tests pass; hand test owner, desk and instructor at 360 px, desktop and keyboard. Then start Phase 3.7.
 
-### Phase 3.7 — Quizzes and exams
+### Phase 3.7 — Quizzes and exams (built locally 29 December 2026)
+
+**Built locally 29 December 2026.** Not committed, not deployed, and migration 039 is not applied to live D1 yet. Build and check pass; 331 tests pass, including access gate, attempt limits, timer expiry, grading, answer key absent from learner pages, extra attempt, reset, certificate exam rule and report pass rate. Hand test in the browser is not done yet. Migration `db/migrations/039-lms-quizzes.sql` adds `lms_assessments.position` and `lms_attempts.question_order_json`.
+
+What is built:
+- Staff: **Quizzes and exams** tab in the course builder. Create, edit, reorder, publish/hide and delete quizzes and exams. Settings: title, kind, module (optional), position, pass %, attempts (exams), time limit (blank = none), shuffle, show result, instructions, published. Question editor for single choice and true/false: add, edit, delete, reorder. Preview as learner. Attempts view per quiz with learner, group, started, submitted, score and passed; filter by course group; grant one extra attempt or reset attempts (audit row each).
+- Learner: **Quizzes and exams** item in the sidebar and `/portal/quizzes/` page; course page **Quizzes and exams** tab with status (not started, best score, passed, attempts left). Attempt page shows one question per page with “Question 3 of 10”, Previous/Next, Submit attempt and plain form POST. Server-side timer uses `started_at + time_limit + 1 min grace`; expired attempts auto-submit saved answers on load, save or start. Grading is server-side; the answer key never goes to the browser. Results follow `show_result`.
+- Exam rule: an exam uses `max_attempts + SUM(extra_attempt_granted)`; the best passed attempt counts. The certificate check *Exam passed* requires a passed submitted attempt for every published exam in the course. Quizzes never block the certificate. Module-linked assessments stay locked until all lessons in that module are done when sequential mode is on.
+- Report: course report now includes quiz/exam counts and exam pass rate.
+
 Two kinds in one builder, one table (`lms_assessments.kind`):
 
 - **Quiz (practice).** Unlimited attempts, score shown, answers shown after submit if the owner allows. Does not block the certificate unless staff says so.

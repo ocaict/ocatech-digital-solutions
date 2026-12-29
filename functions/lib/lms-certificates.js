@@ -3,6 +3,7 @@
 // staff issue action and the legacy admin Graduate action.
 
 import { getCourseTree, getDoneSet, getFeeStatus, isLessonComplete } from "./lms.js";
+import { getExamStatus } from "./lms-quizzes.js";
 
 export const PROJECT_STATUS_LABELS = {
   pending: "Submitted, waiting for review",
@@ -133,6 +134,23 @@ export async function getCertificateEligibility(db, {
   const projectOk = project?.status === "approved";
   const feesOk = Boolean(feeStatus && (feeStatus.key === "paid" || Number(feeStatus.balance || 0) <= 0));
 
+  let examStatus = { total: 0, passed: 0, ok: false, detail: "No exam published yet" };
+  if (!preview && slug && rule.require_exam === 1) {
+    let examAccountId = givenAccountId == null ? null : Number(givenAccountId);
+    if (examAccountId == null && enrolment) {
+      try {
+        const student = await db
+          .prepare("SELECT account_id FROM students WHERE student_id = ?")
+          .bind(enrolment.student_id)
+          .first();
+        examAccountId = student?.account_id == null ? null : Number(student.account_id);
+      } catch {
+        examAccountId = null;
+      }
+    }
+    examStatus = await getExamStatus(db, { courseSlug: slug, accountId: examAccountId });
+  }
+
   const checks = [
     {
       key: "lessons",
@@ -159,8 +177,8 @@ export async function getCertificateEligibility(db, {
       key: "exam",
       label: "Exam passed",
       required: rule.require_exam === 1,
-      ok: false,
-      detail: "Exam checks arrive with quizzes in Phase 3.7.",
+      ok: preview ? false : examStatus.ok,
+      detail: preview ? previewDetail : examStatus.detail,
     },
   ];
   const missing = checks

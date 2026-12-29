@@ -148,3 +148,13 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Hand-check the staff dashboard.** Sign in as owner, desk and instructor. Check the menu, pages and tabs on a phone (360 px), desktop and keyboard. Check the stat cards fit and the heading is not covered.
 - [ ] **Owner decision: instructor scope.** Should instructors see only their own courses and groups? Today all instructors see all courses, attendance and projects.
 - [ ] **Owner decision: desk payments.** Should front desk see payment totals and record desk payments? Today desk can open Students and record payments.
+
+### Phase 3.7 quizzes and exams (built locally 29 December 2026, not deployed yet)
+
+- [ ] **Confirm the exam certificate rule.** Current rule: when *Exam passed* is ticked in the course rule, the learner must pass **every published exam** in that course. Practice quizzes never block the certificate. Tell us if you want one main exam only or a different rule.
+- [ ] **Confirm exam defaults.** New exams use 2 attempts and a 60% pass mark; staff can change both per exam. Time limit is blank (none) unless staff sets it. Shuffle is off unless staff turns it on.
+- [ ] **Confirm open-book wording.** Write a short line in each exam’s instructions to say whether it is open book. There is no camera proctoring or lockdown browser.
+- [ ] **Apply migration 039 and deploy.** Not done yet. Back up D1 first, then apply `db/migrations/039-lms-quizzes.sql` to live D1 and deploy the Worker. Until then, quizzes and exams are local only.
+- [ ] **Hand-check the quiz builder.** In `/staff/` → **Courses** → **Quizzes and exams** as owner or instructor: create a quiz and an exam, add single-choice and true/false questions, preview as learner, publish, reorder, hide, and check the attempts view with the group filter, grant extra attempt and reset attempts.
+- [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
+- [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.

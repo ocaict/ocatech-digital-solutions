@@ -468,9 +468,6 @@ export async function saveCourse(db, body) {
   const requireExam = boolInt(body.require_exam);
   const requireFees = boolInt(body.require_fees);
 
-  if (requireExam) {
-    return { ok: false, status: 400, message: "Exam checks arrive with quizzes in Phase 3.7. Leave the exam rule off for now." };
-  }
   if (requireProject && !projectTitle) {
     return { ok: false, status: 400, message: "Add a final project title before requiring the final project." };
   }
@@ -547,7 +544,7 @@ export async function saveCourse(db, body) {
       project_published: projectPublished === 1,
       require_lessons: requireLessons === 1,
       require_project: requireProject === 1,
-      require_exam: false,
+      require_exam: requireExam === 1,
       require_fees: requireFees === 1,
     },
   };
@@ -1747,6 +1744,39 @@ export async function getCourseReport(db, slug) {
     .bind(slug)
     .all();
 
+  const { results: quizRows } = await db
+    .prepare(
+      `SELECT a.id, a.title, a.kind, a.published,
+              (SELECT COUNT(*) FROM lms_questions q WHERE q.assessment_id = a.id) AS question_count,
+              (SELECT COUNT(*) FROM lms_attempts at WHERE at.assessment_id = a.id AND at.status = 'submitted') AS attempts,
+              (SELECT COUNT(*) FROM lms_attempts at WHERE at.assessment_id = a.id AND at.status = 'submitted' AND at.passed = 1) AS passed
+       FROM lms_assessments a
+       WHERE a.course_slug = ?
+       ORDER BY a.position ASC, a.id ASC`,
+    )
+    .bind(slug)
+    .all();
+  const quizItems = (quizRows || []).map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    kind: row.kind,
+    published: Number(row.published || 0) === 1,
+    question_count: Number(row.question_count || 0),
+    attempts: Number(row.attempts || 0),
+    passed: Number(row.passed || 0),
+  }));
+  const examItems = quizItems.filter((item) => item.kind === "exam" && item.published);
+  const examAttempts = examItems.reduce((sum, item) => sum + item.attempts, 0);
+  const examPassed = examItems.reduce((sum, item) => sum + item.passed, 0);
+  const quizSummary = {
+    total: quizItems.length,
+    published: quizItems.filter((item) => item.published).length,
+    attempts: examAttempts,
+    passed: examPassed,
+    pass_rate: examAttempts ? Math.round((examPassed / examAttempts) * 100) : null,
+    items: quizItems,
+  };
+
   const totalBilled = learners.reduce((sum, row) => sum + row.total_fee, 0);
   const totalPaid = learners.reduce((sum, row) => sum + row.paid, 0);
   const totalDue = learners.reduce((sum, row) => sum + row.balance_due, 0);
@@ -1771,8 +1801,8 @@ export async function getCourseReport(db, slug) {
       total: Number(lessonRow?.total || 0),
       published: Number(lessonRow?.published || 0),
     },
-    // Quizzes and exams arrive in Phase 3.7, so there is no pass rate yet.
-    quiz_pass_rate: null,
+    quiz_pass_rate: quizSummary.pass_rate,
+    quizzes: quizSummary,
     next_class: nextClass
       ? {
           lesson_id: nextClass.lesson_id ? Number(nextClass.lesson_id) : null,
