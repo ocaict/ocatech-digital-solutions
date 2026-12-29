@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.4 are built and deployed. Phase 3.5 is built, uncommitted and not deployed; migration 036 is not applied yet.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.5 are built and deployed. Phase 3.6 is planned below; no code for it yet.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -358,7 +358,7 @@ Decisions made in this slice: the existing staff tabs stay and Courses is added 
 
 ### Phase 3.5 — Hybrid live classes on the same account
 
-**Built 29 December 2026 (uncommitted, not deployed yet).** Migration `db/migrations/036-lms-live-classes.sql` adds `lms_course_sessions` for extra classes (not applied to live D1 yet). Files: `functions/lib/lms.js` (`getCourseLiveClasses`, `getLiveSessionAccess`, `getLmsLiveList`, `getClassCalendarSession`), `functions/lib/lms-live-html.js` (new: room pages, `/portal/live/`, room CSP), `functions/api/portal/lms-live.js` (new: join + state poll), `functions/api/portal/lms-live-page.js` (new: room page + live list), `functions/api/staff/lms-live-page.js` (new: staff host room), `functions/lib/lms-staff.js` + `functions/api/staff/lms.js` (schedule-class, update-class, cancel-class, host-class, end-class; extra classes in groups view, attendance and report), `functions/lib/lms-player.js` (live-class block, room-page layout, preview hides Join), `functions/api/staff/lms-preview.js`, `functions/api/portal/lms-page.js`, `functions/lib/webinar.js` + `functions/api/webinar/calendar.ics.js` (class calendar mode), `functions/worker.js`, `wrangler.jsonc` (`/staff/live*` worker-first), `assets/js/lms-live.js` (new: room loader/poll), `assets/js/staff-lms.js`, `assets/js/portal-dashboard.js`, `tools/build.mjs`, `assets/css/styles.css`, `tests/lms-live.test.mjs` (new) and updates to `tests/lms-schema.test.mjs`, `tests/lms-player.test.mjs`. Checks: build, link check and all tests pass.
+**Built and deployed 29 December 2026** (commit `95bf483`; worker version `b48aca84-8bb7-4b9d-a54a-ba853f992e62`; migration `036-lms-live-classes.sql` applied to live D1 after backup `backups/2026-12-29-before-036.sql`; checks passed). Migration `db/migrations/036-lms-live-classes.sql` adds `lms_course_sessions` for extra classes. Files: `functions/lib/lms.js` (`getCourseLiveClasses`, `getLiveSessionAccess`, `getLmsLiveList`, `getClassCalendarSession`), `functions/lib/lms-live-html.js` (new: room pages, `/portal/live/`, room CSP), `functions/api/portal/lms-live.js` (new: join + state poll), `functions/api/portal/lms-live-page.js` (new: room page + live list), `functions/api/staff/lms-live-page.js` (new: staff host room), `functions/lib/lms-staff.js` + `functions/api/staff/lms.js` (schedule-class, update-class, cancel-class, host-class, end-class; extra classes in groups view, attendance and report), `functions/lib/lms-player.js` (live-class block, room-page layout, preview hides Join), `functions/api/staff/lms-preview.js`, `functions/api/portal/lms-page.js`, `functions/lib/webinar.js` + `functions/api/webinar/calendar.ics.js` (class calendar mode), `functions/worker.js`, `wrangler.jsonc` (`/staff/live*` worker-first), `assets/js/lms-live.js` (new: room loader/poll), `assets/js/staff-lms.js`, `assets/js/portal-dashboard.js`, `tools/build.mjs`, `assets/css/styles.css`, `tests/lms-live.test.mjs` (new) and updates to `tests/lms-schema.test.mjs`, `tests/lms-player.test.mjs`. Checks: build, link check and all tests pass.
 
 Note: staff start and end a course class from `/staff/live/{sessionId}/` (owner or instructor only). The public webinar host route `/api/instructor/class/start` still requires the configured host email and was not changed.
 
@@ -462,9 +462,115 @@ Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), fee
 **Done when:** staff schedule a live class from the Classes tab (with or without a module); an enrolled learner sees it on the course page and `/portal/live/`, joins with their signed-in account while live, and the join appears in `webinar_attendance` beside manual attendance; a not-enrolled learner or a locked lesson cannot join; public `/webinar/` still works; build, check and tests pass; hand test at 360 px and with the keyboard.
 
 ### Phase 3.6 — Progress, assignments and certificates
-- Start with lesson progress and the existing project submission review.
-- Add simple staff-set assignments: title, instructions, due date, submit link or file, short feedback. Reuse `project_submissions` shape rather than adding a parallel table if possible.
-- Certificate rule is owner-set (for example: all published lessons done + exam passed + live attendance + project approved + tuition settled). Issue through the existing `certificates` table and `/verify/` code. No PDF generator.
+
+**Status: planned 29 December 2026. No code yet.**
+
+**Why this phase.** Lesson progress works (`lms_progress`, live lessons done after the class ends). A learner can submit one capstone project on `/portal/` through `/api/portal/submit-project`, stored in `project_submissions` (one row per enrolment). Staff review it in the admin **Projects** tab. Staff issue a certificate with the **Graduate** action in `admin.js`: it marks the enrolment completed and inserts a row in `certificates` with `code = enrolment_id`, which `/verify/` already checks. But the course page still says **Nothing yet** for both assignments and certificates. The builder’s certificate rule is free text only and is not enforced. This phase connects the pieces and keeps the existing code and `/verify/` format.
+
+**Goal.** Staff set the final project (title, instructions, due date, visibility) and the certificate rule for a course. A learner sees the project and certificate checklist on the course page, submits the project with the existing form (link or file), and sees staff feedback. Staff review the project and issue a certificate only when the rule is met. The existing certificate code and `/verify/` page stay the same. No PDF generator.
+
+**Decisions already fixed by the owner**
+- Live attendance is **not** required for a certificate. Attendance is still recorded for reports. No live-attendance checkbox.
+- Class group is optional and does not affect the certificate rule.
+- Live classes and extra classes are optional; extra classes do not count in lesson progress.
+
+**Scope choice: one final project per course first.** `project_submissions` allows one row per enrolment, and the site already calls this the capstone/final project. This phase sets the project task on the course, reuses the existing submission form and `project_submissions`, and adds staff review feedback beside it. Multiple assignments per course are **not** built first (see Owner input).
+
+**Migration 037** (`db/migrations/037-lms-project-certificates.sql`, also in `db/schema.sql`; additive; back up D1 before remote run). `lms_courses.certificate_rule` stays as the plain note shown to learners.
+
+```sql
+ALTER TABLE lms_courses ADD COLUMN project_title TEXT;
+ALTER TABLE lms_courses ADD COLUMN project_instructions TEXT;
+ALTER TABLE lms_courses ADD COLUMN project_due_date TEXT;
+ALTER TABLE lms_courses ADD COLUMN project_published INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE lms_courses ADD COLUMN require_lessons INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE lms_courses ADD COLUMN require_project INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE lms_courses ADD COLUMN require_exam INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE lms_courses ADD COLUMN require_fees INTEGER NOT NULL DEFAULT 0;
+```
+
+Notes:
+- `require_exam` is stored now for Phase 3.7 and stays `0`. The staff form hides the checkbox until exams ship and the server refuses `require_exam = 1` before then, so it cannot block a certificate by mistake.
+- `require_project = 1` needs a project title; the server refuses to save otherwise.
+- No new submission table: the project task lives on `lms_courses`, the learner submission stays in `project_submissions`.
+
+**Certificate rule check (one server function, used by the page, report and issue action)**
+`functions/lib/lms-certificates.js` returns `{ eligible, checks: [{ key, label, required, ok, detail }], missing: [] }` for one enrolment:
+1. **Lessons done** (`require_lessons`): every published lesson in a published module is complete. Live lessons count as done after the session ends. Extra classes and locked/hidden lessons do not count. Same rule as the course progress bar.
+2. **Final project approved** (`require_project`): a `project_submissions` row for this enrolment has `status = 'approved'`. Submitted or needs-work is not enough. Re-submission resets it to `pending` (existing form already does this).
+3. **Fees paid in full** (`require_fees`): the existing ledger balance is zero (same calculation as `getFeeStatus`; no fee on record counts as paid).
+4. **Exam passed** (`require_exam`): not enforced until Phase 3.7; refused while `0`.
+- Live attendance is never a requirement.
+- All required checks must be true. There is no staff override in the first build; staff can change the rule or record a payment instead.
+- Issuing a certificate uses the existing code format (`code = enrolment_id`), sets `enrolments.status = 'completed'`, inserts or reuses the `certificates` row (idempotent, same as `graduate`), marks the student completed when no course is still open, and writes an audit row.
+- The existing `Graduate` action in `admin.js` calls the same check when the course has an LMS rule row and is published. If the rule is not met, it refuses with the list of missing items. Old courses with no LMS rule keep today’s behaviour.
+
+**Staff side**
+- In `/staff/` → **Courses** → **Builder** (course settings), add **Final project**: title, instructions (plain text), due date (optional date), and a **Show project to learners** switch. Add **Certificate rule** checkboxes: *All lessons done* (default on), *Final project approved*, *Fees paid in full*, and a disabled note that the exam check arrives in Phase 3.7. Keep the existing certificate note text (shown to learners as the rule wording).
+- In **Courses** → **Reports**, add a **Certificate readiness** table for the course: learner, lessons done/total, project status, fees, result (Ready / Not yet + missing items), certificate code if issued, and an **Issue certificate** button when ready. Also add a **Project review** list for this course: learner, project title, link/file, submitted date, current status, short feedback box, **Approve** and **Needs work** buttons. Both are plain forms enhanced by JS.
+- Who may do what (suggested, owner to confirm): owner and instructors review the project; owner and front desk issue a certificate when the server check passes. Instructors cannot issue; desk cannot approve a project.
+- Reviewing and issuing are audited (`lms-review-project`, `lms-issue-certificate`). The existing admin **Projects** tab and `review-project` action keep working; both paths update the same `project_submissions` row.
+- A late project is not blocked. The course page shows “Due date passed” and the form still accepts a submission. No automatic reminder or nudge email (decided not to build).
+
+**Learner side**
+- **Course page** gets a **Final project** block: project title, instructions (plain paragraphs and lists, escaped), due date, current status (not submitted, submitted, approved, needs work), and staff feedback when present. A link opens `/portal/?course={slug}#project-submission-wrap` to submit or re-submit with the existing link or file form. If the project is hidden or not set, the block says so quietly.
+- **Course page** **Certificate** block replaces “Nothing yet”: the rule note, a plain checklist with tick or plain text for each requirement (for example “Lessons: 6 of 8 done — not yet”, “Final project: approved”), and either the issued certificate code with a link to `/verify/?code=…` or a plain “Not ready yet” message. All server-rendered, so it works without JavaScript.
+- **My home** `/portal/`: the existing certificate links stay. The existing capstone form preselects the course from `?course=` when the learner comes from a course page.
+- Submission stays as today: link or uploaded file (R2 through the existing upload route and `/api/portal/files/…`). No change to file size or upload limits.
+- Live classes stay optional and do not affect readiness.
+
+**Routes and APIs**
+- No new public page. The course page renders the project and certificate blocks from existing routes.
+- `/api/portal/submit-project`: unchanged input and table; reuse. Only update `/portal/` JS to preselect `?course=` where the form exists.
+- Staff API (`/api/staff/lms`): extend `save-course` for project fields and rule flags; add `review-project` (owner or instructor) and `issue-certificate` (owner or desk) actions. Audited.
+- `admin.js` `graduate` action calls the shared eligibility check for LMS courses.
+- `/api/verify` and `/verify/` do not change.
+- Optional small API: report includes `certificates` readiness rows and `projects` pending rows for the picked course.
+
+**Files to add or change**
+- `db/migrations/037-lms-project-certificates.sql`, `db/schema.sql`, `tests/lms-schema.test.mjs`.
+- `functions/lib/lms-certificates.js` (new): eligibility check, project status helper, issue certificate (shared by staff LMS and `admin.js` graduate).
+- `functions/lib/lms.js`: project and certificate data for the learner course page; fee helper reuse; no change to live-class rules.
+- `functions/lib/lms-player.js`: Final project block, Certificate checklist block.
+- `functions/lib/lms-staff.js`: project fields in course settings, rule flags, project review, certificate readiness in report, issue certificate; audit actions.
+- `functions/api/staff/lms.js`: new `review-project` and `issue-certificate` actions; role checks (review: owner/instructor; issue: owner/desk).
+- `functions/api/portal/admin.js`: `graduate` uses the shared rule check for LMS courses.
+- `functions/api/portal/submit-project.js`: no change unless a small validation update is needed.
+- `assets/js/staff-lms.js`, `assets/js/portal-dashboard.js`, `tools/build.mjs`: builder fields, report readiness and review UI, course preselect on `/portal/`.
+- `assets/css/styles.css`: checklist, project block, readiness table at 360 px.
+- `tests/lms-certificates.test.mjs` (new): eligibility, review, issue, course page and graduate gate.
+
+**Tests (`tests/lms-certificates.test.mjs`)**
+- Eligibility: lessons incomplete → not eligible with count; all published lessons done (live ended counts; extra class does not) → lessons pass; hidden lesson does not count.
+- Project: no row, pending and needs-work are not eligible; approved is; re-submission resets to pending; feedback shows on the course page escaped.
+- Fees: balance due blocks when required; paid in full passes; no fee counts as paid; rule off ignores balance.
+- Rule flags: `require_project` without a project title is refused on save; `require_exam = 1` refused before Phase 3.7; changing rule changes eligibility.
+- Issue: owner and desk can issue when eligible; instructor and anonymous cannot; not-eligible issue returns 400 with missing list and writes no certificate; issuing twice returns the same code; enrolment becomes completed; audit row written.
+- Existing `graduate` action is blocked for an LMS course with a missing rule item, and still works for legacy courses without an LMS rule.
+- Project review: owner and instructor can approve or mark needs work with feedback; desk cannot; other course’s submission cannot be reviewed; audit row written.
+- Course page: Final project and Certificate blocks render with one H1, escaped text, no inline script or style, and work without JS; My home preselect does not leak another learner’s course.
+- `/verify/` still returns the issued code (existing tests stay green).
+
+**Order of work**
+1. Migration 037 + schema parity test.
+2. `functions/lib/lms-certificates.js` eligibility, project helper and issue function, with unit tests.
+3. Staff builder fields and rule flags; extend `save-course` and report data.
+4. Staff review project and issue certificate actions + role checks; wire `admin.js` graduate to the shared check.
+5. Learner course page Final project and Certificate blocks; `/portal/` course preselect.
+6. Staff UI in Courses (Builder fields, Reports readiness and review), CSS at 360 px.
+7. Full build, check and tests; hand test learner, staff, and `/verify/`.
+
+**Owner input needed**
+- Confirm the certificate rule per course. Suggest: *All lessons done* and *Final project approved* are required; *Fees paid in full* is optional per course; *Exam passed* arrives in Phase 3.7. Owner can tick each course differently in the builder.
+- Is one final project per course enough at first, or do you need several assignments with separate due dates and feedback? Suggest one now, more later if needed.
+- Who reviews the project and who issues the certificate? Suggest owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve.
+- Should a late project be accepted with a “Due date passed” note (suggested), or blocked after the due date?
+- Confirm the short rule text learners see on the course page (for example “All lessons done and final project approved”).
+
+**Out of scope for 3.6 (next phases)**
+Quizzes and exams (3.7; `require_exam` is reserved), fee-based lesson access (3.8), import of old `materials` and `topic_progress` (3.9), multiple assignments/rubrics/gradebook, PDF certificates, automatic certificate issue or email, automatic reminders, plagiarism checks, camera proctoring.
+
+**Done when:** staff set a project and rule in the builder; a learner sees the project and checklist on the course page, submits a link or file, sees feedback; staff approve or return it; the report shows who is ready; staff issue a certificate only when the rule is met; the code checks at `/verify/`; the old admin Graduate flow is gated for LMS courses; build, check and tests pass; hand test at 360 px and with the keyboard.
 
 ### Phase 3.7 — Quizzes and exams
 Two kinds in one builder, one table (`lms_assessments.kind`):

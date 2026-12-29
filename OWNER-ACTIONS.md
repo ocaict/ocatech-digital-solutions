@@ -121,6 +121,14 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 
 ### Phase 3.5 rollout notes
 
-- [ ] **Apply migration 036** before deploy: `npx wrangler d1 export ocatech_db --remote --output=backups/before-036.sql` then `npx wrangler d1 execute ocatech_db --remote --file=db/migrations/036-lms-live-classes.sql`.
+- [x] **Migration 036 applied** on 29 December 2026 after backup `backups/2026-12-29-before-036.sql`. Phase 3.5 deployed on 29 December 2026.
 - [ ] **Try one live class.** On `/staff/` → **Courses** → **Classes and groups**, schedule a class (in a module or extra), open **Start class** as owner or instructor, then check the learner sees it on the course page and `/portal/live/` and can join with the same account.
 - [ ] **Check the room settings.** Joining a course class needs the same JaaS keys as the public webinar (`JAAS_PRIVATE_KEY`, `JAAS_APP_ID`, `JAAS_KEY_ID`, `JAAS_DOMAIN`). If they are missing, the page says which key is missing.
+
+### Phase 3.6 projects and certificates (planning questions)
+
+- [ ] **Certificate rule per course.** Suggest *All lessons done* and *Final project approved* are required; *Fees paid in full* is optional per course; live attendance is not required (already decided); *Exam passed* arrives in Phase 3.7. You can tick each course differently in the builder.
+- [ ] **One final project per course or several assignments?** Suggest one final project now (reuses the current capstone form and records), more later if needed.
+- [ ] **Who reviews projects and who issues certificates?** Suggest owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve.
+- [ ] **Late project.** Accept a late project with a “Due date passed” note (suggested), or block it after the due date?
+- [ ] **Certificate rule wording for learners.** Confirm the short text shown on the course page and in the builder (for example “All lessons done and final project approved”).
