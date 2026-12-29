@@ -1,0 +1,57 @@
+// GET /staff/live/{sessionId}/ — staff host room for a course live class.
+// Only the owner or an instructor can open it. The page loads the Jitsi room
+// and calls the staff host-class action to start and moderate the class.
+
+import { verifyAdminSession } from "../../lib/auth.js";
+import { canBuildCourses } from "../../lib/lms-staff.js";
+import { getWebinarSessionById } from "../../lib/webinar.js";
+import {
+  htmlResponse,
+  redirectResponse,
+  renderMessagePage,
+} from "../../lib/lms-player.js";
+import { liveCsp, renderStaffRoomPage } from "../../lib/lms-live-html.js";
+
+export async function onRequestGet(context) {
+  const { request, env, params } = context;
+  if (!env?.DB) return htmlResponse("<h1>Service unavailable</h1>", 503);
+
+  const session = await verifyAdminSession(env.DB, request);
+  if (!session) {
+    const url = new URL(request.url);
+    return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
+  }
+  if (!canBuildCourses(session)) {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Staff only",
+        text: "Only the owner or an instructor can start and host a live class.",
+      }),
+      403,
+    );
+  }
+
+  const sessionId = Number(params?.sessionId || 0);
+  const row = Number.isSafeInteger(sessionId) && sessionId > 0
+    ? await getWebinarSessionById(env.DB, sessionId).catch(() => null)
+    : null;
+  if (!row) {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Live class not found",
+        text: "We could not find that live class.",
+      }),
+      404,
+    );
+  }
+
+  return htmlResponse(
+    renderStaffRoomPage({
+      sessionId,
+      title: row.title || "Live class",
+      env,
+    }),
+    200,
+    { "Content-Security-Policy": liveCsp(env) },
+  );
+}

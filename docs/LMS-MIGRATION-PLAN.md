@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026. Status: plan only. No code is written for this plan yet.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.4 are built and deployed. Phase 3.5 is built, uncommitted and not deployed; migration 036 is not applied yet.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -357,13 +357,109 @@ Decisions made in this slice: the existing staff tabs stay and Courses is added 
 - Reports: one screen per course — enrolled, active, completed, quiz/exam pass rate, fees due, next class. CSV export reuses the existing export helper.
 
 ### Phase 3.5 — Hybrid live classes on the same account
-- Staff schedule a live class for a course or group from the builder, the Classes tab or the live class tool. If it is attached to a module, it becomes a `live` lesson with `session_id`. If it is extra, it still shows in the course's Live classes tab.
-- The learner sees date, time and Join in the course page, in My home (next live class) and in the Live classes menu. Join uses the signed-in account and the existing join gate. Free or paid rules stay as now.
-- A course can be self-paced, live or hybrid. In a hybrid course the live class sits between lessons in module order. If sequential mode is on, the next item opens after the previous item is done or the live class has passed.
-- Live attendance comes from `webinar_attendance`; staff can also mark it by hand. The certificate rule can require live attendance on hybrid courses if the owner sets that.
-- Recordings are never hosted here. Staff may add a recording link or notes as a normal lesson after the class, or the live lesson keeps a "missed class" note.
-- Keep the public `/webinar/` page for people who are not enrolled yet.
-- Extend the calendar link to include course live classes.
+
+**Built 29 December 2026 (uncommitted, not deployed yet).** Migration `db/migrations/036-lms-live-classes.sql` adds `lms_course_sessions` for extra classes (not applied to live D1 yet). Files: `functions/lib/lms.js` (`getCourseLiveClasses`, `getLiveSessionAccess`, `getLmsLiveList`, `getClassCalendarSession`), `functions/lib/lms-live-html.js` (new: room pages, `/portal/live/`, room CSP), `functions/api/portal/lms-live.js` (new: join + state poll), `functions/api/portal/lms-live-page.js` (new: room page + live list), `functions/api/staff/lms-live-page.js` (new: staff host room), `functions/lib/lms-staff.js` + `functions/api/staff/lms.js` (schedule-class, update-class, cancel-class, host-class, end-class; extra classes in groups view, attendance and report), `functions/lib/lms-player.js` (live-class block, room-page layout, preview hides Join), `functions/api/staff/lms-preview.js`, `functions/api/portal/lms-page.js`, `functions/lib/webinar.js` + `functions/api/webinar/calendar.ics.js` (class calendar mode), `functions/worker.js`, `wrangler.jsonc` (`/staff/live*` worker-first), `assets/js/lms-live.js` (new: room loader/poll), `assets/js/staff-lms.js`, `assets/js/portal-dashboard.js`, `tools/build.mjs`, `assets/css/styles.css`, `tests/lms-live.test.mjs` (new) and updates to `tests/lms-schema.test.mjs`, `tests/lms-player.test.mjs`. Checks: build, link check and all tests pass.
+
+Note: staff start and end a course class from `/staff/live/{sessionId}/` (owner or instructor only). The public webinar host route `/api/instructor/class/start` still requires the configured host email and was not changed.
+
+**Why this phase.** Phase 3.4 can already link a live lesson to a `webinar_sessions` row and create one from the lesson form. But the learner **Join class** button goes to the public `/webinar/join/` page. That page looks up the one public webinar (`currentWebinarSession`) and demands a public webinar booking. It does not know which course class the learner clicked. There is also no way to add an extra live class that is not a lesson, no learner list of all live classes, and calendar files still tell people to verify an email on the webinar page. This phase closes those gaps.
+
+**Goal.** A learner opens one enrolled course, sees its live classes with real date, time and Join, joins with the same signed-in account (no webinar booking, no second sign-in), and staff can schedule, start, cancel and mark attendance for each class from one place. Courses stay self-paced, live or hybrid in the same builder.
+
+**Staff side**
+- In `/staff/` → **Courses** → **Classes and groups**, add a **Live classes** list for the picked course. It shows every live lesson class and every extra class with date, group (if any), state (scheduled, live, ended, cancelled) and actions: reschedule, cancel, start class (owner or instructor), join as host.
+- Add a **Schedule a live class** form: title, date and time, duration, optional group, optional module. If a module is picked, the class becomes a published or draft `live` lesson in that module (same as the builder form today). If no module is picked, it is saved as an extra class in a new table `lms_course_sessions`. Extra classes show in the course Live classes block but are not in module order.
+- Reuse `scheduleWebinarSession` for creating and rescheduling, and the existing cancel, start and host-join routes. Reschedule is refused while a class is live. Cancel keeps the row and shows “This class was cancelled” to learners.
+- A class with a group set is visible only to learners whose enrolment has that `group_id`. A class with no group is visible to every learner in the course. Group is optional. A live lesson is always for the whole course at first (no group column on lessons).
+- Only owner and instructors can schedule, start and cancel a live class. Front desk can view classes where their staff role allows it, but cannot change or start them.
+- Limit to state in the UI: the free JaaS room is single. Only one live class can run at a time. Scheduling is refused while another class is live. If two classes are booked at the same time, the second cannot start until the first ends. Owner to confirm this is acceptable.
+- Attendance: extend the 3.4 attendance screen to include extra classes. Online joins come from `webinar_attendance`; manual present/absent marks stay in `attendance`. No automatic mark as done on join.
+
+**Learner side**
+- **Course page** Live classes block lists published live lessons and extra classes for this learner's group, upcoming first, then past. Each row shows date, time, state and **Join class** while live, **Add to calendar** while scheduled, or “This class has ended”. A live lesson can carry a short recap text or link in its body (no video hosting here).
+- **Lesson page** for a live lesson: Join class opens the new course room page, not `/webinar/join/`. If sequential mode locks the lesson, the Join button is hidden and the page keeps the existing locked note.
+- **New room page** `/portal/courses/{slug}/live/{sessionId}/`: signed-out visitors redirect to `/portal/login/?next=…`; not-enrolled visitors get the plain message page; a session that does not belong to the course returns 404. While scheduled, the page shows date, time and “The room opens when the class starts” and checks again every 20 s. When live, it loads the Jitsi room with the account name and shows the room. When ended or cancelled, it says so. The page works without JavaScript for the date, state and a plain refresh link; the room itself needs the Jitsi script, same as the webinar join page today.
+- **My home** `/portal/`: the existing next live class block gets a **Join class** button when the selected class is live, and links to the course room page or lesson page otherwise. Keep the calendar link.
+- **New page** `/portal/live/`: “Live classes” — upcoming and past classes across all enrolled courses, with Join and Add to calendar. Link it from My home and the course page. This is the start of the learner Live classes menu; the full sidebar comes later.
+- **Sequential mode:** a live lesson is done after its session ends, as today. A locked live lesson cannot be joined. An extra class does not block the lesson order and does not count in `done / total`.
+
+**One join check, shared by page, poll and token**
+1. Signed in, account `active`.
+2. Enrolment for the course is `active` or `completed`.
+3. Course is published and has published content.
+4. The session belongs to this course: a published live lesson in a published module, or a published `lms_course_sessions` row whose group is empty or equals the learner's `group_id`.
+5. For a live lesson, the lesson is not locked by sequential mode, and `lessons.published` and the module are published.
+6. Session is not cancelled and is `live` for a token request; scheduled, ended and cancelled return plain state, not a token.
+7. No public webinar booking or payment is required. Course access follows enrolment, the same rule as lessons, until Phase 3.8 adds a fee rule. The public webinar flow and its paid seats are untouched.
+8. On a successful join: ensure the account has a `webinar_registrations` row (`ensureAccountWebinarRegistration`), mint a JaaS participant token, and record the join in `webinar_attendance` for this session against that registration. Rate limit joins by hashed IP like `/api/webinar/join` (120/day).
+
+**Routes and APIs**
+- `POST /api/portal/lms/join` body `{ session_id }`: returns `{ ok, status, token, domain, room, name, title }` or a plain state (`scheduled`, `ended`, `cancelled`) or a clear error. Same-origin check and rate limit.
+- `GET /api/portal/lms/live?session={id}`: signed-in state poll for the room page (state, title, when, join page URL). No personal data.
+- `GET /portal/live/` and `/portal/courses/{slug}/live/{sessionId}/`: worker-rendered pages, `noindex`, `private, no-store`, covered by `run_worker_first` for `/portal/*`.
+- Staff API: extend `/api/staff/lms` with `schedule-class`, `update-class`, `cancel-class`, `host-class` and `end-class`. All five are owner/instructor only and write an audit row.
+- Calendar: add an optional class mode to `buildWebinarIcs` and `/api/webinar/calendar.ics` (for example `?id={sessionId}&class=1&slug={slug}`) so the description points to the course room page, not the public webinar email check. Public sessions keep the current text.
+- `/api/webinar/join` and the public `/webinar/` page do not change. Staff start and end routes stay as they are.
+
+**Migration 036** (`db/migrations/036-lms-live-classes.sql`, also in `db/schema.sql`; additive, back up D1 before remote run)
+
+```sql
+CREATE TABLE IF NOT EXISTS lms_course_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  session_id INTEGER NOT NULL UNIQUE REFERENCES webinar_sessions(id) ON DELETE CASCADE,
+  group_id INTEGER REFERENCES lms_groups(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_lms_course_sessions_course ON lms_course_sessions(course_slug);
+CREATE INDEX IF NOT EXISTS idx_lms_course_sessions_group ON lms_course_sessions(group_id);
+```
+
+**Files to add or change**
+- `db/migrations/036-lms-live-classes.sql`, `db/schema.sql`, `tests/lms-schema.test.mjs`.
+- `functions/lib/lms.js`: `getCourseLiveClasses`, `canAccessLiveSession`, `getNextLiveClass` using both lesson and extra classes, calendar URL with class mode.
+- `functions/lib/lms-player.js`: join button URLs, room page, `/portal/live/` page, group filtering in the course Live classes block.
+- `functions/api/portal/lms-live.js` (join + state poll), `functions/api/portal/lms-live-page.js` (room page and `/portal/live/`), `functions/api/staff/lms-live-page.js` (staff host room `/staff/live/{sessionId}/`), `functions/lib/lms-live-html.js` (room and list HTML, room CSP).
+- `functions/lib/lms-staff.js`, `functions/api/staff/lms.js`: schedule, update, cancel class; list extra classes; attendance for extra classes.
+- `functions/lib/webinar.js`: optional join URL and note in `buildWebinarIcs`; `functions/api/webinar/calendar.ics.js`: class mode.
+- `functions/worker.js`: new page and API routes.
+- `assets/js/staff-lms.js`: Live classes list and schedule form in Classes and groups.
+- `assets/js/lms-live.js` (new, small): room page loader and state poll, reusing the Jitsi embed pattern from `webinar-join.js`; no duplication of the public page logic.
+- `assets/css/styles.css`: live class list, room page, `/portal/live/` at 360 px.
+- `tools/build.mjs`: link to `/portal/live/` on `/portal/`; asset hashing; `tools/check.mjs` private routes if needed.
+- `tests/lms-live.test.mjs`: new tests.
+
+**Tests (`tests/lms-live.test.mjs`)**
+- Join gate: signed out 401; not enrolled 403; withdrawn or inactive blocked; unpublished course, module, lesson or extra class hidden; session from course A cannot be joined through course B; locked live lesson refused; cancelled, ended and scheduled sessions return state without a token.
+- Group rule: extra class with a group is visible only to learners in that group; no group means whole course.
+- Join success records one `webinar_attendance` row per account and session (idempotent), uses the account name and email, and needs no webinar booking or payment.
+- Extra class does not count in progress or block sequential order.
+- Staff schedule from no module creates `lms_course_sessions`; from a module creates a live lesson; reschedule refused while live; cancel makes learners see “cancelled”.
+- Calendar class mode contains the course room page URL; public mode unchanged.
+- Rendered HTML: one H1, no inline script or style, escaped titles, room page redirect keeps `next`, `/portal/live/` lists only the caller's courses.
+- Existing public webinar join tests stay green.
+
+**Order of work**
+1. Migration 036 + schema parity test.
+2. Join access check and `getCourseLiveClasses` in `functions/lib/lms.js`, with unit tests.
+3. Staff schedule/update/cancel endpoints and Live classes list in the Classes and groups subtab.
+4. Room page, join API, state poll and `lms-live.js`; join button on lesson page and course Live classes block.
+5. `/portal/live/` page, My home join button, class calendar mode.
+6. Attendance for extra classes; CSS for 360 px; full build, check and tests; hand test signed out, enrolled, not enrolled and group mismatch.
+
+**Owner decisions (29 December 2026)**
+- Live classes are optional in any course: staff can add them or not. A course can be lessons only.
+- Live attendance is **not** required for a certificate. Attendance is still recorded and shown for reports, but it does not block a certificate. Phase 3.6 certificate rules will not require it unless the owner changes this decision.
+- Class group is optional. Every live class can be for the whole course or for one group.
+- Only the owner and instructors schedule, start and cancel live classes. Front desk cannot. The server checks the role on every class action.
+- Working limit (not a preference): the free JaaS room is single and allows 25 monthly active users. Only one class can run at a time. Scheduling is refused while a class is live, and a second class with the same time waits until the first ends. Mention this in the staff UI.
+
+**Out of scope for 3.5 (next phases)**
+Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), fee-based access (3.8), import of old materials (3.9), recording or livestreaming (owner decision, paid 8x8 features), automatic reminder emails (decided not to build), full learner sidebar (later).
+
+**Done when:** staff schedule a live class from the Classes tab (with or without a module); an enrolled learner sees it on the course page and `/portal/live/`, joins with their signed-in account while live, and the join appears in `webinar_attendance` beside manual attendance; a not-enrolled learner or a locked lesson cannot join; public `/webinar/` still works; build, check and tests pass; hand test at 360 px and with the keyboard.
 
 ### Phase 3.6 — Progress, assignments and certificates
 - Start with lesson progress and the existing project submission review.

@@ -565,6 +565,16 @@ CREATE TABLE IF NOT EXISTS lms_groups (
     CHECK (status IN ('planned', 'active', 'finished', 'cancelled'))
 );
 
+CREATE TABLE IF NOT EXISTS lms_course_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  session_id INTEGER NOT NULL UNIQUE REFERENCES webinar_sessions(id) ON DELETE CASCADE,
+  group_id INTEGER REFERENCES lms_groups(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS lms_assessments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   course_slug TEXT NOT NULL,
@@ -623,6 +633,8 @@ CREATE INDEX IF NOT EXISTS idx_lms_modules_course ON lms_modules(course_slug, po
 CREATE INDEX IF NOT EXISTS idx_lms_lessons_module ON lms_lessons(module_id, position);
 CREATE INDEX IF NOT EXISTS idx_lms_lessons_session ON lms_lessons(session_id);
 CREATE INDEX IF NOT EXISTS idx_lms_groups_course ON lms_groups(course_slug, status);
+CREATE INDEX IF NOT EXISTS idx_lms_course_sessions_course ON lms_course_sessions(course_slug);
+CREATE INDEX IF NOT EXISTS idx_lms_course_sessions_group ON lms_course_sessions(group_id);
 CREATE INDEX IF NOT EXISTS idx_lms_assessments_course ON lms_assessments(course_slug, published);
 CREATE INDEX IF NOT EXISTS idx_lms_questions_assessment ON lms_questions(assessment_id, position);
 CREATE INDEX IF NOT EXISTS idx_lms_attempts_assessment ON lms_attempts(assessment_id, account_id);

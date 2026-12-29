@@ -8357,3 +8357,12 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
   .lms-subtab { flex: 1 1 auto; }
   .lms-lesson-row { align-items: flex-start; }
 }
+
+/* LMS live classes (Phase 3.5) */
+.lms-class-card h4 { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0 0 0.35rem; }
+.lms-class-card { display: grid; gap: 0.35rem; }
+.lms-class-card .lms-inline-actions { margin-top: 0.5rem; }
+.lms-live-item.is-locked { opacity: 0.8; }
+.lms-live-more { margin: 0.85rem 0 0; }
+.lms-room-card .join-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.lms-room-card .join-actions .button { min-height: 44px; }

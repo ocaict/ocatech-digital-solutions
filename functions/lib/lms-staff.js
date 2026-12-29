@@ -6,7 +6,17 @@
 //   - Instructors and the owner build courses; all staff manage groups and attendance.
 
 import { config } from "../generated/chat-facts.mjs";
-import { scheduleWebinarSession, parseSqlUtc } from "./webinar.js";
+import {
+  cancelWebinarSession,
+  endWebinarSession,
+  getWebinarSessionById,
+  jaasMissing,
+  jaasReady,
+  mintWebinarJwt,
+  parseSqlUtc,
+  scheduleWebinarSession,
+  startWebinarSession,
+} from "./webinar.js";
 import { formatWhen } from "./lms.js";
 
 export const DELIVERIES = new Set(["self_paced", "live", "hybrid"]);
@@ -682,7 +692,7 @@ export async function getGroupsView(db, slug) {
     .all();
   const { results: liveLessons } = await db
     .prepare(
-      `SELECT l.id, l.title, l.session_id, s.status AS session_status,
+      `SELECT l.id, l.title, l.session_id, l.duration_minutes, s.status AS session_status,
               s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
               s.cancelled_at AS session_cancelled_at
        FROM lms_lessons l
@@ -693,6 +703,65 @@ export async function getGroupsView(db, slug) {
     )
     .bind(slug)
     .all();
+  const { results: extraClasses } = await db
+    .prepare(
+      `SELECT cs.id, cs.title, cs.session_id, cs.group_id, cs.published, g.name AS group_name,
+              s.status AS session_status, s.scheduled_at AS session_scheduled_at,
+              s.scheduled_end_at AS session_scheduled_end_at, s.cancelled_at AS session_cancelled_at
+       FROM lms_course_sessions cs
+       LEFT JOIN webinar_sessions s ON s.id = cs.session_id
+       LEFT JOIN lms_groups g ON g.id = cs.group_id
+       WHERE cs.course_slug = ?
+       ORDER BY cs.id ASC`,
+    )
+    .bind(slug)
+    .all();
+  const { results: moduleRows } = await db
+    .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+    .bind(slug)
+    .all();
+
+  const liveClasses = [
+    ...(liveLessons || []).map((lesson) => ({
+      source: "lesson",
+      id: Number(lesson.id),
+      session_id: Number(lesson.session_id),
+      title: lesson.title,
+      duration_minutes: lesson.duration_minutes == null ? null : Number(lesson.duration_minutes),
+      group_id: null,
+      group_name: null,
+      published: true,
+      state: staffLiveState(lesson),
+      session_status: lesson.session_status || null,
+      session_cancelled_at: lesson.session_cancelled_at || null,
+      scheduled_at: lesson.session_scheduled_at || null,
+      scheduled_end_at: lesson.session_scheduled_end_at || null,
+      when: formatWhen(lesson.session_scheduled_at),
+    })),
+    ...(extraClasses || []).map((row) => ({
+      source: "extra",
+      id: Number(row.id),
+      session_id: Number(row.session_id),
+      title: row.title,
+      duration_minutes: null,
+      group_id: row.group_id == null ? null : Number(row.group_id),
+      group_name: row.group_name || null,
+      published: Number(row.published || 0) === 1,
+      state: staffLiveState(row),
+      session_status: row.session_status || null,
+      session_cancelled_at: row.session_cancelled_at || null,
+      scheduled_at: row.session_scheduled_at || null,
+      scheduled_end_at: row.session_scheduled_end_at || null,
+      when: formatWhen(row.session_scheduled_at),
+    })),
+  ].sort((a, b) => {
+    const rank = { live: 0, scheduled: 1, ended: 2, cancelled: 3 };
+    const diff = (rank[a.state] ?? 9) - (rank[b.state] ?? 9);
+    if (diff !== 0) return diff;
+    const ta = parseSqlUtc(a.scheduled_at)?.getTime() || 0;
+    const tb = parseSqlUtc(b.scheduled_at)?.getTime() || 0;
+    return a.state === "live" || a.state === "scheduled" ? ta - tb : tb - ta;
+  });
 
   return {
     groups: (groups || []).map((group) => ({
@@ -703,6 +772,11 @@ export async function getGroupsView(db, slug) {
     })),
     learners: await listLearners(db, slug),
     instructors: instructors || [],
+    modules: (moduleRows || []).map((row) => ({
+      id: Number(row.id),
+      title: row.title,
+      published: Number(row.published || 0) === 1,
+    })),
     liveLessons: (liveLessons || []).map((lesson) => ({
       id: Number(lesson.id),
       title: lesson.title,
@@ -713,7 +787,15 @@ export async function getGroupsView(db, slug) {
       scheduled_end_at: lesson.session_scheduled_end_at || null,
       when: formatWhen(lesson.session_scheduled_at),
     })),
+    liveClasses,
   };
+}
+
+function staffLiveState(row) {
+  if (row.session_cancelled_at) return "cancelled";
+  if (row.session_status === "live") return "live";
+  if (row.session_status === "ended") return "ended";
+  return "scheduled";
 }
 
 export async function saveGroup(db, body) {
@@ -819,6 +901,338 @@ export async function assignGroup(db, body) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Course live classes (schedule, reschedule, cancel, host, end)        */
+/* ------------------------------------------------------------------ */
+
+async function getClassTarget(db, slug, source, id) {
+  if (source === "lesson") {
+    return db
+      .prepare(
+        `SELECT l.id, l.session_id, l.title, l.published, l.module_id, m.course_slug
+         FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+         WHERE l.id = ? AND l.kind = 'live' AND l.session_id IS NOT NULL AND m.course_slug = ?`,
+      )
+      .bind(Number(id), slug)
+      .first();
+  }
+  if (source === "extra") {
+    return db
+      .prepare(
+        "SELECT id, session_id, title, group_id, published, course_slug FROM lms_course_sessions WHERE id = ? AND course_slug = ?",
+      )
+      .bind(Number(id), slug)
+      .first();
+  }
+  return null;
+}
+
+/** Which course owns a live session (through a live lesson or an extra class)? */
+async function getSessionOwner(db, sessionId) {
+  return db
+    .prepare(
+      `SELECT course_slug, source, item_id FROM (
+         SELECT m.course_slug AS course_slug, 'lesson' AS source, l.id AS item_id
+         FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+         WHERE l.session_id = ? AND l.kind = 'live'
+         UNION ALL
+         SELECT cs.course_slug AS course_slug, 'extra' AS source, cs.id AS item_id
+         FROM lms_course_sessions cs WHERE cs.session_id = ?
+       ) LIMIT 1`,
+    )
+    .bind(Number(sessionId), Number(sessionId))
+    .first();
+}
+
+function classDuration(value) {
+  if (value === "" || value == null) return 60;
+  return Math.min(480, Math.max(15, toInt(value, 60)));
+}
+
+function parseClassStart(value) {
+  const text = cleanText(value, 40);
+  if (!text) return { ok: false, message: "Choose a date and time for the class." };
+  const start = new Date(text);
+  if (Number.isNaN(start.getTime())) return { ok: false, message: "Choose a valid date and time for the class." };
+  if (start.getTime() < Date.now() - 60 * 1000) {
+    return { ok: false, message: "Choose a time in the future for the class." };
+  }
+  return { ok: true, start };
+}
+
+/** Schedule a live class: inside a module as a live lesson, or as an extra class. */
+export async function scheduleClass(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  const title = cleanText(body.title, 120);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a class title." };
+  const parsed = parseClassStart(body.session_at);
+  if (!parsed.ok) return { ok: false, status: 400, message: parsed.message };
+  const duration = classDuration(body.duration_minutes);
+  const published = body.published === undefined ? 1 : boolInt(body.published);
+
+  const moduleId = toInt(body.module_id, 0);
+  let moduleRow = null;
+  if (moduleId > 0) {
+    moduleRow = await getModule(db, moduleId);
+    if (!moduleRow || moduleRow.course_slug !== slug) {
+      return { ok: false, status: 400, message: "Choose a module from this course." };
+    }
+  }
+
+  let groupId = null;
+  if (!moduleRow) {
+    const wantedGroup = toInt(body.group_id, 0);
+    if (wantedGroup > 0) {
+      const group = await db.prepare("SELECT id, course_slug FROM lms_groups WHERE id = ?").bind(wantedGroup).first();
+      if (!group || group.course_slug !== slug) {
+        return { ok: false, status: 400, message: "Choose a group from this course." };
+      }
+      groupId = wantedGroup;
+    }
+  }
+
+  const created = await scheduleWebinarSession(db, {
+    createNew: true,
+    title,
+    scheduledAt: parsed.start,
+    durationMinutes: duration,
+    maxRegistrants: 0,
+    isPaid: false,
+    priceCents: 0,
+  }).catch((error) => {
+    console.error("lms class schedule failed:", error);
+    return { ok: false, reason: "unavailable" };
+  });
+  if (!created?.ok || !created.session?.id) {
+    if (created?.reason === "live") {
+      return { ok: false, status: 409, message: "A live class is running now. End it before you schedule a new one." };
+    }
+    return { ok: false, status: 503, message: "Could not schedule the live class right now. Try again." };
+  }
+  const sessionId = Number(created.session.id);
+
+  if (moduleRow) {
+    const last = await db
+      .prepare("SELECT COALESCE(MAX(position), 0) AS pos FROM lms_lessons WHERE module_id = ?")
+      .bind(moduleRow.id)
+      .first();
+    const position = Number(last?.pos || 0) + 1;
+    const inserted = await db
+      .prepare(
+        `INSERT INTO lms_lessons
+           (module_id, title, kind, body, resource_url, session_id, duration_minutes, position, published)
+         VALUES (?, ?, 'live', NULL, NULL, ?, ?, ?, ?)`,
+      )
+      .bind(moduleRow.id, title, sessionId, duration, position, published)
+      .run();
+    return {
+      ok: true,
+      message: published ? "Live class scheduled and added to the module." : "Live class scheduled as a draft lesson.",
+      source: "lesson",
+      id: Number(inserted?.meta?.last_row_id || 0),
+      session_id: sessionId,
+    };
+  }
+
+  const inserted = await db
+    .prepare(
+      "INSERT INTO lms_course_sessions (course_slug, session_id, group_id, title, published) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(slug, sessionId, groupId, title, published)
+    .run();
+  return {
+    ok: true,
+    message: groupId ? "Live class scheduled for the group." : "Live class scheduled for the whole course.",
+    source: "extra",
+    id: Number(inserted?.meta?.last_row_id || 0),
+    session_id: sessionId,
+  };
+}
+
+/** Change the title, time, duration, group or visibility of a scheduled class. */
+export async function updateClass(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  const source = body.source === "extra" ? "extra" : "lesson";
+  const id = toInt(body.id, 0);
+  const target = await getClassTarget(db, slug, source, id);
+  if (!target) return { ok: false, status: 404, message: "Live class not found for this course." };
+
+  const session = await getWebinarSessionById(db, target.session_id);
+  if (!session) return { ok: false, status: 404, message: "Live class not found." };
+  if (session.status === "live") {
+    return { ok: false, status: 409, message: "This class is live. End it before you change the details." };
+  }
+  if (session.status !== "scheduled") {
+    return { ok: false, status: 409, message: "Only a scheduled class can be changed." };
+  }
+  if (session.cancelled_at) {
+    return { ok: false, status: 409, message: "This class was cancelled. Schedule a new class instead." };
+  }
+
+  const title = cleanText(body.title, 120);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter a class title." };
+  const parsed = parseClassStart(body.session_at);
+  if (!parsed.ok) return { ok: false, status: 400, message: parsed.message };
+  const duration = classDuration(body.duration_minutes);
+
+  const updated = await scheduleWebinarSession(db, {
+    sessionId: Number(session.id),
+    title,
+    scheduledAt: parsed.start,
+    durationMinutes: duration,
+    maxRegistrants: Number(session.max_registrants || 0),
+    isPaid: false,
+    priceCents: 0,
+  }).catch((error) => {
+    console.error("lms class update failed:", error);
+    return { ok: false };
+  });
+  if (!updated?.ok) {
+    return { ok: false, status: 503, message: "Could not update the live class right now. Try again." };
+  }
+
+  const published = body.published === undefined ? Number(target.published || 0) : boolInt(body.published);
+  if (source === "lesson") {
+    await db
+      .prepare("UPDATE lms_lessons SET title = ?, duration_minutes = ?, published = ? WHERE id = ?")
+      .bind(title, duration, published, id)
+      .run();
+  } else {
+    let groupId = target.group_id == null ? null : Number(target.group_id);
+    if (body.group_id !== undefined) {
+      const wantedGroup = toInt(body.group_id, 0);
+      if (wantedGroup > 0) {
+        const group = await db.prepare("SELECT id, course_slug FROM lms_groups WHERE id = ?").bind(wantedGroup).first();
+        if (!group || group.course_slug !== slug) {
+          return { ok: false, status: 400, message: "Choose a group from this course." };
+        }
+        groupId = wantedGroup;
+      } else {
+        groupId = null;
+      }
+    }
+    await db
+      .prepare("UPDATE lms_course_sessions SET title = ?, group_id = ?, published = ? WHERE id = ?")
+      .bind(title, groupId, published, id)
+      .run();
+  }
+  return { ok: true, message: "Live class updated.", source, id, session_id: Number(session.id) };
+}
+
+/** Cancel a scheduled class so it never runs. */
+export async function cancelClass(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Unknown course." };
+  const source = body.source === "extra" ? "extra" : "lesson";
+  const id = toInt(body.id, 0);
+  const target = await getClassTarget(db, slug, source, id);
+  if (!target) return { ok: false, status: 404, message: "Live class not found for this course." };
+  const result = await cancelWebinarSession(db, Number(target.session_id));
+  if (!result.ok) {
+    if (result.reason === "live") {
+      return { ok: false, status: 409, message: "This class is live. End it instead of cancelling it." };
+    }
+    if (result.reason === "already") {
+      return { ok: false, status: 409, message: "This class is already cancelled." };
+    }
+    return { ok: false, status: 404, message: "Only a scheduled class can be cancelled." };
+  }
+  return { ok: true, message: "Live class cancelled. Learners will see that it was cancelled." };
+}
+
+/** Start (if needed) and mint a moderator seat for the staff host room. */
+export async function hostClass(env, staffSession, body) {
+  const db = env.DB;
+  const sessionId = toInt(body.session_id, 0);
+  const owner = await getSessionOwner(db, sessionId);
+  if (!owner) return { ok: false, status: 404, message: "Live class not found." };
+  const session = await getWebinarSessionById(db, sessionId);
+  if (!session) return { ok: false, status: 404, message: "Live class not found." };
+  if (session.cancelled_at) return { ok: false, status: 409, message: "This class was cancelled." };
+  if (session.status === "ended") {
+    return { ok: false, status: 409, message: "This class has ended. Schedule a new class to run it again." };
+  }
+
+  const live = await db
+    .prepare("SELECT id FROM webinar_sessions WHERE status = 'live' ORDER BY id DESC LIMIT 1")
+    .first()
+    .catch(() => null);
+  if (live && Number(live.id) !== sessionId) {
+    return { ok: false, status: 409, message: "Another live class is running. End it before you start this one." };
+  }
+  if (!jaasReady(env)) {
+    return {
+      ok: false,
+      status: 503,
+      message: `The live room is not set up yet. Missing: ${jaasMissing(env).join(", ")}.`,
+    };
+  }
+
+  const name = staffSession.name || staffSession.actor || "OCATECH staff";
+  const email = staffSession.email || "staff@ocatech.com.ng";
+  let seat;
+  try {
+    seat = await mintWebinarJwt(env, { name, email, role: "moderator" });
+  } catch (error) {
+    console.error("lms host token failed:", error);
+    return { ok: false, status: 500, message: "Could not open the host room. Please try again." };
+  }
+
+  if (session.status !== "live") {
+    const started = await startWebinarSession(db, {
+      hostEmail: email,
+      title: session.title,
+      sessionId,
+    }).catch((error) => {
+      console.error("lms class start failed:", error);
+      return null;
+    });
+    if (!started || Number(started.id) !== sessionId) {
+      return { ok: false, status: 409, message: "Could not start this class right now. Check for another live class and try again." };
+    }
+  } else {
+    await db
+      .prepare("UPDATE webinar_sessions SET last_activity_at = datetime('now') WHERE id = ?")
+      .bind(sessionId)
+      .run()
+      .catch(() => {});
+  }
+
+  return {
+    ok: true,
+    status: "live",
+    token: seat.token,
+    domain: seat.domain,
+    room: seat.room,
+    role: seat.role,
+    name,
+    title: session.title,
+    sessionId,
+    expiresIn: seat.expiresIn,
+  };
+}
+
+/** End a live class from the staff host room. */
+export async function endClass(db, body) {
+  const sessionId = toInt(body.session_id, 0);
+  const owner = await getSessionOwner(db, sessionId);
+  if (!owner) return { ok: false, status: 404, message: "Live class not found." };
+  const session = await getWebinarSessionById(db, sessionId);
+  if (!session) return { ok: false, status: 404, message: "Live class not found." };
+  if (session.status !== "live") {
+    return { ok: false, status: 409, message: "This class is not live." };
+  }
+  await endWebinarSession(db);
+  try {
+    await db
+      .prepare("UPDATE class_status SET status = 'ended', ended_at = datetime('now'), updated_at = datetime('now') WHERE id = 1")
+      .run();
+  } catch {}
+  return { ok: true, message: "Live class ended." };
+}
+
+/* ------------------------------------------------------------------ */
 /* Live class attendance                                               */
 /* ------------------------------------------------------------------ */
 
@@ -835,12 +1249,19 @@ export async function getLiveAttendance(db, slug, sessionId) {
     .prepare(
       `SELECT s.id, s.title, s.status, s.scheduled_at, s.scheduled_end_at, s.started_at, s.cancelled_at
        FROM webinar_sessions s
-       JOIN lms_lessons l ON l.session_id = s.id
-       JOIN lms_modules m ON m.id = l.module_id
-       WHERE s.id = ? AND m.course_slug = ?
+       WHERE s.id = ? AND (
+         EXISTS (
+           SELECT 1 FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+           WHERE l.session_id = s.id AND l.kind = 'live' AND m.course_slug = ?
+         )
+         OR EXISTS (
+           SELECT 1 FROM lms_course_sessions cs
+           WHERE cs.session_id = s.id AND cs.course_slug = ?
+         )
+       )
        LIMIT 1`,
     )
-    .bind(id, slug)
+    .bind(id, slug, slug)
     .first();
   if (!session) return null;
 
@@ -888,12 +1309,19 @@ export async function markAttendance(db, body) {
     .prepare(
       `SELECT s.id, s.scheduled_at, s.started_at
        FROM webinar_sessions s
-       JOIN lms_lessons l ON l.session_id = s.id
-       JOIN lms_modules m ON m.id = l.module_id
-       WHERE s.id = ? AND m.course_slug = ?
+       WHERE s.id = ? AND (
+         EXISTS (
+           SELECT 1 FROM lms_lessons l JOIN lms_modules m ON m.id = l.module_id
+           WHERE l.session_id = s.id AND l.kind = 'live' AND m.course_slug = ?
+         )
+         OR EXISTS (
+           SELECT 1 FROM lms_course_sessions cs
+           WHERE cs.session_id = s.id AND cs.course_slug = ?
+         )
+       )
        LIMIT 1`,
     )
-    .bind(sessionId, slug)
+    .bind(sessionId, slug, slug)
     .first();
   if (!session) return { ok: false, status: 404, message: "Live class not found for this course." };
 
@@ -957,17 +1385,26 @@ export async function getCourseReport(db, slug) {
 
   const nextClass = await db
     .prepare(
-      `SELECT l.id AS lesson_id, l.title, s.id AS session_id, s.status,
-              s.scheduled_at, s.scheduled_end_at
-       FROM lms_lessons l
-       JOIN lms_modules m ON m.id = l.module_id
-       JOIN webinar_sessions s ON s.id = l.session_id
-       WHERE m.course_slug = ? AND l.kind = 'live' AND l.published = 1 AND m.published = 1
-         AND s.cancelled_at IS NULL AND (s.status = 'live' OR s.scheduled_at >= datetime('now', '-30 minutes'))
-       ORDER BY s.scheduled_at ASC, s.id ASC
+      `SELECT * FROM (
+         SELECT l.id AS lesson_id, l.title AS title, s.id AS session_id, s.status AS status,
+                s.scheduled_at AS scheduled_at, s.scheduled_end_at AS scheduled_end_at
+         FROM lms_lessons l
+         JOIN lms_modules m ON m.id = l.module_id
+         JOIN webinar_sessions s ON s.id = l.session_id
+         WHERE m.course_slug = ? AND l.kind = 'live' AND l.published = 1 AND m.published = 1
+           AND s.cancelled_at IS NULL AND (s.status = 'live' OR (s.status = 'scheduled' AND s.scheduled_at >= datetime('now', '-30 minutes')))
+         UNION ALL
+         SELECT NULL AS lesson_id, cs.title AS title, s.id AS session_id, s.status AS status,
+                s.scheduled_at AS scheduled_at, s.scheduled_end_at AS scheduled_end_at
+         FROM lms_course_sessions cs
+         JOIN webinar_sessions s ON s.id = cs.session_id
+         WHERE cs.course_slug = ? AND cs.published = 1
+           AND s.cancelled_at IS NULL AND (s.status = 'live' OR (s.status = 'scheduled' AND s.scheduled_at >= datetime('now', '-30 minutes')))
+       )
+       ORDER BY CASE WHEN status = 'live' THEN 0 ELSE 1 END, scheduled_at ASC, session_id ASC
        LIMIT 1`,
     )
-    .bind(slug)
+    .bind(slug, slug)
     .first();
 
   const { results: groupRows } = await db
@@ -1007,7 +1444,7 @@ export async function getCourseReport(db, slug) {
     quiz_pass_rate: null,
     next_class: nextClass
       ? {
-          lesson_id: Number(nextClass.lesson_id),
+          lesson_id: nextClass.lesson_id ? Number(nextClass.lesson_id) : null,
           session_id: Number(nextClass.session_id),
           title: nextClass.title,
           status: nextClass.status,

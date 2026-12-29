@@ -273,7 +273,7 @@ export function continueTarget(tree, states) {
   return open || tree.lessons[0] || null;
 }
 
-export function sessionView(session) {
+export function sessionView(session, { roomUrl = null, calendarUrl = null } = {}) {
   const state = sessionState(session);
   const whenDate = session?.scheduled_at ? parseSqlUtc(session.scheduled_at) : null;
   return {
@@ -281,12 +281,211 @@ export function sessionView(session) {
     when: whenDate ? formatWebinarWhen(whenDate) : "",
     whenIso: toIsoUtc(session?.scheduled_at),
     endIso: toIsoUtc(session?.scheduled_end_at),
-    joinUrl: state === "live" ? "/webinar/join/" : null,
+    joinUrl: state === "live" ? roomUrl : null,
     calendarUrl:
       state === "scheduled" && session?.id
-        ? `/api/webinar/calendar.ics?id=${Number(session.id)}`
+        ? calendarUrl || `/api/webinar/calendar.ics?id=${Number(session.id)}`
         : null,
   };
+}
+
+const LIVE_STATE_ORDER = { live: 0, scheduled: 1, ended: 2, cancelled: 3 };
+
+function liveClassTime(item) {
+  const date = parseSqlUtc(item.session_scheduled_at);
+  return date ? date.getTime() : 0;
+}
+
+/** Upcoming and live classes first, then past classes, each in date order. */
+export function sortLiveClasses(list) {
+  return [...list].sort((a, b) => {
+    const rank = (LIVE_STATE_ORDER[a.state] ?? 9) - (LIVE_STATE_ORDER[b.state] ?? 9);
+    if (rank !== 0) return rank;
+    const upcoming = a.state === "live" || a.state === "scheduled";
+    return upcoming ? liveClassTime(a) - liveClassTime(b) : liveClassTime(b) - liveClassTime(a);
+  });
+}
+
+/**
+ * Every live class a learner can see in one course: published live lessons in
+ * module order plus published extra classes. Extra classes with a group are
+ * only for learners whose enrolment has that group_id.
+ */
+export async function getCourseLiveClasses(db, slug, {
+  accountId = null,
+  sequential = false,
+  groupId = null,
+  allGroups = false,
+} = {}) {
+  const { results: lessonRows } = await db
+    .prepare(
+      `SELECT l.id AS lesson_id, l.title, l.session_id,
+              s.status AS session_status, s.cancelled_at AS session_cancelled_at,
+              s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at
+       FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       JOIN webinar_sessions s ON s.id = l.session_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1
+         AND l.kind = 'live' AND l.session_id IS NOT NULL
+       ORDER BY m.position ASC, m.id ASC, l.position ASC, l.id ASC`,
+    )
+    .bind(slug)
+    .all();
+
+  const { results: extraRows } = await db
+    .prepare(
+      `SELECT cs.id AS extra_id, cs.title, cs.session_id, cs.group_id, g.name AS group_name,
+              s.status AS session_status, s.cancelled_at AS session_cancelled_at,
+              s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at
+       FROM lms_course_sessions cs
+       JOIN webinar_sessions s ON s.id = cs.session_id
+       LEFT JOIN lms_groups g ON g.id = cs.group_id
+       WHERE cs.course_slug = ? AND cs.published = 1
+       ORDER BY cs.id ASC`,
+    )
+    .bind(slug)
+    .all();
+
+  let lockMap = new Map();
+  if (accountId && sequential) {
+    const tree = await getCourseTree(db, slug);
+    const doneSet = await getDoneSet(db, accountId, tree.lessons.map((lesson) => lesson.id));
+    lockMap = lessonStates(tree, doneSet, true);
+  }
+
+  const makeItem = (raw, source) => {
+    const sessionId = Number(raw.session_id);
+    const state = sessionState({
+      status: raw.session_status,
+      cancelled_at: raw.session_cancelled_at,
+    });
+    const roomUrl = `/portal/courses/${encodeURIComponent(slug)}/live/${sessionId}/`;
+    const lessonId = source === "lesson" ? Number(raw.lesson_id) : null;
+    return {
+      source,
+      id: source === "lesson" ? lessonId : Number(raw.extra_id),
+      lesson_id: lessonId,
+      extra_id: source === "extra" ? Number(raw.extra_id) : null,
+      session_id: sessionId,
+      title: raw.title,
+      group_id: raw.group_id == null ? null : Number(raw.group_id),
+      group_name: raw.group_name || null,
+      locked: lessonId ? Boolean(lockMap.get(lessonId)?.locked) : false,
+      state,
+      session_status: raw.session_status || null,
+      session_cancelled_at: raw.session_cancelled_at || null,
+      session_scheduled_at: raw.session_scheduled_at || null,
+      session_scheduled_end_at: raw.session_scheduled_end_at || null,
+      when: formatWhen(raw.session_scheduled_at),
+      room_url: roomUrl,
+      calendar_url:
+        state === "scheduled"
+          ? `/api/webinar/calendar.ics?id=${sessionId}&class=1&slug=${encodeURIComponent(slug)}`
+          : null,
+    };
+  };
+
+  const items = (lessonRows || []).map((row) => makeItem(row, "lesson"));
+  for (const row of extraRows || []) {
+    const group = row.group_id == null ? null : Number(row.group_id);
+    if (!allGroups && group !== null && group !== Number(groupId ?? -1)) continue;
+    items.push(makeItem(row, "extra"));
+  }
+  return sortLiveClasses(items);
+}
+
+/**
+ * Access check for one course live class: the same course gate as lessons,
+ * plus the session must belong to this course (lesson or extra class) and an
+ * in-module live lesson must not be locked by sequential mode.
+ */
+export async function getLiveSessionAccess(db, account, slug, sessionId) {
+  if (!account) return { ok: false, status: 401, reason: "signed_out" };
+  const access = await getLmsAccess(db, account, slug);
+  if (!access.ok) return access;
+  const classes = await getCourseLiveClasses(db, slug, {
+    accountId: account.id,
+    sequential: Boolean(access.course.sequential),
+    groupId: access.enrolment.group_id,
+  });
+  const liveClass = classes.find((item) => item.session_id === Number(sessionId));
+  if (!liveClass) return { ...access, ok: false, status: 404, reason: "not_found" };
+  if (liveClass.locked) return { ...access, ok: false, status: 403, reason: "locked", liveClass };
+  return { ...access, ok: true, liveClass };
+}
+
+/** Upcoming and past live classes across every published course the account is enrolled in. */
+export async function getLmsLiveList(db, account) {
+  if (!account) return { upcoming: [], past: [] };
+  const { results } = await db
+    .prepare(
+      `SELECT e.enrolment_id, e.course_slug, e.course_title, e.group_id, g.name AS group_name,
+              c.sequential, c.published
+       FROM students s
+       JOIN enrolments e ON e.student_id = s.student_id
+       JOIN lms_courses c ON c.course_slug = e.course_slug
+       LEFT JOIN lms_groups g ON g.id = e.group_id
+       WHERE s.account_id = ? AND e.status IN ('active', 'completed') AND c.published = 1
+       ORDER BY e.enrolled_at DESC, e.enrolment_id DESC`,
+    )
+    .bind(account.id)
+    .all();
+
+  const items = [];
+  const seen = new Set();
+  for (const row of results || []) {
+    if (seen.has(row.enrolment_id)) continue;
+    seen.add(row.enrolment_id);
+    const slug = row.course_slug;
+    if (!(await hasPublishedContent(db, slug))) continue;
+    const title = config.courseCatalog?.[slug]?.title || row.course_title || slug;
+    const classes = await getCourseLiveClasses(db, slug, {
+      accountId: account.id,
+      sequential: Boolean(row.sequential),
+      groupId: row.group_id,
+    });
+    for (const item of classes) {
+      items.push({
+        ...item,
+        course_slug: slug,
+        course_title: title,
+        course_url: `/portal/courses/${encodeURIComponent(slug)}/`,
+      });
+    }
+  }
+
+  const sorted = sortLiveClasses(items);
+  return {
+    upcoming: sorted.filter((item) => item.state === "live" || item.state === "scheduled"),
+    past: sorted.filter((item) => item.state === "ended" || item.state === "cancelled"),
+  };
+}
+
+/** Session for a class calendar file, only when it belongs to a published course class. */
+export async function getClassCalendarSession(db, slug, sessionId) {
+  return db
+    .prepare(
+      `SELECT s.id, s.title, s.status, s.scheduled_at, s.scheduled_end_at, s.cancelled_at
+       FROM webinar_sessions s
+       WHERE s.id = ? AND (
+         EXISTS (
+           SELECT 1 FROM lms_lessons l
+           JOIN lms_modules m ON m.id = l.module_id
+           JOIN lms_courses c ON c.course_slug = m.course_slug
+           WHERE l.session_id = s.id AND l.kind = 'live' AND l.published = 1
+             AND m.published = 1 AND m.course_slug = ? AND c.published = 1
+         )
+         OR EXISTS (
+           SELECT 1 FROM lms_course_sessions cs
+           JOIN lms_courses c2 ON c2.course_slug = cs.course_slug
+           WHERE cs.session_id = s.id AND cs.course_slug = ?
+             AND cs.published = 1 AND c2.published = 1
+         )
+       )
+       LIMIT 1`,
+    )
+    .bind(Number(sessionId), slug, slug)
+    .first();
 }
 
 export async function getFeeStatus(db, enrolment) {
@@ -369,10 +568,14 @@ export async function getLmsHome(db, account) {
       const states = lessonStates(tree, doneSet, row.sequential);
       const target = continueTarget(tree, states);
       if (target) entry.continue_url = `/portal/courses/${slug}/lessons/${target.id}/`;
-      for (const lesson of tree.lessons) {
-        if (lesson.kind !== "live" || !lesson.session_id) continue;
-        if (lesson.live_state === "live" || lesson.live_state === "scheduled") {
-          liveCandidates.push({ lesson, course: title, slug });
+      const liveClasses = await getCourseLiveClasses(db, slug, {
+        accountId: account.id,
+        sequential: Boolean(row.sequential),
+        groupId: row.group_id,
+      });
+      for (const liveClass of liveClasses) {
+        if (liveClass.state === "live" || liveClass.state === "scheduled") {
+          liveCandidates.push({ item: liveClass, course: title, slug });
         }
       }
     }
@@ -381,32 +584,39 @@ export async function getLmsHome(db, account) {
 
   const now = Date.now();
   let nextLiveClass = null;
-  const liveNow = liveCandidates.filter((item) => item.lesson.live_state === "live");
+  const liveNow = liveCandidates.filter((item) => item.item.state === "live");
   const upcoming = liveCandidates
-    .filter((item) => item.lesson.live_state === "scheduled")
+    .filter((item) => item.item.state === "scheduled")
     .filter((item) => {
-      const date = parseSqlUtc(item.lesson.session_scheduled_at);
+      const date = parseSqlUtc(item.item.session_scheduled_at);
       return date && date.getTime() >= now - 30 * 60 * 1000;
     })
     .sort((a, b) => {
-      const da = parseSqlUtc(a.lesson.session_scheduled_at)?.getTime() || 0;
-      const dbTime = parseSqlUtc(b.lesson.session_scheduled_at)?.getTime() || 0;
+      const da = parseSqlUtc(a.item.session_scheduled_at)?.getTime() || 0;
+      const dbTime = parseSqlUtc(b.item.session_scheduled_at)?.getTime() || 0;
       return da - dbTime;
     });
   const chosen = liveNow[0] || upcoming[0] || null;
   if (chosen) {
-    const view = sessionView({
-      id: chosen.lesson.session_id,
-      status: chosen.lesson.live_state === "live" ? "live" : "scheduled",
-      scheduled_at: chosen.lesson.session_scheduled_at,
-      scheduled_end_at: chosen.lesson.session_scheduled_end_at,
-    });
+    const item = chosen.item;
+    const lessonUrl = item.lesson_id
+      ? `/portal/courses/${chosen.slug}/lessons/${item.lesson_id}/`
+      : item.room_url;
     nextLiveClass = {
-      title: chosen.lesson.title,
+      title: item.title,
       course: chosen.course,
+      course_slug: chosen.slug,
       course_url: `/portal/courses/${chosen.slug}/`,
-      lesson_url: `/portal/courses/${chosen.slug}/lessons/${chosen.lesson.id}/`,
-      ...view,
+      lesson_url: lessonUrl,
+      room_url: item.room_url,
+      session_id: item.session_id,
+      source: item.source,
+      state: item.state,
+      when: item.when,
+      whenIso: toIsoUtc(item.session_scheduled_at),
+      endIso: toIsoUtc(item.session_scheduled_end_at),
+      joinUrl: item.state === "live" ? item.room_url : null,
+      calendarUrl: item.calendar_url,
     };
   }
 

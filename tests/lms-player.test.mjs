@@ -348,7 +348,8 @@ test("live lessons show join, calendar or ended state from the session", async (
   env.DB.prepare("UPDATE webinar_sessions SET status = 'live' WHERE id = 1").run();
   const live = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
   assert.ok(live.includes("Join class"));
-  assert.ok(live.includes("/webinar/join/"));
+  assert.ok(live.includes(`/portal/courses/${CERT}/live/1/`));
+  assert.ok(!live.includes("/webinar/join/"));
 
   env.DB.prepare("UPDATE webinar_sessions SET status = 'ended' WHERE id = 1").run();
   const ended = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l3}/`, cookieA), env)).text();
@@ -376,7 +377,8 @@ test("home API lists only the caller's courses with progress, fee status and nex
   assert.ok(data.nextLiveClass);
   assert.equal(data.nextLiveClass.title, "Live class one");
   assert.equal(data.nextLiveClass.state, "scheduled");
-  assert.equal(data.nextLiveClass.calendarUrl, "/api/webinar/calendar.ics?id=1");
+  assert.equal(data.nextLiveClass.calendarUrl, `/api/webinar/calendar.ics?id=1&class=1&slug=${CERT}`);
+  assert.equal(data.nextLiveClass.room_url, `/portal/courses/${CERT}/live/1/`);
 
   // A payment in the ledger clears the fee label.
   env.DB.prepare(

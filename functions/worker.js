@@ -61,11 +61,14 @@ import { onRequestPost as staffInvitePost } from "./api/staff/invite.js";
 import { onRequestGet as staffAcceptGet, onRequestPost as staffAcceptPost } from "./api/staff/accept.js";
 import { onRequestGet as staffLmsGet, onRequestPost as staffLmsPost, onRequestExport as staffLmsExport } from "./api/staff/lms.js";
 import { onRequestGet as staffLmsPreviewGet } from "./api/staff/lms-preview.js";
+import { onRequestGet as staffLmsLivePageGet } from "./api/staff/lms-live-page.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { onRequestGet as portalLmsHomeGet } from "./api/portal/lms-home.js";
 import { onRequestGet as portalLmsPageGet } from "./api/portal/lms-page.js";
 import { onRequestPost as portalLmsProgressPost } from "./api/portal/lms-progress.js";
+import { onRequestGet as portalLmsLiveGet, onRequestPost as portalLmsJoinPost } from "./api/portal/lms-live.js";
+import { onRequestGetList as portalLmsLiveListGet, onRequestGetRoom as portalLmsRoomGet } from "./api/portal/lms-live-page.js";
 import { resolveLmsAccount } from "./lib/lms.js";
 import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
 import { resolveAccount } from "./lib/accounts.js";
@@ -259,6 +262,11 @@ export default {
       if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405, { Allow: "GET" });
       return secure(await portalLmsHomeGet({ request, env, ctx, params: {} }));
     }
+    if (pathname === "/api/portal/lms/live") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405, { Allow: "GET" });
+      return secure(await portalLmsLiveGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/portal/lms/join") return postOnly(request, env, ctx, portalLmsJoinPost);
 
     // Learner LMS pages and the mark-done form (Phase 3.3).
     const lmsProgressMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)\/progress$/);
@@ -323,6 +331,38 @@ export default {
           }));
         }
       }
+    }
+
+    // Staff host room for a course live class: /staff/live/{sessionId}/.
+    const staffLiveMatch = pathname.match(/^\/staff\/live\/(\d+)$/);
+    if (staffLiveMatch && (request.method === "GET" || request.method === "HEAD")) {
+      return secure(await staffLmsLivePageGet({
+        request, env, ctx,
+        params: { sessionId: staffLiveMatch[1] },
+      }));
+    }
+
+    // Learner live classes list and room page (Phase 3.5).
+    if (pathname === "/portal/live" && (request.method === "GET" || request.method === "HEAD")) {
+      return secure(await portalLmsLiveListGet({ request, env, ctx, params: {} }));
+    }
+    const lmsRoomMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/live\/(\d+)$/);
+    if (lmsRoomMatch && (request.method === "GET" || request.method === "HEAD")) {
+      const account = await resolveLmsAccount(request, env);
+      if (!account) {
+        const search = new URL(request.url).search;
+        return secure(new Response(null, {
+          status: 302,
+          headers: {
+            Location: new URL(`/portal/login/?next=${encodeURIComponent(originalPathname + search)}`, request.url).toString(),
+            "Cache-Control": "no-store",
+          },
+        }));
+      }
+      return secure(await portalLmsRoomGet({
+        request, env, ctx,
+        params: { slug: lmsRoomMatch[1], sessionId: lmsRoomMatch[2] },
+      }));
     }
 
     // Staff course preview: /staff/preview/{slug}/ and .../lessons/{id}/.

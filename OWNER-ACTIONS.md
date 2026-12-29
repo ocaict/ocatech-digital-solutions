@@ -110,3 +110,17 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Pilot content.** Build the first modules and lessons for Certificate in Computer Application, or ask an instructor to do it in `/staff/` → **Courses**.
 - [ ] **Certificate rule wording.** Enter the real certificate rule per course in the builder (short plain text). It is stored but not enforced until Phase 3.6.
 - [x] **Migration 035 applied** on 29 December 2026 after backup `backups/2026-12-29-before-035.sql`.
+
+### Phase 3.5 live classes (decided 29 December 2026)
+
+- [x] **Live classes are optional.** Staff can add them to a course or not. A course can be lessons only.
+- [x] **Live attendance is not required for a certificate.** Attendance is still recorded for reports. Phase 3.6 rules will not require it unless this decision changes.
+- [x] **Class group is optional.** A live class can be for the whole course or for one group.
+- [x] **Who schedules and starts classes.** Owner and instructors only. Front desk cannot schedule, start or cancel a class.
+- [ ] **One live room limit (working limit, not a decision).** The free JaaS room is single and allows 25 monthly active users. Only one class can run at a time. A second class waits until the first ends. Tell us if this becomes a problem.
+
+### Phase 3.5 rollout notes
+
+- [ ] **Apply migration 036** before deploy: `npx wrangler d1 export ocatech_db --remote --output=backups/before-036.sql` then `npx wrangler d1 execute ocatech_db --remote --file=db/migrations/036-lms-live-classes.sql`.
+- [ ] **Try one live class.** On `/staff/` → **Courses** → **Classes and groups**, schedule a class (in a module or extra), open **Start class** as owner or instructor, then check the learner sees it on the course page and `/portal/live/` and can join with the same account.
+- [ ] **Check the room settings.** Joining a course class needs the same JaaS keys as the public webinar (`JAAS_PRIVATE_KEY`, `JAAS_APP_ID`, `JAAS_KEY_ID`, `JAAS_DOMAIN`). If they are missing, the page says which key is missing.

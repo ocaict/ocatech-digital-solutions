@@ -1050,7 +1050,7 @@ export async function scheduleWebinarSession(db, { sessionId = null, createNew =
  * Build a downloadable calendar file for a scheduled session.
  * Returns null when the session has no start time.
  */
-export function buildWebinarIcs(session, { origin = "https://ict.ocatech.workers.dev" } = {}) {
+export function buildWebinarIcs(session, { origin = "https://ict.ocatech.workers.dev", joinUrl = "", note = "" } = {}) {
   if (!session || !session.scheduled_at) return null;
   const start = parseSqlUtc(session.scheduled_at);
   if (!start) return null;
@@ -1059,8 +1059,10 @@ export function buildWebinarIcs(session, { origin = "https://ict.ocatech.workers
 
   const stamp = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const title = session.title || "OCATECH live webinar";
-  const page = `${String(origin).replace(/\/+$/, "")}/webinar/`;
-  const description = `Verify your email with a 6-digit code at ${page}. Once verified, open ${page} when the host starts the class.`;
+  const base = String(origin).replace(/\/+$/, "");
+  const page = joinUrl || `${base}/webinar/`;
+  const description = note
+    || `Verify your email with a 6-digit code at ${page}. Once verified, open ${page} when the host starts the class.`;
 
   const ics = [
     "BEGIN:VCALENDAR",

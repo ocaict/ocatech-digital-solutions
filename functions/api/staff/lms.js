@@ -10,15 +10,18 @@ import {
   assignGroup,
   audit,
   canBuildCourses,
+  cancelClass,
   cleanText,
   courseReportCsv,
   deleteLesson,
   deleteModule,
+  endClass,
   getCourseBuilder,
   getCourseReport,
   getCoursesOverview,
   getGroupsView,
   getLiveAttendance,
+  hostClass,
   isCatalogueSlug,
   markAttendance,
   moveLesson,
@@ -26,7 +29,9 @@ import {
   roleOf,
   saveCourse,
   saveGroup,
+  scheduleClass,
   toInt,
+  updateClass,
   updateLesson,
   updateModule,
 } from "../../lib/lms-staff.js";
@@ -41,6 +46,11 @@ const BUILDER_ACTIONS = new Set([
   "update-lesson",
   "move-lesson",
   "delete-lesson",
+  "schedule-class",
+  "update-class",
+  "cancel-class",
+  "host-class",
+  "end-class",
 ]);
 
 async function readJsonBody(request, limit = 30000) {
@@ -130,7 +140,11 @@ export async function onRequestPost(context) {
   if (!body) return jsonResponse({ ok: false, message: "Invalid request body." }, 400);
 
   if (BUILDER_ACTIONS.has(action) && !canBuildCourses(session)) {
-    return jsonResponse({ ok: false, message: "Only the owner or an instructor can change course content." }, 403);
+    const isClassAction = ["schedule-class", "update-class", "cancel-class", "host-class", "end-class"].includes(action);
+    return jsonResponse(
+      { ok: false, message: `Only the owner or an instructor can ${isClassAction ? "schedule, start or change" : "change"} a ${isClassAction ? "live class" : "course"}.` },
+      403,
+    );
   }
 
   const actor = session.actor || session.name || roleOf(session);
@@ -184,6 +198,26 @@ export async function onRequestPost(context) {
       case "mark-attendance":
         result = await markAttendance(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-mark-attendance", `${body.course_slug}:${body.session_id}`, { date: result.date, saved: result.saved });
+        break;
+      case "schedule-class":
+        result = await scheduleClass(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-schedule-class", `${body.course_slug}:${result.session_id}`, { source: result.source, module_id: body.module_id || null, group_id: body.group_id || null });
+        break;
+      case "update-class":
+        result = await updateClass(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-update-class", `${body.course_slug}:${result.session_id}`, { source: result.source });
+        break;
+      case "cancel-class":
+        result = await cancelClass(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-cancel-class", `${body.course_slug}:${body.id}`, { source: body.source || "lesson" });
+        break;
+      case "host-class":
+        result = await hostClass(env, session, body);
+        if (result.ok) await audit(env, actor, "lms-host-class", String(body.session_id), { title: result.title });
+        break;
+      case "end-class":
+        result = await endClass(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-end-class", String(body.session_id));
         break;
       default:
         return jsonResponse({ ok: false, message: "Unknown action." }, 400);

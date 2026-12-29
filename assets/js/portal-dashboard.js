@@ -228,6 +228,18 @@
     container.hidden = false;
   }
 
+  function addLiveClassesLink(card) {
+    if (!card || card.querySelector(".lms-all-live-link")) return;
+    const wrap = document.createElement("p");
+    wrap.className = "lms-live-more";
+    const link = document.createElement("a");
+    link.className = "text-link lms-all-live-link";
+    link.href = "/portal/live/";
+    link.textContent = "All live classes";
+    wrap.append(link);
+    card.append(wrap);
+  }
+
   function renderLmsCourse(course) {
     const li = document.createElement("li");
     li.className = "lms-course-item";
@@ -298,6 +310,7 @@
       if (!card || !list) continue;
       list.textContent = "";
       if (next) renderLmsNext(next, data.nextLiveClass);
+      addLiveClassesLink(card);
 
       if (!data.courses || !data.courses.length) {
         const empty = document.createElement("li");

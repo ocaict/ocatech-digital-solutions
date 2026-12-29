@@ -43,6 +43,20 @@
   const attActions = document.querySelector("#lms-att-actions");
   const attSaveBtn = document.querySelector("#lms-att-save");
 
+  const classForm = document.querySelector("#lms-class-form");
+  const classMsg = document.querySelector("#lms-class-msg");
+  const classIdInput = document.querySelector("#lms-class-id");
+  const classSourceInput = document.querySelector("#lms-class-source");
+  const classTitleInput = document.querySelector("#lms-class-title");
+  const classWhenInput = document.querySelector("#lms-class-when");
+  const classDurationInput = document.querySelector("#lms-class-duration");
+  const classModuleSelect = document.querySelector("#lms-class-module");
+  const classGroupSelect = document.querySelector("#lms-class-group");
+  const classPublishedSelect = document.querySelector("#lms-class-published");
+  const classSubmitBtn = document.querySelector("#lms-class-submit");
+  const classCancelBtn = document.querySelector("#lms-class-cancel");
+  const liveList = document.querySelector("#lms-live-list");
+
   const reportBody = document.querySelector("#lms-report-body");
   const reportExport = document.querySelector("#lms-report-export");
 
@@ -80,6 +94,26 @@
     }
     msgBox.textContent = text;
     msgBox.className = `alert-box alert-${kind === "error" ? "error" : "success"}`;
+  }
+
+  function setClassMsg(text, kind = "success") {
+    if (!classMsg) return;
+    if (!text) {
+      classMsg.textContent = "";
+      classMsg.className = "alert-box hidden";
+      return;
+    }
+    classMsg.textContent = text;
+    classMsg.className = `alert-box alert-${kind === "error" ? "error" : "success"}`;
+  }
+
+  function toLocalInput(value) {
+    if (!value) return "";
+    const text = String(value);
+    const date = new Date(text.includes("T") ? text : `${text.replace(" ", "T")}Z`);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   async function getJson(path) {
@@ -527,6 +561,8 @@
         groupInstructorSelect.value = current;
       }
       renderGroups(data);
+      renderLiveClasses(data);
+      populateClassSelects(data);
       renderAttendancePicker(data);
       if (assignGroupId && !data.groups.some((group) => group.id === assignGroupId)) {
         assignCard?.classList.add("hidden");
@@ -659,22 +695,185 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* Live classes (schedule, reschedule, cancel, start)               */
+  /* ---------------------------------------------------------------- */
+
+  function populateClassSelects(data) {
+    if (classModuleSelect) {
+      const current = classModuleSelect.value;
+      classModuleSelect.innerHTML = '<option value="">Extra class (not in lesson order)</option>' + (data.modules || []).map((module) =>
+        `<option value="${module.id}">${esc(module.title)}${module.published ? "" : " (draft)"}</option>`).join("");
+      classModuleSelect.value = current;
+    }
+    if (classGroupSelect) {
+      const current = classGroupSelect.value;
+      classGroupSelect.innerHTML = '<option value="">Whole course</option>' + (data.groups || []).map((group) =>
+        `<option value="${group.id}">${esc(group.name)} (${group.member_count})</option>`).join("");
+      classGroupSelect.value = current;
+    }
+  }
+
+  function resetClassForm() {
+    if (classIdInput) classIdInput.value = "";
+    if (classSourceInput) classSourceInput.value = "";
+    classForm?.reset();
+    if (classDurationInput) classDurationInput.value = "60";
+    if (classPublishedSelect) classPublishedSelect.value = "1";
+    if (classSubmitBtn) classSubmitBtn.textContent = "Schedule live class";
+    if (classCancelBtn) classCancelBtn.classList.add("hidden");
+    if (classModuleSelect) classModuleSelect.value = "";
+    if (classGroupSelect) classGroupSelect.value = "";
+  }
+
+  function renderLiveClasses(data) {
+    if (!liveList) return;
+    const items = data.liveClasses || [];
+    if (!items.length) {
+      liveList.innerHTML = '<p class="text-muted">No live classes for this course yet. Live classes are optional.</p>';
+      return;
+    }
+    liveList.innerHTML = items.map((item) => {
+      const stateLabel = item.state === "live" ? "Live now" : item.state;
+      const meta = [
+        item.when || "Date not set",
+        item.source === "lesson" ? "In module order" : "Extra class",
+        item.group_id ? `Group: ${item.group_name || "group"}` : "Whole course",
+      ].join(" · ");
+      const pill = `<span class="lms-pill${item.state === "live" ? " lms-pill-done" : ""}">${esc(stateLabel)}</span>`;
+      const draft = item.published ? "" : '<span class="lms-pill">Draft</span>';
+      const actions = [];
+      if (canBuild()) {
+        if (item.state === "scheduled" || item.state === "live") {
+          const label = item.state === "live" ? "Host room" : "Start class";
+          actions.push(`<a class="button button-small" href="/staff/live/${Number(item.session_id)}/" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new tab)</span></a>`);
+        }
+        if (item.state === "scheduled") {
+          actions.push('<button type="button" class="button button-small button-outline" data-class-edit>Reschedule</button>');
+          actions.push('<button type="button" class="button button-small button-quiet" data-class-cancel>Cancel class</button>');
+        }
+      }
+      return `<div class="portal-section-card lms-class-card" data-class-source="${esc(item.source)}" data-class-id="${Number(item.id)}" data-session-id="${Number(item.session_id)}">
+        <h4 class="portal-card-heading">${esc(item.title)} ${pill} ${draft}</h4>
+        <p class="text-muted">${esc(meta)}</p>
+        ${actions.length ? `<div class="lms-inline-actions">${actions.join("")}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  if (liveList) {
+    liveList.addEventListener("click", async (event) => {
+      const card = event.target.closest(".lms-class-card");
+      if (!card || !groupsData) return;
+      const source = card.getAttribute("data-class-source") || "lesson";
+      const id = Number(card.getAttribute("data-class-id") || 0);
+      const item = (groupsData.liveClasses || []).find((row) => row.source === source && row.id === id);
+      if (!item) return;
+      if (event.target.closest("[data-class-edit]")) {
+        if (classIdInput) classIdInput.value = String(item.id);
+        if (classSourceInput) classSourceInput.value = item.source;
+        if (classTitleInput) classTitleInput.value = item.title || "";
+        if (classWhenInput) classWhenInput.value = toLocalInput(item.scheduled_at);
+        if (classDurationInput) classDurationInput.value = String(item.duration_minutes || 60);
+        if (classPublishedSelect) classPublishedSelect.value = item.published ? "1" : "0";
+        if (classModuleSelect) classModuleSelect.value = "";
+        if (classGroupSelect) classGroupSelect.value = item.group_id ? String(item.group_id) : "";
+        if (item.source === "lesson") {
+          if (classModuleSelect) classModuleSelect.disabled = true;
+          if (classGroupSelect) classGroupSelect.disabled = true;
+        } else {
+          if (classModuleSelect) classModuleSelect.disabled = true;
+          if (classGroupSelect) classGroupSelect.disabled = false;
+        }
+        if (classSubmitBtn) classSubmitBtn.textContent = "Save class";
+        if (classCancelBtn) classCancelBtn.classList.remove("hidden");
+        setClassMsg("", "success");
+        classForm?.scrollIntoView({ block: "start" });
+        return;
+      }
+      if (event.target.closest("[data-class-cancel]")) {
+        if (!window.confirm("Cancel this live class? Learners will see that it was cancelled.")) return;
+        setClassMsg("");
+        try {
+          const data = await postJson("cancel-class", { course_slug: currentSlug, source: item.source, id: item.id });
+          setClassMsg(data.message, "success");
+          loadGroups(currentSlug);
+        } catch (error) {
+          setClassMsg(error.message, "error");
+        }
+      }
+    });
+  }
+
+  if (classCancelBtn) {
+    classCancelBtn.addEventListener("click", () => {
+      resetClassForm();
+      if (classModuleSelect) classModuleSelect.disabled = false;
+      if (classGroupSelect) classGroupSelect.disabled = false;
+      setClassMsg("", "success");
+    });
+  }
+
+  if (classForm) {
+    classForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!currentSlug) return;
+      setClassMsg("");
+      const rawWhen = classWhenInput?.value || "";
+      const when = rawWhen ? new Date(rawWhen) : null;
+      if (!when || Number.isNaN(when.getTime())) {
+        setClassMsg("Choose a valid date and time for the class.", "error");
+        return;
+      }
+      const id = Number(classIdInput?.value || 0);
+      const source = classSourceInput?.value || "";
+      const payload = {
+        course_slug: currentSlug,
+        title: classTitleInput?.value.trim() || "",
+        session_at: when.toISOString(),
+        duration_minutes: classDurationInput?.value || "60",
+        published: classPublishedSelect?.value === "1",
+      };
+      if (id > 0) {
+        payload.source = source;
+        payload.id = id;
+        if (source === "extra") payload.group_id = classGroupSelect?.value || "";
+      } else {
+        payload.module_id = classModuleSelect?.value ? Number(classModuleSelect.value) : 0;
+        if (!payload.module_id) payload.group_id = classGroupSelect?.value || "";
+      }
+      if (classSubmitBtn) classSubmitBtn.disabled = true;
+      try {
+        const data = await postJson(id > 0 ? "update-class" : "schedule-class", payload);
+        setClassMsg(data.message, "success");
+        resetClassForm();
+        if (classModuleSelect) classModuleSelect.disabled = false;
+        if (classGroupSelect) classGroupSelect.disabled = false;
+        loadGroups(currentSlug);
+      } catch (error) {
+        setClassMsg(error.message, "error");
+      } finally {
+        if (classSubmitBtn) classSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
   /* Live class attendance                                            */
   /* ---------------------------------------------------------------- */
 
   function renderAttendancePicker(data) {
     if (!attSelect) return;
-    const lessons = data.liveLessons || [];
+    const classes = data.liveClasses || data.liveLessons || [];
     const unique = new Map();
-    for (const lesson of lessons) {
-      if (!unique.has(lesson.session_id)) unique.set(lesson.session_id, lesson);
+    for (const item of classes) {
+      if (!unique.has(item.session_id)) unique.set(item.session_id, item);
     }
     if (!unique.size) {
       attSelect.innerHTML = '<option value="">No live classes attached yet</option>';
       return;
     }
-    attSelect.innerHTML = [...unique.values()].map((lesson) =>
-      `<option value="${lesson.session_id}">${esc(lesson.title)}${lesson.when ? ` — ${esc(lesson.when)}` : ""} (${esc(lesson.session_cancelled_at ? "cancelled" : lesson.session_status || "scheduled")})</option>`).join("");
+    attSelect.innerHTML = [...unique.values()].map((item) =>
+      `<option value="${item.session_id}">${esc(item.title)}${item.when ? ` — ${esc(item.when)}` : ""} (${esc(item.state || "scheduled")})</option>`).join("");
   }
 
   async function loadAttendance() {

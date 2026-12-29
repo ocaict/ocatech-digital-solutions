@@ -2,7 +2,7 @@
 // Every value from the database or URL is escaped. No inline script or style,
 // so the page works under the strict portal Content-Security-Policy.
 
-import { CSS, HEADER, FOOTER, MAIN, LMS_JS } from "../generated/lms-shell.mjs";
+import { CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS } from "../generated/lms-shell.mjs";
 import { deliveryLabel, kindLabel, sessionView } from "./lms.js";
 
 export const PORTAL_CSP = [
@@ -55,7 +55,14 @@ export function redirectResponse(location, status = 302) {
   });
 }
 
-function layout({ title, inner, withPlayerScript = false }) {
+export function layout({
+  title,
+  inner,
+  withPlayerScript = false,
+  withLiveScript = false,
+  extraHead = "",
+  scriptTags = "",
+}) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -67,6 +74,7 @@ function layout({ title, inner, withPlayerScript = false }) {
 <link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
 <link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${CSS}">
+${extraHead}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -76,7 +84,9 @@ ${inner}
 </main>
 ${FOOTER}
 <script src="${MAIN}" defer></script>
+${scriptTags}
 ${withPlayerScript ? `<script src="${LMS_JS}" defer></script>` : ""}
+${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
 </body>
 </html>`;
 }
@@ -144,16 +154,21 @@ function resourceBlock(lesson) {
   return "";
 }
 
-function sessionBlock(session) {
-  const view = sessionView(session);
+function sessionBlock(session, { roomUrl = null, calendarUrl = null, preview = false } = {}) {
+  const view = sessionView(session, { roomUrl: preview ? null : roomUrl, calendarUrl });
   const when = view.when ? `<p class="lms-session-when"><strong>When:</strong> ${esc(view.when)}</p>` : "";
   let action = "";
   if (view.state === "live") {
-    action = `<p><a class="button button-small" href="${esc(view.joinUrl)}">Join class</a></p>`;
+    action = preview
+      ? '<p class="text-muted">Learners see <strong>Join class</strong> here while the class is live.</p>'
+      : `<p><a class="button button-small" href="${esc(view.joinUrl)}">Join class</a></p>`;
   } else if (view.state === "scheduled") {
     action = view.calendarUrl
       ? `<p><a class="button button-small button-outline" href="${esc(view.calendarUrl)}" download="ocatech-class-${Number(session.id)}.ics">Add to calendar</a></p>`
       : "";
+    if (!preview && roomUrl) {
+      action += `<p><a class="text-link" href="${esc(roomUrl)}">Open the class page</a></p>`;
+    }
     if (!view.when) action += '<p class="text-muted">The date is not set yet.</p>';
   } else if (view.state === "ended") {
     action = '<p class="text-muted">This class has ended.</p>';
@@ -196,7 +211,7 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
 }
 
 /** Course overview page: progress, modules, lessons, live classes, placeholders. */
-export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveLessons = [], fee = null, basePath = null, preview = false, notice = "" }) {
+export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveClasses = [], fee = null, basePath = null, preview = false, notice = "" }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
@@ -243,22 +258,19 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
         <p class="text-muted">No lessons are published for this course yet.</p>
       </div>`;
 
-  const liveBlock = liveLessons.length
-    ? `<ul class="lms-live-list">${liveLessons
-        .map((lesson) => {
-          const view = sessionView({
-            id: lesson.session_id,
-            status: lesson.session_status,
-            cancelled_at: lesson.session_cancelled_at,
-            scheduled_at: lesson.session_scheduled_at,
-            scheduled_end_at: lesson.session_scheduled_end_at,
-          });
-          let action = "";
-          if (view.state === "live") {
-            action = `<a class="button button-small" href="${esc(view.joinUrl)}">Join class</a>`;
-          } else if (view.state === "scheduled" && view.calendarUrl) {
-            action = `<a class="text-link" href="${esc(view.calendarUrl)}" download="ocatech-class-${Number(lesson.session_id)}.ics">Add to calendar</a>`;
-          }
+  const liveBlock = liveClasses.length
+    ? `<ul class="lms-live-list">${liveClasses
+        .map((item) => {
+          const view = sessionView(
+            {
+              id: item.session_id,
+              status: item.session_status,
+              cancelled_at: item.session_cancelled_at,
+              scheduled_at: item.session_scheduled_at,
+              scheduled_end_at: item.session_scheduled_end_at,
+            },
+            { roomUrl: item.room_url, calendarUrl: item.calendar_url },
+          );
           const stateText =
             view.state === "live"
               ? "Live now"
@@ -267,14 +279,37 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
                 : view.state === "cancelled"
                   ? "Cancelled"
                   : "Ended";
+          const meta = `${esc(stateText)}${item.duration_minutes ? `, ${Number(item.duration_minutes)} min` : ""}`;
+          if (item.locked) {
+            return `<li class="lms-live-item is-locked">
+              <span class="lms-lesson-title">${esc(item.title)}</span>
+              <span class="lms-lesson-meta">${meta}</span>
+              <span class="lms-pill">Locked</span>
+              <span class="lms-lock-note">Finish the earlier lessons first.</span>
+            </li>`;
+          }
+          const titleHtml = item.lesson_id
+            ? `<a class="lms-lesson-title" href="${base}/lessons/${item.lesson_id}/">${esc(item.title)}</a>`
+            : `<a class="lms-lesson-title" href="${esc(item.room_url)}">${esc(item.title)}</a>`;
+          let action = "";
+          if (view.state === "live") {
+            action = preview
+              ? '<span class="text-muted">Join class appears here while live.</span>'
+              : `<a class="button button-small" href="${esc(item.room_url)}">Join class</a>`;
+          } else if (view.state === "scheduled" && item.calendar_url) {
+            action = `<a class="text-link" href="${esc(item.calendar_url)}" download="ocatech-class-${Number(item.session_id)}.ics">Add to calendar</a>`;
+          }
           return `<li class="lms-live-item">
-            <a class="lms-lesson-title" href="${base}/lessons/${lesson.id}/">${esc(lesson.title)}</a>
-            <span class="lms-lesson-meta">${esc(stateText)}</span>
+            ${titleHtml}
+            <span class="lms-lesson-meta">${meta}</span>
             ${action}
           </li>`;
         })
         .join("")}</ul>`
     : '<p class="text-muted">No live classes are attached to this course yet.</p>';
+  const allLiveLink = preview
+    ? ""
+    : '<p class="lms-live-more"><a class="text-link" href="/portal/live/">See all my live classes</a></p>';
 
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
@@ -302,6 +337,7 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
     <div class="portal-section-card">
       <h2 class="portal-card-heading">Live classes</h2>
       ${liveBlock}
+      ${allLiveLink}
     </div>
     <div class="portal-section-card">
       <h2 class="portal-card-heading">Quizzes and exams</h2>
@@ -335,13 +371,20 @@ export function renderLessonPage({
   const lessonUrl = `${base}/lessons/${lesson.id}/`;
   const session =
     lesson.kind === "live"
-      ? sessionBlock({
-          id: lesson.session_id,
-          status: lesson.session_status,
-          cancelled_at: lesson.session_cancelled_at,
-          scheduled_at: lesson.session_scheduled_at,
-          scheduled_end_at: lesson.session_scheduled_end_at,
-        })
+      ? sessionBlock(
+          {
+            id: lesson.session_id,
+            status: lesson.session_status,
+            cancelled_at: lesson.session_cancelled_at,
+            scheduled_at: lesson.session_scheduled_at,
+            scheduled_end_at: lesson.session_scheduled_end_at,
+          },
+          {
+            roomUrl: `/portal/courses/${encodeURIComponent(slug)}/live/${Number(lesson.session_id)}/`,
+            calendarUrl: `/api/webinar/calendar.ics?id=${Number(lesson.session_id)}&class=1&slug=${encodeURIComponent(slug)}`,
+            preview,
+          },
+        )
       : "";
   const bodyHtml = renderLessonBody(lesson.body);
   const resource = resourceBlock(lesson);

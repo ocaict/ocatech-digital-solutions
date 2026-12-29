@@ -4,6 +4,7 @@
 
 import { verifyAdminSession } from "../../lib/auth.js";
 import {
+  getCourseLiveClasses,
   getCourseSettings,
   getCourseTree,
   getLessonDetail,
@@ -78,7 +79,7 @@ export async function onRequestGet(context) {
     );
   }
 
-  const liveLessons = tree.lessons.filter((lesson) => lesson.kind === "live");
+  const liveClasses = await getCourseLiveClasses(env.DB, slug, { allGroups: true });
   const unpublished = !settings || Number(settings.published) !== 1;
   const noContent = progress.total === 0;
   const notice = unpublished
@@ -95,7 +96,7 @@ export async function onRequestGet(context) {
       modules: tree.modules,
       progress,
       states,
-      liveLessons,
+      liveClasses,
       fee: null,
       basePath,
       preview: true,

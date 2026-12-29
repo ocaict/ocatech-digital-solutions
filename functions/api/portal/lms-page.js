@@ -2,6 +2,7 @@
 // Server-rendered learner course player (Phase 3.3). Works without JS.
 
 import {
+  getCourseLiveClasses,
   getCourseTree,
   getDoneSet,
   getFeeStatus,
@@ -110,7 +111,11 @@ export async function onRequestGet(context) {
     );
   }
 
-  const liveLessons = tree.lessons.filter((lesson) => lesson.kind === "live");
+  const liveClasses = await getCourseLiveClasses(env.DB, slug, {
+    accountId: account.id,
+    sequential: Boolean(access.course.sequential),
+    groupId: access.enrolment.group_id,
+  });
   const fee = await getFeeStatus(env.DB, access.enrolment);
   return htmlResponse(
     renderCoursePage({
@@ -121,7 +126,7 @@ export async function onRequestGet(context) {
       modules: tree.modules,
       progress,
       states,
-      liveLessons,
+      liveClasses,
       fee,
     }),
   );
