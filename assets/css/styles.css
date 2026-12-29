@@ -8366,3 +8366,36 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-live-more { margin: 0.85rem 0 0; }
 .lms-room-card .join-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .lms-room-card .join-actions .button { min-height: 44px; }
+
+/* LMS final project and certificates (Phase 3.6) */
+.lms-rule-fieldset { border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; display: grid; gap: 0.15rem; }
+.lms-rule-fieldset legend { padding: 0 0.35rem; font-weight: 600; }
+.lms-rule-fieldset .form-help { margin: 0 0 0.35rem; }
+.lms-form-subhead { margin: 0.25rem 0 0; font-size: 1.05rem; }
+.lms-check-disabled { opacity: 0.65; cursor: not-allowed; }
+.lms-project-title { margin: 0 0 0.35rem; font-size: 1.05rem; }
+.lms-project-meta { margin: 0 0 0.5rem; color: var(--muted); }
+.lms-project-instructions p { margin: 0 0 0.75rem; }
+.lms-project-instructions ul { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.lms-project-status { margin: 0.75rem 0 0.25rem; }
+.lms-project-feedback { margin: 0.5rem 0 0; padding: 0.65rem 0.85rem; border-left: 3px solid var(--orange); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+.lms-check-list { list-style: none; margin: 0.75rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.lms-check-item { display: flex; flex-wrap: wrap; gap: 0.35rem 0.65rem; align-items: baseline; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.lms-check-mark { font-weight: 600; font-size: 0.85rem; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); }
+.lms-check-item.is-ok .lms-check-mark { border-color: var(--lms-ok, #2e7d32); color: var(--lms-ok, #2e7d32); }
+.lms-check-item.is-missing .lms-check-mark { border-color: var(--orange); color: var(--orange); }
+.lms-check-name { font-weight: 600; }
+.lms-check-detail { color: var(--muted); }
+.lms-report-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.lms-table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+.lms-table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 0.95rem; }
+.lms-table th, .lms-table td { text-align: left; padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.lms-table th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.lms-project-review { border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; background: var(--surface-2); display: grid; gap: 0.35rem; margin-top: 0.75rem; }
+.lms-project-review p { margin: 0; }
+.lms-review-actions { display: grid; gap: 0.5rem; margin-top: 0.35rem; }
+.lms-review-actions textarea { width: 100%; min-height: 44px; }
+.lms-review-actions .button { min-height: 44px; }
+@media (max-width: 480px) {
+  .lms-check-item { align-items: flex-start; }
+}

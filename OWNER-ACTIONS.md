@@ -108,7 +108,7 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 
 - [ ] **Staff scopes.** Confirm who may build courses, manage class groups and mark attendance. Current build: owner and instructors build courses; all signed-in staff manage groups, attendance and reports. Instructors are not limited to their own courses yet.
 - [ ] **Pilot content.** Build the first modules and lessons for Certificate in Computer Application, or ask an instructor to do it in `/staff/` → **Courses**.
-- [ ] **Certificate rule wording.** Enter the real certificate rule per course in the builder (short plain text). It is stored but not enforced until Phase 3.6.
+- [ ] **Certificate rule wording.** Enter the real certificate note per course in the builder (short plain text), and tick the rule checkboxes. The rule is enforced from Phase 3.6.
 - [x] **Migration 035 applied** on 29 December 2026 after backup `backups/2026-12-29-before-035.sql`.
 
 ### Phase 3.5 live classes (decided 29 December 2026)
@@ -125,10 +125,12 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Try one live class.** On `/staff/` → **Courses** → **Classes and groups**, schedule a class (in a module or extra), open **Start class** as owner or instructor, then check the learner sees it on the course page and `/portal/live/` and can join with the same account.
 - [ ] **Check the room settings.** Joining a course class needs the same JaaS keys as the public webinar (`JAAS_PRIVATE_KEY`, `JAAS_APP_ID`, `JAAS_KEY_ID`, `JAAS_DOMAIN`). If they are missing, the page says which key is missing.
 
-### Phase 3.6 projects and certificates (planning questions)
+### Phase 3.6 projects and certificates (built 29 December 2026; not deployed yet)
 
-- [ ] **Certificate rule per course.** Suggest *All lessons done* and *Final project approved* are required; *Fees paid in full* is optional per course; live attendance is not required (already decided); *Exam passed* arrives in Phase 3.7. You can tick each course differently in the builder.
-- [ ] **One final project per course or several assignments?** Suggest one final project now (reuses the current capstone form and records), more later if needed.
-- [ ] **Who reviews projects and who issues certificates?** Suggest owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve.
-- [ ] **Late project.** Accept a late project with a “Due date passed” note (suggested), or block it after the due date?
-- [ ] **Certificate rule wording for learners.** Confirm the short text shown on the course page and in the builder (for example “All lessons done and final project approved”).
+- [ ] **Apply migration 037 before deploy:** back up D1, then run `npx wrangler d1 execute ocatech_db --remote --file=db/migrations/037-lms-project-certificates.sql`.
+- [ ] **Try the project and certificate flow.** In `/staff/` → **Courses** → **Builder**, set the final project and rule for one course. As a learner, submit the project from the course page. In **Reports**, approve the project and issue the certificate when ready. Check the code on `/verify/`.
+- [ ] **Certificate rule per course (defaults now used).** Default is *All lessons done* and *Final project approved* required; *Fees paid in full* optional per course; live attendance is not required (already decided); *Exam passed* arrives with Phase 3.7. You can tick each course differently in the builder. Tell us if fees should be required for any course.
+- [ ] **One final project per course for now.** Confirm this is enough at first, or ask for several assignments with separate due dates and feedback later.
+- [ ] **Who reviews projects and who issues certificates (defaults now used).** Owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve. Tell us if this should change.
+- [ ] **Late project (default now used).** A late project is accepted with a “Due date passed” note. Tell us if you want late projects blocked.
+- [ ] **Certificate note for learners.** Confirm the short text shown on the course page and in the builder for each course (for example “All lessons done and final project approved”).

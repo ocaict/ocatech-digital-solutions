@@ -44,6 +44,7 @@ import {
   IP_WINDOW_MS,
 } from "./auth-helper.js";
 import { nextStaffId } from "../../lib/staff-invites.js";
+import { checkLmsGraduateGate } from "../../lib/lms-certificates.js";
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
@@ -907,6 +908,11 @@ export async function onRequestPost(context) {
 
     if (enrolment.status === "withdrawn") {
       return jsonResponse({ ok: false, message: "That course is withdrawn. Set it back to Active with Edit before graduating it." }, 400);
+    }
+
+    const gate = await checkLmsGraduateGate(env.DB, enrolment);
+    if (!gate.ok) {
+      return jsonResponse({ ok: false, message: gate.message, missing: gate.missing || [] }, 400);
     }
 
     const today = new Date().toISOString().slice(0, 10);

@@ -3247,8 +3247,35 @@ function renderPortalAdmin() {
                 </select>
               </div>
               <div class="form-group form-col-full">
-                <label for="lms-certificate-rule">Certificate rule (optional)</label>
-                <input type="text" id="lms-certificate-rule" maxlength="500" placeholder="e.g. All lessons done and exam passed">
+                <label for="lms-certificate-rule">Certificate note for learners (optional)</label>
+                <input type="text" id="lms-certificate-rule" maxlength="500" placeholder="e.g. All lessons done and final project approved">
+                <small class="form-help">Shown on the course page above the certificate checklist.</small>
+              </div>
+              <fieldset class="form-group form-col-full lms-rule-fieldset">
+                <legend>Certificate rule</legend>
+                <p class="form-help">Staff can issue a certificate only when every ticked check passes. Live attendance is never required.</p>
+                <label class="lms-check-label" for="lms-require-lessons"><input type="checkbox" id="lms-require-lessons" checked> All lessons done</label>
+                <label class="lms-check-label" for="lms-require-project"><input type="checkbox" id="lms-require-project"> Final project approved</label>
+                <label class="lms-check-label" for="lms-require-fees"><input type="checkbox" id="lms-require-fees"> Fees paid in full</label>
+                <label class="lms-check-label lms-check-disabled" for="lms-require-exam"><input type="checkbox" id="lms-require-exam" disabled> Exam passed (arrives with quizzes in Phase 3.7)</label>
+              </fieldset>
+              <div class="form-group form-col-full">
+                <h4 class="lms-form-subhead">Final project</h4>
+              </div>
+              <div class="form-group form-col-full">
+                <label for="lms-project-title">Project title (optional)</label>
+                <input type="text" id="lms-project-title" maxlength="120" placeholder="e.g. Build a customer record sheet">
+              </div>
+              <div class="form-group form-col-full">
+                <label for="lms-project-instructions">Project instructions</label>
+                <textarea id="lms-project-instructions" rows="4" maxlength="2000" placeholder="Plain paragraphs and lists, no HTML."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="lms-project-due-date">Due date (optional)</label>
+                <input type="date" id="lms-project-due-date">
+              </div>
+              <div class="form-group">
+                <label class="lms-check-label" for="lms-project-published"><input type="checkbox" id="lms-project-published"> Show project to learners</label>
               </div>
               <div class="form-group form-col-full">
                 <label for="lms-summary">Course summary</label>
@@ -3402,6 +3429,8 @@ function renderPortalAdmin() {
             <h3 class="portal-card-heading">Course report</h3>
             <p class="text-muted">Enrolments, fees and the next live class for this course. Quiz and exam pass rates arrive with quizzes in Phase 3.7.</p>
             <div id="lms-report-body"><p class="text-muted">Open a course to see its report.</p></div>
+            <div id="lms-report-readiness" class="lms-report-section"></div>
+            <div id="lms-report-projects" class="lms-report-section"></div>
             <p><a id="lms-report-export" class="button button-small button-outline hidden" href="/api/staff/lms/export" download>Download CSV</a></p>
           </div>
         </div>

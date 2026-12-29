@@ -10,6 +10,8 @@ import {
   assignGroup,
   audit,
   canBuildCourses,
+  canIssueCertificates,
+  canReviewProjects,
   cancelClass,
   cleanText,
   courseReportCsv,
@@ -23,9 +25,11 @@ import {
   getLiveAttendance,
   hostClass,
   isCatalogueSlug,
+  issueCertificateForEnrolment,
   markAttendance,
   moveLesson,
   moveModule,
+  reviewProject,
   roleOf,
   saveCourse,
   saveGroup,
@@ -146,6 +150,12 @@ export async function onRequestPost(context) {
       403,
     );
   }
+  if (action === "review-project" && !canReviewProjects(session)) {
+    return jsonResponse({ ok: false, message: "Only the owner or an instructor can review a project." }, 403);
+  }
+  if (action === "issue-certificate" && !canIssueCertificates(session)) {
+    return jsonResponse({ ok: false, message: "Only the owner or the front desk can issue a certificate." }, 403);
+  }
 
   const actor = session.actor || session.name || roleOf(session);
   let result;
@@ -219,6 +229,14 @@ export async function onRequestPost(context) {
         result = await endClass(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-end-class", String(body.session_id));
         break;
+      case "review-project":
+        result = await reviewProject(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-review-project", `${body.course_slug}:${result.enrolment_id}`, { status: result.status });
+        break;
+      case "issue-certificate":
+        result = await issueCertificateForEnrolment(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-issue-certificate", `${body.course_slug}:${body.enrolment_id}`, { code: result.certificate?.code || null, already: Boolean(result.already) });
+        break;
       default:
         return jsonResponse({ ok: false, message: "Unknown action." }, 400);
     }
@@ -227,7 +245,14 @@ export async function onRequestPost(context) {
   }
 
   if (!result?.ok) {
-    return jsonResponse({ ok: false, message: result?.message || "Could not save the change." }, result?.status || 400);
+    return jsonResponse(
+      {
+        ok: false,
+        message: result?.message || "Could not save the change.",
+        ...(Array.isArray(result?.missing) ? { missing: result.missing } : {}),
+      },
+      result?.status || 400,
+    );
   }
   return jsonResponse(result);
 }

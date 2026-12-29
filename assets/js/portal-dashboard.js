@@ -574,13 +574,21 @@
       const choices = active.length > 0 ? active : currentEnrolments;
       subCourseSelect.innerHTML = choices.map(createCourseOptionHtml).join("");
       if (subCourseGroup) subCourseGroup.classList.toggle("hidden", choices.length <= 1);
-      const primary = choices.find((e) => e.status === "active") || choices[0];
+      let wantedCourse = "";
+      try {
+        wantedCourse = new URLSearchParams(window.location.search).get("course") || "";
+      } catch {}
+      const chosen = wantedCourse ? choices.find((e) => e.course_slug === wantedCourse) : null;
+      const primary = chosen || choices.find((e) => e.status === "active") || choices[0];
       if (primary) subCourseSelect.value = primary.enrolment_id;
     }
 
     // Learning path picker is handled by populateLearningPicker() for the native <select>.
     const selected = selectedProjectEnrolment();
-    if (selected) renderProjectSubmission(selected.project_submission || null);
+    if (selected) {
+      renderProjectSubmission(selected.project_submission || null);
+      updateCapstoneText(selected);
+    }
     if (submitProjectBtn) submitProjectBtn.disabled = !selectedProjectEnrolment();
   }
 
@@ -600,6 +608,7 @@
     subCourseSelect.addEventListener("change", () => {
       const selected = selectedProjectEnrolment();
       renderProjectSubmission(selected?.project_submission || null);
+      updateCapstoneText(selected);
       if (projectSubmitMsg) {
         projectSubmitMsg.textContent = "";
         projectSubmitMsg.className = "alert-box hidden";

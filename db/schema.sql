@@ -518,7 +518,15 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   certificate_rule TEXT,
   published INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  summary TEXT
+  summary TEXT,
+  project_title TEXT,
+  project_instructions TEXT,
+  project_due_date TEXT,
+  project_published INTEGER NOT NULL DEFAULT 0,
+  require_lessons INTEGER NOT NULL DEFAULT 1,
+  require_project INTEGER NOT NULL DEFAULT 0,
+  require_exam INTEGER NOT NULL DEFAULT 0,
+  require_fees INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (

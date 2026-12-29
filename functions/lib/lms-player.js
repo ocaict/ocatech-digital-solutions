@@ -4,6 +4,7 @@
 
 import { CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS } from "../generated/lms-shell.mjs";
 import { deliveryLabel, kindLabel, sessionView } from "./lms.js";
+import { projectStatusLabel } from "./lms-certificates.js";
 
 export const PORTAL_CSP = [
   "default-src 'self'",
@@ -122,6 +123,15 @@ export function renderLessonBody(body) {
   return out.join("\n");
 }
 
+function formatDueDate(value) {
+  const text = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const date = new Date(`${text}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return text;
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
 function safeHttpUrl(value) {
   const text = String(value || "").trim();
   if (!/^https?:\/\//i.test(text)) return "";
@@ -210,8 +220,8 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
   return layout({ title: heading, inner });
 }
 
-/** Course overview page: progress, modules, lessons, live classes, placeholders. */
-export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveClasses = [], fee = null, basePath = null, preview = false, notice = "" }) {
+/** Course overview page: progress, modules, lessons, live classes, project, certificate. */
+export function renderCoursePage({ slug, title, delivery, enrolment, modules, progress, states, liveClasses = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "" }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
@@ -311,6 +321,79 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
     ? ""
     : '<p class="lms-live-more"><a class="text-link" href="/portal/live/">See all my live classes</a></p>';
 
+  const projectSettings = certificateState?.project_settings || { title: "", instructions: "", due_date: "", published: false };
+  const project = certificateState?.project || null;
+  let projectBlock;
+  if (!projectSettings.published || !projectSettings.title) {
+    projectBlock = '<p class="text-muted">No final project is posted for this course yet.</p>';
+  } else {
+    const dueText = projectSettings.due_date ? formatDueDate(projectSettings.due_date) : "";
+    const duePassed = Boolean(projectSettings.due_date && /^\d{4}-\d{2}-\d{2}$/.test(projectSettings.due_date) && projectSettings.due_date < new Date().toISOString().slice(0, 10));
+    const dueHtml = dueText
+      ? `<p class="lms-project-meta">Due date: ${esc(dueText)}${duePassed ? ". The due date passed. You can still submit." : ""}</p>`
+      : "";
+    const instructionsHtml = projectSettings.instructions
+      ? `<div class="lms-project-instructions">${renderLessonBody(projectSettings.instructions)}</div>`
+      : "";
+    let statusHtml = "";
+    if (preview) {
+      statusHtml = '<p class="text-muted">Preview: learner submissions, status and feedback show here.</p>';
+    } else if (!project) {
+      statusHtml = '<p class="lms-project-status"><strong>Status:</strong> Not submitted</p>';
+    } else {
+      const feedback = project.trainer_feedback
+        ? `<p class="lms-project-feedback"><strong>Instructor feedback:</strong> ${esc(project.trainer_feedback)}</p>`
+        : "";
+      const submitted = project.project_title
+        ? `<p class="lms-project-meta">Your submission: ${esc(project.project_title)}</p>`
+        : "";
+      statusHtml = `<p class="lms-project-status"><strong>Status:</strong> ${esc(projectStatusLabel(project.status))}</p>${submitted}${feedback}`;
+    }
+    const submitLabel = project
+      ? project.status === "approved"
+        ? "Update project"
+        : "Resubmit project"
+      : "Submit project";
+    const submitLink = preview
+      ? ' <span class="text-muted">Learners submit from My home.</span>'
+      : `<p><a class="button button-small" href="/portal/?course=${encodeURIComponent(slug)}#project-submission-wrap">${submitLabel}</a></p>`;
+    projectBlock = `<h3 class="lms-project-title">${esc(projectSettings.title)}</h3>
+      ${dueHtml}
+      ${instructionsHtml}
+      ${statusHtml}
+      ${submitLink}`;
+  }
+
+  const cert = certificateState?.certificate || null;
+  const ruleChecks = (certificateState?.checks || []).filter((check) => check.required);
+  const ruleNote = certificateState?.rule_note
+    ? `<p class="text-muted">${esc(certificateState.rule_note)}</p>`
+    : "";
+  let certificateBlock;
+  if (cert) {
+    certificateBlock = `<p>Certificate code: <strong>${esc(cert.code)}</strong></p>
+      <p><a class="button button-small" href="/verify/?code=${encodeURIComponent(cert.code)}">View certificate</a></p>`;
+  } else if (!ruleChecks.length) {
+    certificateBlock = '<p class="text-muted">No certificate requirements are set for this course yet.</p>';
+  } else if (preview) {
+    certificateBlock = `<ul class="lms-check-list">${ruleChecks
+      .map((check) => `<li class="lms-check-item is-preview"><span class="lms-check-name">${esc(check.label)}</span></li>`)
+      .join("")}</ul>
+      <p class="text-muted">Readiness is checked on each learner's account.</p>`;
+  } else {
+    const items = ruleChecks
+      .map((check) => `<li class="lms-check-item ${check.ok ? "is-ok" : "is-missing"}">
+        <span class="lms-check-mark">${check.ok ? "Done" : "Not yet"}</span>
+        <span class="lms-check-name">${esc(check.label)}</span>
+        <span class="lms-check-detail">${esc(check.detail)}</span>
+      </li>`)
+      .join("");
+    const readyNote = certificateState.eligible
+      ? '<p><strong>Ready for your certificate.</strong> Staff will issue it from your record.</p>'
+      : '<p class="text-muted">Not ready yet. Finish the items marked Not yet.</p>';
+    certificateBlock = `<ul class="lms-check-list">${items}</ul>${readyNote}`;
+  }
+
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
@@ -340,12 +423,17 @@ export function renderCoursePage({ slug, title, delivery, enrolment, modules, pr
       ${allLiveLink}
     </div>
     <div class="portal-section-card">
+      <h2 class="portal-card-heading">Final project</h2>
+      ${projectBlock}
+    </div>
+    <div class="portal-section-card">
       <h2 class="portal-card-heading">Quizzes and exams</h2>
       <p class="text-muted">Nothing yet.</p>
     </div>
     <div class="portal-section-card">
       <h2 class="portal-card-heading">Certificate</h2>
-      <p class="text-muted">Nothing yet.</p>
+      ${ruleNote}
+      ${certificateBlock}
     </div>
   </div>
 </section>`;

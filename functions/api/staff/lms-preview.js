@@ -12,6 +12,7 @@ import {
   neighbours,
   progressSummary,
 } from "../../lib/lms.js";
+import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import { isCatalogueSlug, courseTitle } from "../../lib/lms-staff.js";
 import {
   htmlResponse,
@@ -80,6 +81,12 @@ export async function onRequestGet(context) {
   }
 
   const liveClasses = await getCourseLiveClasses(env.DB, slug, { allGroups: true });
+  const certificateState = await getCertificateEligibility(env.DB, {
+    settings,
+    tree,
+    doneSet,
+    preview: true,
+  });
   const unpublished = !settings || Number(settings.published) !== 1;
   const noContent = progress.total === 0;
   const notice = unpublished
@@ -98,6 +105,7 @@ export async function onRequestGet(context) {
       states,
       liveClasses,
       fee: null,
+      certificateState,
       basePath,
       preview: true,
       notice,

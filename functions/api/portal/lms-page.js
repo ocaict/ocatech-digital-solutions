@@ -13,6 +13,7 @@ import {
   progressSummary,
   resolveLmsAccount,
 } from "../../lib/lms.js";
+import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import {
   htmlResponse,
   redirectResponse,
@@ -117,6 +118,13 @@ export async function onRequestGet(context) {
     groupId: access.enrolment.group_id,
   });
   const fee = await getFeeStatus(env.DB, access.enrolment);
+  const certificateState = await getCertificateEligibility(env.DB, {
+    enrolment: access.enrolment,
+    settings: access.course,
+    tree,
+    doneSet,
+    fee,
+  });
   return htmlResponse(
     renderCoursePage({
       slug,
@@ -128,6 +136,7 @@ export async function onRequestGet(context) {
       states,
       liveClasses,
       fee,
+      certificateState,
     }),
   );
 }

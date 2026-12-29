@@ -85,7 +85,10 @@ export async function hasPublishedContent(db, slug) {
 export async function getCourseSettings(db, slug) {
   return db
     .prepare(
-      "SELECT course_slug, delivery, sequential, certificate_rule, published FROM lms_courses WHERE course_slug = ?",
+      `SELECT course_slug, delivery, sequential, certificate_rule, published, summary,
+              project_title, project_instructions, project_due_date, project_published,
+              require_lessons, require_project, require_exam, require_fees
+       FROM lms_courses WHERE course_slug = ?`,
     )
     .bind(slug)
     .first();

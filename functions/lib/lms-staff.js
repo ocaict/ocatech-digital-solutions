@@ -17,7 +17,13 @@ import {
   scheduleWebinarSession,
   startWebinarSession,
 } from "./webinar.js";
-import { formatWhen } from "./lms.js";
+import { formatWhen, getCourseTree } from "./lms.js";
+import {
+  getCertificateEligibility,
+  getCourseCertificateSettings,
+  issueCertificate,
+  projectStatusLabel,
+} from "./lms-certificates.js";
 
 export const DELIVERIES = new Set(["self_paced", "live", "hybrid"]);
 export const LESSON_KINDS = new Set(["text", "video", "file", "link", "live"]);
@@ -35,6 +41,16 @@ export function roleOf(session) {
 export function canBuildCourses(session) {
   const role = roleOf(session);
   return role === "owner" || role === "instructor";
+}
+
+export function canReviewProjects(session) {
+  const role = roleOf(session);
+  return role === "owner" || role === "instructor";
+}
+
+export function canIssueCertificates(session) {
+  const role = roleOf(session);
+  return role === "owner" || role === "desk";
 }
 
 export function isCatalogueSlug(slug) {
@@ -68,6 +84,11 @@ export function toInt(value, fallback = 0) {
 
 function boolInt(value) {
   return value === true || value === 1 || value === "1" || value === "true" || value === "on" ? 1 : 0;
+}
+
+function flagOr(value, fallback = 0) {
+  if (value === undefined || value === null) return fallback;
+  return Number(value) === 1 || value === true ? 1 : 0;
 }
 
 function isHttpUrl(value) {
@@ -140,13 +161,7 @@ export async function getCoursesOverview(db) {
 
 /** Full builder tree for one catalogue course, including drafts. */
 export async function getCourseBuilder(db, slug) {
-  const settings =
-    (await db
-      .prepare(
-        "SELECT course_slug, delivery, sequential, certificate_rule, published, summary, updated_at FROM lms_courses WHERE course_slug = ?",
-      )
-      .bind(slug)
-      .first()) || null;
+  const settings = await getCourseCertificateSettings(db, slug);
 
   const { results: moduleRows } = await db
     .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
@@ -247,7 +262,14 @@ export async function getCourseBuilder(db, slug) {
       certificate_rule: settings?.certificate_rule || "",
       published: Number(settings?.published || 0) === 1,
       summary: settings?.summary || "",
-      updated_at: settings?.updated_at || null,
+      project_title: settings?.project_title || "",
+      project_instructions: settings?.project_instructions || "",
+      project_due_date: settings?.project_due_date || "",
+      project_published: Number(settings?.project_published || 0) === 1,
+      require_lessons: flagOr(settings?.require_lessons, 1) === 1,
+      require_project: flagOr(settings?.require_project, 0) === 1,
+      require_exam: flagOr(settings?.require_exam, 0) === 1,
+      require_fees: flagOr(settings?.require_fees, 0) === 1,
     },
     modules,
     lessons,
@@ -309,6 +331,28 @@ export async function saveCourse(db, body) {
   const summary = cleanText(body.summary, 600) || null;
   const published = boolInt(body.published);
 
+  const projectTitle = cleanText(body.project_title, 120) || null;
+  const projectInstructions = cleanText(body.project_instructions, 2000) || null;
+  const dueRaw = cleanText(body.project_due_date, 20);
+  if (dueRaw && !dateOnly(dueRaw)) {
+    return { ok: false, status: 400, message: "Use a valid date for the project due date." };
+  }
+  const projectDueDate = dateOnly(dueRaw);
+  const projectPublished = boolInt(body.project_published);
+  const requireLessons = body.require_lessons === undefined ? 1 : boolInt(body.require_lessons);
+  const requireProject = boolInt(body.require_project);
+  const requireExam = boolInt(body.require_exam);
+  const requireFees = boolInt(body.require_fees);
+
+  if (requireExam) {
+    return { ok: false, status: 400, message: "Exam checks arrive with quizzes in Phase 3.7. Leave the exam rule off for now." };
+  }
+  if (requireProject && !projectTitle) {
+    return { ok: false, status: 400, message: "Add a final project title before requiring the final project." };
+  }
+  if (projectPublished && !projectTitle) {
+    return { ok: false, status: 400, message: "Add a final project title before showing the project to learners." };
+  }
   if (published && !(await hasPublishableContent(db, slug))) {
     return {
       ok: false,
@@ -319,23 +363,54 @@ export async function saveCourse(db, body) {
 
   await db
     .prepare(
-      `INSERT INTO lms_courses (course_slug, delivery, sequential, certificate_rule, published, summary, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+      `INSERT INTO lms_courses (
+         course_slug, delivery, sequential, certificate_rule, published, summary, updated_at,
+         project_title, project_instructions, project_due_date, project_published,
+         require_lessons, require_project, require_exam, require_fees
+       )
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_slug) DO UPDATE SET
          delivery = excluded.delivery,
          sequential = excluded.sequential,
          certificate_rule = excluded.certificate_rule,
          published = excluded.published,
          summary = excluded.summary,
+         project_title = excluded.project_title,
+         project_instructions = excluded.project_instructions,
+         project_due_date = excluded.project_due_date,
+         project_published = excluded.project_published,
+         require_lessons = excluded.require_lessons,
+         require_project = excluded.require_project,
+         require_exam = excluded.require_exam,
+         require_fees = excluded.require_fees,
          updated_at = datetime('now')`,
     )
-    .bind(slug, delivery, sequential, certificateRule, published, summary)
+    .bind(
+      slug, delivery, sequential, certificateRule, published, summary,
+      projectTitle, projectInstructions, projectDueDate, projectPublished,
+      requireLessons, requireProject, requireExam, requireFees,
+    )
     .run();
 
   return {
     ok: true,
     message: published ? "Course saved and published." : "Course saved as a draft.",
-    course: { slug, delivery, sequential: sequential === 1, certificate_rule: certificateRule || "", summary: summary || "", published: published === 1 },
+    course: {
+      slug,
+      delivery,
+      sequential: sequential === 1,
+      certificate_rule: certificateRule || "",
+      summary: summary || "",
+      published: published === 1,
+      project_title: projectTitle || "",
+      project_instructions: projectInstructions || "",
+      project_due_date: projectDueDate || "",
+      project_published: projectPublished === 1,
+      require_lessons: requireLessons === 1,
+      require_project: requireProject === 1,
+      require_exam: false,
+      require_fees: requireFees === 1,
+    },
   };
 }
 
@@ -645,7 +720,7 @@ export async function listLearners(db, slug) {
   const { results } = await db
     .prepare(
       `SELECT e.enrolment_id, e.student_id, e.course_slug, e.status, e.group_id, e.total_fee_kobo,
-              e.enrolled_at, s.name, s.email, g.name AS group_name,
+              e.enrolled_at, s.name, s.email, s.account_id, g.name AS group_name,
               COALESCE((
                 SELECT SUM(CASE WHEN l.kind IN ('payment', 'waiver') THEN l.amount_kobo
                                 WHEN l.kind = 'refund' THEN -l.amount_kobo ELSE 0 END)
@@ -667,6 +742,7 @@ export async function listLearners(db, slug) {
     group_name: row.group_name || null,
     name: row.name,
     email: row.email || "",
+    account_id: row.account_id == null ? null : Number(row.account_id),
     total_fee: Math.round(Number(row.total_fee_kobo || 0) / 100),
     paid: Math.round(Number(row.settled_kobo || 0) / 100),
     balance_due: Math.max(0, Math.round((Number(row.total_fee_kobo || 0) - Number(row.settled_kobo || 0)) / 100)),
@@ -1360,8 +1436,124 @@ export async function markAttendance(db, body) {
 /* Reports                                                             */
 /* ------------------------------------------------------------------ */
 
+export async function reviewProject(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  const enrolmentId = cleanText(body.enrolment_id, 60);
+  if (!enrolmentId) return { ok: false, status: 400, message: "Choose a learner submission." };
+  const rawStatus = cleanText(body.status, 30);
+  const status = rawStatus === "approved" ? "approved" : rawStatus === "revision_requested" || rawStatus === "needs_work" ? "revision_requested" : "";
+  if (!status) return { ok: false, status: 400, message: "Choose Approve or Needs work." };
+  const feedback = cleanText(body.feedback ?? body.trainer_feedback, 500);
+  if (status === "revision_requested" && !feedback) {
+    return { ok: false, status: 400, message: "Add a short feedback note so the learner knows what to fix." };
+  }
+  const row = await db
+    .prepare(
+      `SELECT p.enrolment_id FROM project_submissions p
+       JOIN enrolments e ON e.enrolment_id = p.enrolment_id
+       WHERE p.enrolment_id = ? AND e.course_slug = ?`,
+    )
+    .bind(enrolmentId, slug)
+    .first();
+  if (!row) return { ok: false, status: 404, message: "Project submission not found for this course." };
+  await db
+    .prepare(
+      "UPDATE project_submissions SET status = ?, trainer_feedback = ?, reviewed_at = datetime('now') WHERE enrolment_id = ?",
+    )
+    .bind(status, feedback || null, enrolmentId)
+    .run();
+  return {
+    ok: true,
+    status,
+    enrolment_id: enrolmentId,
+    message: status === "approved" ? "Project approved." : "Marked as needs work. The learner will see your feedback.",
+  };
+}
+
+/** Issue a certificate for one enrolment after the shared rule check passes. */
+export async function issueCertificateForEnrolment(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!isCatalogueSlug(slug)) return { ok: false, status: 400, message: "Choose a course from the catalogue." };
+  const enrolmentId = cleanText(body.enrolment_id, 60);
+  if (!enrolmentId) return { ok: false, status: 400, message: "Choose a learner." };
+  const row = await db
+    .prepare("SELECT enrolment_id FROM enrolments WHERE enrolment_id = ? AND course_slug = ?")
+    .bind(enrolmentId, slug)
+    .first();
+  if (!row) return { ok: false, status: 404, message: "Enrolment not found for this course." };
+  return issueCertificate(db, { enrolmentId: row.enrolment_id });
+}
+
 export async function getCourseReport(db, slug) {
   const learners = await listLearners(db, slug);
+  const settings = (await getCourseCertificateSettings(db, slug)) || {
+    course_slug: slug,
+    require_lessons: 1,
+    require_project: 0,
+    require_exam: 0,
+    require_fees: 0,
+    project_published: 0,
+  };
+  const reportTree = await getCourseTree(db, slug);
+
+  const certificateReadiness = [];
+  for (const row of learners) {
+    const fee = {
+      key: row.balance_due > 0 ? "due" : "paid",
+      label:
+        row.balance_due > 0
+          ? `Balance due: ₦${row.balance_due.toLocaleString("en-NG")}`
+          : row.total_fee > 0
+            ? "Paid in full"
+            : "No fee on record",
+      balance: row.balance_due,
+    };
+    const eligibility = await getCertificateEligibility(db, {
+      enrolment: {
+        enrolment_id: row.enrolment_id,
+        student_id: row.student_id,
+        course_slug: slug,
+        course_title: courseTitle(slug),
+        total_fee_kobo: row.total_fee * 100,
+        status: row.status,
+      },
+      settings,
+      tree: reportTree,
+      fee,
+      accountId: row.account_id,
+    });
+    certificateReadiness.push({
+      enrolment_id: row.enrolment_id,
+      student_id: row.student_id,
+      name: row.name,
+      status: row.status,
+      group_name: row.group_name,
+      lessons_done: eligibility.lessons.done,
+      lessons_total: eligibility.lessons.total,
+      project_status: eligibility.project?.status || null,
+      project_status_label: projectStatusLabel(eligibility.project?.status || null),
+      fees_label: fee.label,
+      balance_due: row.balance_due,
+      eligible: eligibility.eligible,
+      missing: eligibility.missing,
+      certificate_code: eligibility.certificate?.code || null,
+      certificate_issued_on: eligibility.certificate?.issued_on || null,
+    });
+  }
+
+  const { results: projectRows } = await db
+    .prepare(
+      `SELECT p.enrolment_id, p.student_id, st.name, p.project_title, p.project_url, p.notes,
+              p.status, p.trainer_feedback, p.submitted_at, p.reviewed_at
+       FROM project_submissions p
+       JOIN enrolments e ON e.enrolment_id = p.enrolment_id
+       JOIN students st ON st.student_id = e.student_id
+       WHERE e.course_slug = ?
+       ORDER BY CASE WHEN p.status = 'pending' THEN 0 ELSE 1 END, p.submitted_at DESC`,
+    )
+    .bind(slug)
+    .all();
   const active = learners.filter((row) => row.status === "active");
   const completed = learners.filter((row) => row.status === "completed");
 
@@ -1457,6 +1649,33 @@ export async function getCourseReport(db, slug) {
       name: row.name,
       status: row.status,
       member_count: Number(row.member_count || 0),
+    })),
+    project: {
+      title: settings.project_title || "",
+      instructions: settings.project_instructions || "",
+      due_date: settings.project_due_date || "",
+      published: Number(settings.project_published || 0) === 1,
+    },
+    rule: {
+      note: settings.certificate_rule || "",
+      require_lessons: flagOr(settings.require_lessons, 1) === 1,
+      require_project: flagOr(settings.require_project, 0) === 1,
+      require_exam: flagOr(settings.require_exam, 0) === 1,
+      require_fees: flagOr(settings.require_fees, 0) === 1,
+    },
+    certificate_readiness: certificateReadiness,
+    projects: (projectRows || []).map((row) => ({
+      enrolment_id: row.enrolment_id,
+      student_id: row.student_id,
+      name: row.name,
+      project_title: row.project_title,
+      project_url: row.project_url,
+      notes: row.notes || "",
+      status: row.status,
+      status_label: projectStatusLabel(row.status),
+      trainer_feedback: row.trainer_feedback || "",
+      submitted_at: row.submitted_at || null,
+      reviewed_at: row.reviewed_at || null,
     })),
     generated_at: new Date().toISOString(),
   };

@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.5 are built and deployed. Phase 3.6 is planned below; no code for it yet.
+Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.5 are built and deployed. Phase 3.6 is built, uncommitted and not deployed; migration 037 is not applied yet.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -463,7 +463,7 @@ Assignments and certificate rule enforcement (3.6), quizzes and exams (3.7), fee
 
 ### Phase 3.6 — Progress, assignments and certificates
 
-**Status: planned 29 December 2026. No code yet.**
+**Built 29 December 2026 (uncommitted, not deployed yet).** Migration `db/migrations/037-lms-project-certificates.sql` adds the project and rule fields to `lms_courses` (not applied to live D1 yet). Defaults used because the owner said to use what is applicable to the LMS: one final project per course; owner and instructors review projects; owner and front desk issue certificates when the rule is met; late projects are accepted with a due-date note; lessons and final project are required by default, fees are optional per course, and the exam check stays reserved for Phase 3.7. Build, check and tests pass (321 tests); the browser and keyboard hand test is not done yet.
 
 **Why this phase.** Lesson progress works (`lms_progress`, live lessons done after the class ends). A learner can submit one capstone project on `/portal/` through `/api/portal/submit-project`, stored in `project_submissions` (one row per enrolment). Staff review it in the admin **Projects** tab. Staff issue a certificate with the **Graduate** action in `admin.js`: it marks the enrolment completed and inserts a row in `certificates` with `code = enrolment_id`, which `/verify/` already checks. But the course page still says **Nothing yet** for both assignments and certificates. The builder’s certificate rule is free text only and is not enforced. This phase connects the pieces and keeps the existing code and `/verify/` format.
 
@@ -560,8 +560,8 @@ Notes:
 6. Staff UI in Courses (Builder fields, Reports readiness and review), CSS at 360 px.
 7. Full build, check and tests; hand test learner, staff, and `/verify/`.
 
-**Owner input needed**
-- Confirm the certificate rule per course. Suggest: *All lessons done* and *Final project approved* are required; *Fees paid in full* is optional per course; *Exam passed* arrives in Phase 3.7. Owner can tick each course differently in the builder.
+**Owner input needed (defaults are live in the builder now; say if you want a change)**
+- Confirm the certificate rule per course. Current defaults: *All lessons done* and *Final project approved* are required; *Fees paid in full* is optional per course; *Exam passed* arrives in Phase 3.7. Owner can tick each course differently in the builder.
 - Is one final project per course enough at first, or do you need several assignments with separate due dates and feedback? Suggest one now, more later if needed.
 - Who reviews the project and who issues the certificate? Suggest owner and instructors review; owner and front desk issue when the rule is met. Instructors cannot issue; front desk cannot approve.
 - Should a late project be accepted with a “Due date passed” note (suggested), or blocked after the due date?

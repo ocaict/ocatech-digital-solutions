@@ -58,6 +58,8 @@
   const liveList = document.querySelector("#lms-live-list");
 
   const reportBody = document.querySelector("#lms-report-body");
+  const reportReadiness = document.querySelector("#lms-report-readiness");
+  const reportProjects = document.querySelector("#lms-report-projects");
   const reportExport = document.querySelector("#lms-report-export");
 
   const KIND_LABELS = {
@@ -78,6 +80,7 @@
   let attendanceData = null;
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
+  const canIssue = () => ["owner", "admin", "desk"].includes(role);
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -239,6 +242,18 @@
     document.querySelector("#lms-certificate-rule").value = course.certificate_rule || "";
     document.querySelector("#lms-summary").value = course.summary || "";
     document.querySelector("#lms-published").checked = Boolean(course.published);
+    document.querySelector("#lms-require-lessons").checked = course.require_lessons !== false;
+    document.querySelector("#lms-require-project").checked = Boolean(course.require_project);
+    document.querySelector("#lms-require-fees").checked = Boolean(course.require_fees);
+    const examBox = document.querySelector("#lms-require-exam");
+    if (examBox) {
+      examBox.checked = false;
+      examBox.disabled = true;
+    }
+    document.querySelector("#lms-project-title").value = course.project_title || "";
+    document.querySelector("#lms-project-instructions").value = course.project_instructions || "";
+    document.querySelector("#lms-project-due-date").value = course.project_due_date || "";
+    document.querySelector("#lms-project-published").checked = Boolean(course.project_published);
   }
 
   if (settingsForm) {
@@ -256,6 +271,13 @@
           certificate_rule: document.querySelector("#lms-certificate-rule").value,
           summary: document.querySelector("#lms-summary").value,
           published: document.querySelector("#lms-published").checked,
+          project_title: document.querySelector("#lms-project-title").value,
+          project_instructions: document.querySelector("#lms-project-instructions").value,
+          project_due_date: document.querySelector("#lms-project-due-date").value,
+          project_published: document.querySelector("#lms-project-published").checked,
+          require_lessons: document.querySelector("#lms-require-lessons").checked,
+          require_project: document.querySelector("#lms-require-project").checked,
+          require_fees: document.querySelector("#lms-require-fees").checked,
         });
         setMsg(data.message, "success");
         loadBuilder(currentSlug);
@@ -958,6 +980,145 @@
     }
   }
 
+  function safeProjectUrl(value) {
+    const text = String(value || "").trim();
+    if (/^https?:\/\//i.test(text) || text.startsWith("/api/portal/files/")) return text;
+    return "";
+  }
+
+  function renderReadiness(report) {
+    if (!reportReadiness) return;
+    const rows = report.certificate_readiness || [];
+    if (!rows.length) {
+      reportReadiness.innerHTML = '<h3 class="portal-card-heading">Certificate readiness</h3><p class="text-muted">No active or completed learners on this course yet.</p>';
+      return;
+    }
+    const body = rows
+      .map((row) => {
+        let certCell;
+        if (row.certificate_code) {
+          certCell = `<a class="text-link" href="/verify/?code=${encodeURIComponent(row.certificate_code)}" target="_blank" rel="noopener noreferrer">${esc(row.certificate_code)}</a>`;
+        } else if (row.eligible) {
+          certCell = canIssue()
+            ? `<button type="button" class="button button-small" data-lms-issue="${esc(row.enrolment_id)}" data-name="${esc(row.name)}">Issue certificate</button>`
+            : '<span class="text-muted">Ready. Owner or front desk can issue.</span>';
+        } else {
+          certCell = `<span class="text-muted">${esc((row.missing || []).join("; ") || "Not ready")}</span>`;
+        }
+        const result = row.eligible
+          ? '<span class="lms-pill lms-pill-done">Ready</span>'
+          : '<span class="lms-pill">Not yet</span>';
+        return `<tr>
+          <td>${esc(row.name)}</td>
+          <td>${row.lessons_done} of ${row.lessons_total}</td>
+          <td>${esc(row.project_status_label || "Not submitted")}</td>
+          <td>${esc(row.fees_label || "")}</td>
+          <td>${result}</td>
+          <td>${certCell}</td>
+        </tr>`;
+      })
+      .join("");
+    reportReadiness.innerHTML = `<h3 class="portal-card-heading">Certificate readiness</h3>
+      <p class="text-muted">Checked against the course rule. Live attendance is not required. Learners must be active or completed.</p>
+      <div class="lms-table-wrap"><table class="lms-table">
+        <thead><tr><th>Learner</th><th>Lessons</th><th>Project</th><th>Fees</th><th>Result</th><th>Certificate</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table></div>`;
+  }
+
+  function renderProjects(report) {
+    if (!reportProjects) return;
+    const items = report.projects || [];
+    const rule = report.rule || {};
+    const project = report.project || {};
+    const ruleSummary = [
+      rule.require_lessons ? "lessons done" : "",
+      rule.require_project ? "project approved" : "",
+      rule.require_fees ? "fees paid" : "",
+    ].filter(Boolean).join(", ") || "no checks ticked";
+    const projectNote = project.published && project.title
+      ? `Final project: <strong>${esc(project.title)}</strong>${project.due_date ? ` — due ${esc(project.due_date)}` : ""}.`
+      : "No final project is shown to learners yet. Set the title and tick Show project in Builder.";
+    const list = items.length
+      ? items
+          .map((row) => {
+            const url = safeProjectUrl(row.project_url);
+            const link = url
+              ? `<p><a class="text-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open submission</a></p>`
+              : "";
+            const notes = row.notes ? `<p class="text-muted">Learner notes: ${esc(row.notes)}</p>` : "";
+            const feedback = row.trainer_feedback
+              ? `<p class="lms-project-feedback"><strong>Feedback:</strong> ${esc(row.trainer_feedback)}</p>`
+              : "";
+            const reviewForm = canBuild()
+              ? `<div class="lms-review-actions">
+                  <label class="sr-only" for="lms-feedback-${esc(row.enrolment_id)}">Feedback for ${esc(row.name)}</label>
+                  <textarea id="lms-feedback-${esc(row.enrolment_id)}" rows="2" maxlength="500" placeholder="Short feedback for the learner">${esc(row.trainer_feedback || "")}</textarea>
+                  <div class="lms-inline-actions">
+                    <button type="button" class="button button-small" data-lms-review="${esc(row.enrolment_id)}" data-status="approved" data-name="${esc(row.name)}">Approve</button>
+                    <button type="button" class="button button-small button-outline" data-lms-review="${esc(row.enrolment_id)}" data-status="revision_requested" data-name="${esc(row.name)}">Needs work</button>
+                  </div>
+                </div>`
+              : "";
+            return `<div class="lms-project-review" data-enrolment="${esc(row.enrolment_id)}">
+              <p><strong>${esc(row.name)}</strong> — ${esc(row.project_title)}</p>
+              <p class="lms-lesson-meta">Status: ${esc(row.status_label)} · Submitted ${esc(niceDate(row.submitted_at))}${row.reviewed_at ? ` · Reviewed ${esc(niceDate(row.reviewed_at))}` : ""}</p>
+              ${link}${notes}${feedback}${reviewForm}
+            </div>`;
+          })
+          .join("")
+      : '<p class="text-muted">No project submissions for this course yet.</p>';
+    reportProjects.innerHTML = `<h3 class="portal-card-heading">Project review</h3>
+      <p class="text-muted">${projectNote} Certificate rule: ${esc(ruleSummary)}.${rule.note ? ` Note to learners: ${esc(rule.note)}` : ""}</p>
+      ${list}`;
+  }
+
+  if (reportReadiness) {
+    reportReadiness.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-lms-issue]");
+      if (!btn || !currentSlug) return;
+      const enrolmentId = btn.getAttribute("data-lms-issue");
+      const name = btn.getAttribute("data-name") || "this learner";
+      if (!window.confirm(`Issue a certificate for ${name}? The course will be marked completed.`)) return;
+      btn.disabled = true;
+      try {
+        const data = await postJson("issue-certificate", { course_slug: currentSlug, enrolment_id: enrolmentId });
+        setMsg(data.message, "success");
+        loadReport(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+        btn.disabled = false;
+      }
+    });
+  }
+
+  if (reportProjects) {
+    reportProjects.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-lms-review]");
+      if (!btn || !currentSlug) return;
+      const enrolmentId = btn.getAttribute("data-lms-review");
+      const status = btn.getAttribute("data-status");
+      const wrap = btn.closest(".lms-project-review");
+      const box = wrap ? wrap.querySelector("textarea") : null;
+      const feedback = box ? box.value.trim() : "";
+      if (status === "revision_requested" && !feedback) {
+        setMsg("Add a short feedback note so the learner knows what to fix.", "error");
+        if (box) box.focus();
+        return;
+      }
+      if (!window.confirm(status === "approved" ? "Approve this project?" : "Mark this project as needs work?")) return;
+      btn.disabled = true;
+      try {
+        const data = await postJson("review-project", { course_slug: currentSlug, enrolment_id: enrolmentId, status, feedback });
+        setMsg(data.message, "success");
+        loadReport(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+        btn.disabled = false;
+      }
+    });
+  }
+
   function renderReport(report) {
     if (!reportBody) return;
     const next = report.next_class
@@ -980,6 +1141,8 @@
       <li><strong>Groups:</strong> ${groups}</li>
     </ul>
     <p class="text-muted">Generated ${esc(niceDate(report.generated_at))}.</p>`;
+    renderReadiness(report);
+    renderProjects(report);
     if (reportExport) {
       reportExport.href = `/api/staff/lms/export?course=${encodeURIComponent(report.slug)}`;
       reportExport.classList.remove("hidden");
