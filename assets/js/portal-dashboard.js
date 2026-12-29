@@ -4,6 +4,18 @@
   const memberHome = document.querySelector("#member-home");
   const memberWebinarsList = document.querySelector("#member-webinars-list");
   const accountWebinarsList = document.querySelector("#account-webinars-list");
+  const lmsCards = [
+    {
+      card: document.querySelector("#member-lms-card"),
+      list: document.querySelector("#member-lms-courses"),
+      next: document.querySelector("#member-lms-next"),
+    },
+    {
+      card: document.querySelector("#dashboard-lms-card"),
+      list: document.querySelector("#dashboard-lms-courses"),
+      next: document.querySelector("#dashboard-lms-next"),
+    },
+  ];
 
   // Elements to populate
   const nameEl = document.querySelector("#student-name");
@@ -182,6 +194,123 @@
     renderAccountWebinars(data.webinars, memberWebinarsList);
   }
 
+  function renderLmsNext(container, item) {
+    container.textContent = "";
+    if (!item) {
+      container.hidden = true;
+      return;
+    }
+    const label = item.state === "live" ? "Live now: " : "Next live class: ";
+    const when = item.when ? ` — ${item.when}` : "";
+    container.append(`${label}${item.title} (${item.course})${when} `);
+    const view = document.createElement("a");
+    view.className = "text-link";
+    view.href = item.lesson_url;
+    view.textContent = "View class";
+    container.append(view);
+    if (item.state === "live" && item.joinUrl) {
+      container.append(" ");
+      const join = document.createElement("a");
+      join.className = "button button-small";
+      join.href = item.joinUrl;
+      join.textContent = "Join class";
+      container.append(join);
+    }
+    if (item.calendarUrl) {
+      container.append(" ");
+      const cal = document.createElement("a");
+      cal.className = "text-link";
+      cal.href = item.calendarUrl;
+      cal.setAttribute("download", "ocatech-class.ics");
+      cal.textContent = "Add to calendar";
+      container.append(cal);
+    }
+    container.hidden = false;
+  }
+
+  function renderLmsCourse(course) {
+    const li = document.createElement("li");
+    li.className = "lms-course-item";
+
+    const heading = document.createElement("h3");
+    heading.className = "lms-course-title";
+    if (course.course_url) {
+      const link = document.createElement("a");
+      link.href = course.course_url;
+      link.textContent = course.title;
+      heading.append(link);
+    } else {
+      heading.textContent = course.title;
+    }
+    li.append(heading);
+
+    const meta = document.createElement("p");
+    meta.className = "lms-lesson-meta";
+    const bits = [course.delivery_label];
+    if (course.group_name) bits.push(`Group: ${course.group_name}`);
+    if (course.fee && course.fee.label) bits.push(course.fee.label);
+    meta.textContent = bits.filter(Boolean).join(" · ");
+    li.append(meta);
+
+    if (course.published) {
+      const progressText = document.createElement("p");
+      progressText.className = "lms-progress-text";
+      progressText.textContent = course.progress.total
+        ? `${course.progress.done} of ${course.progress.total} lessons done`
+        : "No lessons published yet.";
+      li.append(progressText);
+
+      const bar = document.createElement("progress");
+      bar.className = "lms-progress";
+      bar.max = course.progress.total || 1;
+      bar.value = course.progress.done;
+      bar.setAttribute("aria-label", `Course progress (${course.progress.percent || 0}%)`);
+      li.append(bar);
+
+      if (course.continue_url) {
+        const go = document.createElement("a");
+        go.className = "button button-small";
+        go.href = course.continue_url;
+        go.textContent = course.progress.done > 0 ? "Continue" : "Start course";
+        li.append(go);
+      }
+    } else {
+      const note = document.createElement("p");
+      note.className = "text-muted";
+      note.textContent = "Not open for learning yet.";
+      li.append(note);
+    }
+    return li;
+  }
+
+  async function loadLmsHome() {
+    let data;
+    try {
+      const res = await fetch("/api/portal/lms/home", { credentials: "same-origin" });
+      if (!res.ok) return;
+      data = await res.json();
+    } catch {
+      return;
+    }
+    if (!data || !data.ok) return;
+
+    for (const { card, list, next } of lmsCards) {
+      if (!card || !list) continue;
+      list.textContent = "";
+      if (next) renderLmsNext(next, data.nextLiveClass);
+
+      if (!data.courses || !data.courses.length) {
+        const empty = document.createElement("li");
+        empty.className = "lms-course-empty";
+        empty.textContent = "No courses yet. Browse courses and apply to start one.";
+        list.append(empty);
+      } else {
+        for (const course of data.courses) list.append(renderLmsCourse(course));
+      }
+      card.classList.remove("hidden");
+    }
+  }
+
   async function init() {
     let data;
     try {
@@ -208,6 +337,7 @@
       // Signed-in account with no student row: webinars and account settings only.
       if (!data.student) {
         renderMemberHome(data);
+        loadLmsHome();
         if (loadingState) loadingState.classList.add("hidden");
         if (memberHome) memberHome.classList.remove("hidden");
         return;
@@ -222,6 +352,7 @@
       populateLearningPicker();
       renderLearningPath();
       loadMaterials();
+      loadLmsHome();
 
       if (loadingState) loadingState.classList.add("hidden");
       if (dashboardContent) dashboardContent.classList.remove("hidden");

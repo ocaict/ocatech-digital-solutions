@@ -8294,3 +8294,33 @@ a.testimonial-course:hover {
     transform: none;
   }
 }
+
+/* LMS learner course player (Phase 3.3) */
+.lms-course-list, .lms-lesson-list, .lms-live-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.lms-course-item, .lms-lesson-item, .lms-live-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.lms-course-item { display: grid; gap: 0.45rem; }
+.lms-course-title { margin: 0; font-size: 1.05rem; }
+.lms-course-title a, .lms-lesson-title { color: var(--text); font-weight: 600; text-decoration: none; }
+.lms-course-title a:hover, .lms-lesson-title:hover { text-decoration: underline; }
+a.lms-lesson-title { display: inline-flex; align-items: center; min-height: 44px; }
+.lms-lesson-meta { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.lms-pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.8rem; color: var(--muted); }
+.lms-pill-done { border-color: var(--green); color: var(--green); }
+.lms-lock-note { width: 100%; font-size: 0.85rem; color: var(--muted); }
+.lms-lesson-item.is-locked { opacity: 0.8; }
+.lms-lesson-item.is-empty, .lms-course-empty { color: var(--muted); }
+.lms-progress-wrap { display: grid; gap: 0.35rem; }
+.lms-progress-text { margin: 0; color: var(--text); font-weight: 600; }
+progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange); }
+.lms-body { margin: 0.25rem 0 1rem; }
+.lms-body p, .lms-body-list { margin: 0 0 0.9rem; line-height: 1.65; }
+.lms-body-list { padding-left: 1.25rem; list-style: disc; }
+.lms-resource { margin: 1rem 0; }
+.lms-session { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.lms-session-when { margin: 0.35rem 0; }
+.lms-lesson-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+.lms-save-note { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.lms-lesson-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; margin-top: 1.25rem; }
+.lms-nav-spacer { flex: 1 1 auto; }
+.lms-back { margin: 1rem 0 0; }
+.lms-lesson-actions .button, .lms-lesson-nav .button, .lms-live-item .button, .lms-course-item .button { min-height: 44px; }

@@ -1,0 +1,128 @@
+// GET /portal/courses/{slug}/ and /portal/courses/{slug}/lessons/{id}/
+// Server-rendered learner course player (Phase 3.3). Works without JS.
+
+import {
+  getCourseTree,
+  getDoneSet,
+  getFeeStatus,
+  getLessonDetail,
+  getLmsAccess,
+  lessonStates,
+  neighbours,
+  progressSummary,
+  resolveLmsAccount,
+} from "../../lib/lms.js";
+import {
+  htmlResponse,
+  redirectResponse,
+  renderCoursePage,
+  renderLessonPage,
+  renderMessagePage,
+} from "../../lib/lms-player.js";
+
+function messageFor(access) {
+  if (access.reason === "disabled") {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Account not active",
+        text: "Your account is disabled. Please contact the centre for help.",
+      }),
+      403,
+    );
+  }
+  if (access.reason === "not_enrolled") {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Not enrolled",
+        text: `You are not enrolled in ${access.title}. Enrol first, then come back to this course.`,
+        courseTitle: access.title,
+        courseSlug: access.slug,
+      }),
+      403,
+    );
+  }
+  if (access.reason === "unknown_course") {
+    return htmlResponse(
+      renderMessagePage({
+        heading: "Course not found",
+        text: "We could not find that course. Check the link or browse the courses page.",
+      }),
+      404,
+    );
+  }
+  return htmlResponse(
+    renderMessagePage({
+      heading: "Course not open yet",
+      text: "This course is not published for learners yet. Please check back later.",
+      courseTitle: access.title,
+      courseSlug: access.slug,
+    }),
+    404,
+  );
+}
+
+export async function onRequestGet(context) {
+  const { request, env, params } = context;
+  if (!env?.DB) return htmlResponse("<h1>Service unavailable</h1>", 503);
+
+  const account = await resolveLmsAccount(request, env);
+  if (!account) {
+    const url = new URL(request.url);
+    return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
+  }
+
+  const slug = String(params?.slug || "").toLowerCase();
+  const access = await getLmsAccess(env.DB, account, slug);
+  if (!access.ok) return messageFor(access);
+
+  const tree = await getCourseTree(env.DB, slug);
+  const doneSet = await getDoneSet(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
+  const progress = progressSummary(tree, doneSet);
+  const states = lessonStates(tree, doneSet, access.course.sequential);
+
+  if (params?.lessonId) {
+    const lesson = await getLessonDetail(env.DB, slug, Number(params.lessonId));
+    if (!lesson) {
+      return htmlResponse(
+        renderMessagePage({
+          heading: "Lesson not found",
+          text: "This lesson is not available.",
+          courseTitle: access.title,
+          courseSlug: slug,
+        }),
+        404,
+      );
+    }
+    const state = states.get(Number(lesson.id)) || { locked: false, complete: false };
+    const { prev, next } = neighbours(tree, lesson.id, states);
+    return htmlResponse(
+      renderLessonPage({
+        slug,
+        courseTitle: access.title,
+        moduleTitle: lesson.module_title,
+        lesson,
+        progress,
+        isDone: doneSet.has(Number(lesson.id)),
+        locked: state.locked,
+        prev,
+        next,
+      }),
+    );
+  }
+
+  const liveLessons = tree.lessons.filter((lesson) => lesson.kind === "live");
+  const fee = await getFeeStatus(env.DB, access.enrolment);
+  return htmlResponse(
+    renderCoursePage({
+      slug,
+      title: access.title,
+      delivery: access.course.delivery,
+      enrolment: access.enrolment,
+      modules: tree.modules,
+      progress,
+      states,
+      liveLessons,
+      fee,
+    }),
+  );
+}

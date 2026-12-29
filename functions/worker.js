@@ -61,6 +61,10 @@ import { onRequestPost as staffInvitePost } from "./api/staff/invite.js";
 import { onRequestGet as staffAcceptGet, onRequestPost as staffAcceptPost } from "./api/staff/accept.js";
 import { onRequestPost as portalUploadPost } from "./api/portal/upload.js";
 import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
+import { onRequestGet as portalLmsHomeGet } from "./api/portal/lms-home.js";
+import { onRequestGet as portalLmsPageGet } from "./api/portal/lms-page.js";
+import { onRequestPost as portalLmsProgressPost } from "./api/portal/lms-progress.js";
+import { resolveLmsAccount } from "./lib/lms.js";
 import { isSameOrigin, resolveStudent, verifyAdminSession } from "./lib/auth.js";
 import { resolveAccount } from "./lib/accounts.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
@@ -240,6 +244,22 @@ export default {
       if (request.method === "POST") return secure(await portalAdminPost({ request, env, ctx, params: {} }));
       return secure(await portalAdminGet({ request, env, ctx, params: {} }));
     }
+    if (pathname === "/api/portal/lms/home") {
+      if (request.method !== "GET") return json({ ok: false, message: "Use GET for this request." }, 405, { Allow: "GET" });
+      return secure(await portalLmsHomeGet({ request, env, ctx, params: {} }));
+    }
+
+    // Learner LMS pages and the mark-done form (Phase 3.3).
+    const lmsProgressMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)\/progress$/);
+    if (lmsProgressMatch) {
+      if (request.method !== "POST") {
+        return secure(new Response(null, { status: 405, headers: { Allow: "POST" } }));
+      }
+      return secure(await portalLmsProgressPost({
+        request, env, ctx,
+        params: { slug: lmsProgressMatch[1], lessonId: lmsProgressMatch[2] },
+      }));
+    }
 
     if (pathname.startsWith("/api/")) return json({ ok: false, message: "Not found." }, 404);
 
@@ -292,6 +312,29 @@ export default {
           }));
         }
       }
+    }
+
+    // Learner LMS pages: /portal/courses/{slug}/ and .../lessons/{id}/.
+    const lmsLessonMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)$/);
+    const lmsCourseMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)$/);
+    if ((lmsLessonMatch || lmsCourseMatch) && (request.method === "GET" || request.method === "HEAD")) {
+      const account = await resolveLmsAccount(request, env);
+      if (!account) {
+        const search = new URL(request.url).search;
+        return secure(new Response(null, {
+          status: 302,
+          headers: {
+            Location: new URL(`/portal/login/?next=${encodeURIComponent(originalPathname + search)}`, request.url).toString(),
+            "Cache-Control": "no-store",
+          },
+        }));
+      }
+      return secure(await portalLmsPageGet({
+        request, env, ctx,
+        params: lmsLessonMatch
+          ? { slug: lmsLessonMatch[1], lessonId: lmsLessonMatch[2] }
+          : { slug: lmsCourseMatch[1] },
+      }));
     }
 
     // The student dashboard is a static page. Check the session before it is

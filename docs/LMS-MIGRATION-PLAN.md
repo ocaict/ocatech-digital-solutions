@@ -275,7 +275,7 @@ Notes:
 
 ### Phase 3.3 — Course player (learner side)
 
-**Status:** planned 28 December 2026. Not built yet. No new migration expected; this phase reads the tables from 3.2. If a column is missing during build, add migration `035-...sql`.
+**Built 28 December 2026** (checks passed; not deployed yet). Owner choices: pilot course is Certificate in Computer Application; lesson access rule starts as **enrolled only** (active or completed enrolment); old test enrolments were left as they are. No new migration was needed; this phase reads the tables from 3.2. Files: `functions/lib/lms.js`, `functions/lib/lms-player.js`, `functions/api/portal/lms-page.js`, `lms-progress.js`, `lms-home.js`, `assets/js/lms-player.js`, plus updates to `worker.js`, `files.js`, `portal-dashboard.js`, `tools/build.mjs`, `styles.css` and `tests/lms-player.test.mjs`. Next: Phase 3.4 (staff course builder).
 
 **Goal.** A signed-in learner can open an enrolled course, read lessons, mark lessons done, see a live class linked to the course, and resume where they stopped. Staff build content later in 3.4, so 3.3 shows real data as soon as rows exist.
 

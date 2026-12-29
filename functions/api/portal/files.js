@@ -4,6 +4,8 @@
 //   submissions/<student_id>/…  readable only by that student, and by staff
 //   materials/…                 readable by any signed-in student, and by staff
 //   receipts/<student_id>/…     readable only by that student, and by staff
+//   lms/<course>/…              readable by an account that can open the published,
+//                               unlocked lesson pointing at the key, and by staff
 //   anything else               staff only
 //
 // Legacy objects written before student namespacing cannot be attributed to an
@@ -16,6 +18,7 @@ import {
   getStudentFromSession,
   verifyAdminSession,
 } from "./auth-helper.js";
+import { resolveLmsAccount, canReadLmsKey } from "../../lib/lms.js";
 
 const INLINE_TYPES = new Set([
   "application/pdf",
@@ -41,11 +44,11 @@ function keyOwner(key) {
   return null;
 }
 
-export function mayRead({ key, student, staff }) {
+export function mayRead({ key, student, staff, lmsAllowed = false }) {
   if (staff) return true;
-  if (!student) return false;
-
   const [prefix] = key.split("/");
+  if (prefix === "lms") return Boolean(lmsAllowed);
+  if (!student) return false;
   if (prefix === "materials") return true;
 
   const owner = keyOwner(key);
@@ -70,16 +73,18 @@ export async function onRequestGet(context) {
     return text("Invalid file path.", 400);
   }
 
-  const [student, staff] = await Promise.all([
+  const [student, staff, account] = await Promise.all([
     getStudentFromSession(env.DB, getCookie(request, COOKIE_NAME)),
     verifyAdminSession(env.DB, request),
+    key.startsWith("lms/") ? resolveLmsAccount(request, env) : Promise.resolve(null),
   ]);
 
-  if (!student && !staff) {
+  if (!student && !staff && !account) {
     return text("Sign in to download this file.", 401);
   }
 
-  if (!mayRead({ key, student, staff })) {
+  const lmsAllowed = account && !staff ? await canReadLmsKey(env.DB, account, key) : false;
+  if (!mayRead({ key, student, staff, lmsAllowed })) {
     // Same response as a missing object: do not confirm that a key exists.
     return text("File not found in storage.", 404);
   }
