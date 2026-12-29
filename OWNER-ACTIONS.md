@@ -109,4 +109,4 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Staff scopes.** Confirm who may build courses, manage class groups and mark attendance. Current build: owner and instructors build courses; all signed-in staff manage groups, attendance and reports. Instructors are not limited to their own courses yet.
 - [ ] **Pilot content.** Build the first modules and lessons for Certificate in Computer Application, or ask an instructor to do it in `/staff/` → **Courses**.
 - [ ] **Certificate rule wording.** Enter the real certificate rule per course in the builder (short plain text). It is stored but not enforced until Phase 3.6.
-- [ ] **Apply migration 035** before deploy: `npx wrangler d1 export ocatech_db --remote --output=backups/before-035.sql` then `npx wrangler d1 execute ocatech_db --remote --file=db/migrations/035-lms-builder.sql`.
+- [x] **Migration 035 applied** on 29 December 2026 after backup `backups/2026-12-29-before-035.sql`.
