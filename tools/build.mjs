@@ -2866,6 +2866,7 @@ function renderPortalAdmin() {
               <p class="text-muted" id="lms-workspace-meta">Pick a course from the list to edit it. Changes save only when you click save.</p>
             </div>
             <div class="lms-workspace-actions">
+              <button type="button" id="lms-back-to-list" class="button button-small button-quiet hidden">Back to course list</button>
               <label class="sr-only" for="lms-course-select">Course</label>
               <select id="lms-course-select" class="lms-course-select"><option value="">Loading courses…</option></select>
               <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>

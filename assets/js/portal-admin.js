@@ -320,9 +320,17 @@
       }
     }
   }
-  bindPageControls();
-
+    bindPageControls();
+  // set page title/lead/breadcrumb on initial load
+  (function () {
+    const pageEl = adminPages.find((page) => page.getAttribute("data-admin-page"));
+    if (pageEl) {
+      const pn = pageEl.getAttribute("data-admin-page");
+      applyPageMeta(pn);
+    }
+  })();
   function applyStaffPermissions(staff) {
+
     currentStaff = staff || { role: "owner", actor: "Owner" };
     if (actorBadge) {
       actorBadge.textContent = currentStaff.actor || `${currentStaff.name || "Staff"} (${currentStaff.role})`;

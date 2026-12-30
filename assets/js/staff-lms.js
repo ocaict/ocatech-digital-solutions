@@ -220,6 +220,7 @@
   /* ---------------------------------------------------------------- */
 
   const newCourseToggle = document.querySelector("#lms-new-course-toggle");
+  const backToListBtn = document.querySelector("#lms-back-to-list");
   const newCourseCard = document.querySelector("#lms-new-course-card");
   const newCourseCancel = document.querySelector("#lms-new-course-cancel");
   const coursesTbody = document.querySelector("#lms-courses-tbody");
@@ -334,6 +335,17 @@
     }
   }
 
+  function showCourseList() {
+    currentSlug = "";
+    if (courseSelect) courseSelect.value = "";
+    if (previewWrap) previewWrap.classList.add("hidden");
+    settingsCard?.classList.add("hidden");
+    modulesWrap?.classList.add("hidden");
+    updateWorkspaceMeta(null);
+    if (backToListBtn) backToListBtn.classList.add("hidden");
+    syncCourseUrl("replace");
+  }
+
   function openCourse(slug, options = {}) {
     const course = courses.find((item) => item.slug === slug);
     if (!course) return;
@@ -343,19 +355,10 @@
     updateWorkspaceMeta(course);
     if (previewWrap) previewWrap.classList.remove("hidden");
     if (previewLink) previewLink.href = `/staff/preview/${encodeURIComponent(currentSlug)}/`;
+    if (backToListBtn) backToListBtn.classList.remove("hidden");
     const requestedView = normalizeView(options.view || "");
     const targetView = requestedView || (canBuild() ? "builder" : "classes");
     setView(targetView, options.historyMode === "push" ? "push" : "replace");
-  }
-
-  function showCourseList() {
-    currentSlug = "";
-    if (courseSelect) courseSelect.value = "";
-    if (previewWrap) previewWrap.classList.add("hidden");
-    settingsCard?.classList.add("hidden");
-    modulesWrap?.classList.add("hidden");
-    updateWorkspaceMeta(null);
-    syncCourseUrl("replace");
   }
 
   async function loadCourses() {
@@ -418,6 +421,12 @@
       const button = event.target.closest("[data-lms-open-course]");
       if (!button) return;
       openCourse(button.getAttribute("data-lms-open-course"), { historyMode: "push" });
+    });
+  }
+  if (backToListBtn) {
+    backToListBtn.addEventListener("click", () => {
+      setMsg("");
+      showCourseList();
     });
   }
 
