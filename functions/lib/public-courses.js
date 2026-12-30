@@ -15,7 +15,12 @@ export async function listVisibleCourses(db) {
   const { results } = await db
     .prepare(
       `SELECT c.course_slug, c.title, c.summary, c.fee_kobo, c.level, c.duration,
-              c.delivery, c.is_custom, c.track
+              c.delivery, c.is_custom, c.track,
+              (SELECT COUNT(*) FROM lms_modules m
+                WHERE m.course_slug = c.course_slug AND m.published = 1) AS module_count,
+              (SELECT COUNT(*) FROM lms_lessons l
+                JOIN lms_modules m ON m.id = l.module_id
+                WHERE m.course_slug = c.course_slug AND m.published = 1 AND l.published = 1) AS lesson_count
        FROM lms_courses c
        WHERE c.published = 1
          AND EXISTS (
@@ -31,6 +36,8 @@ export async function listVisibleCourses(db) {
     ...row,
     slug: row.course_slug,
     fee_naira: Math.round(Number(row.fee_kobo || 0) / 100),
+    module_count: Number(row.module_count || 0),
+    lesson_count: Number(row.lesson_count || 0),
   }));
 }
 
@@ -92,9 +99,49 @@ export function patchApplyCoursesHtml(html, visibleCourses) {
   return String(html).replace("<!--apply-course-options-->", () => options);
 }
 
+function homeCard(course, trackNames = {}) {
+  const slug = course.slug || course.course_slug || "";
+  const price = Number(course.fee_naira || 0) > 0 ? formatNaira(course.fee_naira) : "Free";
+  const paid = price !== "Free";
+  const track = trackNames[course.track] || course.track || "Course";
+  const lessons = Number(course.lesson_count || 0);
+  const lessonLabel = lessons > 0 ? `<span class="course-lesson-count">${lessons} lesson${lessons === 1 ? "" : "s"}</span>` : "";
+  const summary = course.summary ? `<p class="course-card-desc">${esc(course.summary)}</p>` : "";
+  return `<article class="course-card course-card-home" data-home-course data-course-slug="${esc(slug)}" data-course-track="${esc(course.track || "foundation")}">
+<div class="course-card-body">
+  <div class="course-card-meta"><span class="course-card-track">${esc(track)}</span>${lessonLabel}</div>
+  <h3 class="course-card-title"><a class="course-card-link" href="/courses/${esc(slug)}/">${esc(course.title)}</a></h3>
+  ${summary}
+  <div class="course-card-pricing-wrap"><div class="course-card-pricing"><span class="price-current">${esc(price)}</span></div></div>
+  <div class="course-card-cta-row">
+    <a class="button button-card-enrol" href="/portal/enrol/?course=${esc(encodeURIComponent(slug))}">${paid ? "Buy course" : "Enrol free"}</a>
+    <a class="button-card-details" href="/courses/${esc(slug)}/">View course</a>
+  </div>
+</div>
+</article>`;
+}
+
+/** Fill the home course grid with published courses only. */
+export function patchHomeCoursesHtml(html, visibleCourses, trackNames = {}) {
+  const courses = Array.isArray(visibleCourses) ? visibleCourses : [];
+  const cards = courses.map((course) => homeCard(course, trackNames)).join("\n");
+  const empty = courses.length
+    ? ""
+    : '<p class="alert-box alert-info" role="status">No courses are open for enrolment right now. Message us on WhatsApp and we will tell you when the next course starts.</p>';
+  return String(html).replace(
+    /<!--home-courses-start-->[\s\S]*?<!--home-courses-end-->/,
+    () => `<!--home-courses-start-->${cards}${empty}<!--home-courses-end-->`,
+  );
+}
+
 /** Filter catalogue cards to visible courses and add published custom courses. */
-export function filterCatalogueHtml(html, visibleCourses) {
-  const bySlug = new Map(visibleCourses.map((course) => [course.slug, course]));
+export function filterCatalogueHtml(html, visibleCourses, query = "") {
+  const needle = String(query || "").trim().toLowerCase();
+  const shown = needle
+    ? visibleCourses.filter((course) => [course.title, course.summary, course.track]
+      .some((value) => String(value || "").toLowerCase().includes(needle)))
+    : visibleCourses;
+  const bySlug = new Map(shown.map((course) => [course.slug, course]));
   let out = String(html).replace(
     /<article class="course-card[^"]*" data-course-slug="([^"]+)"[\s\S]*?<\/article>/g,
     (match, slug) => {
@@ -104,10 +151,13 @@ export function filterCatalogueHtml(html, visibleCourses) {
       return match.replace(/<span class="price-current">[^<]*<\/span>/, () => `<span class="price-current">${esc(price)}</span>`);
     },
   );
-  const customCards = visibleCourses.filter((course) => Number(course.is_custom || 0) === 1).map(customCard).join("");
-  const empty = visibleCourses.length
+  const customCards = shown.filter((course) => Number(course.is_custom || 0) === 1).map((course) => customCard(course)).join("");
+  const empty = shown.length
     ? ""
-    : '<p class="alert-box alert-info" role="status">No courses are open for enrolment right now. Message us on WhatsApp and we will tell you when the next course starts.</p>';
+    : (needle
+      ? '<p class="alert-box alert-info" role="status">No course matches that search. Try another word or message us on WhatsApp.</p>'
+      : '<p class="alert-box alert-info" role="status">No courses are open for enrolment right now. Message us on WhatsApp and we will tell you when the next course starts.</p>');
   out = out.replace("<!--course-grid-end-->", () => `${customCards}<!--course-grid-end-->${empty}`);
+  out = out.replace("<!--courses-search-value-->", () => esc(String(query || "").trim()));
   return out;
 }

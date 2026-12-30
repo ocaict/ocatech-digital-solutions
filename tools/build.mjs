@@ -108,6 +108,7 @@ const assets = {
   css: copyHashed("assets/css/styles.css"),
   main: copyHashed("assets/js/main.js"),
   picker: copyHashed("assets/js/picker.js"),
+  home: copyHashed("assets/js/home.js"),
   form: copyHashed("assets/js/form.js"),
   chat: copyHashed("assets/js/chat.js"),
   receipt: copyHashed("assets/js/receipt.js"),
@@ -357,8 +358,28 @@ function courseCard(course, lead = false) {
 </article>`;
 }
 
+function homeFallbackCard(course) {
+  const url = `/courses/${course.slug}/`;
+  const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
+  const paid = Number(course.fee || 0) > 0;
+  return `<article class="course-card course-card-home" data-home-course data-course-slug="${esc(course.slug)}" data-course-track="${esc(course.track || "foundation")}">
+<div class="course-card-body">
+  <div class="course-card-meta"><span class="course-card-track">${esc(trackName(course.track))}</span></div>
+  <h3 class="course-card-title"><a class="course-card-link" href="${url}">${esc(course.title)}</a></h3>
+  <p class="course-card-desc">${esc(course.subtitle || "")}</p>
+  <div class="course-card-pricing-wrap"><div class="course-card-pricing"><span class="price-current">${paid ? `₦${formatNaira(course.fee)}` : "Free"}</span></div></div>
+  <div class="course-card-cta-row">
+    <a class="button button-card-enrol" href="/portal/enrol/?course=${esc(encodeURIComponent(course.slug))}">${paid ? "Buy course" : "Enrol free"}</a>
+    <a class="button-card-details" href="${url}">View course</a>
+  </div>
+</div>
+</article>`;
+}
+
 function renderHome() {
   const lead = site.leadCourses.map((slug) => courseBySlug.get(slug)).filter(Boolean);
+  const trackLinks = site.tracks.map((track) => `<a class="filter-link" href="/courses/?track=${esc(encodeURIComponent(track.id))}">${esc(track.name)}</a>`).join("");
+  const accountCards = home.account.items.map(([title, text]) => `<article class="home-account-card"><h3>${esc(title)}</h3><p>${esc(text)}</p></article>`).join("");
   const testimonialItems = site.flags.showTestimonials && Array.isArray(site.testimonials) ? site.testimonials.filter((item) => item && item.quote && item.name) : [];
   const testimonials = testimonialItems.length
     ? `<section class="section testimonials-section" aria-labelledby="testimonials"><div class="wrap">
@@ -392,9 +413,10 @@ ${testimonialItems.map((item) => {
       <h1>${esc(home.h1)}</h1>
       <p class="hero-copy">${esc(home.subheading)}</p>
       <div class="hero-actions">
-        <a class="button" href="/courses/">Explore Courses</a>
-        <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">Chat on WhatsApp</a>
+        <a class="button" href="#courses">${esc(home.heroActions.browse)}</a>
+        <a class="button button-quiet" href="/portal/register/">${esc(home.heroActions.register)}</a>
       </div>
+      <p class="home-hero-links"><a class="text-link" href="/apply/">${esc(home.heroActions.apply)}</a> <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(home.heroActions.whatsapp)}</a></p>
     </div>
     <div class="hero-instructor-wrap">
       <img class="hero-instructor-img"
@@ -410,7 +432,25 @@ ${testimonialItems.map((item) => {
     </div>
   </div>
 </section>
-<section class="section picker-section" aria-labelledby="picker-heading">
+<section class="section home-catalogue" id="courses" aria-labelledby="catalogue-heading">
+<div class="wrap">
+<h2 id="catalogue-heading">${esc(home.catalogue.heading)}</h2>
+<p>${esc(home.catalogue.intro)}</p>
+<form class="home-search" action="/courses/" method="get" role="search">
+  <label for="home-q">${esc(home.catalogue.searchLabel)}</label>
+  <div class="home-search-row">
+    <input id="home-q" name="q" type="search" placeholder="${esc(home.catalogue.searchPlaceholder)}" autocomplete="off">
+    <button class="button button-small" type="submit">${esc(home.catalogue.searchButton)}</button>
+  </div>
+</form>
+<nav class="filters home-filters" aria-label="Filter courses by track">${trackLinks}</nav>
+<div id="home-course-grid" class="course-grid" data-home-grid>
+<!--home-courses-start-->${lead.map((course) => homeFallbackCard(course)).join("\n")}<!--home-courses-end-->
+</div>
+<p class="home-catalogue-links"><a class="text-link" href="/courses/">${esc(home.catalogue.allCourses)}</a> <a class="text-link" href="/computer-skills-check/">${esc(home.catalogue.skillsCheck)}</a></p>
+</div>
+</section>
+<section class="section section-alt picker-section" aria-labelledby="picker-heading">
 <div class="wrap">
 <h2 id="picker-heading">${esc(home.picker.heading)}</h2>
 <p>${esc(home.picker.helper)}</p>
@@ -419,28 +459,31 @@ ${renderPickerFallback()}
 <div id="picker-result" class="picker-result" aria-live="polite">${esc(home.picker.empty)}</div>
 </div>
 </section>
-<section class="section" aria-labelledby="lead-heading"><div class="wrap">
-<h2 id="lead-heading">${esc(home.leadCourses.heading)}</h2>
-<p>${esc(home.leadCourses.intro)}</p>
-<div class="lead-grid">${lead.map((course) => courseCard(course, true)).join("")}</div>
-<p><a class="text-link" href="/courses/">${esc(sharedCopy.buttons.allCourses)}</a></p>
-<p>Not sure where to start? <a class="text-link" href="/computer-skills-check/">Take the free computer skills check</a> and get a course suggestion in 25 minutes.</p>
-</div></section>
-<section class="section section-alt" aria-labelledby="how-heading"><div class="wrap">
+<section class="section" aria-labelledby="how-heading"><div class="wrap">
 <h2 id="how-heading">${esc(home.how.heading)}</h2>
 <ol class="steps">${home.how.steps.map(([term, text]) => `<li><strong>${esc(term)}</strong> ${esc(text)}</li>`).join("")}</ol>
 </div></section>
+<section class="section section-alt home-account" aria-labelledby="account-heading"><div class="wrap">
+<h2 id="account-heading">${esc(home.account.heading)}</h2>
+<p>${esc(home.account.intro)}</p>
+<div class="home-account-grid">${accountCards}</div>
+<div class="hero-actions">
+  <a class="button" href="/portal/register/">${esc(home.account.register)}</a>
+  <a class="button button-quiet" href="/portal/login/">${esc(home.account.signIn)}</a>
+</div>
+</div></section>
 ${testimonials}
-<section class="section" aria-labelledby="home-faq-heading"><div class="wrap">
+<section class="section section-alt" aria-labelledby="home-faq-heading"><div class="wrap">
 <h2 id="home-faq-heading">${esc(home.questions.heading)}</h2>
 ${renderFaq(faq.slice(0, homeFaqCount))}
 </div></section>
-<section class="section section-alt closing"><div class="wrap">
+<section class="section closing"><div class="wrap">
 <h2>${esc(home.closing.heading)}</h2>
 <p>${esc(home.closing.text)}</p>
 <div class="hero-actions">
+<a class="button" href="/portal/register/">${esc(home.account.register)}</a>
+<a class="button button-quiet" href="/courses/">${esc(home.heroActions.browse)}</a>
 <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a>
-<a class="button" href="/apply/">${esc(sharedCopy.buttons.applyNow)}</a>
 </div>
 </div></section>`;
   return {
@@ -449,7 +492,7 @@ ${renderFaq(faq.slice(0, homeFaqCount))}
     canonical: urls.home + "/",
     inner,
     jsonLd: [homeJsonLd(), faqJsonLd(faq.slice(0, homeFaqCount), urls.for("/"))],
-    extraScripts: [assets.picker],
+    extraScripts: [assets.home, assets.picker],
     extraHead: `<link rel="preload" as="image" href="/assets/img/instructor-guide-960.webp" imagesrcset="/assets/img/instructor-guide-480.webp 480w, /assets/img/instructor-guide-960.webp 960w, /assets/img/instructor-guide-1600.webp 1600w" imagesizes="(min-width: 900px) 380px, calc(100vw - 2rem)" fetchpriority="high">`,
   };
 }
@@ -470,6 +513,13 @@ function renderCourses() {
 <p>Training a whole team? <a class="text-link" href="/corporate-training/">See corporate training</a> for staff cohorts at our lab or live online.</p>
 </section>
 <section class="section"><div class="wrap">
+<form class="home-search" action="/courses/" method="get" role="search">
+  <label for="courses-q">Search courses</label>
+  <div class="home-search-row">
+    <input id="courses-q" name="q" type="search" value="<!--courses-search-value-->" placeholder="Search by course name or skill" autocomplete="off">
+    <button class="button button-small" type="submit">Search</button>
+  </div>
+</form>
 <nav class="filters" aria-label="Filter courses by track">${filters}</nav>
   <div id="course-list" class="course-grid">${cards}<!--course-grid-end--></div>
 <p>${esc(coursesPage.empty)} <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a> and tell us your goal.</p>
@@ -4506,8 +4556,9 @@ function emitPage(file, meta) {
 
 const coursesPageMeta = renderCourses();
 const applyPageMeta = renderApply();
+const homePageMeta = renderHome();
 const pages = [
-  ["index.html", renderHome()],
+  ["index.html", homePageMeta],
   ["courses/index.html", coursesPageMeta],
   ["tutorials/index.html", renderTutorialsIndex()],
   ["services/index.html", renderServices()],
@@ -4683,6 +4734,7 @@ export const config = ${json({
     ])
   ),
   serviceSlugs: site.services.map((service) => service.slug),
+  trackNames: Object.fromEntries(site.tracks.map((track) => [track.id, track.name])),
   handoff: chat.handoff,
   whatsappText: shared.whatsappPresets.general,
   limit: chat.limit,
@@ -4707,6 +4759,12 @@ const applyPageHtml = page(site, sharedCopy, assets, applyPageMeta, applyPageMet
 fs.writeFileSync(
   path.join(generatedDir, "apply.mjs"),
   `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(applyPageHtml)};\n`,
+  "utf8",
+);
+const homePageHtml = page(site, sharedCopy, assets, homePageMeta, homePageMeta.inner, homePageMeta.jsonLd);
+fs.writeFileSync(
+  path.join(generatedDir, "home.mjs"),
+  `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(homePageHtml)};\n`,
   "utf8",
 );
 

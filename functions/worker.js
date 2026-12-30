@@ -79,9 +79,10 @@ import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCustomCoursePage } from "./lib/custom-course-page.js";
 import { getOpenCourse } from "./lib/lms-enrol.js";
-import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml, patchApplyCoursesHtml } from "./lib/public-courses.js";
+import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml, patchApplyCoursesHtml, patchHomeCoursesHtml } from "./lib/public-courses.js";
 import catalogueTemplate from "./generated/catalogue.mjs";
 import applyTemplate from "./generated/apply.mjs";
+import homeTemplate from "./generated/home.mjs";
 import { config as publicConfig } from "./generated/chat-facts.mjs";
 import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
@@ -393,6 +394,20 @@ export default {
       }));
     }
 
+    // Home page course grid: fill with published courses at request time.
+    if ((pathname === "/" || pathname === "/index.html") && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      const visible = await listVisibleCourses(env.DB);
+      const html = patchHomeCoursesHtml(homeTemplate, visible, publicConfig.trackNames || {});
+      return secure(new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": PORTAL_CSP,
+        },
+      }));
+    }
+
     // Public catalogue: show only published courses with published lessons,
     // and merge published custom courses into the same list.
     if ((pathname === "/courses" || pathname === "/courses/index.html") && (request.method === "GET" || request.method === "HEAD") && env.DB) {
@@ -403,7 +418,7 @@ export default {
         }));
       }
       const visible = await listVisibleCourses(env.DB);
-      const html = filterCatalogueHtml(catalogueTemplate, visible);
+      const html = filterCatalogueHtml(catalogueTemplate, visible, new URL(request.url).searchParams.get("q") || "");
       return secure(new Response(html, {
         status: 200,
         headers: {

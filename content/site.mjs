@@ -50,8 +50,34 @@ export const home = {
   seoDescription: "Computer basics, design, coding, AI, networking and more in Onitsha, or live online. Start any time, pay one clear course price, finish with a certificate.",
   h1: "Learn Practical ICT & AI Skills — and Build Real Projects",
   subheading: "Computer basics, design, coding, AI, networking and more at 62 New Market Road, or live online. Start any time, pay one clear course price, and finish with a certificate.",
+  heroActions: {
+    browse: "Browse courses",
+    register: "Create free account",
+    apply: "Apply for a course",
+    whatsapp: "Chat on WhatsApp",
+  },
+  catalogue: {
+    heading: "Courses you can start now",
+    intro: "Pick a course and start learning. Each course has one clear price, or is free.",
+    searchLabel: "Search courses",
+    searchPlaceholder: "Search by course name or skill",
+    searchButton: "Search",
+    allCourses: "See all courses",
+    skillsCheck: "Not sure which course fits? Take the free computer skills check",
+  },
+  account: {
+    heading: "Your learning account",
+    intro: "One free account keeps your lessons, classes and certificate in one place.",
+    items: [
+      ["My courses and progress", "Open your lessons, mark each one done and pick up where you stopped."],
+      ["Live classes, quizzes and exams", "Join scheduled classes from your course page and see your quiz and exam results."],
+      ["Certificates and payments", "Submit your final project, get your certificate and check your fee status."],
+    ],
+    register: "Create free account",
+    signIn: "Sign in",
+  },
   picker: {
-    heading: "What do you want to do?",
+    heading: "Not sure where to start?",
     helper: "Pick one and we will show the courses that fit.",
     empty: "Choose an option above to see matching courses.",
     result: "Good fit for you:",
@@ -70,12 +96,12 @@ export const home = {
     intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
   },
   how: {
-    heading: "How it works",
+    heading: "How learning works",
     steps: [
-      ["Pick a course.", "Choose from the list or ask us which one fits your goal."],
-      ["Choose when to start.", "Admission is open all year, so you do not wait for a term."],
-      ["Learn by doing.", "Practise on real tasks with an instructor, in person at our center or live online."],
-      ["Get your certificate.", "Finish your course and receive a certificate of completion."],
+      ["Pick a course.", "Browse the courses or ask us which one fits your goal."],
+      ["Enrol and pay or start free.", "Create a free account, then pay once for a paid course or start a free course at once."],
+      ["Learn and join classes.", "Open the lessons in your account, mark each one done and join live classes for your course."],
+      ["Finish and get your certificate.", "Submit your final project, pass any exam and check your certificate at the verify page."],
     ],
   },
   testimonials: { heading: "What students say" },
@@ -454,20 +480,20 @@ export const contact = {
 
 export const faq = [
   ["Do I need computer experience?", "No. If you are new to computers, start with the Certificate in Computer Application. Each course page clearly lists what you need beforehand."],
-  ["When can I start?", "You can start immediately. Admission is open all year round, so you do not have to wait for a new semester or a fixed group to fill up. Once you enrol, you can begin classes on a morning, afternoon, or Saturday schedule that fits your routine."],
-  ["Can I attend in person or online?", "Yes. You can attend in person at our Onitsha center, where computers and steady power are provided, or join live online classes. Online places are available for selected courses, so message us on WhatsApp to confirm the course you want."],
   ["How much do courses cost?", "Each course page shows one clear price, or Free when the course is free. You pay the full price once before the course opens."],
   ["How can I pay?", "By bank transfer, POS, or cash at the center, or online via Paystack. Never pay into an account sent by anyone outside OCATECH."],
+  ["Can I attend in person or online?", "Yes. You can attend in person at our Onitsha center, where computers and steady power are provided, or join live online classes. Online places are available for selected courses, so message us on WhatsApp to confirm the course you want."],
+  ["Will I get a certificate?", "Yes. You receive a certificate of completion once you finish your classes, project, and fees."],
+  ["When can I start?", "You can start immediately. Admission is open all year round, so you do not have to wait for a new semester or a fixed group to fill up. Once you enrol, you can begin classes on a morning, afternoon, or Saturday schedule that fits your routine."],
   ["Do I need my own laptop before enrolling?", "No for in-person classes. Computers and steady power are provided at our Onitsha center. If you choose live online classes, you will need your own computer and an internet connection. Having your own laptop also helps for extra practice."],
   ["What support do I get during my training?", "You get step-by-step guidance from an instructor, feedback on your project, and class notes you can keep. In-person students also get a computer and steady power at the center."],
   ["Will I get a job after completing my training?", "We do not promise jobs, because no training center controls hiring. We focus on teaching practical skills employers and clients ask for, plus helping you finish a project you can show."],
-  ["Will I get a certificate?", "Yes. You receive a certificate of completion once you finish your classes, project, and fees."],
   ["Can I combine classes with my work, shop, or school?", "Yes. We run morning, afternoon, evening, and Saturday classes so workers, traders, and students can fit training around their week."],
   ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market)."],
   ["Can I take more than one course?", "Yes. Every course stands on its own, so you can take one course or more in the order that fits your goal."],
 ];
 
-export const homeFaqCount = 8;
+export const homeFaqCount = 5;
 
 export const privacy = {
   seoTitle: "Privacy Policy (NDPA) | OCATECH Digital Solutions",

@@ -953,47 +953,60 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - Build, check and all tests pass after the last fix.
 - `OWNER-ACTIONS.md` and this plan reflect what is live, and the remaining open items are owner decisions only.
 
-### Phase 3.11 — LMS-style home page (plan)
+### Phase 3.11 — LMS-style home page (built 30 December 2026, not deployed yet)
 
-**Goal.** Make the public home page work like the front door of a learning platform, not a general business landing page. It should show a real course catalogue, clear “create account / sign in” actions and the learning flow. Use ideas from Thinkific, Teachable, Coursera and Google Classroom, and match our own learner and staff app shell.
+**Built 30 December 2026.** New home: hero (“Browse courses”, “Create free account”, Apply and WhatsApp links), “Courses you can start now” grid filled from D1 at request time (`functions/generated/home.mjs`, `patchHomeCoursesHtml`, `patchHomeCoursesHtml` uses `listVisibleCourses` with published module and lesson counts and track names), GET search form and track links, skill picker below the catalogue, “How learning works”, “Your learning account” cards, testimonials, 5 FAQs and closing CTA. `/courses/?q=` filters visible courses on the server; `assets/js/home.js` adds live filtering on the home grid. Removed unused home CSS (facts strip, services, why list, service list). Build, check and 345 tests pass (9 new tests in `tests/home-lms.test.mjs`). Budgets: CSS 32.5 KB gzip; home HTML under 60 KB. Not committed or deployed yet. Browser and keyboard hand tests are still open.
 
-**Already done (30 December 2026, local, not deployed):** removed three sections from the home page that do not fit an LMS: the “Key facts” strip, “We also install technology” (services stays on `/services/`) and “Why learn at OCATECH”. Home now has: hero, skill picker, six lead courses, how it works, testimonials, FAQ and closing call to action.
+**Goal.** Make the public home page work like the front door of a learning platform. It should show a live catalogue of published courses, clear “browse courses / create account” actions and the learning flow. Copy ideas from Thinkific, Teachable, Coursera and Google Classroom, and match our own `/portal/` and `/staff/` app shell. Add no new features to the LMS itself.
 
-**What a standard LMS home has that ours should copy:**
-- One clear primary action: find a course. A second action: sign in or create an account.
-- A live course catalogue near the top with search or filters. Course cards show title, level, short summary, price or Free, lesson count and an Enrol button.
-- A short “how learning works” strip: create account → enrol → learn lessons and live classes → finish project, exam and certificate.
-- A “my learning” preview: accounts keep progress, live classes and certificates in one place.
-- Social proof (real testimonials only) and a short FAQ.
-- Calm layout: clear section headings, one card style, fewer decorative gradients, 44 px tap targets, works without JavaScript.
+**State when planning (30 December 2026).** Commit `8d10516` removed three home sections: “Key facts”, “We also install technology” (stays on `/services/`) and “Why learn at OCATECH”. Home now has: hero, skill picker, six lead courses, how it works, testimonials, FAQ (8) and closing call to action. The `/apply/` page already shows only published courses by patching a generated template from D1 in the Worker (`functions/generated/apply.mjs`, `patchApplyCoursesHtml`). Reuse that pattern for home. The `/courses/` page also patches its template from D1.
 
-**Proposed home structure (top to bottom):**
-1. **Hero.** Headline, one sentence, primary button “Browse courses”, secondary “Create free account” (or “Sign in” when already signed in). Small line with location, hours and certificate fact. Keep the instructor photo.
-2. **Course catalogue.** Heading “Courses you can start now”. Cards for published courses only, read from D1 at request time like `/apply/` (use `listVisibleCourses`). Each card: title, short summary, track tag in text, module/lesson count, price or Free, and “View course”. Add a text search box and track links that work with plain GET links; enhance with small JavaScript. Below the grid: “Not sure which course fits? Take the free skills check” and “See all courses”.
-3. **Skill picker.** Keep only if it sits inside or beside the catalogue. Do not repeat the same job twice; if the catalogue search does the job, move the picker to `/courses/` or retire it.
-4. **How learning works.** Four short steps with links to register, courses, portal lessons and `/verify/`.
-5. **Your learning account.** Three or four plain cards: My courses and progress, Live classes and quizzes, Certificate and verify, Payments and fee status. Link to `/portal/register/` and `/portal/login/`.
-6. **Testimonials.** Keep as they are, only real ones.
-7. **Common questions.** Shorten to 4–5 questions that answer LMS questions: how to enrol, how to pay, what happens after payment, online or in person, certificate.
-8. **Closing call to action.** Create account and browse courses.
+**Home structure to build (top to bottom):**
+1. **Hero.** Keep the H1 style and instructor photo. Primary button “Browse courses” (`/courses/`). Secondary “Create free account” (`/portal/register/`). Keep a small text link to WhatsApp and the Apply page. No extra facts strip.
+2. **Courses you can start now.** Published courses only, filled at request time from D1 with `listVisibleCourses`. Grid of cards in the same style as `/courses/`: title linking to `/courses/{slug}/`, short summary, track name in text, lesson count (“18 lessons”), price or “Free”, primary “View course”, and a small “Enrol free” or “Buy course” link to `/portal/enrol/?course={slug}`. Empty state: “No courses are open for enrolment right now.” Above the grid: a plain GET search form (`action="/courses/"`, `name="q"`) and track links (`/courses/?track={id}`) that work without JavaScript. Below the grid: “See all courses” and “Not sure which course fits? Take the free skills check”. Use `data/course-card` hooks so a small JS filter can narrow the home grid without a reload; the no-JS path still works through `/courses/`.
+3. **Skill picker.** Keep it, but move it below the catalogue as “Not sure where to start?” so courses come first.
+4. **How learning works.** Four short steps: create account, enrol and pay or start free, learn lessons and join live classes, finish project and exam and get the certificate at `/verify/`. Link each step to the right page (`/portal/register/`, `/courses/`, `/portal/login/`, `/verify/`).
+5. **Your learning account.** Three plain cards using the app shell card style: “My courses and progress”, “Live classes, quizzes and exams”, “Certificates and payments”. One button pair: “Create free account” and “Sign in”. No fake counts or progress bars.
+6. **Testimonials.** Keep as they are; render nothing if the flag is off or the list is empty.
+7. **Common questions.** Cut `homeFaqCount` from 8 to 5: experience needed, how to enrol and pay, in person or online, certificate, and support or combining classes with work. The FAQ JSON-LD uses only the visible 5.
+8. **Closing call to action.** “Create free account” and “Browse courses”, with the WhatsApp link.
 
-**Design rules:**
-- Reuse the app shell look from `/portal/` and `/staff/`: same cards, tabs and spacing; one primary orange button per section.
-- Keep the dark navy brand palette and the two site fonts. Remove unused CSS from the removed sections.
-- Mobile first at 360 px. One H1. Keyboard focus visible. All public content visible without JavaScript.
-- No invented numbers, ratings or testimonials. Do not show unpublished courses.
-- Budgets: home HTML under 60 KB, CSS under 40 KB compressed, core JS under 40 KB.
+**Data and serving plan:**
+- Extend `listVisibleCourses(db)` in `functions/lib/public-courses.js` to also return `module_count` and `lesson_count` from published modules and lessons (subqueries with `published = 1`). Existing callers (`/courses/`, `/apply/`) ignore the extra fields.
+- Add `patchHomeCoursesHtml(html, visibleCourses)` that replaces a `<!--home-course-grid-->` marker with cards built from the visible list. Escape all text. Keep the same card markup and hooks as `customCard` in `public-courses.js` where possible.
+- In `tools/build.mjs`, `renderHome()` stays the template source. Record the built home page meta (like `applyPageMeta`) and write `functions/generated/home.mjs` with the full home HTML. Keep a static fallback grid so local preview and no-DB environments still render. Mark the dynamic grid container for the patch.
+- In `functions/worker.js`, intercept `GET` and `HEAD` for `/` and `/index.html` when `env.DB` exists: call `listVisibleCourses`, patch the template, and return HTML with `Cache-Control: public, max-age=60`, `Content-Type: text/html; charset=utf-8` and the normal page CSP (same pattern as `/courses/` and `/apply/`). Serve the static asset when `env.DB` is missing.
+- For `/courses/?q=` to work without JavaScript, update the Worker catalogue path to filter visible cards by a case-insensitive match on title, summary and track (combine with JS track filter). Keep `track` filter behaviour.
+
+**Copy and content (`content/site.mjs`):**
+- Replace `home.h1` and `home.subheading` only if needed; keep them plain and factual. Add `home.catalogue.heading` = “Courses you can start now”, `home.catalogue.empty`, `home.account` cards and `home.heroActions` labels.
+- Update `home.how.steps` to mention accounts, lessons and certificates. Keep each line short.
+- Set `homeFaqCount = 5` and reorder the `faq` array so the 5 home questions come first. Keep all 12 questions for the `/services/` or contact pages that use them.
+- Never show unpublished courses, invented numbers, ratings or testimonials.
+
+**CSS and design:**
+- Reuse `.course-card`, `.course-grid`, `.steps`, `.button` and portal card styles. Add only a few home classes (hero action row, account cards, search row). Remove CSS for the sections deleted in `8d10516` if any remains (`.facts-strip`, `.home-services-*`, `.service-list`, `.why-list` and related).
+- Keep the navy palette and both site fonts. One orange primary button per section. No new gradients or animation beyond the existing hero load.
+- Mobile first at 360 px, 44 px tap targets, one H1, visible focus, labelled search field. Public text works without JavaScript.
+- Budgets: home HTML < 60 KB, CSS < 40 KB compressed, core JS < 40 KB. Reuse `assets/js/picker.js`; add at most a tiny inline-free script for the home search filter (no inline JS because of CSP).
 
 **Slices:**
-1. **Clean up (partly done).** Remove unused home CSS for the removed sections. Decide the skill picker’s place.
-2. **Data.** Serve published course cards from D1 at request time with the same template-patch method used for `/apply/`. Include lesson/module counts from published LMS rows. Fall back to a clear “No courses published yet” message.
-3. **Build the new home.** Hero actions, catalogue grid with GET search and track filter, how-it-works, account cards, testimonials, short FAQ, closing CTA. Update `tools/build.mjs` (`renderHome`), the Worker route for `/`, CSS and the small JS enhancement.
-4. **Content and copy.** Update `content/site.mjs` home copy in plain English. Update `homeFaqCount` and the FAQ list to 4–5 items. Keep JSON-LD in sync with the visible FAQ and courses.
-5. **Checks.** Update tests that assert home sections. Build, check, full tests. Hand-check 360 px, desktop, keyboard and JavaScript off after deploy.
+1. **Clean CSS and data helper.** Remove unused home CSS. Extend `listVisibleCourses` with module/lesson counts. Add `patchHomeCoursesHtml` and unit tests for escaping, published-only cards, custom courses and the empty state.
+2. **Build new home template.** Update `renderHome()`, `content/site.mjs` copy, FAQ count, `homeJsonLd`/FAQ JSON-LD and the static fallback grid. Write `functions/generated/home.mjs`. Update `tools/build.mjs` so the Worker route gets the template.
+3. **Worker route and search.** Add `/` and `/index.html` Worker patch. Add `q` filter to `/courses/`. Keep `/courses/?track=` working. Add tests for the Worker response with a fake D1: only published courses show, prices match `fee_kobo`, empty state shows, `/` without DB still returns the static page.
+4. **JS enhancement.** Small script for live filtering of the home grid and keeping the URL search field in step. Optional quick links to tracks. Works only as an enhancement; test with JavaScript off.
+5. **Checks and hand test.** Update tests that assert home sections and FAQ count. Run `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/`. After deploy, hand-check home at 360 px, desktop, keyboard and JavaScript off; check no unpublished course shows; check `?q=` and `?track=` links.
 
-**Files likely touched:** `tools/build.mjs`, `functions/worker.js`, `functions/lib/public-courses.js`, `content/site.mjs`, `assets/css/styles.css`, `assets/js/picker.js` (or a small home filter script), `templates/layout.mjs` (header signed-in state), tests for home build and published-only cards.
+**Files likely touched:** `functions/lib/public-courses.js`, `functions/worker.js`, `functions/generated/home.mjs` (new), `tools/build.mjs`, `content/site.mjs`, `assets/css/styles.css`, `assets/js/home.js` (new, small) or `picker.js`, `templates/layout.mjs` (only if hero/header labels change), `tests/` for home, catalogue and worker.
 
-**Done when:** the home page shows published courses as cards from D1, has clear browse/create account actions, no removed marketing sections, short FAQ, fits 360 px, works without JavaScript, and all checks pass.
+**Not in Phase 3.11:** new LMS features, learner dashboard redesign, services on home, ratings/reviews, automatic course recommendations, moving tutorials into the LMS, or removing the skill picker.
+
+**Done when:**
+- Home shows only published course cards from D1 with title, summary, track, lesson count, price and working links.
+- Search (`?q=`) and track links work without JavaScript; home live filter works with JavaScript.
+- Home has the new hero actions, catalogue, picker below it, how-it-works, account cards, testimonials, 5 FAQs and closing CTA; removed sections stay gone.
+- Home HTML, CSS and JS stay within budget; build, check and all tests pass.
+- Live home is hand-checked at 360 px, desktop and keyboard, and the Phase 3.10 checks stay recorded in `OWNER-ACTIONS.md`.
 
 ## 7. Free-tier limits to respect in this plan
 
