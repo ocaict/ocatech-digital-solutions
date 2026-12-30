@@ -25,7 +25,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 | Founder visibility | May “Founder & Director: Oluegwu Chigozie” appear on About? | Founder line is hidden (`flags.showFounder=false`) |
 | Installation scope | Exactly what software, CCTV and solar jobs include and cover | Short, factual descriptions are shown; no prices or guarantees. **Needs owner confirmation before stronger claims** |
 | “One place” claim | Does the centre really teach and do the installation work itself? | Home/About claim is hidden (`flags.showServicesClaim=false`), but `/services/` still describes installation services. **Owner must confirm scope; keep wording factual** |
-| Online course list | Confirm the 15/2 split before broader claims | Implemented: 15 courses have `onlineAvailable: true`; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only (`data/courses.json`). `/apply/` offers In person / Live online and the server rejects online for non-online courses. Site says selected courses |
+| Online course list | Confirm the 15/2 split before broader claims | Implemented: 15 courses have `onlineAvailable: true`; Hardware Maintenance & Wi-Fi Networking and CCNA are in person only (`data/courses.json`). `/apply/` no longer asks for a learning mode; mode is agreed after contact. Site says selected courses |
 | Online class operations | Which platform hosts live classes, weekly timetable, fee parity, and how projects/assessments run online | Not published. Only “live online classes available for selected courses” is shown |
 | Certificate | Exact wording, sample image, and whether it can be verified online | “Certificate of completion” is shown. Course certificates can be verified at `/verify/` by certificate code. **Portal ID card must not claim student-ID verification** |
 | Corporate group pricing | Flat fee, per participant, or per day? Minimum/maximum group size? | “Quoted per team” with no figures |
@@ -158,6 +158,14 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Hand-check the quiz builder.** In `/staff/` → **Courses** → **Quizzes and exams** as owner or instructor: create a quiz and an exam, add single-choice and true/false questions, preview as learner, publish, reorder, hide, and check the attempts view with the group filter, grant extra attempt and reset attempts.
 - [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
 - [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.
+
+### Phase 3.10 checks and rollout (started 30 December 2026)
+
+- [x] **Slice 1 drift fixes (30 December 2026).** Updated the Online course list row in this file. Removed unused Learning Paths, Fees and Prospectus CSS from `assets/css/styles.css`. Scanned built pages for links and wording about retired pages (`/fees/`, `/prospectus/`, `/quote/`, `/portal/activate/`) and instalments; none found. Build, check and 335 tests pass. Not committed yet.
+- [x] **Public live checks by HTTP (30 December 2026).** `/courses/` and `/apply/` return 200; `/apply/` lists only `ai-app-development`, `certificate-in-computer` and “Not sure yet”. `/fees/`, `/fees`, `/prospectus/` redirect 301 to `/courses/`; `/quote/` and `/quote` redirect 301 to `/services/#quote`; `/portal/activate/` redirects 301 to `/portal/reset/`. `/portal/reset/`, `/portal/register/`, `/portal/login/`, `/tutorials/` and `/verify/` return 200; `/staff/` redirects to login when signed out.
+- [ ] **Browser and keyboard hand checks.** Still open: public pages at 360 px and desktop; learner flow (account code email, lessons, project, quiz/exam, certificate verify); staff flow as owner, desk and instructor; live class host and join; form submit with JavaScript on and off.
+- [ ] **Pilot with one course and one group.** Not started. Needs a real learner account and owner sign-off on Certificate in Computer.
+- Note: `/courses/` JSON-LD still lists all 17 catalogue courses while the visible catalogue shows published courses only. Decide later whether the structured data should match the visible list.
 
 ### Phase 3.9 data import and old pages (built 30 December 2026)
 

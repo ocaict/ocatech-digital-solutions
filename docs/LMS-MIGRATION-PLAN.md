@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 30 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) was committed as `6c89a50`, pushed to `main` and deployed as Worker version `c43e4e4d-3c78-4467-b682-9eff34756702` on 29 December 2026. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7, 3.8 and 3.9 are still open. Phase 3.9 was built, backed up (`backups/ocatech_db-before-3-9-20261230.sql`), migrated with `040-phase-39.sql` and deployed as Worker version `0b96aa1d-28f9-438e-b8c0-89aeff487027` on 30 December 2026. The live `/courses/` catalogue now runs through the Worker so only published courses show; the catalogue HTML is kept out of uploaded static assets with `dist/.assetsignore`.
+Date: 28 December 2026; updated 30 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) was committed as `6c89a50`, pushed to `main` and deployed as Worker version `c43e4e4d-3c78-4467-b682-9eff34756702` on 29 December 2026. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7, 3.8 and 3.9 are still open. Phase 3.9 was built, backed up (`backups/ocatech_db-before-3-9-20261230.sql`), migrated with `040-phase-39.sql` and deployed as Worker version `0b96aa1d-28f9-438e-b8c0-89aeff487027` on 30 December 2026. The live `/courses/` catalogue now runs through the Worker so only published courses show; the catalogue HTML is kept out of uploaded static assets with `dist/.assetsignore`. Learning Paths were removed and the courses page shell was fixed in `6fab2aa`. The Apply page cleanup (published courses only, no mode or payment fields) was committed as `1e926e1` and deployed as Worker version `d79a3e1c-5786-4cce-84f8-ff2d669109ba` on 30 December 2026. Next phase: 3.10 checks and rollout.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -907,12 +907,51 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Done when:** all `materials` rows are imported or listed with an owner decision; the pilot course is checked end to end; `/portal/activate/` is retired and redirected; `/quote/` is kept or merged as decided; dead code and tables are cleaned up safely; build, check and tests pass; browser and keyboard hand test is done.
 
-### Phase 3.10 — Checks and rollout
-- Tests for: access gate (not enrolled, unpaid, withdrawn), lesson read/mark done, progress count, invite and role checks, staff content publish gate, group assignment, live lesson join gate, quiz/exam access, attempt limit, timer expiry, grading, certificate rule, redirects of retired pages.
-- `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/`.
-- Hand-test one course as a learner at 360 px and desktop, with keyboard only. Hand-test staff authoring and one live class.
-- Run a pilot with one course and one group before moving all 17 courses.
-- Update `OWNER-ACTIONS.md` when owner decisions change, and this file when phases ship.
+### Phase 3.10 — Checks and rollout (next phase)
+
+**Why this phase.** Phases 3.1–3.9 and the Apply page cleanup are built and deployed. The code checks pass (`node --test tests/`: 335 passed on 30 December 2026). The LMS has not yet been checked in a browser or used with one real course and one real learner. This phase adds no new features. It proves the flow works, fixes what fails, runs one pilot and only then opens the rest of the courses.
+
+**State when planning (30 December 2026):**
+- Live Worker version `d79a3e1c-5786-4cce-84f8-ff2d669109ba` (commit `1e926e1`): Apply page lists only published courses and has no mode or payment fields.
+- Live published courses: `certificate-in-computer` and `ai-app-development`.
+- Open from earlier phases: all browser and keyboard hand tests for 3.6b, 3.6c, 3.7, 3.8 and 3.9; the 3.5 live class try-out; and the owner’s Go-live sign-off for the starter course content.
+- Owner decisions still open and listed in `OWNER-ACTIONS.md`: instructor scope, desk payment rights, which courses stay paid, certificate and exam defaults, account email sender.
+
+**Slice 1 — Fix known drift and small loose ends**
+- `OWNER-ACTIONS.md`: the “Online course list” row still says `/apply/` offers In person / Live online. Update it to match the live page (no mode choice; mode is agreed after contact).
+- This file: add the Apply cleanup commit and Worker version to the header line.
+- Check and remove the unused paths CSS block in `assets/css/styles.css` if no built page uses it.
+- Search built pages and data for links or wording about retired pages (`/fees/`, `/prospectus/`, `/quote/`, `/portal/activate/`, In person / Live online on Apply, instalments) and fix any that remain.
+- `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/` must pass before and after the slice. Do not add new tests unless a fix needs one.
+
+**Slice 2 — Hand checks (browser, 360 px and desktop, keyboard, JavaScript off where it matters)**
+- Public: `/courses/` lists published courses only; `/apply/` shows only published courses, sends a lead with JavaScript on and off, and shows field errors by the field; retired URLs redirect or return 404 as planned.
+- Learner: create an account (email code arrives), sign in, open Certificate in Computer, open and finish lessons, submit the final project, take a quiz and an exam, check fee status and, after staff action, the certificate and `/verify/` link.
+- Staff: sign in as owner, desk and instructor; check menu items and pages match the role table; build a module, lesson and question in the Courses builder; schedule a class, start it as host and join as the learner; check Reports and the CSV export.
+- Record each result in `OWNER-ACTIONS.md` ticks and note every defect found.
+
+**Slice 3 — Fix defects from Slice 2**
+- Fix only real defects found in the hand checks. Keep changes small and add a focused test for each logic fix.
+- Re-run build, check and tests; deploy; repeat the failed hand check on the live site.
+
+**Slice 4 — Pilot with one course and one group**
+- Choose one group for Certificate in Computer (default proposed course) and one real learner or staff test account. Back up live D1 before changes (`npx wrangler d1 export ocatech_db --remote`).
+- Run one full cycle: enrol, lessons, project, exam if enabled, certificate issue, verify, payment record if paid.
+- The owner signs off the wording and flow. Keep the pilot group and learner visible as a record; do not wipe real data without a backup and the owner’s answer.
+
+**Slice 5 — Rollout and owner answers**
+- Only after pilot sign-off: add modules and lessons to more catalogue courses as the owner approves. Keep each course fee as set in `data/courses.json`; never publish a paid course as free.
+- Get owner answers for the open rows that block policy: instructor scope, desk payment rights, free/paid list, exam rule and defaults, and the account email sender.
+- Update `OWNER-ACTIONS.md` and this file when the pilot passes. Revisit the growth checks at 20 and 100 active students (`SETUP.md` §19).
+
+**Not in Phase 3.10 (later only if the owner asks):** moving tutorials into the LMS, community or forum tools, question bank with random draw, AI grading, automatic reminder emails, PDF certificates, instructor per-course scoping, multi-assignment projects, custom domain and Cloudflare Access.
+
+**Done when:**
+- No stale wording or links about retired pages or Apply modes remain.
+- Every Slice 2 hand check is ticked with a date and name, and all defects found are fixed and re-checked on the live site.
+- One pilot course runs end to end (enrol, lessons, project, exam, certificate, verify) and the owner signs off.
+- Build, check and all tests pass after the last fix.
+- `OWNER-ACTIONS.md` and this plan reflect what is live, and the remaining open items are owner decisions only.
 
 ## 7. Free-tier limits to respect in this plan
 
