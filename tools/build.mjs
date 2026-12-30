@@ -1961,7 +1961,6 @@ function renderPortalCompleteRegistration() {
 <section class="page-head wrap text-center portal-hero">
   <span class="eyebrow">Complete registration</span>
   <h1>Complete your registration</h1>
-  <p class="section-lead">You were added by the centre. Use the reset code you received to set your password and finish your profile.</p>
 </section>
 
 <section class="section">
