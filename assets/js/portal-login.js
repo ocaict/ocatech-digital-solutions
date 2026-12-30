@@ -3,6 +3,10 @@
   const identifierInput = document.querySelector("#login-identifier");
   const secretInput = document.querySelector("#login-secret");
   const submitBtn = document.querySelector("#login-submit-btn");
+  const continueBtn = document.querySelector("#login-continue-btn");
+  const passwordBlock = document.querySelector("#login-password-block");
+  const completeBlock = document.querySelector("#login-complete-block");
+  const completeLink = document.querySelector("#login-complete-link");
   const errorBox = document.querySelector("#login-error-msg");
 
   // A safe place to go after sign-in. Same-site paths only; never another site.
@@ -20,7 +24,6 @@
       if (res.ok) {
         const data = await res.json();
         if (data.ok && (data.student || data.account)) {
-          // Delay redirect slightly to allow cookie to be fully set
           setTimeout(() => { window.location.href = nextUrl; }, 100);
         }
       }
@@ -34,13 +37,67 @@
     errorBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function setBusy(busy) {
-    if (!submitBtn) return;
-    submitBtn.disabled = busy;
-    submitBtn.textContent = busy ? "Signing in…" : "Sign in";
+  function hideError() {
+    if (!errorBox) return;
+    errorBox.textContent = "";
+    errorBox.classList.add("hidden");
+  }
+
+  function setBusy(button, busy, busyText, idleText) {
+    if (!button) return;
+    button.disabled = busy;
+    button.textContent = busy ? busyText : idleText;
   }
 
   if (!form) return;
+
+  if (continueBtn) {
+    continueBtn.addEventListener("click", async (event) => {
+      event.preventDefault();
+      hideError();
+      const email = identifierInput ? identifierInput.value.trim() : "";
+      if (!email) {
+        showError("Enter your email address.");
+        if (identifierInput) identifierInput.focus();
+        return;
+      }
+
+      setBusy(continueBtn, true, "Checking…", "Continue");
+      try {
+        const response = await fetch("/api/auth/check-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+          throw new Error(data.message || "Could not check this email. Please try again.");
+        }
+
+        if (data.status === "needs-completion") {
+          if (completeBlock) completeBlock.classList.remove("hidden");
+          if (passwordBlock) passwordBlock.classList.add("hidden");
+          if (completeLink) {
+            completeLink.href = "/portal/complete-registration/?email=" + encodeURIComponent(email);
+          }
+        } else if (data.status === "registered") {
+          if (passwordBlock) passwordBlock.classList.remove("hidden");
+          if (completeBlock) completeBlock.classList.add("hidden");
+          if (secretInput) secretInput.focus();
+        } else {
+          // Unknown: show password anyway so behaviour is consistent.
+          if (passwordBlock) passwordBlock.classList.remove("hidden");
+          if (completeBlock) completeBlock.classList.add("hidden");
+          if (secretInput) secretInput.focus();
+        }
+      } catch (err) {
+        showError(err.message || "Unable to check the email. Check your network and try again.");
+      } finally {
+        setBusy(continueBtn, false, "", "Continue");
+      }
+    });
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -49,10 +106,7 @@
     const email = identifierInput.value.trim();
     const password = secretInput.value;
 
-    if (errorBox) {
-      errorBox.textContent = "";
-      errorBox.classList.add("hidden");
-    }
+    hideError();
 
     if (!email) {
       showError("Enter your email address.");
@@ -66,7 +120,7 @@
       return;
     }
 
-    setBusy(true);
+    setBusy(submitBtn, true, "Signing in…", "Sign in");
 
     try {
       const response = await fetch("/api/auth/login", {
@@ -78,7 +132,6 @@
 
       const data = await response.json().catch(() => ({}));
 
-      // Email not confirmed yet: go to the code step on the sign-up page.
       if (data && data.needsVerification && email) {
         window.location.href = `/portal/register/?email=${encodeURIComponent(email)}&step=verify`;
         return;
@@ -88,12 +141,10 @@
         throw new Error(data.message || "Email or password is incorrect.");
       }
 
-      // Staff go to the staff dashboard; everyone else goes to their account
-      // page or the safe next page (for example an enrolment page).
       window.location.href = data.redirect || nextUrl;
     } catch (error) {
       showError(error.message || "Unable to sign in. Check your network and try again.");
-      setBusy(false);
+      setBusy(submitBtn, false, "", "Sign in");
     }
   });
 })();

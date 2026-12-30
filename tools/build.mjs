@@ -114,6 +114,7 @@ const assets = {
   receipt: copyHashed("assets/js/receipt.js"),
   portalLogin: copyHashed("assets/js/portal-login.js"),
   portalReset: copyHashed("assets/js/portal-reset.js"),
+  portalCompleteRegistration: copyHashed("assets/js/portal-complete-registration.js"),
   portalRegister: copyHashed("assets/js/portal-register.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   staffAccept: copyHashed("assets/js/staff-accept.js"),
@@ -1758,15 +1759,26 @@ function renderPortalLogin() {
           <small class="form-help">Use the email address you signed up with, or the one you gave at the centre.</small>
         </div>
 
-        <div class="form-group">
-          <label for="login-secret">Password</label>
-          <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
-          <small class="form-help">Use the password you chose when you created your account.</small>
+        <button type="button" id="login-continue-btn" class="button button-full">
+          Continue
+        </button>
+
+        <div id="login-password-block" class="hidden">
+          <div class="form-group">
+            <label for="login-secret">Password</label>
+            <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
+            <small class="form-help">Use the password you chose when you created your account.</small>
+          </div>
+
+          <button type="submit" id="login-submit-btn" class="button button-full">
+            Sign in
+          </button>
         </div>
 
-        <button type="submit" id="login-submit-btn" class="button button-full">
-          Sign in
-        </button>
+        <div id="login-complete-block" class="hidden">
+          <p class="text-muted">This email was added by the centre. Complete your registration to set a password and finish your profile.</p>
+          <a id="login-complete-link" class="button button-full" href="/portal/complete-registration/">Complete your registration</a>
+        </div>
       </form>
 
       <div class="portal-card-footer">
@@ -1941,6 +1953,73 @@ function renderPortalReset() {
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Reset password", urls.for("/portal/reset/")]])],
     extraScripts: [assets.portalReset],
+    noindex: true,
+  };
+}
+
+function renderPortalCompleteRegistration() {
+  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Complete registration", "/portal/complete-registration/"]])}
+<section class="page-head wrap text-center portal-hero">
+  <span class="eyebrow">Complete registration</span>
+  <h1>Complete your registration</h1>
+  <p class="section-lead">You were added by the centre. Use the reset code you received to set your password and finish your profile.</p>
+</section>
+
+<section class="section">
+  <div class="wrap portal-wrap">
+    <div class="portal-card">
+      <div id="complete-error-msg" class="alert-box alert-error hidden" role="alert"></div>
+
+      <form id="complete-form" class="portal-form" novalidate>
+        <div class="form-group">
+          <label for="complete-email">Email address</label>
+          <input type="email" id="complete-email" name="email" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-code">Reset code</label>
+          <input type="text" id="complete-code" name="code" placeholder="ABCDE-FGHJK" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-name">Full name</label>
+          <input type="text" id="complete-name" name="name" placeholder="Your full name" autocomplete="name" maxlength="80" required>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-phone">Phone number (optional)</label>
+          <input type="tel" id="complete-phone" name="phone" placeholder="0801 234 5678" autocomplete="tel" inputmode="tel">
+        </div>
+
+        <div class="form-group">
+          <label for="complete-password">New password</label>
+          <input type="password" id="complete-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-confirm">Confirm password</label>
+          <input type="password" id="complete-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
+        </div>
+
+        <button type="submit" id="complete-submit-btn" class="button button-full">
+          Complete registration
+        </button>
+      </form>
+
+      <div class="portal-card-footer">
+        <p><a href="/portal/login/" class="text-link">Back to sign in</a></p>
+      </div>
+    </div>
+  </div>
+</section>`;
+
+  return {
+    title: "Complete your registration | OCATECH Digital Solutions",
+    description: "Complete your OCATECH registration using the reset code you received.",
+    canonical: urls.for("/portal/complete-registration/"),
+    inner,
+    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Complete registration", urls.for("/portal/complete-registration/")]])],
+    extraScripts: [assets.portalCompleteRegistration],
     noindex: true,
   };
 }
@@ -4634,6 +4713,7 @@ const pages = [
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/register/index.html", renderPortalRegister()],
   ["portal/reset/index.html", renderPortalReset()],
+  ["portal/complete-registration/index.html", renderPortalCompleteRegistration()],
   ["staff/index.html", renderPortalAdmin()],
   ["staff/accept/index.html", renderStaffAccept()],
   ["404.html", render404()],

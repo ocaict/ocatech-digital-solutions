@@ -182,7 +182,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_login_at TEXT,
-  pending_email TEXT
+  pending_email TEXT,
+  needs_completion INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email ON accounts(lower(trim(email)));
@@ -234,7 +235,8 @@ CREATE TABLE IF NOT EXISTS students (
   status TEXT NOT NULL DEFAULT 'active',
   enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
   notes TEXT,
-  account_id INTEGER REFERENCES accounts(id)
+  account_id INTEGER REFERENCES accounts(id),
+  needs_completion INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_students_account
