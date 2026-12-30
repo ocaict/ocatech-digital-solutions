@@ -48,6 +48,8 @@ import { onRequestPost as authResetPost } from "./api/auth/reset.js";
 import { onRequestPost as authRegisterPost } from "./api/auth/register.js";
 import { onRequestPost as authVerifyAccountPost } from "./api/auth/verify-account.js";
 import { onRequestPost as authResendVerificationPost } from "./api/auth/resend-verification.js";
+import { onRequestPost as authCheckEmailPost } from "./api/auth/check-email.js";
+import { onRequestPost as authCompleteRegistrationPost } from "./api/auth/complete-registration.js";
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
 import { onRequestGet as portalMeGet } from "./api/portal/me.js";
 import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-password.js";
@@ -249,6 +251,8 @@ export default {
     if (pathname === "/api/auth/register") return postOnly(request, env, ctx, authRegisterPost);
     if (pathname === "/api/auth/verify-account") return postOnly(request, env, ctx, authVerifyAccountPost);
     if (pathname === "/api/auth/resend-verification") return postOnly(request, env, ctx, authResendVerificationPost);
+    if (pathname === "/api/auth/check-email") return postOnly(request, env, ctx, authCheckEmailPost);
+    if (pathname === "/api/auth/complete-registration") return postOnly(request, env, ctx, authCompleteRegistrationPost);
 
     // Staff invites (owner invites by email; invited staff set a password)
     if (pathname === "/api/staff/invite") return postOnly(request, env, ctx, staffInvitePost);
