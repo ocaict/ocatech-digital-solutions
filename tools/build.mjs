@@ -1975,8 +1975,13 @@ function renderPortalCompleteRegistration() {
         </div>
 
         <div class="form-group">
-          <label for="complete-code">Reset code</label>
-          <input type="text" id="complete-code" name="code" placeholder="ABCDE-FGHJK" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
+          <label for="complete-code">6-digit code</label>
+          <input type="text" id="complete-code" name="code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="6" required>
+        </div>
+
+        <div class="form-group">
+          <button type="button" id="complete-send-code-btn" class="button button-secondary button-full">Send code to my email</button>
+          <p id="complete-send-status" class="text-muted hidden"></p>
         </div>
 
         <div class="form-group">

@@ -66,9 +66,9 @@ export async function onRequestPost(context) {
   const password = String(body.password || "").slice(0, 200);
 
   if (!code || !name || !password) {
-    return jsonResponse({ ok: false, message: "Enter your email, reset code, name and password." }, 400);
+    return jsonResponse({ ok: false, message: "Enter your email, code, name and password." }, 400);
   }
-  if (code.length < 8) {
+  if (code.length !== 6 && code.length < 8) {
     return jsonResponse({ ok: false, message: GENERIC_ERROR }, 400);
   }
   if (name.length < 2) {
@@ -93,7 +93,11 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "This account is not active. Please speak with centre management." }, 403);
   }
 
-  const valid = await consumeAccountCode(env.DB, account.id, "reset", code);
+  let valid = await consumeAccountCode(env.DB, account.id, "completion", code);
+  if (!valid) {
+    // Keep older reset codes working as a fallback.
+    valid = await consumeAccountCode(env.DB, account.id, "reset", code);
+  }
   if (!valid) {
     return jsonResponse({ ok: false, message: GENERIC_ERROR }, 400);
   }

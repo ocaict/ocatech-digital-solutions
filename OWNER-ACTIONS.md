@@ -16,6 +16,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Paid webinar payment wording and manual confirmation steps.
 - [ ] Photo consent and any remaining photos.
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
+- [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.
 - [ ] Review the updated "Accounts" section on the privacy page.
 
 ## Still needs your decision or review

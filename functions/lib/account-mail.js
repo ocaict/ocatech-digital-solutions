@@ -99,6 +99,35 @@ export async function sendEmailChangedNoticeEmail(env, { account, oldEmail, newE
   });
 }
 
+/** Send a 6-digit code to complete a legacy registration. */
+export async function sendCompletionCodeEmail(env, { account, code }) {
+  if (!accountEmailReady(env)) return false;
+  const text = [
+    `Hello ${account.name || "there"},`,
+    "",
+    "Use this code to complete your OCATECH registration:",
+    "",
+    `    ${code}`,
+    "",
+    "The code works once and expires in 15 minutes.",
+    "If you did not ask for this, you can ignore this email.",
+    "",
+    `Complete registration: ${SITE_URL}/portal/complete-registration/?email=${encodeURIComponent(account.email)}`,
+    `Sign in: ${SITE_URL}/portal/login/`,
+    "",
+    "Need help? Message us on WhatsApp: https://wa.me/2348165321429",
+    "OCATECH Digital Solutions · 62 New Market Road, Onitsha",
+  ].join("\n");
+
+  return sendTransactionalEmail(env, {
+    from: fromAddress(env),
+    fromName: "OCATECH Digital Solutions",
+    to: account.email,
+    subject: "Complete your OCATECH registration",
+    text,
+  });
+}
+
 export async function sendVerifyCodeEmail(env, { account, code, alreadyVerified = false }) {
   if (!accountEmailReady(env)) return false;
   const subject = alreadyVerified

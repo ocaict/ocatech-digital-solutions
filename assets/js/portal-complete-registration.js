@@ -7,16 +7,19 @@
   const passwordInput = document.querySelector("#complete-password");
   const confirmInput = document.querySelector("#complete-confirm");
   const submitBtn = document.querySelector("#complete-submit-btn");
+  const sendBtn = document.querySelector("#complete-send-code-btn");
+  const sendStatus = document.querySelector("#complete-send-status");
   const errorBox = document.querySelector("#complete-error-msg");
 
   const params = new URLSearchParams(window.location.search);
   const presetEmail = params.get("email");
+  const presetCode = params.get("code");
   if (presetEmail && emailInput) emailInput.value = presetEmail;
+  if (presetCode && codeInput) codeInput.value = presetCode;
 
   if (codeInput) {
     codeInput.addEventListener("input", () => {
-      const cleaned = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
-      codeInput.value = cleaned.length > 5 ? `${cleaned.slice(0, 5)}-${cleaned.slice(5)}` : cleaned;
+      codeInput.value = codeInput.value.replace(/\\D/g, "").slice(0, 6);
     });
   }
 
@@ -38,6 +41,62 @@
     submitBtn.textContent = busy ? "Completing…" : "Complete registration";
   }
 
+  function setSendBusy(busy, label) {
+    if (!sendBtn) return;
+    sendBtn.disabled = busy;
+    sendBtn.textContent = label || (busy ? "Sending…" : "Send code to my email");
+  }
+
+  function showSendStatus(msg) {
+    if (!sendStatus) return;
+    sendStatus.textContent = msg;
+    sendStatus.classList.remove("hidden");
+  }
+
+  if (sendBtn) {
+    sendBtn.addEventListener("click", async () => {
+      hideError();
+      const email = emailInput ? emailInput.value.trim() : "";
+      if (!email) {
+        showError("Enter your email address first.");
+        if (emailInput) emailInput.focus();
+        return;
+      }
+      setSendBusy(true, "Sending…");
+      try {
+        const res = await fetch("/api/auth/send-completion-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || "Could not send the code. Please try again.");
+        }
+        showSendStatus(data.message || "If that email is pending registration, we sent a code.");
+        if (data.retryAfter) {
+          let left = Number(data.retryAfter);
+          const timer = setInterval(() => {
+            left -= 1;
+            if (left <= 0) {
+              clearInterval(timer);
+              setSendBusy(false, "Send code to my email");
+              showSendStatus("You can request a new code now.");
+            } else {
+              setSendBusy(true, `Wait ${left}s`);
+            }
+          }, 1000);
+        } else {
+          setSendBusy(false, "Send code to my email");
+        }
+      } catch (err) {
+        showError(err.message || "Unable to send the code. Check your network and try again.");
+        setSendBusy(false, "Send code to my email");
+      }
+    });
+  }
+
   if (!form) return;
 
   form.addEventListener("submit", async (event) => {
@@ -53,6 +112,11 @@
 
     if (!email || !code || !name || !password) {
       showError("Fill in all required fields.");
+      return;
+    }
+    if (code.length !== 6) {
+      showError("Enter the 6-digit code we sent.");
+      if (codeInput) codeInput.focus();
       return;
     }
     const passwordErr = window.validateStrongPassword

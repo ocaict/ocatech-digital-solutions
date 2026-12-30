@@ -22,6 +22,7 @@ import {
 } from "./auth.js";
 
 export const VERIFY_CODE_TTL_MS = 15 * 60 * 1000;
+export const COMPLETION_CODE_TTL_MS = 15 * 60 * 1000;
 export const RESET_CODE_TTL_MS = 60 * 60 * 1000;
 export const VERIFY_RESEND_COOLDOWN_MS = 60 * 1000;
 export const EMAIL_CHANGE_TTL_MS = 15 * 60 * 1000;
@@ -259,6 +260,13 @@ async function issueAccountToken(db, accountId, kind, code, ttlMs) {
 export async function issueVerifyCode(db, accountId) {
   const code = generateNumericCode(6);
   const token = await issueAccountToken(db, accountId, "verify", code, VERIFY_CODE_TTL_MS);
+  return { code, ...token };
+}
+
+/** 6-digit code to complete a legacy student registration. */
+export async function issueCompletionCode(db, accountId) {
+  const code = generateNumericCode(6);
+  const token = await issueAccountToken(db, accountId, "completion", code, COMPLETION_CODE_TTL_MS);
   return { code, ...token };
 }
 

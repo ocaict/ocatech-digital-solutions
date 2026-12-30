@@ -48,6 +48,7 @@ import { onRequestPost as authResetPost } from "./api/auth/reset.js";
 import { onRequestPost as authRegisterPost } from "./api/auth/register.js";
 import { onRequestPost as authVerifyAccountPost } from "./api/auth/verify-account.js";
 import { onRequestPost as authResendVerificationPost } from "./api/auth/resend-verification.js";
+import { onRequestPost as authSendCompletionCodePost } from "./api/auth/send-completion-code.js";
 import { onRequestPost as authCheckEmailPost } from "./api/auth/check-email.js";
 import { onRequestPost as authCompleteRegistrationPost } from "./api/auth/complete-registration.js";
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
@@ -251,6 +252,7 @@ export default {
     if (pathname === "/api/auth/register") return postOnly(request, env, ctx, authRegisterPost);
     if (pathname === "/api/auth/verify-account") return postOnly(request, env, ctx, authVerifyAccountPost);
     if (pathname === "/api/auth/resend-verification") return postOnly(request, env, ctx, authResendVerificationPost);
+    if (pathname === "/api/auth/send-completion-code") return postOnly(request, env, ctx, authSendCompletionCodePost);
     if (pathname === "/api/auth/check-email") return postOnly(request, env, ctx, authCheckEmailPost);
     if (pathname === "/api/auth/complete-registration") return postOnly(request, env, ctx, authCompleteRegistrationPost);
 
@@ -378,7 +380,7 @@ export default {
 
     // Staff never use learner pages; they go to the staff area.
     if ((pathname === "/portal" || pathname.startsWith("/portal/")) && env?.DB) {
-      const exempt = ["/portal/login", "/portal/login/index.html", "/portal/register", "/portal/reset", "/portal/logout"];
+      const exempt = ["/portal/login", "/portal/login/index.html", "/portal/register", "/portal/reset", "/portal/complete-registration", "/portal/logout"];
       if (!exempt.includes(pathname)) {
         const staff = await verifyAdminSession(env.DB, request).catch(() => null);
         if (staff) {
