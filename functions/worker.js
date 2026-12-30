@@ -77,9 +77,8 @@ import {
 } from "./api/portal/account-page.js";
 import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
-import { renderCustomCoursePage } from "./lib/custom-course-page.js";
-import { getOpenCourse } from "./lib/lms-enrol.js";
-import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml, patchApplyCoursesHtml, patchHomeCoursesHtml } from "./lib/public-courses.js";
+import { renderCoursePage } from "./lib/course-page.js";
+import { listVisibleCourses, getVisibleCourse, filterCatalogueHtml, patchCatalogueJsonLd, patchApplyCoursesHtml, patchHomeCoursesHtml } from "./lib/public-courses.js";
 import catalogueTemplate from "./generated/catalogue.mjs";
 import applyTemplate from "./generated/apply.mjs";
 import homeTemplate from "./generated/home.mjs";
@@ -418,7 +417,9 @@ export default {
         }));
       }
       const visible = await listVisibleCourses(env.DB);
-      const html = filterCatalogueHtml(catalogueTemplate, visible, new URL(request.url).searchParams.get("q") || "");
+      const url = new URL(request.url);
+      const catalogueHtml = filterCatalogueHtml(catalogueTemplate, visible, url.searchParams.get("q") || "", url.searchParams.get("track") || "");
+      const html = patchCatalogueJsonLd(catalogueHtml, visible);
       return secure(new Response(html, {
         status: 200,
         headers: {
@@ -458,7 +459,7 @@ export default {
     const publicCourseMatch = pathname.match(/^\/courses\/([a-z0-9-]+)$/);
     if (publicCourseMatch && (request.method === "GET" || request.method === "HEAD") && env.DB) {
       const slug = publicCourseMatch[1];
-      const course = await getOpenCourse(env.DB, slug);
+      const course = await getVisibleCourse(env.DB, slug);
       if (!course) {
         const missing = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url), request)).catch(() => null);
         const body = missing ? await missing.text().catch(() => "") : "";
@@ -467,37 +468,19 @@ export default {
           headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": PORTAL_CSP },
         }));
       }
-      if (Number(course.is_custom || 0) === 1) {
-        const html = renderCustomCoursePage({
-          course_slug: course.slug,
-          title: course.title,
-          summary: course.summary,
-          fee_kobo: course.fee_kobo,
-          level: course.level,
-          duration: course.duration,
-          delivery: course.delivery,
-        });
-        return secure(new Response(html, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=60",
-            "Content-Security-Policy": PORTAL_CSP,
-          },
-        }));
-      }
-      const assetRes = await env.ASSETS.fetch(new Request(new URL(`/courses/${slug}/index.html`, request.url), request));
-      if (assetRes.ok) {
-        const html = patchCourseEnrolHtml(await assetRes.text(), course);
-        return secure(new Response(html, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=60",
-            "Content-Security-Policy": PORTAL_CSP,
-          },
-        }));
-      }
+      const html = renderCoursePage({
+        course,
+        catalog: publicConfig.courseCatalog?.[slug] || {},
+        trackNames: publicConfig.trackNames || {},
+      });
+      return secure(new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": PORTAL_CSP,
+        },
+      }));
     }
     // trailing-slash redirect: permanent redirect from /route to /route/ for
     // directory-style pages. this replaces Cloudflare's default 307 temporary

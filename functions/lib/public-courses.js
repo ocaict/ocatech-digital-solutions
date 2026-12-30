@@ -41,6 +41,61 @@ export async function listVisibleCourses(db) {
   }));
 }
 
+/** One published course with its published module and lesson outline. */
+export async function getVisibleCourse(db, slug) {
+  const safeSlug = String(slug || "").toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(safeSlug)) return null;
+  const row = await db
+    .prepare(
+      `SELECT c.course_slug, c.title, c.summary, c.fee_kobo, c.level, c.duration,
+              c.delivery, c.is_custom, c.track, c.published, c.project_title, c.project_published
+       FROM lms_courses c
+       WHERE c.course_slug = ? AND c.published = 1
+         AND EXISTS (
+           SELECT 1 FROM lms_lessons l
+           JOIN lms_modules m ON m.id = l.module_id
+           WHERE m.course_slug = c.course_slug AND m.published = 1 AND l.published = 1
+         )
+       LIMIT 1`,
+    )
+    .bind(safeSlug)
+    .first()
+    .catch(() => null);
+  if (!row) return null;
+  const modRows = await db
+    .prepare("SELECT id, title, position FROM lms_modules WHERE course_slug = ? AND published = 1 ORDER BY position ASC, id ASC")
+    .bind(safeSlug)
+    .all()
+    .catch(() => ({ results: [] }));
+  const modules = (modRows.results || []).map((mod) => ({ ...mod, lessons: [] }));
+  const byId = new Map(modules.map((mod) => [mod.id, mod]));
+  const lessonRows = await db
+    .prepare(
+      `SELECT l.id, l.module_id, l.title, l.kind, l.duration_minutes, l.position
+       FROM lms_lessons l
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1
+       ORDER BY m.position ASC, m.id ASC, l.position ASC, l.id ASC`,
+    )
+    .bind(safeSlug)
+    .all()
+    .catch(() => ({ results: [] }));
+  for (const lesson of lessonRows.results || []) {
+    const mod = byId.get(lesson.module_id);
+    if (mod) mod.lessons.push(lesson);
+  }
+  const withLessons = modules.filter((mod) => mod.lessons.length > 0);
+  const lessonCount = withLessons.reduce((total, mod) => total + mod.lessons.length, 0);
+  return {
+    ...row,
+    slug: row.course_slug,
+    fee_naira: Math.round(Number(row.fee_kobo || 0) / 100),
+    modules: withLessons,
+    module_count: withLessons.length,
+    lesson_count: lessonCount,
+  };
+}
+
 export function enrolBlock({ slug, title, feeNaira }) {
   const paid = Number(feeNaira || 0) > 0;
   const price = paid ? formatNaira(feeNaira) : "Free";
@@ -135,12 +190,15 @@ export function patchHomeCoursesHtml(html, visibleCourses, trackNames = {}) {
 }
 
 /** Filter catalogue cards to visible courses and add published custom courses. */
-export function filterCatalogueHtml(html, visibleCourses, query = "") {
+export function filterCatalogueHtml(html, visibleCourses, query = "", track = "") {
   const needle = String(query || "").trim().toLowerCase();
-  const shown = needle
-    ? visibleCourses.filter((course) => [course.title, course.summary, course.track]
-      .some((value) => String(value || "").toLowerCase().includes(needle)))
-    : visibleCourses;
+  const trackId = String(track || "").trim();
+  const shown = visibleCourses.filter((course) => {
+    if (trackId && trackId !== "all" && String(course.track || "") !== trackId) return false;
+    if (!needle) return true;
+    return [course.title, course.summary, course.track]
+      .some((value) => String(value || "").toLowerCase().includes(needle));
+  });
   const bySlug = new Map(shown.map((course) => [course.slug, course]));
   let out = String(html).replace(
     /<article class="course-card[^"]*" data-course-slug="([^"]+)"[\s\S]*?<\/article>/g,
@@ -154,10 +212,36 @@ export function filterCatalogueHtml(html, visibleCourses, query = "") {
   const customCards = shown.filter((course) => Number(course.is_custom || 0) === 1).map((course) => customCard(course)).join("");
   const empty = shown.length
     ? ""
-    : (needle
+    : (needle || (trackId && trackId !== "all")
       ? '<p class="alert-box alert-info" role="status">No course matches that search. Try another word or message us on WhatsApp.</p>'
       : '<p class="alert-box alert-info" role="status">No courses are open for enrolment right now. Message us on WhatsApp and we will tell you when the next course starts.</p>');
   out = out.replace("<!--course-grid-end-->", () => `${customCards}<!--course-grid-end-->${empty}`);
   out = out.replace("<!--courses-search-value-->", () => esc(String(query || "").trim()));
   return out;
+}
+
+/** Keep the catalogue CollectionPage JSON-LD in step with visible courses. */
+export function patchCatalogueJsonLd(html, visibleCourses) {
+  const courses = Array.isArray(visibleCourses) ? visibleCourses : [];
+  return String(html).replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, (match, body) => {
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      return match;
+    }
+    if (!data || data["@type"] !== "CollectionPage") return match;
+    const url = String(data.url || "").replace(/\/$/, "");
+    data.mainEntity = {
+      "@type": "ItemList",
+      numberOfItems: courses.length,
+      itemListElement: courses.map((course, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: course.title || course.slug,
+        url: `${url}/courses/${course.slug}/`,
+      })),
+    };
+    return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+  });
 }

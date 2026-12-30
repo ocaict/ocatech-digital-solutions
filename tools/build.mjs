@@ -520,6 +520,7 @@ function renderCourses() {
     <button class="button button-small" type="submit">Search</button>
   </div>
 </form>
+<p class="home-catalogue-links"><a class="text-link" href="/courses/">Clear search or filters</a></p>
 <nav class="filters" aria-label="Filter courses by track">${filters}</nav>
   <div id="course-list" class="course-grid">${cards}<!--course-grid-end--></div>
 <p>${esc(coursesPage.empty)} <a class="text-link" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a> and tell us your goal.</p>
@@ -4709,9 +4710,11 @@ export const config = ${json({
       course.slug,
       {
         title: course.title,
+        subtitle: course.subtitle || "",
         fee: course.fee || 0,
         duration: course.duration || "",
         level: course.level || "Beginner",
+        track: course.track || "",
         onlineAvailable: course.onlineAvailable === true,
         outcomes: course.outcomes || [],
         tools: course.tools || [],

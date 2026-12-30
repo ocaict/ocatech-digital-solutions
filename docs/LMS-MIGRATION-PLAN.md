@@ -1008,6 +1008,50 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - Home HTML, CSS and JS stay within budget; build, check and all tests pass.
 - Live home is hand-checked at 360 px, desktop and keyboard, and the Phase 3.10 checks stay recorded in `OWNER-ACTIONS.md`.
 
+### Phase 3.12 — LMS-style catalogue and course pages (built 30 December 2026, not deployed yet)
+
+**Built 30 December 2026.** `getVisibleCourse` returns one published course with its published module and lesson outline. `/courses/` cards, server-side `q` and `track` filters and `CollectionPage` JSON-LD now come from the visible published list (`patchCatalogueJsonLd`). One `renderCoursePage` template in `functions/lib/course-page.js` serves every published course, catalogue or custom: header, outcomes, published content list, final project and tools, 3 FAQs, sticky enrol card with D1 price and Course/BreadcrumbList/FAQPage JSON-LD. Hidden modules and lessons never show. Removed `functions/lib/custom-course-page.js`. Build, check and 350 tests pass (5 new tests in `tests/course-pages-lms.test.mjs`). Static `dist/courses/*` pages stay as fallback for local preview and no-DB environments. Not committed or deployed yet. Browser hand test is still open.
+
+**Goal.** Carry the LMS look from the new home page into `/courses/` and every public course page. Use the clear course-overview pattern from Coursera, Thinkific and Teachable: course header, short outcomes, a visible course-content list, one enrol card and a short FAQ. Remove heavy marketing blocks. Keep the public pages useful for search. No new LMS features.
+
+**State when planning (30 December 2026).** Phase 3.11 deployed as commit `0013dbe`: home shows published courses from D1 with lesson counts, search and account actions. `/courses/` still builds 17 catalogue cards from `data/courses.json`, hides unpublished ones in the Worker and adds custom courses. Its JSON-LD still lists all 17 courses while the page shows published ones only. The course page for a catalogue course is still the old long page (hero, specs grid, curriculum cards, tools, project, audience, tuition, next steps, FAQ). A custom published course uses a separate short page in the Worker. Track filters on `/courses/?track=` only work with JavaScript.
+
+**Public catalogue (`/courses/`) plan:**
+1. **Cards from D1 at request time.** Build the catalogue template with a static fallback (like home) and patch the grid in the Worker from `listVisibleCourses` for both catalogue and custom courses. Card fields: title, summary, track name, level or duration when set, lesson count, price or Free, “View course” and “Enrol free” or “Buy course”.
+2. **Server-side filters.** Read `q` and `track` in the Worker and filter the visible list in SQL or in JS before cards are patched. Both links work without JavaScript; keep the client track chips and add a small form reset link (“Clear search”).
+3. **JSON-LD matches the visible list.** Build the `CollectionPage` `ItemList` from the visible published courses in the Worker (or remove the static item list and emit it from the patched data). Never list unpublished courses in structured data.
+4. **Calm page frame.** One heading, short intro, search field, track chips, grid, empty state, WhatsApp help line. No banner blocks.
+
+**Public course page (`/courses/{slug}/`) plan:**
+1. **One template for all published courses.** Remove the split between catalogue pages and custom pages. Render the page from the `lms_courses` row plus published modules and lessons (titles, kind labels, lesson count; never lesson bodies or files). Keep a generated static fallback for catalogue courses.
+2. **Header.** Breadcrumb, track tag in text, H1, one-paragraph summary, meta row in plain words: level, duration when set, lesson count, “Certificate of completion”, price or Free. One primary button: “Enrol free” or “Buy course” linking to `/portal/enrol/?course={slug}`. Secondary: “Chat on WhatsApp”.
+3. **Enrol card.** Sticky on desktop, normal on mobile: price from `lms_courses.fee_kobo`, “What you get” short list (lessons, live classes when present, final project, certificate), enrol button and a note that payment is one time at the centre or online.
+4. **Course content section.** Published modules in order, each with its lesson titles and kind labels (reading, video, file, link, live class when present). Do not show hidden modules or lessons. If the course has no published module yet, show one plain line and keep the Apply/WhatsApp link.
+5. **Tabs or short sections.** Overview (what you will learn), Course content, Final project and certificate, Questions. Keep the current SEO copy, Course JSON-LD with OCATECH as provider, and breadcrumb JSON-LD. Do not repeat the same facts in a specs grid, hero, and FAQ.
+6. **Unpublished or unknown slug.** Keep the 404 page.
+
+**Design rules:**
+- Reuse the home and portal card style, buttons, spacing and dark navy palette. One orange primary button per area. Remove old course-page CSS that is no longer used after the change.
+- Mobile first at 360 px, 44 px tap targets, one H1, visible focus, works without JavaScript.
+- No invented numbers, ratings or testimonials. Fees come from D1 in the Worker for both cards and pages.
+- Budgets: course page HTML under 60 KB, CSS under 40 KB compressed, core JS under 40 KB.
+
+**Data and files:**
+- `functions/lib/public-courses.js`: add `getVisibleCourse(db, slug)` (course row plus published modules and lessons, ordered) and `patchCoursePageHtml(html, course, modules)`; keep `listVisibleCourses` as the shared source.
+- `functions/worker.js`: patch `/courses/` and `/courses/{slug}/` from generated templates; keep `/courses/{slug}` to `/courses/{slug}/` redirect; keep 404 for unpublished.
+- `tools/build.mjs`: build the new catalogue and course templates (fallback), emit `functions/generated/catalogue.mjs` and a course template module; update `renderCourse` copy and JSON-LD.
+- `assets/css/styles.css`: new course-page layout, remove unused old course sections after the build check.
+- `tests/`: update catalogue tests for JSON-LD and server-side `track` filter; add course-page tests for published-only access, module/lesson outline, hidden lesson exclusion, D1 price and custom course layout.
+
+**Slices:**
+1. **Data helpers and tests.** `getVisibleCourse` with module/lesson outline; unit tests for order and hiding unpublished rows.
+2. **Catalogue.** D1-patched cards for all visible courses, server-side `q` and `track`, matching JSON-LD, clear-search link. Update tests.
+3. **Course page template.** One Worker-rendered template for catalogue and custom courses with header, enrol card, content list, project/certificate, FAQ and JSON-LD. Static fallback for local preview.
+4. **CSS clean-up and polish.** Reuse home/portal styles, remove unused course CSS, check 360 px, keyboard and budgets.
+5. **Checks and hand test.** Build, check, full tests; after deploy check one published catalogue course, one custom course, one unpublished slug (404), search, track filter and JavaScript off.
+
+**Done when:** `/courses/` shows only published courses from D1 with working search and track filters, and its structured data matches; each published course page uses one LMS-style layout with live price, enrol button and published module/lesson outline; unpublished slugs still return 404; build, check and all tests pass; live hand check is recorded.
+
 ## 7. Free-tier limits to respect in this plan
 
 Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):
