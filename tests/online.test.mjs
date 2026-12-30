@@ -143,6 +143,9 @@ test("payment rejects an unknown mode and online checkout for a lab course", asy
 
 test("payment accepts online checkout for an online course", async () => {
   const env = freshEnv();
+  env.DB.prepare("INSERT INTO lms_courses (course_slug, title, fee_kobo, delivery, published, is_custom) VALUES ('digital-marketing', 'Digital Marketing', 10000000, 'self_paced', 1, 0)").run();
+  env.DB.prepare("INSERT INTO lms_modules (id, course_slug, title, position, published) VALUES (1, 'digital-marketing', 'Week 1', 1, 1)").run();
+  env.DB.prepare("INSERT INTO lms_lessons (module_id, title, kind, body, position, published) VALUES (1, 'Lesson one', 'text', 'Hello', 1, 1)").run();
   env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
 
   const origFetch = globalThis.fetch;

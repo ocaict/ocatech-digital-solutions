@@ -40,6 +40,17 @@ const PHONE = "08165321429";
 function freshEnv() {
   const DB = createD1();
   DB.exec(schemaSql);
+  // Catalogue courses are free in data/courses.json, so seed paid LMS rows
+  // for the two courses these tests exercise through pay/init.
+  for (const c of [COURSE_A, COURSE_B]) {
+    const moduleId = c === COURSE_A ? 1 : 2;
+    DB.prepare("INSERT INTO lms_courses (course_slug, title, fee_kobo, delivery, published, is_custom) VALUES (?, ?, ?, 'self_paced', 1, 0)")
+      .bind(c.slug, c.title, c.fee * 100).run();
+    DB.prepare("INSERT INTO lms_modules (id, course_slug, title, position, published) VALUES (?, ?, 'Week 1', 1, 1)")
+      .bind(moduleId, c.slug).run();
+    DB.prepare("INSERT INTO lms_lessons (module_id, title, kind, body, position, published) VALUES (?, 'Lesson one', 'text', 'Hello', 1, 1)")
+      .bind(moduleId).run();
+  }
   return { DB, IP_SALT: "test-salt" };
 }
 
@@ -574,6 +585,7 @@ test("a walk-in enrolment creates an enrolment and charges it, not the student",
         phone: PHONE,
         email: "walkin@example.com",
         course_slug: COURSE_A.slug,
+        total_fee: COURSE_A.fee,
         amount_paid: 15000,
         channel: "cash_at_center",
       }),

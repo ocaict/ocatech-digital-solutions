@@ -137,7 +137,8 @@ test("desk payments reject bad channels and overpayment", async () => {
     name: "Emeka Obi",
     phone: "08031234567",
     email: "emeka@example.com",
-    course_slug: "digital-marketing",
+    course_slug: "custom-paid-course",
+    total_fee: 100000,
     amount_paid: 50000,
     channel: "cash_at_center",
   });
@@ -187,7 +188,7 @@ test("bundle enquiry is accepted in person, refused online, and not sent to Pays
   const env = freshEnv();
   const bundle = config.bundleCatalog["it-support-networking"];
   assert.ok(bundle);
-  assert.equal(bundle.fee, 250000);
+  assert.equal(bundle.fee, 0);
   assert.equal(bundle.onlineAvailable, false);
   assert.deepEqual(bundle.courseSlugs, [
     "hardware-maintenance-and-wifi-networking",

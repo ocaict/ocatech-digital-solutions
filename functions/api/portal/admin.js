@@ -14,7 +14,7 @@ import {
   groqModelLabel,
   resolveGroqModel,
 } from "../../lib/groq-models.js";
-import { emailTransport, hasVerifiedResendSender } from "../../lib/email.js";
+import { emailTransport, hasVerifiedResendSender, loadResendConfig } from "../../lib/email.js";
 import {
   ADMIN_COOKIE_NAME,
   jsonResponse,
@@ -358,7 +358,10 @@ export async function onRequestPost(context) {
 
     const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
     const courseTitle = course ? course.title : courseSlug;
-    const totalFee = course ? course.fee : (Number(body.total_fee) || 30000);
+    const requestedFee = Number(body.total_fee);
+    const totalFee = Number.isFinite(requestedFee) && requestedFee > 0
+      ? requestedFee
+      : (course ? course.fee : (Number(body.total_fee) || 30000));
     const balanceDue = Math.max(0, totalFee - amountPaid);
 
     // Atomic ID from the counter table: two simultaneous enrolments cannot collide.
@@ -1463,6 +1466,7 @@ export async function onRequestGet(context) {
 
   // Resend email configuration (owner only).
   if (action === "email-settings") {
+    await loadResendConfig(env);
     const rows = await env.DB.prepare(
       `SELECT key, value FROM app_settings WHERE key LIKE 'resend_%' OR key = 'resend_api_key'`
     ).all();

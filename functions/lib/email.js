@@ -15,6 +15,27 @@
 import { normalizeEmail, isValidEmail } from "./auth.js";
 import { recordRelaySends } from "./relay-budget.js";
 
+/** Load Resend config from app_settings into env when env vars are empty. */
+export async function loadResendConfig(env) {
+  if (!env?.DB) return env;
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT key, value FROM app_settings WHERE key IN ('resend_api_key', 'resend_from')",
+    ).all();
+    for (const row of rows?.results || []) {
+      if (row.key === "resend_api_key" && !String(env.RESEND_API_KEY || "").trim() && row.value) {
+        env.RESEND_API_KEY = String(row.value).trim();
+      }
+      if (row.key === "resend_from" && !String(env.RESEND_FROM || "").trim() && row.value) {
+        env.RESEND_FROM = String(row.value).trim();
+      }
+    }
+  } catch (error) {
+    console.error("email: could not load Resend config from app_settings", error?.message);
+  }
+  return env;
+}
+
 /** Return true when RESEND_FROM is configured with a verified domain rather than resend.dev. */
 export function hasVerifiedResendSender(env) {
   const from = String(env?.RESEND_FROM || "").trim();
@@ -153,6 +174,8 @@ export async function sendTransactionalEmail(env, {
 }) {
   const toList = cleanRecipients(to);
   if (toList.length === 0 || !subject || (!text && !html)) return false;
+
+  await loadResendConfig(env);
 
   // The Gmail relay is the current sender. Resend is only the fallback until
   // the owner adds a verified domain.

@@ -329,7 +329,8 @@ function courseCard(course, lead = false) {
   const outcomes = (course.outcomes || []).slice(0, 3);
   const outcomesHtml = outcomes.map((o) => `<li><span class="outcome-check" aria-hidden="true">&#x2713;</span> ${esc(o)}</li>`).join("");
 
-  const priceHtml = `<span class="price-current">₦${formatNaira(course.fee)}</span>`;
+  const paid = Number(course.fee || 0) > 0;
+  const priceHtml = `<span class="price-current">${paid ? `₦${formatNaira(course.fee)}` : "Free"}</span>`;
 
   return `<article class="course-card${lead ? " course-card-lead" : ""}" data-course-slug="${esc(course.slug)}" data-course-track="${esc(course.track)}">
 <div class="course-card-media">

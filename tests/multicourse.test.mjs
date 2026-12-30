@@ -389,6 +389,7 @@ async function seedWalkIn(env) {
     phone: PHONE,
     email: "ada@example.com",
     course_slug: COURSE_A.slug,
+    total_fee: COURSE_A.fee,
     amount_paid: 15000,
     channel: "cash_at_center",
   });
@@ -403,6 +404,7 @@ test("the desk can add, edit and withdraw one course without touching the other"
   const added = await adminPostAction(env, token, "add-enrolment", {
     student_id: "OCA-2026-001",
     course_slug: COURSE_B.slug,
+    total_fee: COURSE_B.fee,
     batch_schedule: "Evening (4PM–6PM)",
   });
   assert.equal(added.status, 200, JSON.stringify(added.body));
@@ -479,6 +481,7 @@ test("editing a student changes contact details only", async () => {
   const added = await adminPostAction(env, token, "add-enrolment", {
     student_id: "OCA-2026-001",
     course_slug: COURSE_B.slug,
+    total_fee: COURSE_B.fee,
   });
   assert.equal(added.status, 200, JSON.stringify(added.body));
 
@@ -527,6 +530,7 @@ test("the desk cannot add the same course twice", async () => {
   const again = await adminPostAction(env, token, "add-enrolment", {
     student_id: "OCA-2026-001",
     course_slug: COURSE_A.slug,
+    total_fee: COURSE_A.fee,
   });
   assert.equal(again.status, 200);
   assert.equal(again.body.alreadyEnrolled, true);
