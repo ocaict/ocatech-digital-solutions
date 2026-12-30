@@ -16,11 +16,6 @@
   const consent = form.elements.consent;
   const counter = document.querySelector("#message-count");
   const source = document.querySelector("#source-page");
-  const modeInputs = [...form.querySelectorAll("input[name='mode']")];
-  const modeHint = document.querySelector("#mode-hint");
-  const bundleNote = document.querySelector("#bundle-payment-note");
-  const paystackInput = form.querySelector("input[name='payment_method'][value='paystack']");
-  const inPersonInput = form.querySelector("input[name='payment_method'][value='in_person']");
 
   const type = () => form.elements.type?.value || "learn";
 
@@ -74,13 +69,9 @@
   const preselect = () => {
     const params = new URLSearchParams(location.search);
     const selectedCourse = params.get("course");
-    const selectedBundle = params.get("bundle");
     const selectedService = params.get("service");
     if (course && selectedCourse && [...course.options].some((option) => option.value === selectedCourse)) {
       course.value = selectedCourse;
-    }
-    if (course && selectedBundle && [...course.options].some((option) => option.value === selectedBundle && option.dataset.bundle === "true")) {
-      course.value = selectedBundle;
     }
     if (service && selectedService && [...service.options].some((option) => option.value === selectedService)) {
       service.value = selectedService;
@@ -103,7 +94,7 @@
     if (name && name.value.trim().length < 2) addError(name, messages.name);
     const digits = phone ? phone.value.replace(/[\s-]/g, "") : "";
     if (!/^(?:\+?234|0)[789]\d{9}$/.test(digits)) addError(phone, messages.phone);
-    const needsEmail = Boolean(type() === "learn" && form.elements.payment_method?.value === "paystack");
+    const needsEmail = type() === "learn";
     const emailVal = email ? email.value.trim() : "";
     if (email && ((needsEmail && !emailVal) || (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)))) {
       addError(email, messages.email || "Enter a valid email address for your receipt and portal sign-in.");
@@ -156,86 +147,6 @@
 
   preselect();
 
-  // Payment calculator & method toggle
-  const amountDisplay = document.querySelector("#pay-amount-display");
-  const balanceDisplay = document.querySelector("#pay-balance-display");
-  const instOptions = null;
-  const payPreview = document.querySelector("#pay-amount-preview");
-  const emailLabel = document.querySelector("#email-label");
-  const emailReqStar = document.querySelector("#email-req-star");
-  const emailHint = document.querySelector("#email-hint");
-  const submitBtn = form.querySelector("button[type='submit']");
-  const arrowSvg = '<svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-
-  const updatePaymentPreview = () => {
-    const selectedOpt = course?.options[course.selectedIndex];
-    const isBundle = selectedOpt?.dataset?.bundle === "true";
-    if (bundleNote) bundleNote.classList.toggle("hidden", !isBundle);
-    if (paystackInput) {
-      paystackInput.disabled = isBundle;
-      if (isBundle && inPersonInput) inPersonInput.checked = true;
-    }
-    if (email && form.elements.payment_method) {
-      const payOnline = form.elements.payment_method.value === "paystack" && !isBundle;
-      email.required = payOnline;
-      if (!payOnline) email.setCustomValidity("");
-      if (emailLabel) emailLabel.textContent = payOnline ? "Email address" : "Email (optional)";
-      if (emailReqStar) emailReqStar.hidden = !payOnline;
-      if (emailHint) emailHint.hidden = !payOnline;
-    }
-    if (!amountDisplay || !course) return;
-    const fee = Number(selectedOpt?.dataset?.fee || 0);
-    const isPaystack = form.elements.payment_method?.value === "paystack" && !isBundle;
-
-    if (instOptions) instOptions.hidden = !isPaystack;
-    if (payPreview) payPreview.hidden = !isPaystack;
-
-    if (!isPaystack) {
-      if (submitBtn) submitBtn.innerHTML = `Submit Application ${arrowSvg}`;
-      return;
-    }
-
-    if (!fee) {
-      amountDisplay.textContent = "Select a course to view fee";
-      if (balanceDisplay) balanceDisplay.textContent = "";
-      if (submitBtn) submitBtn.innerHTML = `Proceed to Payment ${arrowSvg}`;
-      return;
-    }
-
-    amountDisplay.textContent = `₦${fee.toLocaleString()}`;
-    if (balanceDisplay) balanceDisplay.textContent = "One payment for the whole course";
-    if (submitBtn) {
-      submitBtn.innerHTML = `Pay ₦${fee.toLocaleString()} with Paystack ${arrowSvg}`;
-    }
-  };
-
-  if (course) course.addEventListener("change", updatePaymentPreview);
-  form.querySelectorAll("input[name='payment_method']").forEach((r) => r.addEventListener("change", updatePaymentPreview));
-  updatePaymentPreview();
-
-  // Online places exist only for courses that can run without physical lab equipment.
-  const updateMode = () => {
-    if (!course || !modeInputs.length) return;
-    const selectedOpt = course.options[course.selectedIndex];
-    const hasCourse = Boolean(selectedOpt?.value);
-    const onlineAllowed = !hasCourse || selectedOpt?.dataset?.online !== "false";
-    const onlineInput = modeInputs.find((radio) => radio.value === "Online");
-    if (!onlineInput) return;
-    onlineInput.disabled = hasCourse && !onlineAllowed;
-    if (onlineInput.disabled && onlineInput.checked) {
-      const inPersonInput = modeInputs.find((radio) => radio.value === "In person");
-      if (inPersonInput) inPersonInput.checked = true;
-    }
-    if (modeHint) {
-      modeHint.textContent = hasCourse && !onlineAllowed
-        ? (modeHint.dataset.inPersonOnly || modeHint.textContent)
-        : (modeHint.dataset.default || modeHint.textContent);
-    }
-  };
-
-  if (course) course.addEventListener("change", updateMode);
-  updateMode();
-
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!validate()) return;
@@ -254,37 +165,6 @@
         }
       });
     } catch {}
-
-    const selectedOpt = course?.options[course.selectedIndex];
-    const isBundle = selectedOpt?.dataset?.bundle === "true";
-    if (isBundle) payload.payment_method = "in_person";
-    const isPaystack = type() === "learn" && payload.payment_method === "paystack" && !isBundle;
-
-    if (isPaystack) {
-      button.textContent = "Connecting to Paystack...";
-      try {
-        const response = await fetch("/api/pay/init", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.ok || !result.authorization_url) {
-          errors.textContent = result.message || "Could not connect to payment gateway. Please select 'Pay in Person' or retry.";
-          errors.hidden = false;
-          return;
-        }
-        location.href = result.authorization_url;
-        return;
-      } catch {
-        errors.textContent = "Network error. Please try again or select 'Pay in Person'.";
-        errors.hidden = false;
-        return;
-      } finally {
-        form.classList.remove("is-sending");
-        button.innerHTML = originalContent;
-      }
-    }
 
     try {
       const response = await fetch("/api/apply", {

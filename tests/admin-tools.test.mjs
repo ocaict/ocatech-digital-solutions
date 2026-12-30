@@ -246,8 +246,11 @@ test("built apply and admin pages expose the new controls", () => {
   assert.ok(!fs.existsSync(path.join(distDir, "paths")), "paths page should not build");
 
   const applyHtml = fs.readFileSync(path.join(distDir, "apply", "index.html"), "utf8");
-  assert.match(applyHtml, /<option value="it-support-networking" data-fee="250000" data-online="false" data-bundle="true"/);
-  assert.match(applyHtml, /id="bundle-payment-note"/);
+  assert.match(applyHtml, /<!--apply-course-options-->/);
+  assert.match(applyHtml, /<option value="not-sure-yet">Not sure yet<\/option>/);
+  assert.doesNotMatch(applyHtml, /<option value="it-support-networking"/, "unpublished bundle must not show");
+  assert.doesNotMatch(applyHtml, /name="payment_method"/, "payment preference is removed");
+  assert.doesNotMatch(applyHtml, /name="mode"/, "learning mode option is removed");
 
   const adminHtml = fs.readFileSync(path.join(distDir, "staff", "index.html"), "utf8");
   for (const name of ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai"]) {

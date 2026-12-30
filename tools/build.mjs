@@ -999,11 +999,6 @@ function renderAbout() {
 }
 
 function renderApply() {
-  const bundleOptions = bundleData.length
-    ? `<optgroup label="Learning path bundles">${bundleData.map((bundle) => `<option value="${esc(bundle.slug)}" data-fee="${Number(bundle.fee) || 0}" data-online="${bundleOnlineAvailable(bundle) ? "true" : "false"}" data-bundle="true" data-title="${esc(bundle.title)}">${esc(bundle.title)} — ₦${formatNaira(bundle.fee)}</option>`).join("")}</optgroup>`
-    : "";
-  const groups = site.tracks.map((track) => `<optgroup label="${esc(track.name)}">${courseData.filter((course) => course.track === track.id).map((course) => `<option value="${esc(course.slug)}" data-fee="${course.fee || 0}" data-online="${course.onlineAvailable ? "true" : "false"}" data-title="${esc(course.title)}">${esc(course.title)} — ₦${formatNaira(course.fee)}</option>`).join("")}</optgroup>`).join("") + bundleOptions;
-
   const checkIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const benefitsList = (applyCopy.benefits || []).map(([title, desc]) => `
     <li>
@@ -1074,62 +1069,16 @@ function renderApply() {
               <label for="course">${esc(applyCopy.fields.course)} <span class="req">*</span></label>
               <select id="course" name="course" required>
                 <option value="" disabled selected>Select a course...</option>
-                ${groups}
+                <!--apply-course-options-->
+                <option value="not-sure-yet">Not sure yet</option>
               </select>
-              <span class="field-hint hidden" id="bundle-payment-note">Bundle payment is arranged at the center desk. Submit your application and we will contact you to confirm your place.</span>
             </p>
-
-            <fieldset class="form-fieldset">
-              <legend>${esc(applyCopy.mode.legend)} <span class="req">*</span></legend>
-              <div class="mode-chips">
-                <label class="chip-label">
-                  <input type="radio" name="mode" value="In person" checked>
-                  <span class="chip-pill">${esc(applyCopy.mode.inPerson)}</span>
-                </label>
-                <label class="chip-label">
-                  <input type="radio" name="mode" value="Online">
-                  <span class="chip-pill">${esc(applyCopy.mode.online)}</span>
-                </label>
-              </div>
-              <span class="field-hint" id="mode-hint" data-default="${esc(applyCopy.mode.hint)}" data-in-person-only="${esc(applyCopy.mode.inPersonOnly)}">${esc(applyCopy.mode.hint)}</span>
-            </fieldset>
 
             <p class="form-field">
               <label for="message">${esc(applyCopy.fields.message)}</label>
               <textarea id="message" name="message" rows="3" maxlength="600" placeholder="Any specific questions, requirements or additional details..."></textarea>
               <span class="counter" id="message-count" aria-live="polite">0/600</span>
             </p>
-
-            <fieldset class="form-fieldset payment-fieldset">
-              <legend>Payment Preference <span class="req">*</span></legend>
-              <div class="payment-method-grid">
-                <label class="pay-option-card">
-                  <input type="radio" name="payment_method" value="paystack" checked>
-                  <div class="pay-option-content">
-                    <div class="pay-option-header">
-                      <strong>Pay Online with Paystack</strong>
-                      <span class="pay-badge-secure">Instant · Card · Transfer · USSD</span>
-                    </div>
-                    <p class="pay-option-desc">Pay the full course price once. Your course opens after payment is confirmed.</p>
-                    <div class="pay-amount-preview" id="pay-amount-preview">
-                      <span class="preview-label">Amount to pay:</span>
-                      <strong class="preview-amount" id="pay-amount-display">Select a course to view fee</strong>
-                      <span class="preview-balance" id="pay-balance-display"></span>
-                    </div>
-                  </div>
-                </label>
-
-                <label class="pay-option-card">
-                  <input type="radio" name="payment_method" value="in_person">
-                  <div class="pay-option-content">
-                    <div class="pay-option-header">
-                      <strong>Pay Later / In Person / Center Transfer</strong>
-                    </div>
-                    <p class="pay-option-desc">Submit your application now and pay the full course price at our center desk (62 New Market Road, Onitsha) via POS, cash, or direct bank transfer before class begins.</p>
-                  </div>
-                </label>
-              </div>
-            </fieldset>
 
             <p class="honeypot" aria-hidden="true">
               <label for="website">Website</label>
@@ -4620,13 +4569,14 @@ function emitPage(file, meta) {
 }
 
 const coursesPageMeta = renderCourses();
+const applyPageMeta = renderApply();
 const pages = [
   ["index.html", renderHome()],
   ["courses/index.html", coursesPageMeta],
   ["tutorials/index.html", renderTutorialsIndex()],
   ["services/index.html", renderServices()],
   ["about/index.html", renderAbout()],
-  ["apply/index.html", renderApply()],
+  ["apply/index.html", applyPageMeta],
   ["corporate-training/index.html", renderCorporateTraining()],
   ["contact/index.html", renderContact()],
   ["privacy/index.html", renderPrivacy()],
@@ -4815,6 +4765,12 @@ const coursesPageHtml = page(site, sharedCopy, assets, coursesPageMeta, coursesP
 fs.writeFileSync(
   path.join(generatedDir, "catalogue.mjs"),
   `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(coursesPageHtml)};\n`,
+  "utf8",
+);
+const applyPageHtml = page(site, sharedCopy, assets, applyPageMeta, applyPageMeta.inner, applyPageMeta.jsonLd);
+fs.writeFileSync(
+  path.join(generatedDir, "apply.mjs"),
+  `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(applyPageHtml)};\n`,
   "utf8",
 );
 

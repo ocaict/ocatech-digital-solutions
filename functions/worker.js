@@ -79,8 +79,10 @@ import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCustomCoursePage } from "./lib/custom-course-page.js";
 import { getOpenCourse } from "./lib/lms-enrol.js";
-import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml } from "./lib/public-courses.js";
+import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml, patchApplyCoursesHtml } from "./lib/public-courses.js";
 import catalogueTemplate from "./generated/catalogue.mjs";
+import applyTemplate from "./generated/apply.mjs";
+import { config as publicConfig } from "./generated/chat-facts.mjs";
 import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
@@ -408,6 +410,31 @@ export default {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "Content-Security-Policy": PORTAL_CSP,
+        },
+      }));
+    }
+
+    // Apply form: list only published courses with a published lesson.
+    if ((pathname === "/apply" || pathname === "/apply/index.html") && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      if (originalPathname === "/apply") {
+        return secure(new Response(null, {
+          status: 301,
+          headers: { Location: new URL("/apply/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+        }));
+      }
+      const visible = await listVisibleCourses(env.DB);
+      const html = patchApplyCoursesHtml(applyTemplate, visible);
+      const applyCsp = publicConfig.flags.enableTurnstile
+        ? PORTAL_CSP
+          .replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com")
+          .replace("frame-src 'none'", "frame-src https://challenges.cloudflare.com")
+        : PORTAL_CSP;
+      return secure(new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": applyCsp,
         },
       }));
     }

@@ -81,6 +81,17 @@ function customCard(course) {
 </article>`;
 }
 
+/** Fill the Apply course list with published courses only. */
+export function patchApplyCoursesHtml(html, visibleCourses) {
+  const options = (visibleCourses || [])
+    .map((course) => {
+      const fee = Number(course.fee_naira || 0) > 0 ? ` — ${formatNaira(course.fee_naira)}` : "";
+      return `<option value="${esc(course.slug)}">${esc(course.title)}${esc(fee)}</option>`;
+    })
+    .join("\n                ");
+  return String(html).replace("<!--apply-course-options-->", () => options);
+}
+
 /** Filter catalogue cards to visible courses and add published custom courses. */
 export function filterCatalogueHtml(html, visibleCourses) {
   const bySlug = new Map(visibleCourses.map((course) => [course.slug, course]));
