@@ -14,7 +14,10 @@
 /about /about/ 301
 /contact /contact/ 301
 /computer-skills-check /computer-skills-check/ 301
-/quote /quote/ 301
+/quote /services/#quote 301
+/quote/ /services/#quote 301
+/portal/activate /portal/reset/ 301
+/portal/activate/ /portal/reset/ 301
 /paths /paths/ 301
 /corporate-training /corporate-training/ 301
 /privacy /privacy/ 301

@@ -111,7 +111,7 @@ test("fulfilment creates the student, one charge and one credit on a fresh schem
 
   const student = await env.DB.prepare("SELECT * FROM students WHERE phone = ?").bind(PHONE).first();
   assert.ok(student, "a student row should exist");
-  assert.equal(student.password_hash, "", "a new account is not activated yet");
+  assert.equal(student.password_hash, "", "a new desk student has no password until they create an account");
   assert.equal("course_slug" in student, false, "the student row no longer carries a course");
 
   const enrolment = await env.DB.prepare(

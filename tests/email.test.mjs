@@ -329,7 +329,7 @@ test("payment fulfilment, password reset, and apply form all send via Apps Scrip
   };
 
   try {
-    // 1. Fulfil payment -> sends owner alert + student receipt with activation code via Apps Script.
+    // 1. Fulfil payment -> sends owner alert + student receipt with account setup link via Apps Script.
     const payRes = await fulfilPayment(env, {
       reference: "OCA-GS-1",
       channel: "transfer",
@@ -341,7 +341,7 @@ test("payment fulfilment, password reset, and apply form all send via Apps Scrip
     assert.equal(sentPayloads.length, 2);
     assert.equal(sentPayloads[0].to, "ocatechskill@gmail.com");
     assert.equal(sentPayloads[1].to, "chinedu@example.com");
-    assert.match(sentPayloads[1].text, /\/portal\/activate\//);
+    assert.match(sentPayloads[1].text, /\/portal\/register\//);
 
     // 2. Self-service password reset -> sends reset link and code via Apps Script.
     const forgotRes = await forgotPost({

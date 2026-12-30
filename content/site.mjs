@@ -13,7 +13,7 @@ export const shared = {
       label: "Services",
       items: [
         ["ICT Services", "/services/"],
-        ["Request Quote", "/quote/"],
+        ["Request Quote", "/services/#quote"],
         ["Corporate Training", "/corporate-training/"],
       ],
     },
@@ -616,7 +616,7 @@ export const privacy = {
   sections: [
     ["Who we are", "OCATECH Digital Solutions, 62 New Market Road, Onitsha, Anambra State, Nigeria (email: ocatechskill@gmail.com). This policy explains how we handle personal data across our website, enquiry forms, online payments, and student portal."],
     ["Enquiries and quotes", "When you submit an enquiry or quote form, we collect your name, phone number, email (if provided), course or service choice, message, and consent timestamp. Lawful basis: taking steps at your request before enrolment or service delivery. Only authorised OCATECH staff read these enquiries. Team training enquiries are used the same way: to prepare a written plan and quote."],
-    ["Accounts", "You can create a free OCATECH account with your name, email address and password; a phone number is optional. When you enrol, we also store your phone number and class schedule. Your password and any 6-digit confirmation code, activation code or reset code are stored in hashed form (never as plain text), and sign-in sessions use secure browser cookies. Lawful basis: performing your training contract, or your consent when you create an account for webinars."],
+    ["Accounts", "You can create a free OCATECH account with your name, email address and password; a phone number is optional. When you enrol, we also store your phone number and class schedule. Your password and any 6-digit confirmation code or reset code are stored in hashed form (never as plain text), and sign-in sessions use secure browser cookies. Lawful basis: performing your training contract, or your consent when you create an account for webinars."],
     ["Payments and fee ledger", "Online card and transfer payments are handled through our payment processor checkout directly — OCATECH never sees or stores your card numbers, CVVs, or bank PINs. We store your payment reference, course, plan, amounts paid, waivers, refunds, and consent timestamp in our fee records. Lawful basis: contract performance and Nigerian financial recordkeeping obligations."],
     ["Attendance, assignments, and certificates", "During training, we record daily attendance, your course progress ticks (topics you mark as done in your Student Portal), project links or uploaded assignment files, and issued completion certificates (verifiable by certificate code at /verify/). Lawful basis: delivering your course and verifying genuine certificates."],
     ["Website assistant and click counts", "Messages you type into the website assistant are sent to an automated reply service; please do not type passwords, BVN, or bank details into the chat or enquiry forms. We also record aggregate daily button counts (such as Call or WhatsApp taps) with no names, phones, IP addresses, or cookies attached."],

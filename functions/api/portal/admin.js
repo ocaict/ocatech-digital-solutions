@@ -25,7 +25,6 @@ import {
   hashSecret,
   verifySecret,
   pinIterations,
-  issueAuthToken,
   getCookie,
   clearAdminCookie,
   createAdminCookie,
@@ -44,6 +43,12 @@ import {
   IP_WINDOW_MS,
 } from "./auth-helper.js";
 import { nextStaffId } from "../../lib/staff-invites.js";
+import {
+  findAccountByEmail,
+  findAccountForStudent,
+  issueAccountResetCode,
+  revokeAccountSessions,
+} from "../../lib/accounts.js";
 import { checkLmsGraduateGate } from "../../lib/lms-certificates.js";
 
 const encoder = new TextEncoder();
@@ -418,9 +423,6 @@ export async function onRequestPost(context) {
 
       await env.DB.batch(statements);
 
-      // A one-time activation code, handed over at the desk. No email service needed.
-      const activation = await issueAuthToken(env.DB, studentId, "activate", 30 * 24 * 60 * 60 * 1000);
-
       const balance = await recomputeStudentBalance(env.DB, studentId);
       await audit(env, adminActor, "new-student", studentId, {
         course: courseSlug,
@@ -430,13 +432,11 @@ export async function onRequestPost(context) {
 
       return jsonResponse({
         ok: true,
-        message: `Registered. Give the student this activation code: ${activation.code}. They sign in at /portal/activate/ with their email and this code.`,
+        message: `Registered. Ask the student to create an account at /portal/register/ with ${email}. The account links to this enrolment.`,
         student: {
           student_id: studentId,
           name,
           email,
-          activation_code: activation.code,
-          activation_expires: activation.expiresAt,
         },
         receipt: amountPaid > 0 ? {
           reference: ref,
@@ -855,21 +855,30 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "Add an email address for this student before resetting." }, 400);
     }
 
+    const account = await findAccountForStudent(env.DB, student);
+    if (!account) {
+      return jsonResponse({
+        ok: true,
+        message: `No login account exists for ${student.email} yet. Ask ${student.name} to create an account at /portal/register/ with this email. Their enrolment links after they confirm the email.`,
+        code: null,
+      });
+    }
+
     await env.DB.batch([
       // The old password stops working immediately.
       env.DB.prepare("UPDATE students SET password_hash = '' WHERE student_id = ?")
         .bind(studentId),
       env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId),
+      env.DB.prepare("UPDATE accounts SET password_hash = '' WHERE id = ?").bind(account.id),
     ]);
+    await revokeAccountSessions(env.DB, account.id);
 
-    const reset = await issueAuthToken(env.DB, studentId, "reset", 7 * 24 * 60 * 60 * 1000);
+    const reset = await issueAccountResetCode(env.DB, account.id, 7 * 24 * 60 * 60 * 1000);
     await audit(env, adminActor, "reset-password", studentId);
-
-    const label = student.email_verified_at ? "Reset code" : "Activation code";
 
     return jsonResponse({
       ok: true,
-      message: `${label} for ${student.name} (${student.email}): ${reset.code}. Give it to them directly; it expires in 7 days. They enter it at /portal/activate/ and choose a password.`,
+      message: `Reset code for ${student.name} (${student.email}): ${reset.code}. Give it to them directly; it expires in 7 days. They enter it at /portal/reset/ and choose a password.`,
       code: reset.code,
       expires_at: reset.expiresAt,
     });
@@ -1000,6 +1009,13 @@ export async function onRequestPost(context) {
     // stop working and every open session must end, otherwise whoever held the old
     // address could keep a working login.
     const emailChanged = normalizeEmail(student.email) !== email;
+    const linkedAccount = emailChanged ? await findAccountForStudent(env.DB, student) : null;
+    if (linkedAccount) {
+      const other = await findAccountByEmail(env.DB, email);
+      if (other && Number(other.id) !== Number(linkedAccount.id)) {
+        return jsonResponse({ ok: false, message: "That email already belongs to another login account." }, 409);
+      }
+    }
 
     await env.DB.prepare(`
       UPDATE students
@@ -1007,7 +1023,6 @@ export async function onRequestPost(context) {
       WHERE student_id = ?
     `).bind(name, phone, email, studentId).run();
 
-    let activation = null;
     if (emailChanged) {
       await env.DB.batch([
         env.DB.prepare(`
@@ -1017,7 +1032,14 @@ export async function onRequestPost(context) {
         `).bind(studentId),
         env.DB.prepare("DELETE FROM portal_sessions WHERE student_id = ?").bind(studentId),
       ]);
-      activation = await issueAuthToken(env.DB, studentId, "activate", 30 * 24 * 60 * 60 * 1000);
+      if (linkedAccount) {
+        await env.DB.prepare(`
+          UPDATE accounts
+          SET email = ?, password_hash = '', email_verified_at = NULL
+          WHERE id = ?
+        `).bind(email, linkedAccount.id).run();
+        await revokeAccountSessions(env.DB, linkedAccount.id);
+      }
       await audit(env, adminActor, "change-email", studentId, { from: student.email, to: email });
     }
 
@@ -1026,13 +1048,15 @@ export async function onRequestPost(context) {
       fields: ["name", "phone", "email"],
     });
 
+    const message = emailChanged
+      ? (linkedAccount
+          ? `${name} updated. The login email is now ${email}. Ask them to open /portal/register/ and confirm the new email, then set a password.`
+          : `${name} updated. Ask them to create an account at /portal/register/ with ${email}.`)
+      : `Student ${name} updated.`;
     return jsonResponse({
       ok: true,
-      message: emailChanged
-        ? `${name} updated. The email changed, so give them this new activation code: ${activation.code}`
-        : `Student ${name} updated.`,
+      message,
       balance_due: Math.round(balance.balanceKobo / 100),
-      activation: activation ? { code: activation.code, expires_at: activation.expiresAt } : null,
     });
   }
 
@@ -1120,32 +1144,6 @@ export async function onRequestPost(context) {
       message: `Personal data for ${studentId} erased. Required fee ledger rows were retained.`,
       r2Deleted,
     });
-  }
-
-  // 7. Add Course Material
-  if (action === "add-material") {
-    const courseSlug = clean(body.course_slug, 80);
-    const weekNum = Number(body.week_num) || 1;
-    const title = clean(body.title, 120);
-    const description = clean(body.description, 400);
-    const downloadUrl = clean(body.download_url, 400);
-    const requestedType = clean(body.file_type, 20).toLowerCase();
-    const fileType = ["pdf", "zip", "software", "link", "live", "video"].includes(requestedType)
-      ? requestedType
-      : "pdf";
-
-    if (!title || !downloadUrl) {
-      return jsonResponse({ ok: false, message: "Title and download link are required." }, 400);
-    }
-
-    await env.DB.prepare(`
-      INSERT INTO materials (course_slug, week_num, title, description, download_url, file_type)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).bind(courseSlug, weekNum, title, description, downloadUrl, fileType).run();
-
-    await audit(env, adminActor, "add-material", courseSlug, { title, week: weekNum });
-
-    return jsonResponse({ ok: true, message: "Material added successfully." });
   }
 
   // 8. Toggle / Mark Daily Attendance for one course

@@ -1,6 +1,6 @@
 # LMS plan
 
-Date: 28 December 2026; updated 29 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) was committed as `6c89a50`, pushed to `main` and deployed as Worker version `c43e4e4d-3c78-4467-b682-9eff34756702` on 29 December 2026. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7 and 3.8 are still open. Next: deploy 3.8 after the owner confirms and then start Phase 3.9.
+Date: 28 December 2026; updated 30 December 2026. Status: Phases 3.1–3.7, 3.6b and 3.6c are built and deployed. Phase 3.8 (free and paid courses, published-only public courses, `/fees/` and `/prospectus/` retirement, YouTube-only tutorials) was committed as `6c89a50`, pushed to `main` and deployed as Worker version `c43e4e4d-3c78-4467-b682-9eff34756702` on 29 December 2026. Migration 039 is applied to live D1 (backup `backups/ocatech_db-before-039-20261229-211523.sql`). Phase 3.7 was committed as `70bab03` and deployed as Worker version `822cc445-0285-4101-9db7-be77f0c33d32` on 29 December 2026. The browser hand tests for 3.7, 3.8 and 3.9 are still open. Phase 3.9 was built, backed up (`backups/ocatech_db-before-3-9-20261230.sql`), migrated with `040-phase-39.sql` and deployed as Worker version `0b96aa1d-28f9-438e-b8c0-89aeff487027` on 30 December 2026. The live `/courses/` catalogue now runs through the Worker so only published courses show; the catalogue HTML is kept out of uploaded static assets with `dist/.assetsignore`.
 
 This is the only plan file for the project. Old plans were removed on 28 December 2026 and are in git history. Remaining open tasks are in §11. Owner decisions are in [OWNER-ACTIONS.md](../OWNER-ACTIONS.md).
 
@@ -844,12 +844,68 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Done when:** the builder creates free and paid courses with a price; learners can enrol free in a free course; paid learners pay the full price online or at the desk before enrolment; no instalment wording or plan choices remain; the course page shows Free or the price and the fee status reads Free course, Paid in full or Balance due; `getLmsAccess` still gives one access decision with no fee gate; build, check and tests pass; hand test at 360 px, desktop and keyboard, with JavaScript on and off. Then start Phase 3.9 (data migration and old pages).
 
-### Phase 3.9 — Data migration and old pages
-- Backup D1 first: `npx wrangler d1 export ocatech_db --remote --output=backups/...`.
-- Map each live enrolment to modules/lessons (at first, a single module with the course materials).
-- Import `materials` rows as `file` lessons per course. Do not delete the old table until the owner checks one course end to end.
-- Add redirects for retired pages: `/prospectus/` → `/courses/`, `/meet/` → `/instructor/dashboard/` (or staff home), `/quote/` → `/corporate-training/` or `/services/` depending on owner choice.
-- Remove dead code and tables only after one full course finishes on the new flow.
+### Phase 3.9 — Data import and old pages (built 30 December 2026)
+
+**Built 30 December 2026.** Owner decisions: remove `/quote/` and move the form to `/services/#quote`; publish Certificate in Computer with all topics and brief guide text; remove activation codes and use the account sign-up and login flow; clean old materials. Live `materials` held zero rows, so no import ran. Backup: `backups/ocatech_db-before-3-9-20261230.sql`. Migration `040-phase-39.sql` drops `materials`, adds 6 modules and 18 topic lessons to `certificate-in-computer`, and publishes that course. Code changes: `/quote/` merged into `/services/#quote`; `/portal/activate/`, `/api/auth/activate` and the activation page removed with 301 redirects to `/portal/reset/`; new desk students are told to create an account at `/portal/register/`; desk reset uses account reset codes at `/portal/reset/`; old `/api/portal/materials` endpoint and old materials card removed; `materials` access removed from the file gate. Build, check and 335 tests pass. Browser and keyboard hand tests remain open. The public `/courses/` route also had a live caching fault: static assets served the old unfiltered catalogue. The Worker now serves the catalogue from a generated template and `run_worker_first` is `["/*"]`; the stale `/courses/*` cache header was removed. Live check: `/courses/` lists Certificate in Computer, `/quote/` redirects to `/services/#quote`, and `/portal/activate/` redirects to `/portal/reset/`.
+
+**Already done in 3.8 or earlier (do not reopen):**
+- `/fees/` and `/prospectus/` are retired and redirect 301 to `/courses/`.
+- `/meet/`, `/webinar/`, `/portal/admin/`, `/instructor/dashboard/`, `/instructor/meet/`, `/online-classroom/`, `/learning-paths/` and `/student-portal/` are not built and return a normal 404. Tests expect 404, so do not add redirects for them.
+- `/tutorials/` stays public with YouTube videos only. Do not move tutorials into the LMS in 3.9.
+
+**Current state (checked 30 December 2026):**
+- `materials` still holds old rows: `course_slug`, `week_num`, `title`, `description`, `download_url`, `file_type`.
+- The `add-material` action in `functions/api/portal/admin.js` still writes to `materials`.
+- `/portal/activate/` is still built and used by desk new-student codes, password and email reset messages, the login error text and receipt emails. `/portal/reset/` exists, and `/api/auth/reset` already accepts `activate` and `reset` codes.
+- `/quote/` is still built and linked from `/services/` with `?service=` preselection. `/corporate-training/` has its own quote form.
+- No database migration is needed for the material import. Dropping old tables later needs a separate migration.
+
+**Owner decisions before remote changes (also in `OWNER-ACTIONS.md`):**
+1. Quote page: keep `/quote/` (default) or merge the service quote form into `/services/` and redirect `/quote/` to `/services/#quote`. If there is no answer, keep `/quote/`.
+2. Import and publish: confirm that existing courses can get published LMS lessons and appear on `/courses/`. First list every course with materials that has no published `lms_courses` row or is a non-catalogue course. Do not guess its fee or publish it as free.
+3. Activation: confirm desk “activation codes” move to `/portal/reset/` as setup codes.
+4. Cleanup: confirm the old `materials` table and old material tools can be removed after one pilot course passes.
+
+**Step 1 — Backup and inspect before any remote write**
+- Run `npx wrangler d1 export ocatech_db --remote --output=backups/ocatech_db-before-3-9-<date>.sql` and confirm the file is not empty.
+- Run count queries: materials per course and week, plus the matching `lms_courses` row, fee and published state for each course slug.
+- List rows with `course_slug='all'`, unknown slugs, missing files or empty `download_url`. Stop and ask the owner how to handle them; never guess a course or fee.
+
+**Step 2 — Import materials into the LMS (one-time, idempotent)**
+- Add `tools/import-materials.mjs` (or a local one-off script). Read a JSON export of `materials`, print a mapping report, then generate a reviewable SQL file under `backups/`. Apply it with `npx wrangler d1 execute ocatech_db --remote --file=<generated.sql>` only after the owner approves the report.
+- Module mapping: one module per `week_num` titled `Week N`, position `week_num`, `published=1`.
+- Lesson mapping: `title` = material title, `body` = description, `resource_url` = download URL, position = order within the week, `published=1`. File types: `pdf`, `zip`, `software` → `file`; `video` → `video`; `link` → `link`; `live` → `link` (a live lesson needs a scheduled `session_id`, so keep the URL as a resource link).
+- For a catalogue course that already has a published `lms_courses` row, keep its existing fee and settings. If a course has no published row, list it for owner decision. Never import a paid catalogue course as free. When confirmed, copy the fee from `data/courses.json`, set `delivery='self_paced'` and `published=1`.
+- Idempotency: skip a lesson when the same course, module title and `resource_url` already exist. A second run must add zero rows.
+- Freeze old writes on import day: make `add-material` return a message to use the course Builder, and remove it in Step 5.
+- Keep the `materials` table and rows until the pilot passes.
+
+**Step 3 — Retire `/portal/activate/`**
+- Make `/portal/reset/` the only code page. Desk new-student, reset-password and email-change actions issue a setup/reset code and tell the student to open `/portal/reset/`.
+- When the student has an email address and mail is configured, send the code by email too. Keep the on-screen code as the desk handover fallback.
+- Update the login “not activated” message, receipt email links in `functions/lib/payments.js`, and privacy wording (“activation code” → “setup code” if needed).
+- Remove `/portal/activate/` from the build. Add `/portal/activate` and `/portal/activate/` 301 redirects to `/portal/reset/` in `_redirects`. Update `tools/check.mjs` and tests.
+- Remove the `/api/auth/activate` route after the page is gone. Old `activate` tokens still work through `/api/auth/reset` until they expire.
+- Update the old wording in `OWNER-ACTIONS.md` from `/portal/activate/` to `/portal/reset/`.
+
+**Step 4 — Settle `/quote/`**
+- If the owner keeps it: no page change; check service links and labels.
+- If the owner merges it: move the form to `/services/#quote`, update `/services/` links to `/services/?service={slug}#quote` with preselection, add redirects for `/quote` and `/quote/` to `/services/#quote`, update the sitemap, `tools/check.mjs` and tests, and remove the old page from the build. Keep `/api/apply` as the lead endpoint.
+
+**Step 5 — Pilot and cleanup (only after owner sign-off)**
+- Pilot one course (default: Certificate in Computer Application) with one enrolled learner. The learner opens the course, opens every imported lesson, marks one done and checks fee status. Staff check the course Builder and the certificate rule.
+- After sign-off: remove `/api/portal/materials`, `functions/api/portal/materials.js`, old material UI/CSS/JS references, the `add-material` action and dead old portal code. Audit references before removing each file.
+- Drop `materials` and other verified dead old tables in a new migration `040` only after the backup and reference audit. Do not drop `auth_tokens`, `portal_sessions` or old payment tables until tests and code prove they are unused. Keep the backup that allows rollback.
+- Update this plan and `OWNER-ACTIONS.md` when the pilot passes.
+
+**Tests and checks:**
+- Unit tests for the material mapping, idempotent re-run, `all`/unknown course skip, and preserved paid fee (no accidental free course).
+- Redirect test for `/portal/activate/` (and `/quote/` if merged). Build test that the retired page is absent and `dist/` has no old links.
+- Login/reset tests: new setup code works on `/portal/reset/`, old activate code still redeems through reset, login error points to the right place.
+- `node tools/build.mjs`, `node tools/check.mjs`, `node --test tests/`.
+- Live smoke check: backup exists, imported lesson count matches material count, pilot course opens for the learner, retired URLs redirect or 404 as planned.
+
+**Done when:** all `materials` rows are imported or listed with an owner decision; the pilot course is checked end to end; `/portal/activate/` is retired and redirected; `/quote/` is kept or merged as decided; dead code and tables are cleaned up safely; build, check and tests pass; browser and keyboard hand test is done.
 
 ### Phase 3.10 — Checks and rollout
 - Tests for: access gate (not enrolled, unpaid, withdrawn), lesson read/mark done, progress count, invite and role checks, staff content publish gate, group assignment, live lesson join gate, quiz/exam access, attempt limit, timer expiry, grading, certificate rule, redirects of retired pages.

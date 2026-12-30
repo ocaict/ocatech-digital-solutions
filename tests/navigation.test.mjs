@@ -32,7 +32,7 @@ test("header dropdowns carry the expected high-intent links", () => {
   const html = renderHeader("/");
   for (const href of [
     "/courses/", "/paths/", "/computer-skills-check/",
-    "/services/", "/quote/", "/corporate-training/",
+    "/services/", "/services/#quote", "/corporate-training/",
     "/about/", "/contact/",
   ]) {
     assert.ok(html.includes(`href="${href}"`), `header should link to ${href}`);
@@ -60,16 +60,16 @@ test("active page and parent group are marked", () => {
   const tutorials = renderHeader("/tutorials/");
   assert.match(tutorials, /<a class="nav-direct" aria-current="page" href="\/tutorials\/">Tutorials<\/a>/);
 
-  const quote = renderHeader("/quote/");
-  assert.match(quote, /<details class="nav-group is-active"><summary class="nav-trigger"><span>Services<\/span>/);
-  assert.match(quote, /<a aria-current="page" href="\/quote\/">Request Quote<\/a>/);
+  const services = renderHeader("/services/");
+  assert.match(services, /<details class="nav-group is-active"><summary class="nav-trigger"><span>Services<\/span>/);
+  assert.match(services, /<a aria-current="page" href="\/services\/">ICT Services<\/a>/);
 });
 
 test("footer links every high-intent page, including skills check and quote", () => {
   const html = footer(site, shared);
   for (const href of [
     "/courses/", "/paths/", "/computer-skills-check/",
-    "/tutorials/", "/services/", "/quote/", "/corporate-training/",
+    "/tutorials/", "/services/", "/services/#quote", "/corporate-training/",
     "/verify/", "/about/", "/contact/",
   ]) {
     assert.ok(html.includes(`href="${href}"`), `footer should link to ${href}`);

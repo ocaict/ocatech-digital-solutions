@@ -101,8 +101,16 @@ export async function onRequestPost(context) {
 
   const valid = await consumeAccountCode(env.DB, account.id, "reset", code);
   if (!valid) {
-    await logAttempt(env.DB, "reset", email, ipHash, "fail");
-    return jsonResponse({ ok: false, message: GENERIC_ERROR }, 400);
+    // Old one-time student codes issued before the account cleanup stay usable
+    // through this page until they expire.
+    return redeemStudentCode(context, {
+      attemptKind: "reset",
+      kinds: ["reset", "activate"],
+      missingError: "Enter your email, reset code, and new password.",
+      genericError: GENERIC_ERROR,
+      successMessage: "Password updated. You are signed in.",
+      failureMessage: "Could not reset the password. Please try again.",
+    });
   }
 
   const passwordHash = await hashSecret(password, pinIterations(env));

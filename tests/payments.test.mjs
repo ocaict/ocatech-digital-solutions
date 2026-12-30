@@ -393,7 +393,7 @@ test("pay-balance logs payments: no-email for a legacy student with no email", a
   }
 });
 
-test("fulfilPayment emails owner and student with activation code once, and does not re-send on replay", async () => {
+test("fulfilPayment emails owner and student with account setup link once, and does not re-send on replay", async () => {
   const env = freshEnv();
   env.RESEND_API_KEY = "re_test_key";
   env.NOTIFY_EMAIL = "owner@ocatech.com.ng";
@@ -426,8 +426,8 @@ test("fulfilPayment emails owner and student with activation code once, and does
     const studentMail = sent.find((m) => m.to.includes("student@example.com"));
     assert.ok(ownerMail, "owner email sent");
     assert.ok(studentMail, "student receipt email sent");
-    assert.match(studentMail.text, /\/portal\/activate\//);
-    assert.match(studentMail.text, /activation code:\s+[A-Z0-9]{5}-[A-Z0-9]{5}/);
+    assert.match(studentMail.text, /\/portal\/register\//);
+    assert.doesNotMatch(studentMail.text, /activation code/i);
     assert.match(studentMail.text, /OCA-2026-001/);
 
     // Replaying the callback must not re-send either email or mint another code.

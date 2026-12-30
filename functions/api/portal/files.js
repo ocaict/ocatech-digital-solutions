@@ -2,7 +2,6 @@
 //
 // Rules (OWASP: authorization is per request and resource-scoped):
 //   submissions/<student_id>/…  readable only by that student, and by staff
-//   materials/…                 readable by any signed-in student, and by staff
 //   receipts/<student_id>/…     readable only by that student, and by staff
 //   lms/<course>/…              readable by an account that can open the published,
 //                               unlocked lesson pointing at the key, and by staff
@@ -49,7 +48,6 @@ export function mayRead({ key, student, staff, lmsAllowed = false }) {
   const [prefix] = key.split("/");
   if (prefix === "lms") return Boolean(lmsAllowed);
   if (!student) return false;
-  if (prefix === "materials") return true;
 
   const owner = keyOwner(key);
   return Boolean(owner && owner === student.student_id);

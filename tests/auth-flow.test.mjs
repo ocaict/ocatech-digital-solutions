@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { createD1 } from "./helpers/d1.mjs";
 import { onRequestPost as login } from "../functions/api/auth/login.js";
-import { onRequestPost as activate } from "../functions/api/auth/activate.js";
+import { onRequestPost as activate } from "../functions/api/auth/reset.js";
 import { onRequestPost as forgot } from "../functions/api/auth/forgot.js";
 import { onRequestPost as resetPassword } from "../functions/api/auth/reset.js";
 import { onRequestPost as changePassword } from "../functions/api/portal/change-password.js";

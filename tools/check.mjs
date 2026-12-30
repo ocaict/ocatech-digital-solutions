@@ -81,9 +81,12 @@ else {
   if (!/"name"\s*:\s*"ict"/.test(config)) fail('wrangler.jsonc: Worker name should be "ict".');
   if (!/"main"\s*:\s*"\.\/functions\/worker\.js"/.test(config)) fail("wrangler.jsonc: main should point to functions/worker.js.");
   const workerFirst = (config.match(/"run_worker_first"\s*:\s*\[([^\]]*)\]/) || [])[1] || "";
-  for (const required of ["/api/*", "/portal", "/staff", "/courses/*"]) {
-    if (!workerFirst.includes(`"${required}"`)) {
-      fail(`wrangler.jsonc: run_worker_first must include ${required}.`);
+  const runsAll = workerFirst.includes('"/*"') || workerFirst.includes("'/*'");
+  if (!runsAll) {
+    for (const required of ["/api/*", "/portal", "/staff", "/courses*"]) {
+      if (!workerFirst.includes(`"${required}"`)) {
+        fail(`wrangler.jsonc: run_worker_first must include ${required}.`);
+      }
     }
   }
   if (!/"d1_databases"\s*:\s*\[/.test(config)) fail('wrangler.jsonc: d1_databases is missing.');
@@ -132,7 +135,7 @@ for (const course of courses) {
 const expectedNavTop = ["Courses", "Tutorials", "Services", "Verify Certificate", "About & Contact"];
 const requiredFooterLinks = [
   "/courses/", "/paths/", "/computer-skills-check/", "/tutorials/",
-  "/services/", "/quote/", "/corporate-training/", "/verify/",
+  "/services/", "/services/#quote", "/corporate-training/", "/verify/",
   "/about/", "/contact/",
 ];
 for (const rel of ["index.html", "courses/full-stack-web-development/index.html"]) {
@@ -194,7 +197,7 @@ if (headers.includes("challenges.cloudflare.com") && !site.flags.enableTurnstile
 if (site.flags.enableTurnstile) {
   const siteKey = site.turnstile?.siteKey || "";
   if (!siteKey) fail("Turnstile is enabled but data/site.json has no turnstile.siteKey.");
-  for (const rel of ["apply/index.html", "quote/index.html", "corporate-training/index.html", "contact/index.html"]) {
+  for (const rel of ["apply/index.html", "services/index.html", "corporate-training/index.html", "contact/index.html"]) {
     const file = path.join(dist, rel);
     if (!fs.existsSync(file)) {
       fail(`Turnstile is enabled but ${rel} is missing.`);
@@ -254,7 +257,7 @@ for (const file of htmlFiles) {
 
   const robotsTag = metaTag(metaTags, "robots") || "";
   const noindex = /noindex/i.test(robotsTag);
-  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/activate/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/staff/" || route === "/staff/accept/";
+  const isPrivate = route === "/404.html" || route === "/success/" || route === "/payment-success/" || route === "/portal/" || route === "/portal/login/" || route === "/portal/reset/" || route === "/portal/register/" || route === "/staff/" || route === "/staff/accept/";
   if (isPrivate && !noindex) fail(`${rel}: should be noindex.`);
   if (!isPrivate && noindex) fail(`${rel}: should not be noindex.`);
 

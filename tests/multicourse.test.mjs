@@ -1,6 +1,6 @@
 // Multi-course accounts and money correctness.
 //
-// A student can hold several courses. Money, materials and receipts must follow
+// A student can hold several courses. Money and receipts must follow
 // the course they belong to, and a payment must be all-or-nothing:
 //
 //   1. Overpayment is recorded and reported instead of silently absorbed.
@@ -19,7 +19,6 @@ import { fileURLToPath } from "node:url";
 import { createD1 } from "./helpers/d1.mjs";
 import { fulfilPayment, recomputeEnrolmentBalance, recomputeStudentBalance } from "../functions/lib/payments.js";
 import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
-import { onRequestGet as portalMaterials } from "../functions/api/portal/materials.js";
 import { onRequestGet as receiptHandler } from "../functions/api/pay/receipt.js";
 import { onRequestPost as payBalance } from "../functions/api/portal/pay-balance.js";
 import { onRequestPost as verifyCertificate } from "../functions/api/verify.js";
@@ -203,38 +202,6 @@ test("the portal returns a fee, paid and balance for every course", async () => 
   // The legacy single-course fields still resolve for cached dashboard bundles.
   assert.equal(data.student.total_fee, COURSE_A.fee);
   assert.equal(data.student.course_slug, COURSE_A.slug);
-});
-
-test("materials cover every active course and the shared shelf", async () => {
-  const env = freshEnv();
-  const first = await payIntent(env, { reference: "OCA-MAT-1", course: COURSE_A });
-  const second = await payIntent(env, { reference: "OCA-MAT-2", course: COURSE_B });
-
-  const insert = (slug, title) => env.DB.prepare(`
-    INSERT INTO materials (course_slug, week_num, title, download_url)
-    VALUES (?, 1, ?, 'https://files.example.com/file.pdf')
-  `).bind(slug, title).run();
-
-  await insert(COURSE_A.slug, "Computer basics");
-  await insert(COURSE_B.slug, "Campaign planning");
-  await insert(COURSE_C.slug, "Colour theory");
-  await insert("all", "Student handbook");
-
-  const token = await createSession(env.DB, first.studentId);
-  const response = await portalMaterials({
-    request: studentRequest("/api/portal/materials", token),
-    env,
-  });
-  assert.equal(response.status, 200);
-
-  const data = await response.json();
-  assert.equal(data.ok, true);
-  const slugs = new Set(data.materials.map((row) => row.course_slug));
-  assert.equal(slugs.has(COURSE_A.slug), true, "first course materials");
-  assert.equal(slugs.has(COURSE_B.slug), true, "second course materials");
-  assert.equal(slugs.has("all"), true, "shared materials");
-  assert.equal(slugs.has(COURSE_C.slug), false, "a course they do not hold stays hidden");
-  assert.equal(data.materials.length, 3);
 });
 
 /* ------------------------------------------------------------------ */

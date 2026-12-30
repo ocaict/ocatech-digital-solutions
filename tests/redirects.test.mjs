@@ -13,16 +13,16 @@ const distDir = path.join(root, "dist");
 const schemaSql = readFileSync(path.join(root, "db", "schema.sql"), "utf8");
 
 const removedPaths = [
-  "/learning-paths/",
-  "/student-portal/",
-  "/privacy-policy/",
-  "/portal/admin/",
-  "/instructor/dashboard/",
-  "/instructor/meet/",
-  "/online-classroom/",
-  "/webinar/",
-  "/webinar/join/",
-  "/meet/",
+  "/learning-paths", "/learning-paths/",
+  "/student-portal", "/student-portal/",
+  "/privacy-policy", "/privacy-policy/",
+  "/portal/admin", "/portal/admin/",
+  "/instructor/dashboard", "/instructor/dashboard/",
+  "/instructor/meet", "/instructor/meet/",
+  "/online-classroom", "/online-classroom/",
+  "/webinar", "/webinar/",
+  "/webinar/join", "/webinar/join/",
+  "/meet", "/meet/",
 ];
 
 const workerOnlyPrefixes = ["/api/", "/portal", "/courses/", "/staff"];
@@ -86,37 +86,11 @@ test("the student dashboard runs through the Worker for its session check", () =
   assert.ok(patterns.some((pattern) => patternMatches(pattern, "/staff/")));
 });
 
-test("static pages do not run the Worker first, so cached assets and _redirects serve them", () => {
+test("every route runs through the Worker first so the published catalogue stays live", () => {
   const patterns = configPatterns();
-  const staticPages = [
-    "/",
-    "/courses",
-    "/apply",
-    "/fees",
-    "/verify",
-    "/tutorials",
-    "/services",
-    "/about",
-    "/contact",
-    "/computer-skills-check",
-    "/quote",
-    "/prospectus",
-    "/paths",
-    "/corporate-training",
-    "/privacy",
-    "/refund-policy",
-    "/terms",
-    "/payment-success",
-    "/success",
-  ];
+  assert.ok(patterns.includes("/*"), "run_worker_first should cover every route");
 
-  for (const route of staticPages) {
-    const handledByWorker = patterns.some((pattern) => patternMatches(pattern, route));
-    assert.equal(handledByWorker, false, `${route} should not run the Worker first`);
-  }
-
-  // Paths the Worker itself serves must keep running through it.
-  for (const route of ["/api/apply", "/portal", "/portal/login/", "/courses/", "/staff", "/staff/"]) {
+  for (const route of ["/api/apply", "/portal", "/portal/login/", "/courses", "/courses/", "/staff", "/staff/"]) {
     const handledByWorker = patterns.some((pattern) => patternMatches(pattern, route));
     const workerOwned = workerOnlyPrefixes.some((prefix) =>
       route === prefix.replace(/\/$/, "") || route.startsWith(prefix),
@@ -135,10 +109,38 @@ test("every top-level page without a trailing slash redirects with 301", () => {
     .filter((entry) => entry.isDirectory())
     .map((entry) => `/${entry.name}`)
     .filter((route) => existsSync(path.join(distDir, route, "index.html")))
-    .filter((route) => !["/portal", "/portal/login", "/portal/admin", "/portal/activate", "/portal/reset"].includes(route));
+    .filter((route) => !["/portal", "/portal/login", "/portal/admin", "/portal/reset"].includes(route));
 
   for (const route of topLevelPages) {
     assert.equal(rules.get(route), `${route}/`, `${route} needs a 301 redirect in _redirects`);
+  }
+});
+
+test("retired quote and activation links redirect to their new homes", async () => {
+  const rules = trailingSlashRules();
+  assert.equal(rules.get("/quote"), "/services/#quote");
+  assert.equal(rules.get("/quote/"), "/services/#quote");
+  assert.equal(rules.get("/portal/activate"), "/portal/reset/");
+  assert.equal(rules.get("/portal/activate/"), "/portal/reset/");
+  assert.ok(!existsSync(path.join(distDir, "quote")), "quote page should not build");
+  assert.ok(!existsSync(path.join(distDir, "portal", "activate")), "activate page should not build");
+
+  // The Worker redirects directly, with no trailing-slash hop in front.
+  const directTargets = {
+    "/quote": "/services/#quote",
+    "/quote/": "/services/#quote",
+    "/portal/activate": "/portal/reset/",
+    "/portal/activate/": "/portal/reset/",
+    "/fees": "/courses/",
+    "/fees/": "/courses/",
+    "/prospectus": "/courses/",
+    "/prospectus/": "/courses/",
+  };
+  const env = freshEnv();
+  for (const [route, target] of Object.entries(directTargets)) {
+    const res = await worker.fetch(new Request(`https://ict.ocatech.workers.dev${route}`), env, {});
+    assert.equal(res.status, 301, `${route} should redirect with 301`);
+    assert.equal(new URL(res.headers.get("location")).pathname + new URL(res.headers.get("location")).hash, target, `${route} should go straight to ${target}`);
   }
 });
 

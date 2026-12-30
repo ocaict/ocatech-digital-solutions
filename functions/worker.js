@@ -43,7 +43,6 @@ import { onRequestPost as classMarkPaidBulkPost } from "./api/instructor/class/m
 import { onRequestPost as classRefundPost } from "./api/instructor/class/refund.js";
 import { onRequestGet as classExportGet } from "./api/instructor/class/export.js";
 import { onRequestPost as authLoginPost } from "./api/auth/login.js";
-import { onRequestPost as authActivatePost } from "./api/auth/activate.js";
 import { onRequestPost as authForgotPost } from "./api/auth/forgot.js";
 import { onRequestPost as authResetPost } from "./api/auth/reset.js";
 import { onRequestPost as authRegisterPost } from "./api/auth/register.js";
@@ -52,7 +51,6 @@ import { onRequestPost as authResendVerificationPost } from "./api/auth/resend-v
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
 import { onRequestGet as portalMeGet } from "./api/portal/me.js";
 import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-password.js";
-import { onRequestGet as portalMaterialsGet } from "./api/portal/materials.js";
 import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
 import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
 import { onRequestPost as portalTopicProgressPost } from "./api/portal/topic-progress.js";
@@ -82,10 +80,33 @@ import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } 
 import { renderCustomCoursePage } from "./lib/custom-course-page.js";
 import { getOpenCourse } from "./lib/lms-enrol.js";
 import { listVisibleCourses, filterCatalogueHtml, patchCourseEnrolHtml } from "./lib/public-courses.js";
+import catalogueTemplate from "./generated/catalogue.mjs";
 import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
 import { autoEndStaleSessions } from "./lib/webinar.js";
 /* Auto-reminders, nudge and summary emails disabled per owner request */
+
+// Retired pages go straight to their current home in one hop. The same rules
+// exist in _redirects for static asset serving; handling them here avoids a
+// trailing-slash redirect in front of them when the Worker runs first.
+const RETIRED_REDIRECTS = {
+  "/fees": "/courses/",
+  "/prospectus": "/courses/",
+  "/quote": "/services/#quote",
+  "/portal/activate": "/portal/reset/",
+};
+
+// Removed pages must return 404 directly, not a trailing-slash redirect.
+const REMOVED_PREFIXES = [
+  "/learning-paths",
+  "/student-portal",
+  "/privacy-policy",
+  "/portal/admin",
+  "/instructor/",
+  "/online-classroom",
+  "/webinar",
+  "/meet",
+];
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -219,7 +240,6 @@ export default {
 
     // Student auth
     if (pathname === "/api/auth/login") return postOnly(request, env, ctx, authLoginPost);
-    if (pathname === "/api/auth/activate") return postOnly(request, env, ctx, authActivatePost);
     if (pathname === "/api/auth/forgot") return postOnly(request, env, ctx, authForgotPost);
     if (pathname === "/api/auth/reset") return postOnly(request, env, ctx, authResetPost);
     if (pathname === "/api/auth/register") return postOnly(request, env, ctx, authRegisterPost);
@@ -249,9 +269,6 @@ export default {
       return secure(await portalMeGet({ request, env, ctx, params: {} }));
     }
     if (pathname === "/api/portal/change-password") return postOnly(request, env, ctx, portalChangePasswordPost);
-    if (pathname === "/api/portal/materials") {
-      return secure(await portalMaterialsGet({ request, env, ctx, params: {} }));
-    }
     if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);
     if (pathname === "/api/portal/submit-project") return postOnly(request, env, ctx, portalSubmitProjectPost);
     if (pathname === "/api/portal/topic-progress") return postOnly(request, env, ctx, portalTopicProgressPost);
@@ -335,7 +352,7 @@ export default {
       }
       const account = await resolveLmsAccount(request, env);
       if (account) {
-        const blocked = !next || /^\/staff(\/|$|\?)/.test(next) || /^\/portal\/(login|register|activate|reset)/.test(next);
+        const blocked = !next || /^\/staff(\/|$|\?)/.test(next) || /^\/portal\/(login|register|reset)/.test(next);
         const target = blocked ? "/portal/" : next;
         return secure(new Response(null, { status: 302, headers: { Location: new URL(target, request.url).toString(), "Cache-Control": "no-store" } }));
       }
@@ -353,7 +370,7 @@ export default {
 
     // Staff never use learner pages; they go to the staff area.
     if ((pathname === "/portal" || pathname.startsWith("/portal/")) && env?.DB) {
-      const exempt = ["/portal/login", "/portal/login/index.html", "/portal/register", "/portal/activate", "/portal/reset", "/portal/logout"];
+      const exempt = ["/portal/login", "/portal/login/index.html", "/portal/register", "/portal/reset", "/portal/logout"];
       if (!exempt.includes(pathname)) {
         const staff = await verifyAdminSession(env.DB, request).catch(() => null);
         if (staff) {
@@ -362,22 +379,36 @@ export default {
       }
     }
 
+    // Retired pages: redirect straight to the current endpoint.
+    if ((request.method === "GET" || request.method === "HEAD") && RETIRED_REDIRECTS[pathname]) {
+      return secure(new Response(null, {
+        status: 301,
+        headers: {
+          Location: new URL(RETIRED_REDIRECTS[pathname], request.url).toString(),
+          "Cache-Control": "public, max-age=3600",
+        },
+      }));
+    }
+
     // Public catalogue: show only published courses with published lessons,
     // and merge published custom courses into the same list.
-    if (pathname === "/courses" && (request.method === "GET" || request.method === "HEAD") && env.DB) {
-      const assetRes = await env.ASSETS.fetch(new Request(new URL("/courses/index.html", request.url), request));
-      if (assetRes.ok) {
-        const visible = await listVisibleCourses(env.DB);
-        const html = filterCatalogueHtml(await assetRes.text(), visible);
-        return secure(new Response(html, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=60",
-            "Content-Security-Policy": PORTAL_CSP,
-          },
+    if ((pathname === "/courses" || pathname === "/courses/index.html") && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      if (originalPathname === "/courses") {
+        return secure(new Response(null, {
+          status: 301,
+          headers: { Location: new URL("/courses/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
         }));
       }
+      const visible = await listVisibleCourses(env.DB);
+      const html = filterCatalogueHtml(catalogueTemplate, visible);
+      return secure(new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": PORTAL_CSP,
+        },
+      }));
     }
 
     // Public course page. Only a published course with a published lesson is open.
@@ -430,7 +461,8 @@ export default {
     // redirect with a 301, and avoids an extra round-trip on mobile.
     // Use originalPathname so the redirect doesn't loop when pathname was
     // normalised (trailing slash stripped) at line 97.
-    if (request.method === "GET" || request.method === "HEAD") {
+    const removedPath = REMOVED_PREFIXES.some((prefix) => pathname === prefix.replace(/\/$/, "") || pathname.startsWith(prefix));
+    if ((request.method === "GET" || request.method === "HEAD") && !removedPath) {
       if (!originalPathname.includes(".") && originalPathname !== "/sitemap.xml" && originalPathname !== "/robots.txt" && originalPathname !== "/404.html") {
         if (!originalPathname.endsWith("/")) {
           return secure(new Response(null, {

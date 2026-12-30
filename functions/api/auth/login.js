@@ -195,7 +195,7 @@ export async function onRequestPost(context) {
     if (!student.email_verified_at) {
       return jsonResponse({
         ok: false,
-        message: "This account is not activated yet. Use the activation code from the centre desk, or message us on WhatsApp.",
+        message: "This account is not set up yet. Create an account at /portal/register/ with this email, or message us on WhatsApp.",
       }, 403);
     }
     if (student.status === "suspended" || student.status === "archived") {

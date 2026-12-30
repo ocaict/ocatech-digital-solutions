@@ -278,17 +278,6 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_student ON auth_tokens(student_id, kind);
 
-CREATE TABLE IF NOT EXISTS materials (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  course_slug TEXT NOT NULL,
-  week_num INTEGER NOT NULL DEFAULT 1,
-  title TEXT NOT NULL,
-  description TEXT,
-  download_url TEXT NOT NULL,
-  file_type TEXT DEFAULT 'pdf',
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
 CREATE TABLE IF NOT EXISTS portal_sessions (
   token TEXT PRIMARY KEY,
   student_id TEXT NOT NULL,

@@ -1,6 +1,6 @@
 # Owner decisions and assets
 
-Updated 29 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+Updated 30 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
 Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 
@@ -66,7 +66,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
 - Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/fees/` and receipt emails.
 - Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/fees/`.
-- Student sign-in: every enrolled student needs an email address; phone + PIN sign-in retired; students activate at `/portal/activate/` with email + one-time code.
+- Student sign-in: every enrolled student needs an email address; phone + PIN sign-in retired; students create an account at `/portal/register/` with email and password, then sign in at `/portal/login/`. Desk setup codes use `/portal/reset/`. The old `/portal/activate/` page is retired and redirects to `/portal/reset/`.
 - Corporate training at client premises: owner confirmed the team can travel to a client venue; no radius/travel fee published. `/corporate-training/` offers client venue, Onitsha lab and live online (`flags.showCorporateOnsite`).
 - Webinar host account: `ocatechskill@gmail.com` is the only account that may start or end a live webinar. Change with `WEBINAR_HOST_EMAIL`. The shared owner password cannot host.
 - Webinar schedule: no fixed timetable is published. The host can start any day or schedule a session from `/instructor/dashboard/`; the public page shows the scheduled date and calendar links.
@@ -77,7 +77,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - Cloudflare chat/form/email setup: `GROQ_API_KEY`, `GROQ_MODEL`, `IP_SALT`, D1 binding `DB` and email delivery are configured, and the enquiry form saves to D1 and sends notification email.
 - AI model picker: after migration `026-ai-settings.sql`, the owner can choose a free Groq chat model in `/portal/admin/` → **AI model**. The choice is saved in D1 and overrides `GROQ_MODEL`. Paid and enterprise models are not listed.
 - AI budget: chat and the computer skills check share 80 Groq calls per day. When the cap is full, chat gives the WhatsApp limit reply and the skills check still grades with the written note.
-- Email budget: every successful Gmail relay send counts toward a soft cap of 90 per day. This includes receipts, activation codes, password resets, owner alerts, verification messages and webinar mail. Resend sends do not use this cap. If the Gmail relay fails for an owner alert and `RESEND_API_KEY` is set, the alert falls back to Resend’s free test sender.
+- Email budget: every successful Gmail relay send counts toward a soft cap of 90 per day. This includes receipts, account setup codes, password resets, owner alerts, verification messages and webinar mail. Resend sends do not use this cap. If the Gmail relay fails for an owner alert and `RESEND_API_KEY` is set, the alert falls back to Resend’s free test sender.
 - Provider free limits checked on 18 December 2026: Workers Free 100,000 requests/day and 10 ms CPU; D1 Free 5M reads/day, 100k writes/day, 500 MB per database and 5 GB total; R2 Free 10 GB/month, 1M Class A and 10M Class B operations; Groq Free 10 requests/min, 100 requests/day, 8,000 tokens/min and 200,000 tokens/day per organization and model; Resend Free 100 emails/day and 3,000/month; JaaS Developer 25 monthly active users free, then $0.99 per extra user.
 - Paystack fees checked on 18 December 2026: local cards 1.5% + ₦100 (₦100 waived under ₦2,500, capped at ₦2,000); international cards 3.9% + ₦100; Amex 4.5%. Paystack deducts the fee from the payment; the site does not add it to tuition.
 
@@ -158,6 +158,13 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Hand-check the quiz builder.** In `/staff/` → **Courses** → **Quizzes and exams** as owner or instructor: create a quiz and an exam, add single-choice and true/false questions, preview as learner, publish, reorder, hide, and check the attempts view with the group filter, grant extra attempt and reset attempts.
 - [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
 - [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.
+
+### Phase 3.9 data import and old pages (built 30 December 2026)
+
+- [x] **Quote page:** `/quote/` is removed. The service quote form now sits on `/services/#quote`, and old quote links redirect there.
+- [x] **Certificate in Computer published:** the course is published with 6 weekly modules and 18 topic lessons. Each lesson has a short guide and a practice task. Old `materials` rows were already empty, so no import was needed.
+- [x] **Activation page removed:** `/portal/activate/` is retired and redirects to `/portal/reset/`. Desk staff now ask new students to create an account at `/portal/register/` with their email. Account setup and resets use `/portal/reset/`.
+- [x] **Old materials cleaned:** the old `materials` table, `/api/portal/materials` endpoint and old materials card are removed. Students use LMS lessons in their course.
 
 ### Phase 3.8 free and paid courses (built and deployed 29 December 2026)
 

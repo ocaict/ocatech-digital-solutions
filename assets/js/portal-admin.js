@@ -1698,7 +1698,7 @@
 
         setMsg(
           walkinMsg,
-          `Registered! Student ID: ${data.student?.student_id}. Activation code: ${data.student?.activation_code}. Give this code to the student so they can set their password.`,
+          `Registered! Student ID: ${data.student?.student_id}. Ask the student to create an account at /portal/register/ with ${data.student?.email || email}. The account links to this enrolment.`,
           "success",
         );
         walkinForm.reset();
@@ -1737,7 +1737,7 @@
         `Date: ${paidAt}`,
         "",
         "Portal Login: https://ict.ocatech.workers.dev/portal/login/",
-        "Activation: open /portal/activate/, enter this email and the activation code from the desk.",
+        "New to the portal? Create an account at https://ict.ocatech.workers.dev/portal/register/ with this email.",
       ].join("\n");
       quickWaBtn.href = `https://wa.me/2348165321429?text=${encodeURIComponent(msg)}`;
     }

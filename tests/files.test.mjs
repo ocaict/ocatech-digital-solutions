@@ -16,9 +16,9 @@ test("anonymous callers may read nothing", () => {
   }
 });
 
-test("a student may read any course material", () => {
-  assert.equal(mayRead({ key: "materials/web/intro.pdf", student: studentA, staff: false }), true);
-  assert.equal(mayRead({ key: "materials/cyber/notes.pdf", student: studentA, staff: false }), true);
+test("old materials keys are staff only after the materials cleanup", () => {
+  assert.equal(mayRead({ key: "materials/web/intro.pdf", student: studentA, staff: false }), false);
+  assert.equal(mayRead({ key: "materials/cyber/notes.pdf", student: studentA, staff: false }), false);
 });
 
 test("a student may read only their own private objects", () => {

@@ -159,7 +159,7 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
 - **What desk staff can do:**
   1. **Register a walk-in student.** Enter name, phone, email, course and the amount paid (cash, POS or transfer). A Student ID such as `OCA-2026-001` is generated automatically.
      **The email address is required.** It is the student’s sign-in name, so read it back to them before saving.
-  2. **Hand over the activation code.** When the student is saved, the screen shows a one-time code like `ABCDE-FGHJK`. Give it to the student. It expires in 30 days.
+  2. **Ask the student to create an account.** When the student is saved, ask them to open `/portal/register/` and use the same email address. Their account links to the enrolment after they confirm the email. They sign in at `/portal/login/`.
   3. **Record a second payment.** Find the student and click **Record Cash/POS**. The balance updates immediately and the payment is written to the ledger.
   4. **Manage courses.** Click **Courses** on a student row to see every course they hold, each with its own fee, paid amount and balance. From there you can:
      - **Add a course** — choose the course, fee and batch. A second course is a second enrolment, not a second account.
@@ -174,21 +174,21 @@ A live test was received on 26 Nov 2026. The test enquiries named **Route Test**
   6. **Export or erase a student’s data (NDPA).** Click **Edit** on a student row. At the bottom of the window:
      - **Export Student JSON** downloads every record held for that student.
      - **Erase Personal Data** deletes personal details, sessions, attendance, leads, certificates, and uploaded assignment files while keeping anonymized fee ledger entries required for accounting.
-  6. **Issue a new sign-in code.** At any time, click **Activation code** (student has not signed in yet) or **Reset password** (student has). This cancels the old password and every open session, and shows a fresh code.
+  6. **Issue a new sign-in code.** Click **Reset password** on the student row. This cancels the old password and every open session, and shows a fresh code the student enters at `/portal/reset/`. If the student has no account yet, ask them to create one at `/portal/register/` with their email.
   7. **Graduate and certify one course.** Open **Courses** on the student row, then click **Graduate** on the course that is finished. That course is marked completed and gets its own certificate. The **Certificate** button opens its public verification page. The student only shows as Graduated when every course is completed; a second course stays active and keeps its own balance.
   8. **Take daily attendance.** In the **Daily Lab Attendance Register**, choose the date and optional batch. Each active course appears as its own row, so a student taking two courses is marked once for each. Present and absent are one tap.
   9. **Review capstone projects.** The **Capstone Project Defense Submissions** list shows one row per course. Approve the defense or send revision notes for that course only.
-  10. **Upload course material.** Publish PDFs, links and archives for any course.
+  10. **Add course lessons.** Use `/staff/` → **Courses** → **Builder** to add modules, lessons, files, links and live classes.
   11. **Audit trail.** Every change is recorded in the `admin_audit` table with who did it and when.
 
 ### Student Learning Portal
 
 - **Sign-in page:** https://ict.ocatech.workers.dev/portal/login/
-- **First visit:** the student opens `/portal/activate/`, enters their email, the code from the desk, and a strong password of at least 8 characters (uppercase, lowercase, number, and symbol). They are signed in straight away.
-- **Later visits:** email address + password.
-- **Forgotten password:** the student messages WhatsApp; the desk issues a new code. There is no self-service reset while the project has no verified sending domain.
-- **What students can do:** view each course they hold with its own fee and balance, pay the balance online through Paystack, download materials for every active course, see attendance for each course, submit a capstone for each course, see refunds and waivers on their statement, open or save a receipt for each payment, and download a graduation certificate.
-- **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then click **Activation code** and give them the code. They activate at `/portal/activate/` and set a password. No account can sign in with a PIN any more.
+- **First visit:** the student opens `/portal/register/`, enters their name, email and a strong password of at least 8 characters (uppercase, lowercase, number, and symbol), then confirms the 6-digit email code. They sign in at `/portal/login/`.
+- **Later visits:** email address + password at `/portal/login/`.
+- **Forgotten password:** the student uses `/portal/reset/` to request a reset code by email, or the desk clicks **Reset password** and gives the code directly. They enter it at `/portal/reset/`.
+- **What students can do:** open their courses and lessons, mark lessons done, join live classes, see each course fee and balance, pay online through Paystack, submit a capstone for each course, see refunds and waivers on their statement, open or save a receipt for each payment, and download a graduation certificate.
+- **Old accounts:** phone + PIN sign-in has been retired. If a student joined before email sign-in, edit the student to add their email, then ask them to create an account at `/portal/register/` with that email. No account can sign in with a PIN any more. The old `/portal/activate/` page is retired and redirects to `/portal/reset/`.
 
 ### Live webinars (`/webinar/`)
 
@@ -405,15 +405,14 @@ Print or keep this checklist at the reception desk at **62 New Market Road, Onit
 2. **Register a walk-in student:**
    - Scroll to **Register Walk-In Student (Cash / POS)**.
    - Enter full name, phone number, **email address** (read it back to them carefully — this is their portal sign-in), course, batch, and amount paid today.
-   - Click **Register Student**. Copy the one-time **Activation Code** (`ABCDE-FGHJK`) shown on screen and hand it to the student on paper or WhatsApp.
-   - Tell them to open `/portal/activate/` on their phone, enter their email, the code, and a strong password of at least 8 characters.
+   - Click **Register Student**. Ask the student to open `/portal/register/` on their phone and create an account with the same email address. The account links to this enrolment.
 3. **Take a cash, POS, or bank-transfer payment for an existing student:**
    - Search the student by name, phone, or Student ID (`OCA-2026-...`).
    - Click **Record Cash/POS**, enter the exact Naira amount paid today, and choose the channel (`cash_at_center`, `pos_at_center`, or `bank_transfer`).
    - Click **Send WhatsApp Receipt** in the confirmation banner to send their receipt straight to their WhatsApp.
 4. **Student forgot password or cannot sign in:**
-   - Find the student in the directory and click **Activation code** (if they never activated) or **Reset password** (if they did).
-   - Send them the new 10-character code and `/portal/activate/` link on WhatsApp. Never ask for or type their password yourself.
+   - Find the student in the directory and click **Reset password**. If they have no account yet, ask them to create one at `/portal/register/` with their email.
+   - Send them the new 10-character code and `/portal/reset/` link on WhatsApp. Never ask for or type their password yourself.
 5. **Refunds and waivers (Owner only):**
    - Ask the Centre Owner — desk staff accounts cannot record refunds or waivers.
    - Owner steps: find the student → click **Courses** → click **Refund** (or **Waive**) on that course → enter the exact Naira amount and short reason. Approved refunds take **3–5 business days** per `/refund-policy/`.

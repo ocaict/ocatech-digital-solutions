@@ -263,9 +263,9 @@ export async function issueVerifyCode(db, accountId) {
 }
 
 /** 10-character, single-use password reset code (ABCDE-FGHJK). */
-export async function issueAccountResetCode(db, accountId) {
+export async function issueAccountResetCode(db, accountId, ttlMs = RESET_CODE_TTL_MS) {
   const code = generateRecoveryCode(2, 5);
-  const token = await issueAccountToken(db, accountId, "reset", code, RESET_CODE_TTL_MS);
+  const token = await issueAccountToken(db, accountId, "reset", code, ttlMs);
   return { code, ...token };
 }
 

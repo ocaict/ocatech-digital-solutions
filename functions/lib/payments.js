@@ -11,7 +11,6 @@ import {
   normalizePhone,
   normalizeEmail,
   isValidEmail,
-  issueAuthToken,
   hmacSha512Hex,
   timingSafeEqualHex,
 } from "./auth.js";
@@ -379,18 +378,15 @@ async function sendStudentReceiptEmail(env, db, payment) {
   const planLabel = formatPlanLabel(payment.plan);
   const remaining = Number(payment.course_balance_due ?? payment.balance_due ?? 0);
 
-  let activationCode = null;
+  let hasAccount = false;
   try {
-    const student = await db
-      .prepare("SELECT password_hash FROM students WHERE student_id = ?")
-      .bind(payment.student_id)
+    const existing = await db
+      .prepare("SELECT id FROM accounts WHERE lower(trim(email)) = ? LIMIT 1")
+      .bind(recipient)
       .first();
-    if (student && !student.password_hash) {
-      const issued = await issueAuthToken(db, payment.student_id, "activate", 30 * 24 * 60 * 60 * 1000);
-      activationCode = issued.code;
-    }
+    hasAccount = Boolean(existing);
   } catch (error) {
-    console.error("payments: failed to issue student activation token", { reference: payment.reference, message: error?.message });
+    console.error("payments: account lookup failed", { reference: payment.reference, message: error?.message });
   }
 
   const lines = [
@@ -409,12 +405,12 @@ async function sendStudentReceiptEmail(env, db, payment) {
     "",
   ].filter(Boolean);
 
-  if (activationCode) {
+  if (!hasAccount) {
     lines.push(
-      "Activate your student portal account to view materials, attendance and receipts:",
-      `1. Open: ${siteUrl}/portal/activate/`,
-      `2. Enter your email (${recipient}) and activation code: ${activationCode}`,
-      "3. Choose a strong password (at least 8 characters with uppercase, lowercase, number, and symbol). This code expires in 30 days.",
+      "Create your student account to view your course, lessons, attendance and receipts:",
+      `Open: ${siteUrl}/portal/register/`,
+      `Use this email address: ${recipient}`,
+      "Your account links to this enrolment automatically after you confirm the email.",
       "",
     );
   } else {

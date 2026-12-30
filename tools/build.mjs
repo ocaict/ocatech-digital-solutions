@@ -112,7 +112,6 @@ const assets = {
   chat: copyHashed("assets/js/chat.js"),
   receipt: copyHashed("assets/js/receipt.js"),
   portalLogin: copyHashed("assets/js/portal-login.js"),
-  portalActivate: copyHashed("assets/js/portal-activate.js"),
   portalReset: copyHashed("assets/js/portal-reset.js"),
   portalRegister: copyHashed("assets/js/portal-register.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
@@ -151,7 +150,7 @@ const urls = {
 };
 
 const whatsapp = (text) => `https://wa.me/${site.contact.whatsapp.number}?text=${encodeURIComponent(text)}`;
-const TURNSTILE_FORM_PAGES = new Set(["apply/index.html", "quote/index.html", "corporate-training/index.html", "contact/index.html"]);
+const TURNSTILE_FORM_PAGES = new Set(["apply/index.html", "services/index.html", "corporate-training/index.html", "contact/index.html"]);
 const turnstileSiteKey = site.flags.enableTurnstile ? String(site.turnstile?.siteKey || "").trim() : "";
 const turnstileWidget = () => turnstileSiteKey
   ? `<div class="cf-turnstile" data-sitekey="${esc(turnstileSiteKey)}" data-theme="dark" data-action="apply"></div>`
@@ -376,7 +375,7 @@ function renderHome() {
         <div class="service-item-body">
           <h3>${esc(item.name)}</h3>
           <p>${esc(item.text)}</p>
-          <a class="service-item-link" href="/quote/?service=${esc(slug)}">${esc(sharedCopy.buttons.quote)} ${svgIcons.arrowRight}</a>
+          <a class="service-item-link" href="/services/?service=${esc(slug)}#quote">${esc(sharedCopy.buttons.quote)} ${svgIcons.arrowRight}</a>
         </div>
       </li>`;
   }).join("");
@@ -950,7 +949,7 @@ function renderServices() {
       <p class="service-text">${esc(item.text)}</p>
       ${highlights ? `<ul class="service-highlights">${highlights}</ul>` : ""}
       <div class="service-card-actions">
-        <a class="button button-small" href="/quote/?service=${esc(slug)}">${esc(sharedCopy.buttons.quote)}</a>
+        <a class="button button-small" href="/services/?service=${esc(slug)}#quote">${esc(sharedCopy.buttons.quote)}</a>
         <a class="service-wa-link" href="${esc(waUrl)}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.998 2C6.472 2 2 6.481 2 12.015a10.02 10.02 0 0 0 1.401 5.146L2 22l4.998-1.313A9.956 9.956 0 0 0 12 22c5.514 0 10-4.481 10-10.015S17.514 2 11.998 2z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
           Ask on WhatsApp
@@ -1025,12 +1024,14 @@ function renderServices() {
       <p>${esc(services.closing.text)}</p>
     </div>
     <div class="hero-actions">
-      <a class="button" href="/quote/">${esc(sharedCopy.buttons.quote)}</a>
+      <a class="button" href="#quote">${esc(sharedCopy.buttons.quote)}</a>
       <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a>
     </div>
   </div>
-</section>`;
-  return { title: services.seoTitle, description: services.seoDescription, canonical: urls.for("/services/"), inner, jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Services", urls.for("/services/")]])] };
+</section>
+
+${renderQuoteSection()}`;
+  return { title: services.seoTitle, description: services.seoDescription, canonical: urls.for("/services/"), inner, jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Services", urls.for("/services/")]])], extraScripts: formScripts() };
 }
 
 function renderAbout() {
@@ -1317,7 +1318,7 @@ function renderApply() {
   };
 }
 
-function renderQuote() {
+function renderQuoteSection() {
   const serviceOptions = site.services.map((service) => `<option value="${esc(service.slug)}">${esc(service.name)}</option>`).join("");
   const propertyOptions = (quoteCopy.propertyTypes || []).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
 
@@ -1331,20 +1332,13 @@ function renderQuote() {
       </div>
     </li>`).join("");
 
-  const inner = `<section class="apply-hero-section">
+  return `<section class="section apply-main-section" id="quote" aria-labelledby="quote-heading">
   <div class="wrap">
-    <div class="apply-hero-text">
-      <div class="apply-kicker-badge">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Technical Services &amp; Installations</span>
-      </div>
-      <h1>${esc(quoteCopy.h1)}</h1>
-      <p class="apply-hero-lead">${esc(quoteCopy.intro)}</p>
+    <div class="section-title-wrap text-center">
+      <h2 id="quote-heading">${esc(quoteCopy.h1)}</h2>
+      <p class="section-subtitle">${esc(quoteCopy.intro)}</p>
     </div>
   </div>
-</section>
-
-<section class="section apply-main-section">
   <div class="wrap apply-layout-grid">
     
     <aside class="apply-benefits-col" aria-label="Why choose OCATECH for installations">
@@ -1442,14 +1436,6 @@ function renderQuote() {
 
   </div>
 </section>`;
-  return {
-    title: quoteCopy.seoTitle,
-    description: quoteCopy.seoDescription,
-    canonical: urls.for("/quote/"),
-    inner,
-    jsonLd: [],
-    extraScripts: formScripts(),
-  };
 }
 
 function renderCorporateTraining() {
@@ -2107,66 +2093,6 @@ function renderPortalRegister() {
   };
 }
 
-function renderPortalActivate() {
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Activate", "/portal/activate/"]])}
-<section class="page-head wrap text-center portal-hero">
-  <span class="eyebrow">Account setup</span>
-  <h1>Activate your account</h1>
-  <p class="section-lead">Use the activation code the centre gave you to set your password and open your portal.</p>
-</section>
-
-<section class="section">
-  <div class="wrap portal-wrap">
-    <div class="portal-card">
-      <div id="activate-error-msg" class="alert-box alert-error hidden" role="alert"></div>
-
-      <form id="portal-activate-form" class="portal-form">
-        <div class="form-group">
-          <label for="activate-email">Email address</label>
-          <input type="email" id="activate-email" name="email" placeholder="you@example.com" autocomplete="email" required>
-          <small class="form-help">The email registered for you at OCATECH.</small>
-        </div>
-
-        <div class="form-group">
-          <label for="activate-code">Activation code</label>
-          <input type="text" id="activate-code" name="code" placeholder="ABCDE-FGHJK" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" required>
-          <small class="form-help">Looks like ABCDE-FGHJK. Ask the desk or message us on WhatsApp if you do not have one.</small>
-        </div>
-
-        <div class="form-group">
-          <label for="activate-password">New password</label>
-          <input type="password" id="activate-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
-          <small class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
-        </div>
-
-        <div class="form-group">
-          <label for="activate-confirm">Confirm password</label>
-          <input type="password" id="activate-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
-        </div>
-
-        <button type="submit" id="activate-submit-btn" class="button button-full">
-          Activate and sign in
-        </button>
-      </form>
-
-      <div class="portal-card-footer">
-        <p>Already activated? <a href="/portal/login/" class="text-link">Sign in</a></p>
-      </div>
-    </div>
-  </div>
-</section>`;
-
-  return {
-    title: "Activate your student account | OCATECH Digital Solutions",
-    description: "Activate your OCATECH student portal account with the code from the centre and set your password.",
-    canonical: urls.for("/portal/activate/"),
-    inner,
-    jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Activate", urls.for("/portal/activate/")]])],
-    extraScripts: [assets.portalActivate],
-    noindex: true,
-  };
-}
-
 function renderPortalReset() {
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Student portal", "/portal/login/"], ["Reset password", "/portal/reset/"]])}
 <section class="page-head wrap text-center portal-hero">
@@ -2264,7 +2190,7 @@ function renderPortalDashboard() {
 
       <div class="portal-section-card">
         <h2 class="portal-card-heading">Welcome to your OCATECH account</h2>
-        <p class="text-muted">Use this account for live webinars. When you enrol for a course, your courses, materials and fee balance will appear here too.</p>
+        <p class="text-muted">Use this account for live webinars. When you enrol for a course, your courses and fee balance will appear here too.</p>
         <p><a class="button button-small" href="/webinar/">See live webinars</a> <a class="button button-small button-outline" href="/courses/">Browse courses</a></p>
       </div>
 
@@ -2467,32 +2393,6 @@ function renderPortalDashboard() {
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="portal-section-card hidden" id="live-class-card">
-        <div class="portal-card-header-flex">
-          <div>
-            <h2 class="portal-card-heading">Live classes</h2>
-            <p class="text-muted">Join your live class when your instructor shares the link here.</p>
-          </div>
-        </div>
-        <ul id="live-class-list" class="materials-grid" aria-label="Live class links"></ul>
-      </div>
-
-      <div class="portal-section-card">
-        <div class="portal-card-header-flex">
-          <div>
-            <h2 class="portal-card-heading">Class materials</h2>
-            <p class="text-muted">Download notes, practice files, and guides for your course.</p>
-          </div>
-        </div>
-
-        <div id="materials-empty" class="materials-empty-box">
-          <p>Your instructor will post notes and practice files here as classes go on.</p>
-          <p class="text-muted">Computers with all needed programs are always ready for you in the training room.</p>
-        </div>
-
-        <ul id="materials-list" class="materials-grid hidden" aria-label="Course materials list"></ul>
       </div>
 
       <div class="portal-section-card" id="learning-path-card">
@@ -4831,7 +4731,7 @@ function renderTutorial(t) {
   };
 }
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/quote/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/computer-skills-check/", "/verify/"];
+const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/computer-skills-check/", "/verify/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4869,15 +4769,15 @@ function emitPage(file, meta) {
   write(file, page(site, sharedCopy, assets, meta, meta.inner, meta.jsonLd));
 }
 
+const coursesPageMeta = renderCourses();
 const pages = [
   ["index.html", renderHome()],
-  ["courses/index.html", renderCourses()],
+  ["courses/index.html", coursesPageMeta],
   ["paths/index.html", renderPaths()],
   ["tutorials/index.html", renderTutorialsIndex()],
   ["services/index.html", renderServices()],
   ["about/index.html", renderAbout()],
   ["apply/index.html", renderApply()],
-  ["quote/index.html", renderQuote()],
   ["corporate-training/index.html", renderCorporateTraining()],
   ["contact/index.html", renderContact()],
   ["privacy/index.html", renderPrivacy()],
@@ -4889,7 +4789,6 @@ const pages = [
   ["verify/index.html", renderVerify()],
   ["portal/login/index.html", renderPortalLogin()],
   ["portal/register/index.html", renderPortalRegister()],
-  ["portal/activate/index.html", renderPortalActivate()],
   ["portal/reset/index.html", renderPortalReset()],
   ["staff/index.html", renderPortalAdmin()],
   ["staff/accept/index.html", renderStaffAccept()],
@@ -4908,6 +4807,7 @@ for (const course of courseData) {
 }
 
 for (const [file, meta] of pages) emitPage(file, meta);
+fs.writeFileSync(path.join(dist, ".assetsignore"), "courses/index.html\n", "utf8");
 
 const headers = `# Generated by tools/build.mjs
 /*
@@ -4925,8 +4825,6 @@ const headers = `# Generated by tools/build.mjs
   Cache-Control: public, max-age=31536000, immutable
 /assets/*.js
   Cache-Control: public, max-age=31536000, immutable
-/courses/*
-  Cache-Control: public, max-age=3600
 /portal-sw.js
   Cache-Control: no-cache, no-store, must-revalidate
   Service-Worker-Allowed: /
@@ -5065,6 +4963,11 @@ export const config = ${json({
 const generatedDir = path.join(root, "functions", "generated");
 fs.mkdirSync(generatedDir, { recursive: true });
 fs.writeFileSync(path.join(generatedDir, "chat-facts.mjs"), generated, "utf8");
+fs.writeFileSync(
+  path.join(generatedDir, "catalogue.mjs"),
+  `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(coursesPageMeta.inner)};\n`,
+  "utf8",
+);
 
 const pretestKey = `// Generated by tools/build.mjs. Do not edit by hand.\nexport const key = ${json(Object.fromEntries(pretestData.questions.map((question) => [question.id, question.answer])))};\nexport const questions = ${json(Object.fromEntries(pretestData.questions.map((question) => [question.id, {
   topic: question.topic,
