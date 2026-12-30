@@ -352,12 +352,20 @@ const sitemapPaths = [...sitemap.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map((match
   try { return new URL(match[1].trim()).pathname; } catch { fail("Sitemap has an invalid URL."); return null; }
 }).filter(Boolean);
 if (sitemapPaths.length !== new Set(sitemapPaths).size) fail("Sitemap has duplicate URLs.");
-for (const route of sitemapPaths) if (!routes.has(route)) fail(`Sitemap lists missing page ${route}.`);
+for (const route of sitemapPaths) {
+  const courseMatch = route.match(/^\/courses\/([a-z0-9-]+)\/$/);
+  if (courseMatch) {
+    if (!courseSlugs.has(courseMatch[1])) fail(`Sitemap lists unknown course ${route}.`);
+    continue;
+  }
+  if (!routes.has(route)) fail(`Sitemap lists missing page ${route}.`);
+}
 for (const file of htmlFiles) {
   const route = routeFor(relative(file));
   const html = fs.readFileSync(file, "utf8");
   const noindex = /<meta\b[^>]*\bname=["']robots["'][^>]*\bcontent=["']noindex/i.test(html);
-  if (!noindex && !sitemapPaths.includes(route)) fail(`${route}: indexable page missing from sitemap.`);
+  const isCoursePage = /^\/courses\/[a-z0-9-]+\/$/.test(route);
+  if (!noindex && !isCoursePage && !sitemapPaths.includes(route)) fail(`${route}: indexable page missing from sitemap.`);
 }
 
 for (const course of courses) {

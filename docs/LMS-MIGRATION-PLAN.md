@@ -1052,6 +1052,39 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Done when:** `/courses/` shows only published courses from D1 with working search and track filters, and its structured data matches; each published course page uses one LMS-style layout with live price, enrol button and published module/lesson outline; unpublished slugs still return 404; build, check and all tests pass; live hand check is recorded.
 
+### Phase 3.13 — Published-only sitemap, SEO checks and launch checklist (built 30 December 2026, not deployed yet)
+
+**Built 30 December 2026.** Build writes `functions/generated/sitemap.mjs` with `siteUrl` and the static indexable paths (tutorials included, catalogue course paths removed). Worker serves `/sitemap.xml` from static paths plus `listVisibleCourses` from D1, so published custom courses are included and unpublished courses are left out; no-DB environments still get the static fallback. `tools/check.mjs` now allows dynamic course URLs and checks every indexable non-course page is listed. Tests: 2 new sitemap tests in `tests/course-pages-lms.test.mjs`; 352 tests pass, build and check pass. Not committed or deployed yet. Live smoke checks wait for deploy; browser checks and pilot remain open.
+
+**Goal.** Make search engines see only the pages that are live, then finish the launch checks. No new learner features.
+
+**Why now (checked 30 December 2026).** Live `/sitemap.xml` still lists all 17 catalogue course URLs from `data/courses.json`, but only 2 courses are published. 15 of those URLs return 404 to crawlers, and the published custom course `certificate-in-computer` is missing from the sitemap. The site already serves published-only catalogue cards, course pages and JSON-LD from D1, so the sitemap is now the gap.
+
+**Slice 1 — Sitemap from D1 in the Worker**
+- In `tools/build.mjs`, write `functions/generated/sitemap.mjs` with `siteUrl`, the static indexable paths (home, courses, services, corporate training, about, apply, contact, privacy, refund policy, terms, computer-skills-check, verify), and the tutorial paths. Keep the static `dist/sitemap.xml` as a build fallback for local preview and no-DB environments.
+- In `functions/worker.js`, handle `GET` and `HEAD` for `/sitemap.xml` when `env.DB` exists: build the XML from the generated static paths plus `listVisibleCourses(env.DB)` (catalogue and custom), de-duplicate, escape URLs, and return `application/xml; charset=utf-8` with `Cache-Control: public, max-age=3600`. Keep `robots.txt` pointing at the sitemap.
+- Include the published custom course `certificate-in-computer` and any future custom course. Exclude unpublished and draft courses. Do not include noindex pages (`/staff/`, `/portal/` areas, `/payment-success/`, `/success/`, `/404.html`).
+- Tests: Worker sitemap includes `/`, `/courses/`, tutorials and published courses; excludes unpublished `frontend-development`; valid XML; existing static build check still passes.
+
+**Slice 2 — Update `tools/check.mjs` for live sitemap rules**
+- The build still emits the 17 static course fallback pages. Keep that rule, but change the sitemap rule so course URLs in the sitemap must be one of the known course slugs, and every non-course indexable page must be in the sitemap. Add a test that the live sitemap page set equals the live published set.
+- Confirm canonical and `og:url` on patched home, catalogue and course pages use `siteUrl` (`https://ict.ocatech.workers.dev`). No change if already correct.
+
+**Slice 3 — Public launch smoke checks**
+- Live HTTP checks: `/`, `/courses/`, `/courses/?q=`, `/courses/?track=`, one published catalogue course, one published custom course, one unpublished course (404), `/apply/`, `/tutorials/`, `/verify/`, `/sitemap.xml`, `/robots.txt`.
+- Check that titles, descriptions, canonical links, one H1 each and JSON-LD are present on home, catalogue and both published course pages. Record results in `OWNER-ACTIONS.md` under Phase 3.10 checks.
+- Note data issues for the owner instead of guessing: for example the live D1 title `AI APP DEVELOPMENT` is in capitals while catalogue names use title case. Ask the owner to confirm the title, summary and price in `/staff/` → Courses → Builder.
+
+**Slice 4 — Hand checks and pilot (owner or staff with a browser)**
+- Run the open Phase 3.10 browser and keyboard checks at 360 px, desktop and JavaScript off: home, catalogue, course page, Apply, learner flow (account code, lessons, quiz/exam, project, certificate, verify) and staff flow (builder, class, reports) as owner, desk and instructor.
+- Run the one-course pilot on `certificate-in-computer` with one group and one real learner after a D1 backup. Record sign-off in `OWNER-ACTIONS.md`.
+- Do not publish more courses until the pilot passes.
+
+**Done when:**
+- Live `/sitemap.xml` lists only live indexable pages and includes published custom courses.
+- Build, check and all tests pass; new tests cover the Worker sitemap.
+- Public launch smoke checks are recorded, and remaining open items are browser hand checks, pilot sign-off and owner decisions only.
+
 ## 7. Free-tier limits to respect in this plan
 
 Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):

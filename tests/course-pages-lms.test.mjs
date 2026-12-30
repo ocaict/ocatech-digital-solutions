@@ -109,6 +109,31 @@ test("unpublished course page still returns 404", async () => {
   assert.equal(res.status, 404);
 });
 
+test("live sitemap lists only live indexable pages and includes published custom courses", async () => {
+  const env = freshEnv();
+  const res = await get(env, "/sitemap.xml");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Content-Type"), /application\/xml/);
+  const xml = await res.text();
+  assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+  assert.ok(locs.includes("/"));
+  assert.ok(locs.includes("/courses/"));
+  assert.ok(locs.includes("/tutorials/"));
+  assert.ok(locs.includes(`/courses/${CERT}/`), "published catalogue course is listed");
+  assert.ok(locs.includes("/courses/free-intro/"), "published custom course is listed");
+  assert.ok(!locs.includes(`/courses/${FRONT}/`), "unpublished course is left out");
+  assert.equal(locs.length, new Set(locs).size, "no duplicate URLs");
+  assert.ok(!locs.some((route) => /^\/(portal|staff|success|payment-success|404)/.test(route)), "no noindex pages");
+});
+
+test("sitemap falls back to the static build file without a database", async () => {
+  const env = { ASSETS: assetEnv(), IP_SALT: "test-salt" };
+  const res = await get(env, "/sitemap.xml");
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /<urlset/);
+});
+
 test("catalogue track filter works on the server and JSON-LD matches visible courses", async () => {
   const env = freshEnv();
   const all = await (await get(env, "/courses/")).text();

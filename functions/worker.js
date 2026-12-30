@@ -82,6 +82,7 @@ import { listVisibleCourses, getVisibleCourse, filterCatalogueHtml, patchCatalog
 import catalogueTemplate from "./generated/catalogue.mjs";
 import applyTemplate from "./generated/apply.mjs";
 import homeTemplate from "./generated/home.mjs";
+import { siteUrl as sitemapSiteUrl, staticPaths as sitemapStaticPaths } from "./generated/sitemap.mjs";
 import { config as publicConfig } from "./generated/chat-facts.mjs";
 import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
 import { sendDailyPaymentDigest } from "./lib/payments.js";
@@ -388,6 +389,27 @@ export default {
         status: 301,
         headers: {
           Location: new URL(RETIRED_REDIRECTS[pathname], request.url).toString(),
+          "Cache-Control": "public, max-age=3600",
+        },
+      }));
+    }
+
+    // Sitemap: static pages plus published courses from D1 (catalogue and custom).
+    if (pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      const visible = await listVisibleCourses(env.DB);
+      const base = String(sitemapSiteUrl || "https://ict.ocatech.workers.dev").replace(/\/$/, "");
+      const paths = [...new Set([
+        ...(Array.isArray(sitemapStaticPaths) ? sitemapStaticPaths : []),
+        ...visible.map((course) => `/courses/${course.slug}/`),
+      ])];
+      const xmlEsc = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
+      }[char]));
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((route) => `  <url><loc>${xmlEsc(base + (route === "/" ? "/" : route))}</loc></url>`).join("\n")}\n</urlset>\n`;
+      return secure(new Response(request.method === "HEAD" ? null : xml, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/xml; charset=utf-8",
           "Cache-Control": "public, max-age=3600",
         },
       }));
