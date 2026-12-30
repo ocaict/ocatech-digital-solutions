@@ -159,6 +159,18 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 - [ ] **Hand-check learner attempts.** As a learner on phone (360 px) and desktop, start a quiz, use Previous/Next and Submit, check the timer on a timed quiz, check the result view and answer display, and check an exam stops after its attempt limit until an extra attempt is granted. Keyboard focus and no-JS form posts should also be checked.
 - [ ] **Try the exam certificate check.** Tick *Exam passed* for one course with a published exam, check the certificate is blocked before passing and allowed after a passed attempt. Check the course report shows the exam pass rate.
 
+### Phase 3.15 staff dashboard pages and hand checks (started 30 December 2026)
+
+- [x] **Slice 1 shell and course list.** Grouped sidebar, breadcrumb, page title, role menus, course list, search, new-course panel, workspace tabs, URL state and back-to-list control. Build, check and 352 tests pass. Commit 11c3463 deployed as Worker version 4cb63327-37d4-4a73-87d5-18b3ae22f79e.
+- [ ] **Slice 2 Students page hand check.** Walk-in form, student table, fee status and receipt actions at 360 px, desktop, keyboard and JavaScript off.
+- [ ] **Slice 3 Attendance page hand check.** Date and batch filters, reload register, present/absent actions and CSV export.
+- [ ] **Slice 4 Projects page hand check.** Submission list, status badges and approve/reject actions.
+- [ ] **Slice 5 Enquiries page hand check.** Lead list, status filters, search and refresh.
+- [ ] **Slice 6 Staff page hand check.** Invites, role choices, staff table and audit log as owner only.
+- [ ] **Slice 7 AI model page hand check.** Free-model list and save action.
+- [ ] **Slice 8 Course workspace hand check.** Curriculum, Classes and groups, Quizzes and exams, Reports, keyboard tab movement, URL back/forward and back-to-list.
+- [ ] **Slice 9 Pilot.** Back up live D1, run one full course cycle on Certificate in Computer with one group and one real learner, then record owner sign-off.
+
 ### Phase 3.10 checks and rollout (started 30 December 2026)
 
 - [x] **Slice 1 drift fixes (30 December 2026).** Updated the Online course list row in this file. Removed unused Learning Paths, Fees and Prospectus CSS from `assets/css/styles.css`. Scanned built pages for links and wording about retired pages (`/fees/`, `/prospectus/`, `/quote/`, `/portal/activate/`) and instalments; none found. Build, check and 335 tests pass. Not committed yet.

@@ -1092,6 +1092,32 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - **Still needs a person with a browser and login.** 360 px, desktop and keyboard checks for public pages, learner flow (email code, lessons, quiz/exam, project, certificate, verify) and staff flow (owner, desk, instructor), plus the one-course pilot on `certificate-in-computer` after a D1 backup. Sign-up email delivery also needs one real test.
 - **Owner data issues to confirm.** Live D1 title “AI APP DEVELOPMENT” is in capitals while catalogue names use title case. Ask the owner to fix it in `/staff/` → Courses → Builder if wanted. Review `OWNER-ACTIONS.md` for stale webinar rows: public webinar pages are retired in the current build.
 
+### Phase 3.15 — Staff dashboard pages and hand checks (started 30 December 2026)
+
+**Goal.** Finish the LMS-style staff experience that Phase 3.14 started: every staff page uses the grouped sidebar, top bar, breadcrumb and one H1; the course workspace keeps its tabs and URL state; and the browser, keyboard and pilot hand checks prove the whole flow.
+
+**State when planning (30 December 2026).** Phase 3.14 shipped the grouped sidebar, page title and breadcrumb, and the course list plus tabbed course workspace. Commit 11c3463 added a back-to-course-list control, initial title/breadcrumb updates and tab keyboard support. Build, check and 352 tests pass. The live staff account is ocatechskill@gmail.com (role owner, active). Manual browser, keyboard and pilot checks are still open.
+
+**Slice 1 — Shell and course list (done).** Grouped sidebar, icons, breadcrumb, role menus, course list, search, new-course panel, workspace tabs, URL state and back-to-list control. Build, check and tests pass.
+
+**Slice 2 — Students page.** Keep the Students / Walk-in sub-tabs. Check the walk-in form, student table, fee status and receipt actions at 360 px and desktop, with JavaScript on and off.
+
+**Slice 3 — Attendance page.** Check the date and batch filters, reload register, present/absent actions and CSV export at 360 px and desktop.
+
+**Slice 4 — Projects page.** Check project submission list, status badges and owner/desk approve or reject actions.
+
+**Slice 5 — Enquiries page.** Check lead list, status filters, search and refresh.
+
+**Slice 6 — Staff page.** Check invites, role choices, staff table and audit log as owner only.
+
+**Slice 7 — AI model page.** Check the free-model list and save action.
+
+**Slice 8 — Course workspace.** Check Curriculum, Classes and groups, Quizzes and exams, Reports, keyboard tab movement, URL back/forward and the back-to-list button.
+
+**Slice 9 — Pilot.** Back up live D1, run one full course cycle on Certificate in Computer with one group and one real learner, then record owner sign-off in OWNER-ACTIONS.md.
+
+**Done when:** all hand checks are ticked with date and name; build, check and tests pass after the last fix; and remaining open items are owner decisions only.
+
 ## 7. Free-tier limits to respect in this plan
 
 Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):
