@@ -76,6 +76,12 @@
         }
 
         if (data.status === "needs-completion") {
+          // Hide the email input and Continue button once the email is checked.
+          if (identifierInput) {
+            const emailGroup = identifierInput.closest(".form-group");
+            if (emailGroup) emailGroup.classList.add("hidden");
+          }
+          if (continueBtn) continueBtn.classList.add("hidden");
           if (completeBlock) completeBlock.classList.remove("hidden");
           if (passwordBlock) passwordBlock.classList.add("hidden");
           if (completeLink) {

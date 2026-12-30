@@ -1776,7 +1776,6 @@ function renderPortalLogin() {
         </div>
 
         <div id="login-complete-block" class="hidden">
-          <p class="text-muted">This email was added by the centre. Complete your registration to set a password and finish your profile.</p>
           <a id="login-complete-link" class="button button-full" href="/portal/complete-registration/">Complete your registration</a>
         </div>
       </form>
