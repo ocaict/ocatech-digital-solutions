@@ -359,27 +359,6 @@ function courseCard(course, lead = false) {
 
 function renderHome() {
   const lead = site.leadCourses.map((slug) => courseBySlug.get(slug)).filter(Boolean);
-  const serviceIcons = {
-    "software-installation": "/assets/img/service-software.svg",
-    "cctv-installation": "/assets/img/service-cctv.svg",
-    "solar-installation": "/assets/img/service-solar.svg",
-  };
-
-  const serviceList = Object.entries(home.services.items).map(([slug, item]) => {
-    const iconSrc = serviceIcons[slug] || "/assets/img/service-software.svg";
-    return `
-      <li class="home-service-item">
-        <div class="service-item-icon-wrap" aria-hidden="true">
-          <img class="service-item-icon" src="${iconSrc}" width="56" height="56" alt="" loading="lazy">
-        </div>
-        <div class="service-item-body">
-          <h3>${esc(item.name)}</h3>
-          <p>${esc(item.text)}</p>
-          <a class="service-item-link" href="/services/?service=${esc(slug)}#quote">${esc(sharedCopy.buttons.quote)} ${svgIcons.arrowRight}</a>
-        </div>
-      </li>`;
-  }).join("");
-  const why = home.why.items.filter(([,], index) => index !== 2 || site.flags.showServicesClaim).map(([term, text]) => `<li><strong>${esc(term)}</strong> ${esc(text)}</li>`).join("");
   const testimonialItems = site.flags.showTestimonials && Array.isArray(site.testimonials) ? site.testimonials.filter((item) => item && item.quote && item.name) : [];
   const testimonials = testimonialItems.length
     ? `<section class="section testimonials-section" aria-labelledby="testimonials"><div class="wrap">
@@ -440,7 +419,6 @@ ${renderPickerFallback()}
 <div id="picker-result" class="picker-result" aria-live="polite">${esc(home.picker.empty)}</div>
 </div>
 </section>
-<section class="section facts-strip" aria-label="Key facts"><div class="wrap"><ul>${home.facts.map((fact) => `<li>${esc(fact)}</li>`).join("")}</ul></div></section>
 <section class="section" aria-labelledby="lead-heading"><div class="wrap">
 <h2 id="lead-heading">${esc(home.leadCourses.heading)}</h2>
 <p>${esc(home.leadCourses.intro)}</p>
@@ -451,48 +429,6 @@ ${renderPickerFallback()}
 <section class="section section-alt" aria-labelledby="how-heading"><div class="wrap">
 <h2 id="how-heading">${esc(home.how.heading)}</h2>
 <ol class="steps">${home.how.steps.map(([term, text]) => `<li><strong>${esc(term)}</strong> ${esc(text)}</li>`).join("")}</ol>
-</div></section>
-<section class="section section-alt home-services-section" aria-labelledby="services-heading">
-  <div class="wrap">
-    <div class="home-services-grid">
-      <div class="home-services-left">
-        <div class="section-title-wrap">
-          <span class="path-badge">Our services</span>
-          <h2 id="services-heading">${esc(home.services.heading)}</h2>
-          <p class="section-subtitle">${esc(home.services.intro)}</p>
-        </div>
-        
-        <figure class="home-services-media">
-          <img src="/assets/img/services-showcase-960.webp"
-               srcset="/assets/img/services-showcase-480.webp 480w, /assets/img/services-showcase-960.webp 960w, /assets/img/services-showcase.webp 1376w"
-               sizes="(min-width: 860px) 480px, 100vw"
-               width="960" height="536"
-               loading="lazy"
-               alt="OCATECH technical installations: CCTV surveillance, solar power inverters, and computer software setup in Onitsha">
-          <figcaption class="home-services-badge">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>On-site setup by our team · Onitsha &amp; nearby towns</span>
-          </figcaption>
-        </figure>
-      </div>
-
-      <div class="home-services-right">
-        <ul class="home-services-list">
-          ${serviceList}
-        </ul>
-        <div class="home-services-actions">
-          <a class="button button-quiet" href="/services/">${esc(home.services.link)} ${svgIcons.arrowRight}</a>
-          <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.service.replace("{service}", "a technical service")))}">
-            Chat on WhatsApp
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-<section class="section" aria-labelledby="why-heading"><div class="wrap">
-<h2 id="why-heading">${esc(home.why.heading)}</h2>
-<ul class="why-list">${why}</ul>
 </div></section>
 ${testimonials}
 <section class="section" aria-labelledby="home-faq-heading"><div class="wrap">

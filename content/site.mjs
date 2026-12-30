@@ -65,7 +65,6 @@ export const home = {
       ["Protect systems and data", ["cybersecurity", "hardware-maintenance-and-wifi-networking"]],
     ],
   },
-  facts: ["Where: 62 New Market Road, Onitsha", "Classes: in person in Onitsha or live online", "Open Monday–Saturday, 8AM–6PM", "Certificate of completion", "Computers provided during practical classes", "Stable power supply", "One clear price per course"],
   leadCourses: {
     heading: "Six courses to start with",
     intro: "New to computers or tech? Start here. Each course stands on its own, so you only pick what you need.",
@@ -78,37 +77,6 @@ export const home = {
       ["Learn by doing.", "Practise on real tasks with an instructor, in person at our center or live online."],
       ["Get your certificate.", "Finish your course and receive a certificate of completion."],
     ],
-  },
-  services: {
-    heading: "We also install technology",
-    intro: "Need CCTV, solar power or software set up properly? Ask for a quote and we will confirm what is possible for your home or business.",
-    items: {
-      "software-installation": {
-        name: "Software installation",
-        text: "Operating systems, office software and the tools your work needs, set up and ready to use.",
-      },
-      "cctv-installation": {
-        name: "CCTV installation",
-        text: "Cameras and recording equipment planned, fitted and connected so you can watch over your property.",
-      },
-      "solar-installation": {
-        name: "Solar installation",
-        text: "Solar power for homes and businesses, from planning to setup.",
-      },
-    },
-    link: "See our services",
-  },
-  why: {
-    heading: "Why learn at OCATECH",
-    items: [
-      ["Hands-on from day one.", "You spend your time practising on real tasks, not only listening."],
-      ["Flexible to your life.", "Start any time, learn at our center or live online, and pay by bank transfer, POS or cash."],
-      ["Skills and services in one place.", "The same center that teaches CCTV, networking and software also installs them, so you learn how the work is really done."],
-    ],
-  },
-  inside: {
-    heading: "Inside the center",
-    caption: "Our classroom at 62 New Market Road.",
   },
   testimonials: { heading: "What students say" },
   questions: { heading: "Common questions" },
