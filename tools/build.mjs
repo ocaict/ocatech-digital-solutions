@@ -2542,6 +2542,11 @@ function renderPortalAdmin() {
     <img src="/assets/img/logo-192.webp" alt="" width="34" height="35">
     <span><strong>OCA<span>TECH</span></strong><small>Staff</small></span>
   </a>
+  <nav class="staff-breadcrumb" aria-label="Current page">
+    <span class="staff-breadcrumb-root">Staff</span>
+    <span class="staff-breadcrumb-sep" aria-hidden="true">/</span>
+    <span id="staff-topbar-page">Overview</span>
+  </nav>
   <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
   <div class="staff-topbar-actions">
     <span id="admin-actor-badge" class="badge-count hidden"></span>
@@ -2551,20 +2556,30 @@ function renderPortalAdmin() {
 </header>
 <div class="lms-account-shell staff-shell">
   <aside id="lms-sidebar" class="lms-sidebar" aria-label="Staff menu">
-    <p class="lms-sidebar-title">Staff menu</p>
+    <p class="lms-sidebar-title">Staff workspace</p>
     <nav class="lms-sidebar-nav" aria-label="Staff pages">
-      <a href="/staff/?page=overview#admin-page-overview" data-admin-page-link="overview">Overview</a>
-      <a href="/staff/?page=students#admin-page-students" data-admin-page-link="students">Students</a>
-      <a href="/staff/?page=courses#admin-page-courses" data-admin-page-link="courses">Courses</a>
-      <a href="/staff/?page=attendance#admin-page-attendance" data-admin-page-link="attendance">Attendance</a>
-      <a href="/staff/?page=projects#admin-page-projects" data-admin-page-link="projects">Projects</a>
-      <a href="/staff/?page=enquiries#admin-page-enquiries" data-admin-page-link="enquiries">Enquiries <span class="badge-count" id="admin-leads-count">0</span></a>
-      <a class="hidden" href="/staff/?page=staff#admin-page-staff" data-admin-page-link="staff">Staff</a>
-      <a class="hidden" href="/staff/?page=ai#admin-page-ai" data-admin-page-link="ai">AI model</a>
+      <div class="lms-nav-group">
+        <a href="/staff/?page=overview#admin-page-overview" data-admin-page-link="overview"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg><span>Overview</span></a>
+      </div>
+      <div class="lms-nav-group" data-admin-group>
+        <p class="lms-nav-label">Learning</p>
+        <a href="/staff/?page=students#admin-page-students" data-admin-page-link="students"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Students</span></a>
+        <a href="/staff/?page=courses#admin-page-courses" data-admin-page-link="courses"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg><span>Courses</span></a>
+        <a href="/staff/?page=attendance#admin-page-attendance" data-admin-page-link="attendance"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path><path d="M9 16l2 2 4-4"></path></svg><span>Attendance</span></a>
+        <a href="/staff/?page=projects#admin-page-projects" data-admin-page-link="projects"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><span>Projects</span></a>
+      </div>
+      <div class="lms-nav-group" data-admin-group>
+        <p class="lms-nav-label">Communication</p>
+        <a href="/staff/?page=enquiries#admin-page-enquiries" data-admin-page-link="enquiries"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span>Enquiries</span> <span class="badge-count" id="admin-leads-count">0</span></a>
+      </div>
+      <div class="lms-nav-group" data-admin-group>
+        <p class="lms-nav-label">Administration</p>
+        <a class="hidden" href="/staff/?page=staff#admin-page-staff" data-admin-page-link="staff"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 11h-6"></path><path d="M20 8v6"></path></svg><span>Staff</span></a>
+        <a class="hidden" href="/staff/?page=ai#admin-page-ai" data-admin-page-link="ai"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 9h6"></path><path d="M9 15h6"></path><path d="M9 12h.01"></path><path d="M15 12h.01"></path></svg><span>AI model</span></a>
+      </div>
     </nav>
     <div class="lms-sidebar-foot">
       <a class="lms-sidebar-site" href="/">Main website</a>
-      <button type="button" class="lms-sidebar-signout" data-admin-logout>Sign out</button>
     </div>
   </aside>
   <div class="lms-sidebar-backdrop" data-account-close hidden></div>
@@ -2572,9 +2587,8 @@ function renderPortalAdmin() {
     <section class="page-head staff-hero">
       <div class="portal-head-row">
         <div>
-          <span class="eyebrow">Staff area</span>
-          <h1>Staff dashboard</h1>
-          <p class="section-lead">Students, payments, attendance and live classes in one place.</p>
+          <h1 id="staff-page-title">Staff dashboard</h1>
+          <p class="section-lead" id="staff-page-lead">Students, payments, attendance and live classes in one place.</p>
           <noscript><p class="text-muted">Turn on JavaScript to use the staff area. <a href="/portal/login/">Sign in</a></p></noscript>
         </div>
       </div>
@@ -2771,7 +2785,15 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
-        <div class="portal-section-card">
+        <div class="staff-page-head">
+          <div>
+            <h2 class="portal-card-heading staff-page-title">Courses</h2>
+            <p class="text-muted">Create courses, build lessons and manage classes.</p>
+          </div>
+          <button type="button" id="lms-new-course-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-new-course-card">New course</button>
+        </div>
+
+        <div class="portal-section-card" id="lms-new-course-card" hidden>
           <h3 class="portal-card-heading">Create a new course</h3>
           <p class="text-muted">Add a course and choose Free or Paid. It starts as a draft. Then add modules, lessons and live classes.</p>
           <form id="lms-create-course-form" class="admin-form-grid">
@@ -2802,26 +2824,60 @@ function renderPortalAdmin() {
             </div>
             <div class="form-group-btn">
               <button type="submit" id="lms-create-course-submit" class="button">Create course</button>
+              <button type="button" id="lms-new-course-cancel" class="button button-quiet button-small">Cancel</button>
             </div>
           </form>
         </div>
+
         <div class="portal-section-card">
-          <h2 class="portal-card-heading">Course builder</h2>
-          <p class="text-muted">Pick a course from the catalogue or a course you created, then add modules, lessons and live classes. Nothing shows to learners until you publish it.</p>
-          <div id="lms-msg" class="alert-box hidden" role="alert"></div>
-          <div class="lms-builder-toolbar">
-            <div class="form-group">
-              <label for="lms-course-select">Course</label>
-              <select id="lms-course-select"><option value="">Loading courses…</option></select>
+          <div class="portal-card-header-flex">
+            <div>
+              <h3 class="portal-card-heading">Course list</h3>
+              <p class="text-muted">Choose a course to open its builder, classes, quizzes and reports.</p>
             </div>
-            <div class="lms-subtabs" role="tablist" aria-label="Course tools">
-              <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true">Builder</button>
-              <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false">Classes and groups</button>
-              <button type="button" class="lms-subtab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false">Reports</button>
-              <button type="button" class="lms-subtab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false">Quizzes and exams</button>
+            <div class="admin-dir-actions">
+              <input type="search" id="lms-course-search" class="instructor-filter-input" placeholder="Search courses" aria-label="Search courses">
             </div>
           </div>
-          <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
+          <div class="table-responsive">
+            <table class="admin-table lms-courses-table">
+              <thead>
+                <tr>
+                  <th scope="col">Course</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Content</th>
+                  <th scope="col">Updated</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody id="lms-courses-tbody">
+                <tr><td colspan="6" class="text-center py-4">Loading courses…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="portal-section-card lms-workspace-card">
+          <div class="lms-workspace-head">
+            <div>
+              <p class="eyebrow">Course workspace</p>
+              <h3 class="portal-card-heading" id="lms-workspace-title">Select a course</h3>
+              <p class="text-muted" id="lms-workspace-meta">Pick a course from the list to edit it. Changes save only when you click save.</p>
+            </div>
+            <div class="lms-workspace-actions">
+              <label class="sr-only" for="lms-course-select">Course</label>
+              <select id="lms-course-select" class="lms-course-select"><option value="">Loading courses…</option></select>
+              <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
+            </div>
+          </div>
+          <div id="lms-msg" class="alert-box hidden" role="alert"></div>
+          <div class="lms-subtabs" role="tablist" aria-label="Course tools">
+            <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true" aria-controls="lms-view-builder">Curriculum</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes">Classes and groups</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false" aria-controls="lms-view-quizzes">Quizzes and exams</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false" aria-controls="lms-view-reports">Reports</button>
+          </div>
         </div>
 
         <div id="lms-view-builder" data-lms-panel="builder">
@@ -3079,8 +3135,7 @@ function renderPortalAdmin() {
           </div>
         </div>
       </div>
-
-      <div id="admin-page-attendance" class="admin-page" data-admin-page="attendance">
+<div id="admin-page-attendance" class="admin-page" data-admin-page="attendance">
       <div class="portal-section-card">
         <div class="portal-card-header-flex">
           <div>

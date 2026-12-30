@@ -27,6 +27,13 @@
       sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false, false)));
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && button.getAttribute("aria-expanded") === "true") setOpen(false);
+        if (event.key !== "Tab" || button.getAttribute("aria-expanded") !== "true") return;
+        const focusable = [...sidebar.querySelectorAll("a, button, input, select, textarea")].filter((el) => !el.hasAttribute("disabled"));
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       });
     }
   }

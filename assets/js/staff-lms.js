@@ -172,18 +172,21 @@
   /* Tabs inside the Courses panel                                    */
   /* ---------------------------------------------------------------- */
 
-  function setView(name) {
-    if ((name === "builder" || name === "quizzes") && !canBuild()) name = "classes";
+  function setView(name, historyMode = "replace") {
+    if ((name === "builder" || name === "quizzes" || name === "settings") && !canBuild()) name = "classes";
+    if (!["builder", "settings", "classes", "reports", "quizzes"].includes(name)) name = canBuild() ? "builder" : "classes";
     currentView = name;
     for (const button of subtabButtons) {
       const active = button.getAttribute("data-lms-view") === name;
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", active ? "true" : "false");
+      button.tabIndex = active ? 0 : -1;
     }
     for (const panel of viewPanels) {
       panel.classList.toggle("hidden", panel.getAttribute("data-lms-panel") !== name);
     }
     refreshActiveView();
+    if (currentSlug) syncCourseUrl(historyMode);
   }
 
   function refreshActiveView() {
@@ -195,44 +198,227 @@
   }
 
   for (const button of subtabButtons) {
-    button.addEventListener("click", () => setView(button.getAttribute("data-lms-view")));
+    button.addEventListener("click", () => setView(button.getAttribute("data-lms-view"), "push"));
+    button.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const visible = subtabButtons.filter((item) => !item.classList.contains("hidden"));
+      if (!visible.length) return;
+      event.preventDefault();
+      let next = visible.indexOf(button);
+      if (next < 0) next = 0;
+      if (event.key === "ArrowRight") next = (next + 1) % visible.length;
+      if (event.key === "ArrowLeft") next = (next - 1 + visible.length) % visible.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = visible.length - 1;
+      setView(visible[next].getAttribute("data-lms-view"), "push");
+      visible[next].focus();
+    });
   }
 
   /* ---------------------------------------------------------------- */
   /* Course picker                                                    */
   /* ---------------------------------------------------------------- */
 
+  const newCourseToggle = document.querySelector("#lms-new-course-toggle");
+  const newCourseCard = document.querySelector("#lms-new-course-card");
+  const newCourseCancel = document.querySelector("#lms-new-course-cancel");
+  const coursesTbody = document.querySelector("#lms-courses-tbody");
+  const courseSearch = document.querySelector("#lms-course-search");
+  const workspaceTitle = document.querySelector("#lms-workspace-title");
+  const workspaceMeta = document.querySelector("#lms-workspace-meta");
+  const workspaceStatus = document.querySelector("#lms-workspace-status");
+  const coursesList = document.querySelector("#lms-courses-tbody");
+  const coursesSearchState = { query: "" };
+
+  function deliveryLabel(value) {
+    if (value === "hybrid") return "Hybrid";
+    if (value === "live") return "Live classes";
+    return "Self-paced";
+  }
+
+  function formatNaira(value) {
+    const number = Number(value || 0);
+    if (!number) return "Free";
+    return `₦${number.toLocaleString("en-NG")}`;
+  }
+
+  function coursesPageActive() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("page") === "courses" || (!params.get("page") && window.location.hash.includes("admin-page-courses"));
+  }
+
+  function currentViewParam() {
+    return currentView === "builder" ? "curriculum" : currentView;
+  }
+
+  function normalizeView(value) {
+    const raw = String(value || "").toLowerCase();
+    if (raw === "live" || raw === "curriculum" || raw === "builder") return raw === "curriculum" ? "builder" : (raw === "live" ? "classes" : "builder");
+    if (raw === "settings" || raw === "classes" || raw === "reports" || raw === "quizzes") return raw;
+    return "";
+  }
+
+  function requestedViewFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const legacy = String(params.get("tab") || "").toLowerCase();
+    const view = String(params.get("view") || "").toLowerCase();
+    return normalizeView(view || (legacy === "classes" || legacy === "live" || legacy === "reports" || legacy === "quizzes" || legacy === "settings" || legacy === "curriculum" ? legacy : ""));
+  }
+
+  function syncCourseUrl(mode = "replace") {
+    if (!coursesPageActive()) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("page", "courses");
+      url.searchParams.delete("tab");
+      if (currentSlug) {
+        url.searchParams.set("course", currentSlug);
+        url.searchParams.set("view", currentViewParam());
+      } else {
+        url.searchParams.delete("course");
+        url.searchParams.delete("view");
+      }
+      url.hash = "";
+      const next = `${url.pathname}${url.search}`;
+      if (window.location.pathname + window.location.search === next) return;
+      if (mode === "push") window.history.pushState(null, "", next);
+      else window.history.replaceState(null, "", next);
+    } catch {
+      /* URL state is only an improvement. */
+    }
+  }
+
+  function renderCourseList() {
+    if (!coursesList) return;
+    const query = String(coursesSearchState.query || "").trim().toLowerCase();
+    const filtered = courses.filter((course) => !query || String(course.title || "").toLowerCase().includes(query) || String(course.track || "").toLowerCase().includes(query));
+    if (!filtered.length) {
+      coursesList.innerHTML = '<tr><td colspan="6" class="text-center py-4">No courses found.</td></tr>';
+      return;
+    }
+    coursesList.innerHTML = filtered.map((course) => {
+      const modules = Number(course.modules_total || 0);
+      const lessons = Number(course.lessons_total || 0);
+      const updated = course.updated_at ? String(course.updated_at).slice(0, 10) : "Not edited yet";
+      const status = course.published ? "Published" : "Draft";
+      const statusClass = course.published ? "is-live" : "is-draft";
+      return `<tr class="lms-admin-course-row" data-course-slug="${esc(course.slug)}">
+        <td>
+          <strong class="lms-admin-course-title">${esc(course.title)}</strong>
+          <span class="text-muted lms-admin-course-sub">${esc(deliveryLabel(course.delivery))}</span>
+        </td>
+        <td><span class="lms-badge ${statusClass}">${esc(status)}</span></td>
+        <td>${esc(formatNaira(course.fee))}</td>
+        <td>${modules} modules, ${lessons} lessons</td>
+        <td>${esc(updated)}</td>
+        <td><button type="button" class="button button-small" data-lms-open-course="${esc(course.slug)}">Open course</button></td>
+      </tr>`;
+    }).join("");
+  }
+
+  function updateWorkspaceMeta(course) {
+    if (!workspaceTitle || !workspaceMeta) return;
+    if (!course) {
+      workspaceTitle.textContent = "Select a course";
+      workspaceMeta.textContent = "Pick a course from the list to edit it. Changes save only when you click save.";
+      return;
+    }
+    workspaceTitle.textContent = course.title || "Untitled course";
+    const modules = Number(course.modules_total || 0);
+    const lessons = Number(course.lessons_total || 0);
+    const bits = [`${modules} module${modules === 1 ? "" : "s"}`, `${lessons} lesson${lessons === 1 ? "" : "s"}`, formatNaira(course.fee), deliveryLabel(course.delivery), course.published ? "Published" : "Draft"];
+    workspaceMeta.textContent = bits.join(", ");
+    if (workspaceStatus) {
+      workspaceStatus.textContent = course.published ? "Published" : "Draft";
+      workspaceStatus.className = `lms-badge ${course.published ? "is-live" : "is-draft"}`;
+    }
+  }
+
+  function openCourse(slug, options = {}) {
+    const course = courses.find((item) => item.slug === slug);
+    if (!course) return;
+    if (currentSlug !== (slug || "")) resetQuizState();
+    currentSlug = slug;
+    if (courseSelect) courseSelect.value = slug;
+    updateWorkspaceMeta(course);
+    if (previewWrap) previewWrap.classList.remove("hidden");
+    if (previewLink) previewLink.href = `/staff/preview/${encodeURIComponent(currentSlug)}/`;
+    const requestedView = normalizeView(options.view || "");
+    const targetView = requestedView || (canBuild() ? "builder" : "classes");
+    setView(targetView, options.historyMode === "push" ? "push" : "replace");
+  }
+
+  function showCourseList() {
+    currentSlug = "";
+    if (courseSelect) courseSelect.value = "";
+    if (previewWrap) previewWrap.classList.add("hidden");
+    settingsCard?.classList.add("hidden");
+    modulesWrap?.classList.add("hidden");
+    updateWorkspaceMeta(null);
+    syncCourseUrl("replace");
+  }
+
   async function loadCourses() {
     try {
       const data = await getJson("/api/staff/lms?action=courses");
       courses = data.courses || [];
-      const selected = courseSelect.value || new URLSearchParams(window.location.search).get("course") || "";
       courseSelect.innerHTML = '<option value="">Choose a course…</option>' + courses.map((course) => {
         const status = course.published ? "Published" : "Draft";
         return `<option value="${esc(course.slug)}">${esc(course.title)} (${esc(status)})</option>`;
       }).join("");
-      const wanted = courses.find((course) => course.slug === selected) ? selected : (courses[0]?.slug || "");
-      if (wanted) {
-        courseSelect.value = wanted;
-        selectCourse(wanted);
+      renderCourseList();
+      const requestedSlug = new URLSearchParams(window.location.search).get("course") || "";
+      if (requestedSlug && courses.some((course) => course.slug === requestedSlug) && coursesPageActive()) {
+        openCourse(requestedSlug, { view: requestedViewFromUrl(), historyMode: "replace" });
+      } else if (currentSlug && courses.some((course) => course.slug === currentSlug)) {
+        updateWorkspaceMeta(courses.find((course) => course.slug === currentSlug));
       }
     } catch (error) {
       setMsg(error.message, "error");
+      if (coursesList) coursesList.innerHTML = '<tr><td colspan="6" class="text-center py-4">Could not load courses.</td></tr>';
     }
   }
 
   function selectCourse(slug) {
-    if (currentSlug !== (slug || "")) resetQuizState();
-    currentSlug = slug || "";
-    if (!currentSlug) {
-      settingsCard?.classList.add("hidden");
-      modulesWrap?.classList.add("hidden");
-      if (previewWrap) previewWrap.classList.add("hidden");
+    if (!slug) {
+      showCourseList();
       return;
     }
-    if (previewWrap) previewWrap.classList.remove("hidden");
-    if (previewLink) previewLink.href = `/staff/preview/${encodeURIComponent(currentSlug)}/`;
-    refreshActiveView();
+    setMsg("");
+    openCourse(slug, { historyMode: "push" });
+  }
+
+  if (newCourseToggle && newCourseCard) {
+    newCourseToggle.addEventListener("click", () => {
+      const open = newCourseCard.classList.contains("hidden");
+      newCourseCard.classList.toggle("hidden", !open);
+      newCourseToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        const first = newCourseCard.querySelector("input, select, textarea");
+        if (first) first.focus();
+      }
+    });
+  }
+  if (newCourseCancel && newCourseCard && newCourseToggle) {
+    newCourseCancel.addEventListener("click", () => {
+      newCourseCard.classList.add("hidden");
+      newCourseToggle.setAttribute("aria-expanded", "false");
+      createCourseForm?.reset();
+      syncPricingFields("lms-new-course-pricing", "lms-new-course-fee-wrap", "lms-new-course-fee");
+    });
+  }
+  if (courseSearch) {
+    courseSearch.addEventListener("input", () => {
+      coursesSearchState.query = courseSearch.value;
+      renderCourseList();
+    });
+  }
+  if (coursesList) {
+    coursesList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-lms-open-course]");
+      if (!button) return;
+      openCourse(button.getAttribute("data-lms-open-course"), { historyMode: "push" });
+    });
   }
 
   courseSelect.addEventListener("change", () => {
@@ -363,9 +549,10 @@
         setMsg(data.message, "success");
         createCourseForm.reset();
         syncPricingFields("lms-new-course-pricing", "lms-new-course-fee-wrap", "lms-new-course-fee");
+        if (newCourseCard) newCourseCard.classList.add("hidden");
+        if (newCourseToggle) newCourseToggle.setAttribute("aria-expanded", "false");
         await loadCourses();
         if (data.course?.slug) {
-          courseSelect.value = data.course.slug;
           selectCourse(data.course.slug);
         }
       } catch (error) {
@@ -495,26 +682,29 @@
     const lessons = module.lessons.length
       ? module.lessons.map((lesson) => lessonHtml(lesson, data)).join("")
       : '<li class="lms-lesson-item is-empty">No lessons yet.</li>';
-    return `<div class="portal-section-card lms-module-card" data-module-id="${module.id}">
-      <div class="lms-module-head">
-        <div class="form-group">
-          <label class="sr-only" for="lms-module-title-${module.id}">Module title</label>
-          <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
+    return `<details class="portal-section-card lms-module-card" data-module-id="${module.id}">
+      <summary class="lms-module-summary"><span class="lms-summary-chevron" aria-hidden="true"></span><span>${esc(module.title || "Untitled module")}</span><span class="lms-badge ${module.published ? "is-live" : "is-draft"}">${module.published ? "Published" : "Draft"}</span><span class="text-muted">${module.lessons.length} lesson${module.lessons.length === 1 ? "" : "s"}</span></summary>
+      <div class="lms-module-body">
+        <div class="lms-module-head">
+          <div class="form-group">
+            <label class="sr-only" for="lms-module-title-${module.id}">Module title</label>
+            <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
+          </div>
+          <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
+          <div class="lms-inline-actions">
+            <button type="button" class="button button-small" data-module-save>Save module</button>
+            <button type="button" class="button button-small button-outline" data-module-move="up">Up</button>
+            <button type="button" class="button button-small button-outline" data-module-move="down">Down</button>
+            <button type="button" class="button button-small button-quiet" data-module-delete>Delete</button>
+          </div>
         </div>
-        <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
-        <div class="lms-inline-actions">
-          <button type="button" class="button button-small" data-module-save>Save module</button>
-          <button type="button" class="button button-small button-outline" data-module-move="up">Up</button>
-          <button type="button" class="button button-small button-outline" data-module-move="down">Down</button>
-          <button type="button" class="button button-small button-quiet" data-module-delete>Delete</button>
-        </div>
+        <ol class="lms-builder-lessons">${lessons}</ol>
+        <details class="lms-lesson-add">
+          <summary>Add a lesson to this module</summary>
+          ${lessonFormHtml(null, module.id, data)}
+        </details>
       </div>
-      <ol class="lms-builder-lessons">${lessons}</ol>
-      <details class="lms-lesson-add">
-        <summary>Add a lesson to this module</summary>
-        ${lessonFormHtml(null, module.id, data)}
-      </details>
-    </div>`;
+    </details>`;
   }
 
   function renderModules(data) {
@@ -1767,21 +1957,60 @@
     } catch {
       return;
     }
+    const settingsTab = document.querySelector("#lms-subtab-settings");
     if (!canBuild()) {
       const builderTab = document.querySelector("#lms-subtab-builder");
       if (builderTab) builderTab.classList.add("hidden");
+      if (settingsTab) settingsTab.classList.add("hidden");
       const quizzesTab = document.querySelector("#lms-subtab-quizzes");
       if (quizzesTab) quizzesTab.classList.add("hidden");
       settingsCard?.classList.add("hidden");
       modulesWrap?.classList.add("hidden");
       currentView = "classes";
-      setView("classes");
+      setView("classes", "replace");
     } else {
       currentView = "builder";
-      setView("builder");
+      setView("builder", "replace");
     }
+    if (newCourseToggle) newCourseToggle.classList.toggle("hidden", !canBuild());
     await loadCourses();
+    if (coursesPageActive()) {
+      const requestedSlug = new URLSearchParams(window.location.search).get("course");
+      if (requestedSlug && courses.some((course) => course.slug === requestedSlug)) {
+        openCourse(requestedSlug, { view: requestedViewFromUrl(), historyMode: "replace" });
+      } else if (requestedViewFromUrl() && courses.length) {
+        openCourse(courses[0].slug, { view: requestedViewFromUrl(), historyMode: "replace" });
+      }
+    }
   }
+
+  window.addEventListener("staff:pagechange", (event) => {
+    const detail = event?.detail || {};
+    if (detail.page !== "courses") return;
+    if (detail.legacyView) {
+      const view = normalizeView(detail.legacyView);
+      if (view && courses.length) {
+        const slug = courses[0].slug;
+        openCourse(slug, { view, historyMode: "replace" });
+      }
+      return;
+    }
+    const requestedSlug = new URLSearchParams(window.location.search).get("course");
+    if (requestedSlug && courses.some((course) => course.slug === requestedSlug)) {
+      openCourse(requestedSlug, { view: requestedViewFromUrl(), historyMode: "replace" });
+    } else if (coursesPageActive() && !requestedSlug && !requestedViewFromUrl()) {
+      showCourseList();
+    }
+  });
+  window.addEventListener("popstate", () => {
+    if (!coursesPageActive()) return;
+    const requestedSlug = new URLSearchParams(window.location.search).get("course");
+    if (requestedSlug && courses.some((course) => course.slug === requestedSlug)) {
+      openCourse(requestedSlug, { view: requestedViewFromUrl(), historyMode: "replace" });
+    } else {
+      showCourseList();
+    }
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);

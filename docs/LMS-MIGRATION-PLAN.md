@@ -953,7 +953,7 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - Build, check and all tests pass after the last fix.
 - `OWNER-ACTIONS.md` and this plan reflect what is live, and the remaining open items are owner decisions only.
 
-### Phase 3.11 — LMS-style home page (built 30 December 2026, not deployed yet)
+### Phase 3.11 — LMS-style home page (built and deployed 30 December 2026)
 
 **Built 30 December 2026.** New home: hero (“Browse courses”, “Create free account”, Apply and WhatsApp links), “Courses you can start now” grid filled from D1 at request time (`functions/generated/home.mjs`, `patchHomeCoursesHtml`, `patchHomeCoursesHtml` uses `listVisibleCourses` with published module and lesson counts and track names), GET search form and track links, skill picker below the catalogue, “How learning works”, “Your learning account” cards, testimonials, 5 FAQs and closing CTA. `/courses/?q=` filters visible courses on the server; `assets/js/home.js` adds live filtering on the home grid. Removed unused home CSS (facts strip, services, why list, service list). Build, check and 345 tests pass (9 new tests in `tests/home-lms.test.mjs`). Budgets: CSS 32.5 KB gzip; home HTML under 60 KB. Not committed or deployed yet. Browser and keyboard hand tests are still open.
 
@@ -1008,7 +1008,7 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - Home HTML, CSS and JS stay within budget; build, check and all tests pass.
 - Live home is hand-checked at 360 px, desktop and keyboard, and the Phase 3.10 checks stay recorded in `OWNER-ACTIONS.md`.
 
-### Phase 3.12 — LMS-style catalogue and course pages (built 30 December 2026, not deployed yet)
+### Phase 3.12 — LMS-style catalogue and course pages (built and deployed 30 December 2026)
 
 **Built 30 December 2026.** `getVisibleCourse` returns one published course with its published module and lesson outline. `/courses/` cards, server-side `q` and `track` filters and `CollectionPage` JSON-LD now come from the visible published list (`patchCatalogueJsonLd`). One `renderCoursePage` template in `functions/lib/course-page.js` serves every published course, catalogue or custom: header, outcomes, published content list, final project and tools, 3 FAQs, sticky enrol card with D1 price and Course/BreadcrumbList/FAQPage JSON-LD. Hidden modules and lessons never show. Removed `functions/lib/custom-course-page.js`. Build, check and 350 tests pass (5 new tests in `tests/course-pages-lms.test.mjs`). Static `dist/courses/*` pages stay as fallback for local preview and no-DB environments. Not committed or deployed yet. Browser hand test is still open.
 
@@ -1052,7 +1052,7 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Done when:** `/courses/` shows only published courses from D1 with working search and track filters, and its structured data matches; each published course page uses one LMS-style layout with live price, enrol button and published module/lesson outline; unpublished slugs still return 404; build, check and all tests pass; live hand check is recorded.
 
-### Phase 3.13 — Published-only sitemap, SEO checks and launch checklist (built 30 December 2026, not deployed yet)
+### Phase 3.13 — Published-only sitemap, SEO checks and launch checklist (built and deployed 30 December 2026)
 
 **Built 30 December 2026.** Build writes `functions/generated/sitemap.mjs` with `siteUrl` and the static indexable paths (tutorials included, catalogue course paths removed). Worker serves `/sitemap.xml` from static paths plus `listVisibleCourses` from D1, so published custom courses are included and unpublished courses are left out; no-DB environments still get the static fallback. `tools/check.mjs` now allows dynamic course URLs and checks every indexable non-course page is listed. Tests: 2 new sitemap tests in `tests/course-pages-lms.test.mjs`; 352 tests pass, build and check pass. Not committed or deployed yet. Live smoke checks wait for deploy; browser checks and pilot remain open.
 
@@ -1084,6 +1084,13 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 - Live `/sitemap.xml` lists only live indexable pages and includes published custom courses.
 - Build, check and all tests pass; new tests cover the Worker sitemap.
 - Public launch smoke checks are recorded, and remaining open items are browser hand checks, pilot sign-off and owner decisions only.
+
+### Phase 3.14 — Launch readiness and pilot (started 30 December 2026)
+
+- **Refund button check.** The deferred item is obsolete: the old host dashboard page was removed in `c19630e`, and `/webinar/`, `/meet/` and `/instructor/dashboard/` return 404. The refund API and tests remain; no dead UI button was added. See the updated deferred note in section 11.
+- **Live smoke checks (HTTP, 30 December 2026).** `/`, `/courses/`, `/courses/certificate-in-computer/`, `/courses/ai-app-development/`, `/apply/`, `/tutorials/`, `/verify/`, `/sitemap.xml` and `/robots.txt` return 200. `/webinar/` and `/instructor/dashboard/` return 404 as expected. Home, catalogue, course pages, search, track filter, Apply dropdown, JSON-LD and sitemap were checked by HTTP across Phases 3.10–3.13.
+- **Still needs a person with a browser and login.** 360 px, desktop and keyboard checks for public pages, learner flow (email code, lessons, quiz/exam, project, certificate, verify) and staff flow (owner, desk, instructor), plus the one-course pilot on `certificate-in-computer` after a D1 backup. Sign-up email delivery also needs one real test.
+- **Owner data issues to confirm.** Live D1 title “AI APP DEVELOPMENT” is in capitals while catalogue names use title case. Ask the owner to fix it in `/staff/` → Courses → Builder if wanted. Review `OWNER-ACTIONS.md` for stale webinar rows: public webinar pages are retired in the current build.
 
 ## 7. Free-tier limits to respect in this plan
 
@@ -1251,7 +1258,7 @@ The old plans were removed. Their still-open items are kept here.
 - [ ] **Data-driven materials and software catalog.** Deferred: the inline catalog works and is zero-dependency.
 - [ ] **Certificate PDF download polish.** Deferred: zero-dependency PDF generation is not practical; the certificate code and `/verify/` link already work.
 - [ ] **Webinar join-page countdown (optional).** The join page already waits, polls status and opens the room. A plain date and time is enough; any countdown must respect `prefers-reduced-motion`.
-- [ ] **Refund button in the host dashboard.** The `/api/instructor/class/refund` route is live; add a confirm-and-click button beside paid registrants.
+- [x] **Refund button in the host dashboard (obsolete).** The old host dashboard was removed in `c19630e`, and `/webinar/`, `/meet/` and `/instructor/dashboard/` return 404. The `/api/instructor/class/refund` route and its tests stay for now. Add a refund button only if the owner asks to restore public webinars and a host screen.
 
 ### Owner-blocked
 

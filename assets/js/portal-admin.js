@@ -141,6 +141,16 @@
   const adminPageLinks = [...document.querySelectorAll("[data-admin-page-link]")];
   const adminPages = [...document.querySelectorAll("[data-admin-page]")];
   const adminPageTabs = [...document.querySelectorAll("[data-admin-tabs]")];
+  const PAGE_META = {
+    overview: { title: "Staff dashboard", lead: "Students, payments, attendance and live classes in one place." },
+    students: { title: "Students", lead: "Find learners, check balances and register walk-ins." },
+    courses: { title: "Courses", lead: "Create courses, build lessons and manage classes." },
+    attendance: { title: "Attendance", lead: "Mark and review class attendance." },
+    projects: { title: "Student projects", lead: "Check finished projects submitted by students before issuing certificates." },
+    enquiries: { title: "Enquiries", lead: "Track new enquiries and follow up." },
+    staff: { title: "Staff", lead: "Invite staff, set roles and review the audit log." },
+    ai: { title: "AI model", lead: "Choose the free Groq model used by the website chat assistant." },
+  };
   const leadsTbody = document.querySelector("#leads-table-body");
   const refreshLeadsBtn = document.querySelector("#refresh-leads-btn");
   const leadsMsg = document.querySelector("#leads-msg");
@@ -214,6 +224,10 @@
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("tab");
+      if (pageName !== "courses") {
+        url.searchParams.delete("course");
+        url.searchParams.delete("view");
+      }
       url.searchParams.set("page", pageName);
       if (tabName) url.searchParams.set("tab", tabName);
       url.hash = "";
@@ -221,6 +235,23 @@
     } catch {
       /* URL update is only an improvement. */
     }
+  }
+
+  function applyPageMeta(pageName) {
+    const meta = PAGE_META[pageName] || PAGE_META.overview;
+    const title = document.querySelector("#staff-page-title");
+    const lead = document.querySelector("#staff-page-lead");
+    const crumb = document.querySelector("#staff-topbar-page");
+    if (title) title.textContent = meta.title;
+    if (lead) lead.textContent = meta.lead;
+    if (crumb) crumb.textContent = meta.title;
+    try { document.title = `${meta.title} | Staff | OCATECH Digital Solutions`; } catch { /* title update is optional */ }
+  }
+
+  function notifyStaffPage(pageName, legacyView = "") {
+    try {
+      window.dispatchEvent(new CustomEvent("staff:pagechange", { detail: { page: pageName, legacyView } }));
+    } catch { /* event is only an improvement */ }
   }
 
   function activateAdminPage(name, tabName) {
@@ -239,6 +270,7 @@
       else link.removeAttribute("aria-current");
     }
     const activeTab = activateSubtab(pageName, tabName || "");
+    applyPageMeta(pageName);
     return { pageName, tab: activeTab };
   }
 
@@ -248,7 +280,16 @@
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
         const result = activateAdminPage(link.getAttribute("data-admin-page-link"), "");
+        if (result.pageName === "courses") {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("course");
+            url.searchParams.delete("view");
+            window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+          } catch { /* URL state is optional. */ }
+        }
         setUrlState(result.pageName, result.tab);
+        notifyStaffPage(result.pageName, "");
       });
     }
     for (const row of adminPageTabs) {
@@ -295,6 +336,10 @@
     for (const pageEl of adminPages) {
       if (!allowed.includes(pageEl.getAttribute("data-admin-page"))) pageEl.classList.add("hidden");
     }
+    for (const group of document.querySelectorAll("[data-admin-group]")) {
+      const hasVisible = [...group.querySelectorAll("[data-admin-page-link]")].some((link) => !link.classList.contains("hidden"));
+      group.classList.toggle("hidden", !hasVisible);
+    }
     if (staffCard) staffCard.classList.toggle("hidden", !owner);
     if (adminNdpaBox) adminNdpaBox.classList.toggle("hidden", !owner);
 
@@ -322,9 +367,13 @@
     if (requestedTab === requestedPage) requestedTab = "";
     const active = activateAdminPage(requestedPage, requestedTab);
     if (params.get("page") || params.get("tab") || rawHash) setUrlState(active.pageName, active.tab);
-    if (rawTab === "classes" || rawTab === "live" || requestedTab === "classes") {
+    const legacyCourseView = (rawTab === "classes" || rawTab === "live" || requestedTab === "classes") ? "classes" : "";
+    if (legacyCourseView) {
       const classesTab = document.querySelector("#lms-subtab-classes");
       if (classesTab) setTimeout(() => classesTab.click(), 0);
+      notifyStaffPage(active.pageName, legacyCourseView);
+    } else {
+      notifyStaffPage(active.pageName, "");
     }
     if (owner) {
       loadStaffList();
