@@ -213,6 +213,8 @@ test("public catalogue shows only published courses with lessons and merges cust
   const index = await fetchWorker(env, "/courses/");
   assert.equal(index.status, 200);
   const html = await index.text();
+  assert.match(html, /<link rel="stylesheet" href="\/assets\/styles\.[a-f0-9]+\.css">/, "catalogue page loads the site stylesheet");
+  assert.match(html, /<header class="site-header">/, "catalogue page includes the site header");
   assert.ok(html.includes(`data-course-slug="${CERT}"`), "published catalogue course shows");
   assert.ok(html.includes('data-course-slug="new-course"'), "published custom course shows");
   assert.ok(!html.includes(`data-course-slug="${FRONT}"`), "draft catalogue course is hidden");

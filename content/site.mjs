@@ -4,7 +4,6 @@ export const shared = {
       label: "Courses",
       items: [
         ["All Courses", "/courses/"],
-        ["Learning Paths", "/paths/"],
         ["Skills Check", "/computer-skills-check/"],
       ],
     },
@@ -80,16 +79,6 @@ export const home = {
       ["Get your certificate.", "Finish your course and receive a certificate of completion."],
     ],
   },
-  paths: {
-    heading: "Not sure what comes next?",
-    intro: "Follow a path, or take one course on its own.",
-  },
-  pathsCta: {
-    badge: "Learning paths",
-    heading: "Not sure which course comes next?",
-    text: "Follow one of our 6 step-by-step course tracks — from basic computer skills and design to coding, AI, and networking.",
-    button: "See all 6 paths",
-  },
   services: {
     heading: "We also install technology",
     intro: "Need CCTV, solar power or software set up properly? Ask for a quote and we will confirm what is possible for your home or business.",
@@ -133,104 +122,8 @@ export const coursesPage = {
   seoTitle: "Courses in Onitsha & Online | OCATECH Digital Solutions",
   seoDescription: "Computer, AI, design, web development, data, cybersecurity and networking courses at OCATECH in Onitsha. Start any time, in person or online.",
   h1: "Courses at OCATECH",
-  intro: "Take one course or follow a path. Admission is open all year. Learn in person in Onitsha or live online for selected courses.",
+  intro: "Take one course or more. Admission is open all year. Learn in person in Onitsha or live online for selected courses.",
   empty: "Cannot find what you need?",
-};
-
-export const pathsPage = {
-  seoTitle: "Learning Paths | OCATECH Digital Solutions, Onitsha",
-  seoDescription: "Step-by-step course tracks for web development, AI, data analysis, business growth, design and hardware repair at OCATECH in Onitsha.",
-  h1: "Not sure what comes next?",
-  lead: "Pick a clear order to learn from beginner to practical level at our Onitsha center, instead of guessing which course comes next.",
-  kicker: "Step-by-step paths",
-  tracks: [
-    { id: "all", name: "All paths" },
-    { id: "web-software", name: "Web & Software" },
-    { id: "ai-data", name: "AI & Data" },
-    { id: "business-creative", name: "Business & Creative" },
-    { id: "hardware-it", name: "Hardware & IT" },
-  ],
-  meta: {
-    "business-owner": {
-      category: "business-creative",
-      badge: "Business growth",
-      tagline: "Use computers, AI tools, marketing and a website to grow your business",
-      outcome: "Run daily office tasks smoothly and promote or sell your products online",
-      targetRoles: "Shop and business owners, traders, entrepreneurs",
-      icon: "trending-up",
-      description: "Start with everyday computer work, use AI tools to save time on writing and customer replies, run paid ads and social marketing, and set up your own business website.",
-      pricing: {
-        individualSum: 280000,
-        bundleFee: 250000,
-        note: "Enroll in individual courses (₦280,000 total) or the Full-Stack Bundle (₦250,000) which covers all 4 courses + a capstone project."
-      },
-    },
-    "creator": {
-      category: "business-creative",
-      badge: "Design & Content",
-      tagline: "Design flyers, brand graphics and edited videos for social media or clients",
-      outcome: "Make clean flyers, brand designs and edited videos people want to watch",
-      targetRoles: "Graphic designers, video editors, social media managers",
-      icon: "palette",
-      description: "Learn layout and colour basics, design posters and logos in Photoshop and Illustrator, edit short and long videos, and promote content online.",
-    },
-    "web-developer": {
-      category: "web-software",
-      badge: "Web Development",
-      tagline: "Build and launch real websites and web apps from scratch",
-      outcome: "Build responsive websites, interactive interfaces and backend APIs",
-      targetRoles: "Frontend developers, React developers, web builders",
-      icon: "globe",
-      description: "Start with computer basics and HTML, CSS and JavaScript, build fast pages with React, add databases and server APIs with Node.js, and finish with a live web project.",
-    },
-    "build-with-ai": {
-      category: "ai-data",
-      badge: "AI & Automation",
-      tagline: "Build apps and simple automated tools powered by AI",
-      outcome: "Use Python, AI coding tools and model APIs to build useful assistants",
-      targetRoles: "Software builders, automation helpers, Python developers",
-      icon: "bot",
-      description: "Start with web pages, learn Python, build apps faster with AI coding tools, then connect AI model APIs to build chatbots and automate repetitive tasks.",
-    },
-    "data-analyst": {
-      category: "ai-data",
-      badge: "Data & Reports",
-      tagline: "Clean numbers, spot patterns and make clear business charts",
-      outcome: "Turn spreadsheets and database records into easy-to-read reports",
-      targetRoles: "Data analysts, office reporting staff, operations leads",
-      icon: "bar-chart",
-      description: "Move from spreadsheets and charts into SQL databases, Python data tools and automated weekly or monthly reports.",
-    },
-    "it-support-networking": {
-    pricing: {
-      individualSum: 450000,
-      bundleFee: 250000,
-          note: "Individual sum ₦450,000. Bundle (₦250,000) covers all 3 courses + a network–capstone project."
-      },
-      category: "hardware-it",
-      badge: "Hardware & Networking",
-      tagline: "Repair laptops and PCs, protect systems and set up office networks",
-      outcome: "Fix computer faults, secure devices and wire office networks",
-      targetRoles: "Computer technicians, network installers, IT support staff",
-      icon: "tool",
-      description: "Open and repair desktop and laptop hardware, secure devices against common attacks, then prepare for Cisco CCNA routing and switching topics.",
-    },
-  },
-  howItWorks: {
-    heading: "How our learning paths work",
-    points: [
-      ["Start from scratch", "Step 1 in beginner paths needs zero computer experience. An instructor guides you every step."],
-      ["Skip what you already know", "Already comfortable with computer basics? Ask the desk to place you straight into Step 2 or Step 3."],
-      ["Certificate per course", "Each course gives you its own certificate of completion once you finish it."],
-      ["Real project in every course", "You finish every step with a practical project you worked on yourself."],
-    ],
-  },
-  advisory: {
-    heading: "Not sure which path fits you best?",
-    text: "Talk to an instructor at our Onitsha center. Tell us your background and what you want to do, and we will help you pick where to start.",
-    whatsappBtn: "Chat on WhatsApp",
-    applyBtn: "Apply for a path",
-  },
 };
 
 export const courseTemplate = {
@@ -603,7 +496,7 @@ export const faq = [
   ["Will I get a certificate?", "Yes. You receive a certificate of completion once you finish your classes, project, and fees."],
   ["Can I combine classes with my work, shop, or school?", "Yes. We run morning, afternoon, evening, and Saturday classes so workers, traders, and students can fit training around their week."],
   ["Where are you?", "At 62 New Market Road, Onitsha, Anambra State (beside the Glo Office and Mr. Bigg’s at Ogbommanu, just before Onitsha Main Market)."],
-  ["Can I take more than one course?", "Yes. Every course stands on its own, so you can take one course or follow one of our learning paths step by step."],
+  ["Can I take more than one course?", "Yes. Every course stands on its own, so you can take one course or more in the order that fits your goal."],
 ];
 
 export const homeFaqCount = 8;

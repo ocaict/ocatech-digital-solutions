@@ -13,7 +13,7 @@ const formatPaymentMethods = (methods) => {
   return /at the center/i.test(joined) ? joined : joined + ' at the center';
 };
 import {
-  shared, home, coursesPage, pathsPage, courseTemplate, services, about,
+  shared, home, coursesPage, courseTemplate, services, about,
   apply as applyCopy, quote as quoteCopy, corporate, contact, faq, homeFaqCount, privacy, refundPolicy, terms, notFound, chat, pretest, webinar, instructorDashboard, meetRoom,
 } from "../content/site.mjs";
 
@@ -452,27 +452,6 @@ ${renderPickerFallback()}
 <h2 id="how-heading">${esc(home.how.heading)}</h2>
 <ol class="steps">${home.how.steps.map(([term, text]) => `<li><strong>${esc(term)}</strong> ${esc(text)}</li>`).join("")}</ol>
 </div></section>
-<section class="section home-paths-cta" aria-labelledby="paths-heading"><div class="wrap">
-  <div class="paths-cta-card">
-    <div class="paths-cta-text">
-      <span class="path-badge">${esc(home.pathsCta.badge)}</span>
-      <h2 id="paths-heading">${esc(home.pathsCta.heading)}</h2>
-      <p>${esc(home.pathsCta.text)}</p>
-      <div class="hero-actions">
-        <a class="button" href="/paths/">${esc(home.pathsCta.button)} ${svgIcons.arrowRight}</a>
-        <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(sharedCopy.buttons.whatsapp)}</a>
-      </div>
-    </div>
-    <div class="paths-cta-chips-grid" aria-hidden="true">
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons.globe}</span><span>Web Development</span></div>
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons.bot}</span><span>Artificial Intelligence</span></div>
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons["bar-chart"]}</span><span>Data Analytics</span></div>
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons.palette}</span><span>Design &amp; Media</span></div>
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons["trending-up"]}</span><span>Business Growth</span></div>
-      <div class="paths-pill-item"><span class="pill-icon">${svgIcons.tool}</span><span>Hardware &amp; IT</span></div>
-    </div>
-  </div>
-</div></section>
 <section class="section section-alt home-services-section" aria-labelledby="services-heading">
   <div class="wrap">
     <div class="home-services-grid">
@@ -553,15 +532,6 @@ function renderCourses() {
 <p>${esc(coursesPage.intro)}</p>
 <p>Not sure which course fits? <a class="text-link" href="/computer-skills-check/">Take the free computer skills check</a> for a suggestion.</p>
 <p>Training a whole team? <a class="text-link" href="/corporate-training/">See corporate training</a> for staff cohorts at our lab or live online.</p>
-<div class="courses-paths-banner">
-  <div class="banner-text">
-    <strong>Not sure what order to take?</strong>
-    <p>See how our courses build on each other from beginner to advanced.</p>
-  </div>
-  <div class="banner-actions">
-    <a class="button button-small button-quiet" href="/paths/">See learning paths ${svgIcons.arrowRight}</a>
-  </div>
-</div>
 </section>
 <section class="section"><div class="wrap">
 <nav class="filters" aria-label="Filter courses by track">${filters}</nav>
@@ -589,126 +559,6 @@ function renderCourses() {
     },
   ];
   return { title: coursesPage.seoTitle, description: coursesPage.seoDescription, canonical: urls.for("/courses/"), inner, jsonLd };
-}
-
-function renderPaths() {
-  const stepLabels = ["Foundation", "Core skill", "Specialisation", "Expansion", "Capstone"];
-
-  const pathCards = site.paths.map((path) => {
-    const meta = pathsPage.meta[path.id] || {};
-    const courses = path.courses.map((slug) => courseBySlug.get(slug)).filter(Boolean);
-    const startCourse = courses[0];
-    const bundle = bundleBySlug.get(path.id);
-    const applyUrl = bundle ? `/apply/?bundle=${esc(bundle.slug)}` : `/apply/?course=${esc(startCourse?.slug || "")}`;
-    const applyLabel = bundle ? "Apply for bundle" : "Apply for step 1";
-    const waUrl = whatsapp(`Hello OCATECH, I want to learn more about the ${path.name} learning path.`);
-
-    const steps = courses.map((course, idx) => {
-      const stepName = stepLabels[idx] || `Step 0${idx + 1}`;
-      const formatNaira = (num) => Number(num || 0).toLocaleString("en-NG");
-      return `<li class="roadmap-step"><div class="step-marker" aria-hidden="true"><span class="step-num">0${idx + 1}</span>${idx < courses.length - 1 ? '<span class="step-line"></span>' : ""}</div><div class="step-body"><div class="step-header"><span class="step-stage-tag">${esc(stepName)}</span><span class="step-level-tag">${esc(course.level)}</span></div><h3 class="step-title"><a href="/courses/${esc(course.slug)}/">${esc(course.title)}</a></h3><p class="step-desc">${esc(course.summary || course.subtitle)}</p><div class="step-footer"><span class="step-fee">₦${formatNaira(course.fee)}</span><a class="step-link" href="/courses/${esc(course.slug)}/">Course details ${svgIcons.arrowRight}</a></div></div></li>`;
-    }).join("");
-
-    return `<article class="path-card" id="${esc(path.id)}" data-category="${esc(meta.category || 'all')}"><header class="path-card-header"><div class="path-badge-strip"><span class="path-category-pill">${esc(meta.badge || "Learning path")}</span><span class="path-level-pill">${courses.length} courses in order</span></div><div class="path-title-wrap"><span class="path-icon" aria-hidden="true">${svgIcons[meta.icon] || svgIcons.globe}</span><div><h2 class="path-title">${esc(path.name)}</h2><p class="path-tagline">${esc(meta.tagline || "")}</p></div></div><p class="path-description">${esc(meta.description || "")}</p><div class="path-outcomes"><div class="outcome-item"><span class="outcome-label">Good for:</span><span class="outcome-value">${esc(meta.targetRoles || "Students & staff")}</span></div><div class="outcome-item"><span class="outcome-label">What you get:</span><span class="outcome-value">${esc(meta.outcome || "")}</span></div></div></header>${meta.pricing ? `<div class="path-pricing-note">${meta.pricing.note}</div>` : ''}<div class="path-roadmap-wrap"><h3 class="roadmap-heading">Course order:</h3><ol class="roadmap-list">${steps}</ol></div><footer class="path-card-actions"><div class="path-actions-left"><a class="button button-small" href="${applyUrl}">${applyLabel} ${svgIcons.arrowRight}</a><a class="button button-small button-wa" href="${esc(waUrl)}">Ask on WhatsApp</a></div><span class="path-admissions-note">${esc(meta.duration || "Start any time · Learn at your pace")}</span></footer></article>`;
-  }).join("");
-
-  const howPoints = (pathsPage.howItWorks.points || []).map(([title, desc], idx) => `
-    <div class="path-how-card">
-      <span class="how-num">0${idx + 1}</span>
-      <h3>${esc(title)}</h3>
-      <p>${esc(desc)}</p>
-    </div>`).join("");
-
-  const inner = `${renderBreadcrumbs([["Home", "/"], ["Paths", "/paths/"]])}<section class="paths-hero">
-  <div class="wrap">
-    <div class="paths-hero-content">
-      <div class="paths-kicker-badge">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span>${esc(pathsPage.kicker)}</span>
-      </div>
-      <h1>${esc(pathsPage.h1)}</h1>
-      <p class="paths-hero-lead">${esc(pathsPage.lead)}</p>
-      
-      <div class="paths-hero-trust" aria-label="Key highlights">
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 6 clear tracks</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Beginner friendly</span>
-        <span class="trust-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Certificate of completion</span>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section paths-main-section">
-  <div class="wrap">
-    <div class="paths-intro-bar">
-      <div>
-        <p class="hero-kicker">Course tracks</p>
-        <h2>Choose a learning path</h2>
-        <p class="section-subtitle">Each path puts the beginner course first and builds step by step.</p>
-      </div>
-    </div>
-
-    <div class="paths-grid">
-      ${pathCards}
-    </div>
-  </div>
-</section>
-
-<section class="section section-alt paths-how-section">
-  <div class="wrap">
-    <div class="section-title-wrap text-center">
-      <p class="hero-kicker">How it works</p>
-      <h2>${esc(pathsPage.howItWorks.heading)}</h2>
-      <p class="section-subtitle">Learn one step at a time with an instructor beside you.</p>
-    </div>
-    <div class="paths-how-grid">
-      ${howPoints}
-    </div>
-  </div>
-</section>
-
-<section class="section paths-advisory-section">
-  <div class="wrap">
-    <div class="paths-advisory-box">
-      <div class="paths-advisory-text">
-        <span class="path-badge">Need advice?</span>
-        <h2>${esc(pathsPage.advisory.heading)}</h2>
-        <p>${esc(pathsPage.advisory.text)}</p>
-      </div>
-      <div class="paths-advisory-actions">
-        <a class="button button-wa" href="${esc(whatsapp(sharedCopy.whatsappPresets.general))}">${esc(pathsPage.advisory.whatsappBtn)}</a>
-        <a class="button button-quiet" href="/apply/">${esc(pathsPage.advisory.applyBtn)} &rarr;</a>
-      </div>
-    </div>
-  </div>
-</section>`;
-
-  return {
-    title: pathsPage.seoTitle,
-    description: pathsPage.seoDescription,
-    canonical: urls.for("/paths/"),
-    inner,
-    jsonLd: [
-      breadcrumbJsonLd([["Home", urls.home], ["Paths", urls.for("/paths/")]]),
-      {
-        "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        name: pathsPage.seoTitle,
-        description: pathsPage.seoDescription,
-        url: urls.for("/paths/"),
-        mainEntity: {
-          "@type": "ItemList",
-          numberOfItems: site.paths.length,
-          itemListElement: site.paths.map((path, index) => ({
-            "@type": "ListItem",
-            position: index + 1,
-            name: path.name,
-            url: `${urls.for("/paths/")}#${path.id}`,
-          })),
-        },
-      },
-    ],
-  };
 }
 
 function renderCourse(course) {
@@ -4731,7 +4581,7 @@ function renderTutorial(t) {
   };
 }
 
-const sitemapPaths = ["/", "/courses/", "/paths/", "/services/", "/corporate-training/", "/about/", "/apply/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/computer-skills-check/", "/verify/"];
+const sitemapPaths = ["/", "/courses/", "/services/", "/corporate-training/", "/about/", "/apply/", "/contact/", "/privacy/", "/refund-policy/", "/terms/", "/computer-skills-check/", "/verify/"];
 
 function emitPage(file, meta) {
   const hashes = meta.jsonLd.map((item) => crypto.createHash("sha256").update(json(item)).digest("base64"));
@@ -4773,7 +4623,6 @@ const coursesPageMeta = renderCourses();
 const pages = [
   ["index.html", renderHome()],
   ["courses/index.html", coursesPageMeta],
-  ["paths/index.html", renderPaths()],
   ["tutorials/index.html", renderTutorialsIndex()],
   ["services/index.html", renderServices()],
   ["about/index.html", renderAbout()],
@@ -4904,7 +4753,6 @@ const facts = [
   `- Corporate / team training: see /corporate-training/. Group training is quoted per team after a free skills check; never quote a corporate price, discount, trainer name or fixed group size.`,
   `- Live classes: after you enrol, live classes for your courses appear in your learner account under Live classes at /portal/live/. Sign in at /portal/login/, or create a free account at /portal/register/. Live attendance is separate from course progress and certificates.`,
   ...courseData.map((course) => `- Course: ${course.title}. Level: ${course.level}. Duration: ${course.duration || "Self-paced"}. Tuition: ₦${Number(course.fee).toLocaleString("en-NG")}. Online: ${course.onlineAvailable ? "available" : "not available; this course runs in person"}. Summary: ${course.summary} Tools taught: ${course.tools.join(", ")}. Prerequisites: ${course.prerequisites}. Next progression: ${course.nextSteps.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ") || "none"}.${moduleFact(course)} Course page: /courses/${course.slug}/`),
-  ...site.paths.map((item) => `- Path: ${item.name}: ${item.courses.map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ")}.`),
   ...bundleData.map((bundle) => {
     const titles = (bundle.courseSlugs || []).map((slug) => courseBySlug.get(slug)?.title).filter(Boolean).join(", ");
     const online = bundleOnlineAvailable(bundle);
@@ -4963,9 +4811,10 @@ export const config = ${json({
 const generatedDir = path.join(root, "functions", "generated");
 fs.mkdirSync(generatedDir, { recursive: true });
 fs.writeFileSync(path.join(generatedDir, "chat-facts.mjs"), generated, "utf8");
+const coursesPageHtml = page(site, sharedCopy, assets, coursesPageMeta, coursesPageMeta.inner, coursesPageMeta.jsonLd);
 fs.writeFileSync(
   path.join(generatedDir, "catalogue.mjs"),
-  `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(coursesPageMeta.inner)};\n`,
+  `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(coursesPageHtml)};\n`,
   "utf8",
 );
 

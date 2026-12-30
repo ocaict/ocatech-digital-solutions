@@ -242,11 +242,8 @@ test("bundle enquiry is accepted in person, refused online, and not sent to Pays
   assert.equal(paymentCount.total, 0);
 });
 
-test("built paths, apply and admin pages expose the new controls", () => {
-  const pathsHtml = fs.readFileSync(path.join(distDir, "paths", "index.html"), "utf8");
-  assert.match(pathsHtml, /href="\/apply\/\?bundle=it-support-networking"/);
-  assert.match(pathsHtml, />Apply for bundle /);
-  assert.match(pathsHtml, />Apply for step 1 /);
+test("built apply and admin pages expose the new controls", () => {
+  assert.ok(!fs.existsSync(path.join(distDir, "paths")), "paths page should not build");
 
   const applyHtml = fs.readFileSync(path.join(distDir, "apply", "index.html"), "utf8");
   assert.match(applyHtml, /<option value="it-support-networking" data-fee="250000" data-online="false" data-bundle="true"/);

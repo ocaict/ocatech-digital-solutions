@@ -158,68 +158,6 @@
       "blurb": "Fix, connect and protect computers and networks."
     }
   ],
-  "paths": [
-    {
-      "id": "business-owner",
-      "name": "Grow my business",
-      "courses": [
-        "certificate-in-computer-application",
-        "ai-tools-for-business-and-productivity",
-        "digital-marketing",
-        "wordpress"
-      ]
-    },
-    {
-      "id": "creator",
-      "name": "Design and create content",
-      "courses": [
-        "certificate-in-computer-application",
-        "graphic-design",
-        "video-editing-and-content-creation",
-        "digital-marketing"
-      ]
-    },
-    {
-      "id": "web-developer",
-      "name": "Become a web developer",
-      "courses": [
-        "certificate-in-computer-application",
-        "frontend-development",
-        "react-js",
-        "backend-development",
-        "full-stack-web-development"
-      ]
-    },
-    {
-      "id": "build-with-ai",
-      "name": "Build with AI",
-      "courses": [
-        "frontend-development",
-        "python-programming",
-        "ai-assisted-software-development",
-        "ai-engineering-and-automation"
-      ]
-    },
-    {
-      "id": "data-analyst",
-      "name": "Work with data",
-      "courses": [
-        "certificate-in-computer-application",
-        "data-analysis",
-        "python-programming",
-        "ai-engineering-and-automation"
-      ]
-    },
-    {
-      "id": "it-support-networking",
-      "name": "Fix and connect computers",
-      "courses": [
-        "hardware-maintenance-and-wifi-networking",
-        "cybersecurity",
-        "ccna-networking"
-      ]
-    }
-  ],
   "services": [
     {
       "slug": "cctv-installation",

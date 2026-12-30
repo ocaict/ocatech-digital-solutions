@@ -99,6 +99,7 @@ const RETIRED_REDIRECTS = {
 // Removed pages must return 404 directly, not a trailing-slash redirect.
 const REMOVED_PREFIXES = [
   "/learning-paths",
+  "/paths",
   "/student-portal",
   "/privacy-policy",
   "/portal/admin",

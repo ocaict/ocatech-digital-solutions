@@ -31,7 +31,7 @@ test("header has five clean top-level items in order", () => {
 test("header dropdowns carry the expected high-intent links", () => {
   const html = renderHeader("/");
   for (const href of [
-    "/courses/", "/paths/", "/computer-skills-check/",
+    "/courses/", "/computer-skills-check/",
     "/services/", "/services/#quote", "/corporate-training/",
     "/about/", "/contact/",
   ]) {
@@ -68,7 +68,7 @@ test("active page and parent group are marked", () => {
 test("footer links every high-intent page, including skills check and quote", () => {
   const html = footer(site, shared);
   for (const href of [
-    "/courses/", "/paths/", "/computer-skills-check/",
+    "/courses/", "/computer-skills-check/",
     "/tutorials/", "/services/", "/services/#quote", "/corporate-training/",
     "/verify/", "/about/", "/contact/",
   ]) {

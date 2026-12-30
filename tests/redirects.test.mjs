@@ -13,6 +13,7 @@ const distDir = path.join(root, "dist");
 const schemaSql = readFileSync(path.join(root, "db", "schema.sql"), "utf8");
 
 const removedPaths = [
+  "/paths", "/paths/",
   "/learning-paths", "/learning-paths/",
   "/student-portal", "/student-portal/",
   "/privacy-policy", "/privacy-policy/",
@@ -71,7 +72,7 @@ test("old paths and pages are gone, with no redirects", async () => {
   }
 
   const sitemap = readFileSync(path.join(distDir, "sitemap.xml"), "utf8");
-  for (const route of ["/webinar/", "/learning-paths", "/student-portal", "/privacy-policy", "/meet/", "/online-classroom"]) {
+  for (const route of ["/webinar/", "/paths/", "/learning-paths", "/student-portal", "/privacy-policy", "/meet/", "/online-classroom"]) {
     assert.ok(!sitemap.includes(route), `sitemap should not list ${route}`);
   }
   assert.ok(!existsSync(path.join(distDir, "webinar")), "old webinar pages should not build");

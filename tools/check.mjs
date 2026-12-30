@@ -134,7 +134,7 @@ for (const course of courses) {
 
 const expectedNavTop = ["Courses", "Tutorials", "Services", "Verify Certificate", "About & Contact"];
 const requiredFooterLinks = [
-  "/courses/", "/paths/", "/computer-skills-check/", "/tutorials/",
+  "/courses/", "/computer-skills-check/", "/tutorials/",
   "/services/", "/services/#quote", "/corporate-training/", "/verify/",
   "/about/", "/contact/",
 ];
@@ -362,9 +362,6 @@ for (const file of htmlFiles) {
 
 for (const course of courses) {
   for (const slug of course.nextSteps || []) if (!courseSlugs.has(slug)) fail(`${course.slug}: nextSteps references unknown slug ${slug}.`);
-}
-for (const item of site.paths) {
-  for (const slug of item.courses || []) if (!courseSlugs.has(slug)) fail(`Path ${item.id}: unknown course slug ${slug}.`);
 }
 for (const slug of site.leadCourses || []) if (!courseSlugs.has(slug)) fail(`leadCourses: unknown slug ${slug}.`);
 for (const choice of home.picker.choices || []) {
