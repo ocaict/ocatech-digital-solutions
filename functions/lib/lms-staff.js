@@ -136,9 +136,11 @@ export function sqlUtcNow() {
 /* ------------------------------------------------------------------ */
 
 /** All catalogue courses with LMS counts for the staff course picker. */
-export async function getCoursesOverview(db) {
+export async function getCoursesOverview(db, scope = {}) {
+  const role = scope?.role || "owner";
+  const staffId = scope?.staffId || null;
   const { results: settingsRows } = await db
-    .prepare("SELECT course_slug, title, fee_kobo, level, duration, track, is_custom, delivery, sequential, published, summary, updated_at FROM lms_courses")
+    .prepare("SELECT course_slug, title, fee_kobo, level, duration, track, is_custom, delivery, sequential, published, summary, updated_at, created_by_staff_id FROM lms_courses")
     .all();
   const settings = new Map((settingsRows || []).map((row) => [row.course_slug, row]));
 
@@ -178,6 +180,33 @@ export async function getCoursesOverview(db) {
       is_custom: true,
     });
   }
+
+  // Instructor scope: only their own courses and groups. Owner/admin see all.
+  if (role === "instructor" && staffId) {
+    const owned = new Set();
+    for (const row of settingsRows || []) {
+      if (row.created_by_staff_id === staffId) owned.add(row.course_slug);
+    }
+    const { results: groupRows } = await db
+      .prepare("SELECT DISTINCT course_slug FROM lms_groups WHERE instructor_staff_id = ?")
+      .bind(staffId)
+      .all();
+    for (const g of groupRows || []) owned.add(g.course_slug);
+    // Catalogue courses stay shared (visible to all instructors) so content
+    // can be built on them. Custom courses are visible only to their owner or
+    // to an instructor assigned to a group on that course.
+    const filtered = list.filter((c) => {
+      const s = (settingsRows || []).find((r) => r.course_slug === c.slug);
+      const isCustom = Number(s?.is_custom || 0) === 1 || c.is_custom;
+      if (!isCustom) return true; // shared catalogue template
+      if (owned.has(c.slug)) return true;
+      // Legacy custom courses with no recorded owner are not shown to
+      // instructors (only owner/admin manage them).
+      return false;
+    });
+    list.length = 0;
+    list.push(...filtered);
+  }
   return list.map((course) => {
     const row = settings.get(course.slug);
     const mods = moduleCounts.get(course.slug);
@@ -202,7 +231,9 @@ export async function getCoursesOverview(db) {
 }
 
 /** Full builder tree for one catalogue course, including drafts. */
-export async function getCourseBuilder(db, slug) {
+export async function getCourseBuilder(db, slug, scope = {}) {
+  const role = scope?.role || "owner";
+  const staffId = scope?.staffId || null;
   const settings = await getCourseCertificateSettings(db, slug);
 
   const { results: moduleRows } = await db
@@ -267,17 +298,21 @@ export async function getCourseBuilder(db, slug) {
     lessons.push(lesson);
   }
 
-  const { results: groups } = await db
-    .prepare(
-      `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
+  let groupsSql = `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
               g.mode, g.capacity, g.status, st.name AS instructor_name,
               (SELECT COUNT(*) FROM enrolments e WHERE e.group_id = g.id) AS member_count
        FROM lms_groups g
        LEFT JOIN staff st ON st.staff_id = g.instructor_staff_id
-       WHERE g.course_slug = ?
-       ORDER BY g.id DESC`,
-    )
-    .bind(slug)
+       WHERE g.course_slug = ?`;
+  let groupsBinds = [slug];
+  if (role === "instructor" && staffId) {
+    groupsSql += " AND g.instructor_staff_id = ?";
+    groupsBinds.push(staffId);
+  }
+  groupsSql += " ORDER BY g.id DESC";
+  const { results: groups } = await db
+    .prepare(groupsSql)
+    .bind(...groupsBinds)
     .all();
 
   const { results: sessions } = await db
@@ -405,7 +440,7 @@ function pricingChoice(body) {
 }
 
 /** Create a new course record in the builder. Starts as a draft. */
-export async function createCourse(db, body) {
+export async function createCourse(db, body, staffId = null) {
   const title = cleanText(body.title, 120);
   if (title.length < 3) return { ok: false, status: 400, message: "Enter a course title (3 to 120 characters)." };
   const pricing = pricingChoice(body);
@@ -441,10 +476,10 @@ export async function createCourse(db, body) {
     .prepare(
       `INSERT INTO lms_courses
          (course_slug, title, fee_kobo, level, duration, track, is_custom, delivery,
-          sequential, certificate_rule, published, summary, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, 0, NULL, 0, ?, datetime('now'))`,
+          sequential, certificate_rule, published, summary, updated_at, created_by_staff_id)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, 0, NULL, 0, ?, datetime('now'), ?)`,
     )
-    .bind(slug, title, fee * 100, level, duration, track, delivery, summary)
+    .bind(slug, title, fee * 100, level, duration, track, delivery, summary, staffId)
     .run();
   return {
     ok: true,
@@ -923,18 +958,24 @@ export async function listLearners(db, slug) {
 }
 
 /** Groups, learners, instructors and live lessons for the Classes view. */
-export async function getGroupsView(db, slug) {
-  const { results: groups } = await db
-    .prepare(
-      `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
+export async function getGroupsView(db, slug, scope = {}) {
+  const role = scope?.role || "owner";
+  const staffId = scope?.staffId || null;
+  let groupSql = `SELECT g.id, g.course_slug, g.name, g.start_date, g.schedule, g.instructor_staff_id,
               g.mode, g.capacity, g.status, st.name AS instructor_name,
               (SELECT COUNT(*) FROM enrolments e WHERE e.group_id = g.id) AS member_count
        FROM lms_groups g
        LEFT JOIN staff st ON st.staff_id = g.instructor_staff_id
-       WHERE g.course_slug = ?
-       ORDER BY g.id DESC`,
-    )
-    .bind(slug)
+       WHERE g.course_slug = ?`;
+  let groupBinds = [slug];
+  if (role === "instructor" && staffId) {
+    groupSql += " AND g.instructor_staff_id = ?";
+    groupBinds.push(staffId);
+  }
+  groupSql += " ORDER BY g.id DESC";
+  const { results: groups } = await db
+    .prepare(groupSql)
+    .bind(...groupBinds)
     .all();
   const { results: instructors } = await db
     .prepare("SELECT staff_id, name, role FROM staff WHERE active = 1 AND role IN ('owner', 'instructor') ORDER BY name ASC")

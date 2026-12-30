@@ -106,7 +106,7 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 
 ## LMS rollout (Phase 3.4)
 
-- [ ] **Staff scopes.** Confirm who may build courses, manage class groups and mark attendance. Current build: owner and instructors build courses; all signed-in staff manage groups, attendance and reports. Instructors are not limited to their own courses yet.
+- [x] **Staff scopes.** Owner and instructors build courses; all signed-in staff manage groups, attendance and reports. Instructors see only their own custom courses and their own groups; catalogue courses stay shared so content can be built. (Decided and implemented 30 December 2026.)
 - [ ] **Pilot content.** Build the first modules and lessons for Certificate in Computer Application, or ask an instructor to do it in `/staff/` → **Courses**.
 - [ ] **Certificate rule wording.** Enter the real certificate note per course in the builder (short plain text), and tick the rule checkboxes. The rule is enforced from Phase 3.6.
 - [x] **Migration 035 applied** on 29 December 2026 after backup `backups/2026-12-29-before-035.sql`.
@@ -146,7 +146,7 @@ If something is not ready, say “later”. No stock photos, AI photos or other 
 ### Phase 3.6c staff dashboard shell (built 29 December 2026, not deployed yet)
 
 - [ ] **Hand-check the staff dashboard.** Sign in as owner, desk and instructor. Check the menu, pages and tabs on a phone (360 px), desktop and keyboard. Check the stat cards fit and the heading is not covered.
-- [ ] **Owner decision: instructor scope.** Should instructors see only their own courses and groups? Today all instructors see all courses, attendance and projects.
+- [x] **Owner decision: instructor scope.** Yes. Instructors see only their own custom courses and their own groups; catalogue courses stay shared. Implemented via `created_by_staff_id` on `lms_courses` and `instructor_staff_id` on `lms_groups` (migration 041).
 - [ ] **Owner decision: desk payments.** Should front desk see payment totals and record desk payments? Today desk can open Students and record payments.
 
 ### Phase 3.7 quizzes and exams (built and deployed 29 December 2026)

@@ -14,6 +14,7 @@ import {
   groqModelLabel,
   resolveGroqModel,
 } from "../../lib/groq-models.js";
+import { emailTransport, hasVerifiedResendSender } from "../../lib/email.js";
 import {
   ADMIN_COOKIE_NAME,
   jsonResponse,
@@ -54,9 +55,11 @@ import { checkLmsGraduateGate } from "../../lib/lms-certificates.js";
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
   "refund", "waiver", "archive-student", "delete-student", "erase-student", "create-staff", "update-staff", "send-digest", "update-ai-model",
+  "update-resend-config",
 ]);
 const OWNER_ONLY_GET = new Set([
   "export-student", "staff-list", "audit-log", "ai-settings",
+  "email-settings",
 ]);
 const LEAD_UPDATE_STATUSES = new Set(["new", "contacted", "enrolled"]);
 const DESK_PAYMENT_CHANNELS = new Set(["cash_at_center", "pos_at_center", "bank_transfer"]);
@@ -1369,6 +1372,34 @@ export async function onRequestPost(context) {
     });
   }
 
+  // 12b. Save Resend email configuration for later use.
+  if (action === "update-resend-config") {
+    const body = await request.json().catch(() => ({}));
+    const apiKey = String(body?.api_key || "").trim();
+    const fromEmail = String(body?.from || "").trim();
+    try {
+      if (apiKey) {
+        await env.DB.prepare(
+          `INSERT INTO app_settings (key, value, updated_at)
+           VALUES (?, ?, datetime('now'))
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+        ).bind("resend_api_key", apiKey).run();
+      }
+      if (fromEmail) {
+        await env.DB.prepare(
+          `INSERT INTO app_settings (key, value, updated_at)
+           VALUES (?, ?, datetime('now'))
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+        ).bind("resend_from", fromEmail).run();
+      }
+    } catch (error) {
+      console.error("save resend config failed:", error);
+      return jsonResponse({ ok: false, message: "Could not save the email settings. The database migration may not have been run." }, 503);
+    }
+    await audit(env, adminActor, "update-resend-config", "resend", { from: fromEmail || null, hasKey: Boolean(apiKey) });
+    return jsonResponse({ ok: true, message: "Resend configuration saved. App script email stays primary." });
+  }
+
   // 13. Send daily payment alert digest on demand (owner only)
   if (action === "send-digest") {
     const result = await sendDailyPaymentDigest(env);
@@ -1427,6 +1458,23 @@ export async function onRequestGet(context) {
       current: await resolveGroqModel(env),
       default: DEFAULT_GROQ_MODEL,
       models: GROQ_CHAT_MODELS,
+    });
+  }
+
+  // Resend email configuration (owner only).
+  if (action === "email-settings") {
+    const rows = await env.DB.prepare(
+      `SELECT key, value FROM app_settings WHERE key LIKE 'resend_%' OR key = 'resend_api_key'`
+    ).all();
+    const map = (rows.results || []).reduce((m, r) => {
+      m[r.key] = r.key === "resend_api_key" ? (r.value ? "••••" + String(r.value).slice(-4) : "") : r.value;
+      return m;
+    }, {});
+    return jsonResponse({
+      ok: true,
+      transport: emailTransport(env),
+      hasVerifiedResendSender: hasVerifiedResendSender(env),
+      resendConfig: map,
     });
   }
 

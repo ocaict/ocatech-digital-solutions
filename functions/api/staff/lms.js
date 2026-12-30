@@ -21,6 +21,7 @@ import {
   endClass,
   getCourseBuilder,
   getCourseReport,
+  isCatalogueSlug,
   getCoursesOverview,
   getGroupsView,
   getLiveAttendance,
@@ -113,7 +114,7 @@ export async function onRequestGet(context) {
 
   try {
     if (action === "courses") {
-      return jsonResponse({ ok: true, courses: await getCoursesOverview(env.DB), role: roleOf(session) });
+      return jsonResponse({ ok: true, courses: await getCoursesOverview(env.DB, { role: roleOf(session), staffId: session.staff_id || session.actor }), role: roleOf(session) });
     }
 
     if (action === "course") {
@@ -122,14 +123,30 @@ export async function onRequestGet(context) {
       }
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
       if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
-      const data = await getCourseBuilder(env.DB, slug);
+      const scope = { role: roleOf(session), staffId: session.staff_id || session.actor };
+      if (roleOf(session) === "instructor") {
+        const access = await (async () => {
+          if (isCatalogueSlug(slug)) return true;
+          const row = await env.DB.prepare("SELECT created_by_staff_id, is_custom FROM lms_courses WHERE course_slug = ?").bind(slug).first();
+          if (row && Number(row.is_custom) === 1 && row.created_by_staff_id === (session.staff_id || session.actor)) return true;
+          const g = await env.DB.prepare("SELECT 1 AS n FROM lms_groups WHERE course_slug = ? AND instructor_staff_id = ?").bind(slug, session.staff_id || session.actor).first();
+          return Boolean(g);
+        })();
+        if (!access) return jsonResponse({ ok: false, message: "You do not have access to this course." }, 403);
+      }
+      const data = await getCourseBuilder(env.DB, slug, scope);
       return jsonResponse({ ok: true, ...data });
     }
 
     if (action === "groups") {
       const slug = cleanText(url.searchParams.get("course") || url.searchParams.get("slug"), 80).toLowerCase();
       if (!(await isKnownCourse(env.DB, slug))) return jsonResponse({ ok: false, message: "Unknown course." }, 404);
-      const data = await getGroupsView(env.DB, slug);
+      if (roleOf(session) === "instructor") {
+        const staffId = session.staff_id || session.actor;
+        const access = isCatalogueSlug(slug) || (await env.DB.prepare("SELECT 1 AS n FROM lms_groups WHERE course_slug = ? AND instructor_staff_id = ?").bind(slug, staffId).first()) || (await env.DB.prepare("SELECT 1 AS n FROM lms_courses WHERE course_slug = ? AND is_custom = 1 AND created_by_staff_id = ?").bind(slug, staffId).first());
+        if (!access) return jsonResponse({ ok: false, message: "You do not have access to this course." }, 403);
+      }
+      const data = await getGroupsView(env.DB, slug, { role: roleOf(session), staffId: session.staff_id || session.actor });
       return jsonResponse({ ok: true, ...data });
     }
 
@@ -203,7 +220,7 @@ export async function onRequestPost(context) {
   try {
     switch (action) {
       case "create-course":
-        result = await createCourse(env.DB, body);
+        result = await createCourse(env.DB, body, session.staff_id || session.actor || null);
         if (result.ok) await audit(env, actor, "lms-create-course", result.course.slug, { title: result.course.title, fee: result.course.fee });
         break;
       case "save-course":

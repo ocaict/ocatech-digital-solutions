@@ -24,6 +24,13 @@
   const aiModelMsg = document.querySelector("#ai-model-msg");
   const aiModelSubmit = document.querySelector("#ai-model-submit");
 
+  // Email sender settings (owner only)
+  const emailSettingsForm = document.querySelector("#email-settings-form");
+  const resendApiKeyInput = document.querySelector("#resend-api-key");
+  const resendFromInput = document.querySelector("#resend-from");
+  const emailSettingsMsg = document.querySelector("#email-settings-msg");
+  const emailSettingsSubmit = document.querySelector("#email-settings-submit");
+
   // Search & List
   const searchInput = document.querySelector("#admin-search-input");
   const studentsTbody = document.querySelector("#students-table-body");
@@ -150,6 +157,7 @@
     enquiries: { title: "Enquiries", lead: "Track new enquiries and follow up." },
     staff: { title: "Staff", lead: "Invite staff, set roles and review the audit log." },
     ai: { title: "AI model", lead: "Choose the free Groq model used by the website chat assistant." },
+    email: { title: "Email sender", lead: "Configure Resend as a fallback email sender." },
   };
   const leadsTbody = document.querySelector("#leads-table-body");
   const refreshLeadsBtn = document.querySelector("#refresh-leads-btn");
@@ -172,7 +180,7 @@
   }
 
   const ROLE_PAGES = {
-    owner: ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai"],
+    owner: ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai", "email"],
     desk: ["overview", "students", "courses", "attendance", "projects", "enquiries"],
     instructor: ["overview", "courses", "attendance", "projects"],
   };
@@ -387,6 +395,7 @@
       loadStaffList();
       loadAuditLog();
       loadAiSettings();
+      loadEmailSettings();
     }
   }
 
@@ -2205,6 +2214,54 @@
         if (aiModelSubmit) {
           aiModelSubmit.disabled = false;
           aiModelSubmit.textContent = "Save model";
+        }
+      }
+    });
+  }
+
+  // ── Email Sender Settings (Owner Only) ─────────────────────────────────────
+  async function loadEmailSettings() {
+    if (!emailSettingsForm || !isOwner()) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=email-settings", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const cfg = data.resendConfig || {};
+      if (resendFromInput && cfg.resend_from) resendFromInput.value = cfg.resend_from;
+    } catch {
+      // Ignore load errors.
+    }
+  }
+
+  if (emailSettingsForm) {
+    emailSettingsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (emailSettingsMsg) { emailSettingsMsg.textContent = ""; emailSettingsMsg.className = "alert-box hidden"; }
+      if (emailSettingsSubmit) {
+        emailSettingsSubmit.disabled = true;
+        emailSettingsSubmit.textContent = "Saving…";
+      }
+      try {
+        const res = await fetch("/api/portal/admin?action=update-resend-config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            api_key: resendApiKeyInput ? resendApiKeyInput.value : "",
+            from: resendFromInput ? resendFromInput.value : "",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.message || "Could not save email settings.");
+        setMsg(emailSettingsMsg, data.message, "success");
+        if (resendApiKeyInput) resendApiKeyInput.value = "";
+        loadAuditLog();
+      } catch (err) {
+        setMsg(emailSettingsMsg, err.message, "error");
+      } finally {
+        if (emailSettingsSubmit) {
+          emailSettingsSubmit.disabled = false;
+          emailSettingsSubmit.textContent = "Save email settings";
         }
       }
     });

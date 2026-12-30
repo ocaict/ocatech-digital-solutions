@@ -534,7 +534,8 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   level TEXT,
   duration TEXT,
   track TEXT,
-  is_custom INTEGER NOT NULL DEFAULT 0
+  is_custom INTEGER NOT NULL DEFAULT 0,
+  created_by_staff_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (

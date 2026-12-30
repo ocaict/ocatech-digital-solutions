@@ -100,7 +100,7 @@
         "data-analysis"
       ],
       "duration": "6 weeks",
-      "fee": 30000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/certificate-in-computer-application.svg",
       "onlineAvailable": true
@@ -141,7 +141,7 @@
         "ai-assisted-software-development"
       ],
       "duration": "4 weeks",
-      "fee": 80000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/ai-tools-for-business-and-productivity.svg",
       "onlineAvailable": true
@@ -182,7 +182,7 @@
         "wordpress"
       ],
       "duration": "8 weeks",
-      "fee": 100000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/digital-marketing.svg",
       "onlineAvailable": true
@@ -221,7 +221,7 @@
         "wordpress"
       ],
       "duration": "8 weeks",
-      "fee": 80000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/graphic-design.svg",
       "onlineAvailable": true
@@ -259,7 +259,7 @@
         "digital-marketing"
       ],
       "duration": "6 weeks",
-      "fee": 100000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/video-editing-and-content-creation.svg",
       "onlineAvailable": true
@@ -297,7 +297,7 @@
         "ai-engineering-and-automation"
       ],
       "duration": "10 weeks",
-      "fee": 120000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/data-analysis.svg",
       "onlineAvailable": true
@@ -336,7 +336,7 @@
         "ccna-networking"
       ],
       "duration": "12 weeks",
-      "fee": 150000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/cybersecurity.svg",
       "onlineAvailable": true
@@ -376,7 +376,7 @@
         "ccna-networking"
       ],
       "duration": "6 weeks",
-      "fee": 150000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/hardware-maintenance-and-wifi-networking.svg",
       "onlineAvailable": false
@@ -408,10 +408,10 @@
       ],
       "finalProject": "Design, configure and troubleshoot a multi-office network in Packet Tracer.",
       "prerequisites": "Basic networking knowledge. The Hardware Maintenance & Wi-Fi Networking course is the recommended starting point.",
-      "note": "The CCNA exam is booked and paid for separately with Cisco’s exam provider. We prepare you for it and do not guarantee a pass.",
+      "note": "The CCNA exam is booked and paid for separately with Cisco's exam provider. We prepare you for it and do not guarantee a pass.",
       "nextSteps": [],
       "duration": "10 weeks",
-      "fee": 150000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/ccna-networking.svg",
       "onlineAvailable": false
@@ -454,7 +454,7 @@
         "backend-development"
       ],
       "duration": "10 weeks",
-      "fee": 100000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/frontend-development.svg",
       "onlineAvailable": true
@@ -495,7 +495,7 @@
         "full-stack-web-development"
       ],
       "duration": "6 weeks",
-      "fee": 100000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/react-js.svg",
       "onlineAvailable": true
@@ -533,7 +533,7 @@
         "full-stack-web-development"
       ],
       "duration": "10 weeks",
-      "fee": 150000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/backend-development.svg",
       "onlineAvailable": true
@@ -573,7 +573,7 @@
         "ai-engineering-and-automation"
       ],
       "duration": "16 weeks",
-      "fee": 250000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/full-stack-web-development.svg",
       "onlineAvailable": true
@@ -614,7 +614,7 @@
         "frontend-development"
       ],
       "duration": "4 weeks",
-      "fee": 60000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/wordpress.svg",
       "onlineAvailable": true
@@ -654,7 +654,7 @@
         "backend-development"
       ],
       "duration": "8 weeks",
-      "fee": 100000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/python-programming.svg",
       "onlineAvailable": true
@@ -690,7 +690,7 @@
       "prerequisites": "Python Programming, or equal coding skills.",
       "nextSteps": [],
       "duration": "12 weeks",
-      "fee": 180000,
+      "fee": 0,
       "isPopular": true,
       "image": "/assets/img/courses/ai-engineering-and-automation.svg",
       "onlineAvailable": true
@@ -729,7 +729,7 @@
         "ai-engineering-and-automation"
       ],
       "duration": "8 weeks",
-      "fee": 110000,
+      "fee": 0,
       "isPopular": false,
       "image": "/assets/img/courses/ai-assisted-software-development.svg",
       "onlineAvailable": true
@@ -739,7 +739,7 @@
     {
       "slug": "it-support-networking",
       "title": "Hardware, CCNA & Cybersecurity Bundle",
-      "fee": 250000,
+      "fee": 0,
       "courseSlugs": [
         "hardware-maintenance-and-wifi-networking",
         "cybersecurity",
