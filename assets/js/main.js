@@ -57,9 +57,6 @@
   }
 
   // Signed-in header: swap "Sign in" for an account menu once a session is confirmed.
-  function hasSignedInHint() {
-    return /(?:^|;\s*)ocatech_signed_in=1(?:;|$)/.test(document.cookie || "");
-  }
   function clearSignedInHint() {
     document.cookie = "ocatech_signed_in=; Path=/; Max-Age=0; SameSite=Lax; Secure";
   }
@@ -70,7 +67,7 @@
   document.querySelector("#portal-logout-btn")?.addEventListener("click", clearSignedInHint);
 
   async function enhanceSignedInNav() {
-    if (!nav || !hasSignedInHint()) return;
+    if (!nav) return;
     let data = null;
     try {
       const res = await fetch("/api/portal/session", { credentials: "same-origin" });
