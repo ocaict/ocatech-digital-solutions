@@ -18,6 +18,9 @@
   const addModuleFormCard = document.querySelector("#lms-add-module-card");
   const addModuleToggle = document.querySelector("#lms-add-module-toggle");
   const addModuleCancel = document.querySelector("#lms-add-module-cancel");
+  const lessonDrawer = document.querySelector("#lms-lesson-drawer");
+  const lessonDrawerTitle = document.querySelector("#lms-drawer-title");
+  const lessonDrawerBody = document.querySelector("#lms-drawer-body");
   const modulesWrap = document.querySelector("#lms-modules-wrap");
   const modulesList = document.querySelector("#lms-modules");
   const addModuleForm = document.querySelector("#lms-add-module-form");
@@ -104,6 +107,7 @@
   let attemptsQuizId = null;
   let attemptsQuiz = null;
   let attemptsGroup = "";
+  let drawerReturnFocus = null;
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
   const canIssue = () => ["owner", "admin", "desk"].includes(role);
@@ -391,6 +395,7 @@
   }
 
   function showCourseList() {
+    closeLessonDrawer();
     currentSlug = "";
     if (courseSelect) courseSelect.value = "";
     if (workspaceCard) workspaceCard.classList.add("hidden");
@@ -405,6 +410,7 @@
   function openCourse(slug, options = {}) {
     const course = courses.find((item) => item.slug === slug);
     if (!course) return;
+    closeLessonDrawer();
     if (currentSlug !== (slug || "")) resetQuizState();
     currentSlug = slug;
     if (workspaceCard) workspaceCard.classList.remove("hidden");
@@ -707,56 +713,96 @@
   function lessonFormHtml(lesson, moduleId, data) {
     const kind = lesson?.kind || "text";
     const editing = Boolean(lesson);
+    const uid = editing ? lesson.id : `new-${moduleId}`;
     return `<form class="admin-form-grid lms-lesson-form" data-module-id="${moduleId}"${editing ? ` data-lesson-id="${lesson.id}"` : ""}>
-      <div class="form-group">
-        <label for="lms-lesson-title-${editing ? lesson.id : `new-${moduleId}`}">Lesson title *</label>
-        <input type="text" id="lms-lesson-title-${editing ? lesson.id : `new-${moduleId}`}" name="title" maxlength="160" required value="${esc(lesson?.title || "")}">
+      <div class="form-group form-col-full">
+        <label for="lms-lesson-title-${uid}">Lesson title *</label>
+        <input type="text" id="lms-lesson-title-${uid}" name="title" maxlength="160" required value="${esc(lesson?.title || "")}">
       </div>
       <div class="form-group">
-        <label for="lms-lesson-kind-${editing ? lesson.id : `new-${moduleId}`}">Lesson type</label>
-        <select id="lms-lesson-kind-${editing ? lesson.id : `new-${moduleId}`}" name="kind">
+        <label for="lms-lesson-kind-${uid}">Lesson type</label>
+        <select id="lms-lesson-kind-${uid}" name="kind">
           ${Object.entries(KIND_LABELS).map(([value, label]) => `<option value="${value}"${kind === value ? " selected" : ""}>${esc(label)}</option>`).join("")}
         </select>
       </div>
       <div class="form-group">
-        <label for="lms-lesson-duration-${editing ? lesson.id : `new-${moduleId}`}">Duration in minutes (optional)</label>
-        <input type="number" id="lms-lesson-duration-${editing ? lesson.id : `new-${moduleId}`}" name="duration_minutes" min="0" max="600" step="1" value="${lesson?.duration_minutes ?? ""}">
+        <label for="lms-lesson-duration-${uid}">Duration in minutes (optional)</label>
+        <input type="number" id="lms-lesson-duration-${uid}" name="duration_minutes" min="0" max="600" step="1" value="${lesson?.duration_minutes ?? ""}">
       </div>
-      <div class="form-group form-col-full">
-        <label for="lms-lesson-body-${editing ? lesson.id : `new-${moduleId}`}">Lesson text (plain paragraphs and lists, no HTML)</label>
-        <textarea id="lms-lesson-body-${editing ? lesson.id : `new-${moduleId}`}" name="body" rows="4" maxlength="8000">${esc(lesson?.body || "")}</textarea>
+      <div class="form-group form-col-full" data-kind-group="text">
+        <label for="lms-lesson-body-${uid}">Lesson text (plain paragraphs and lists, no HTML)</label>
+        <textarea id="lms-lesson-body-${uid}" name="body" rows="5" maxlength="8000">${esc(lesson?.body || "")}</textarea>
       </div>
-      <div class="form-group form-col-full">
-        <label for="lms-lesson-url-${editing ? lesson.id : `new-${moduleId}`}">Resource link or uploaded file key</label>
-        <input type="text" id="lms-lesson-url-${editing ? lesson.id : `new-${moduleId}`}" name="resource_url" maxlength="500" value="${esc(lesson?.resource_url || "")}" placeholder="https://… or lms/course/file.pdf">
-        <small class="form-help">Link and video lessons need a full https link. File lessons need an upload or a full link. Live lessons ignore this field.</small>
-        <div class="lms-upload-row">
-          <label class="button button-small button-outline lms-upload-label" for="lms-lesson-file-${editing ? lesson.id : `new-${moduleId}`}">Upload a file</label>
-          <input type="file" id="lms-lesson-file-${editing ? lesson.id : `new-${moduleId}`}" class="sr-only" data-lms-upload accept=".pdf,.zip,.docx,.xlsx,.pptx,.txt,.csv,.png,.jpg,.jpeg">
+      <div class="form-group form-col-full" data-kind-group="video link file">
+        <label for="lms-lesson-url-${uid}" data-resource-label>Resource link *</label>
+        <input type="text" id="lms-lesson-url-${uid}" name="resource_url" maxlength="500" value="${esc(lesson?.resource_url || "")}" placeholder="https://… or lms/course/file.pdf">
+        <small class="form-help">Video and link lessons need a full https link. File lessons need an upload or a full link.</small>
+        <div class="lms-upload-row" data-kind-group="file">
+          <label class="button button-small button-outline lms-upload-label" for="lms-lesson-file-${uid}">Upload a file</label>
+          <input type="file" id="lms-lesson-file-${uid}" class="sr-only" data-lms-upload accept=".pdf,.zip,.docx,.xlsx,.pptx,.txt,.csv,.png,.jpg,.jpeg">
           <span class="text-muted" data-lms-upload-note></span>
         </div>
       </div>
-      <div class="form-group">
-        <label for="lms-lesson-session-${editing ? lesson.id : `new-${moduleId}`}">Live class (for live lessons)</label>
-        <select id="lms-lesson-session-${editing ? lesson.id : `new-${moduleId}`}" name="session_id">
+      <div class="form-group" data-kind-group="live">
+        <label for="lms-lesson-session-${uid}">Live class</label>
+        <select id="lms-lesson-session-${uid}" name="session_id">
           ${sessionOptions(lesson?.session_id || "", data.sessions, lesson)}
         </select>
       </div>
-      <div class="form-group">
-        <label for="lms-lesson-when-${editing ? lesson.id : `new-${moduleId}`}">New live class date and time</label>
-        <input type="datetime-local" id="lms-lesson-when-${editing ? lesson.id : `new-${moduleId}`}" name="session_at">
+      <div class="form-group" data-kind-group="live">
+        <label for="lms-lesson-when-${uid}">New live class date and time</label>
+        <input type="datetime-local" id="lms-lesson-when-${uid}" name="session_at">
         <small class="form-help">Used only when no live class is picked above.</small>
       </div>
       <div class="form-group form-col-full">
         <label class="lms-check-label"><input type="checkbox" name="published"${lesson?.published ? " checked" : ""}> Published for learners</label>
       </div>
       <div class="form-group-btn">
-        <button type="submit" class="button button-small">${editing ? "Save lesson" : "Add lesson"}</button>
+        <button type="submit" class="button">${editing ? "Save lesson" : "Add lesson"}</button>
+        <button type="button" class="button button-quiet" data-lms-drawer-close>Cancel</button>
       </div>
     </form>`;
   }
 
-  function lessonHtml(lesson, data) {
+  function syncLessonKindFields(form) {
+    if (!form) return;
+    const kind = form.querySelector('select[name="kind"]')?.value || "text";
+    for (const group of form.querySelectorAll("[data-kind-group]")) {
+      const kinds = String(group.getAttribute("data-kind-group") || "").split(" ");
+      group.classList.toggle("hidden", !kinds.includes(kind));
+    }
+    const label = form.querySelector("[data-resource-label]");
+    if (label) {
+      label.textContent = kind === "video" ? "Video link *" : kind === "file" ? "File link or uploaded file key" : "Resource link *";
+    }
+  }
+
+  function closeLessonDrawer() {
+    if (!lessonDrawer) return;
+    lessonDrawer.classList.add("hidden");
+    lessonDrawer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("lms-drawer-open");
+    if (lessonDrawerBody) lessonDrawerBody.innerHTML = "";
+    if (drawerReturnFocus && typeof drawerReturnFocus.focus === "function") drawerReturnFocus.focus();
+    drawerReturnFocus = null;
+  }
+
+  function openLessonDrawer(moduleId, lesson = null) {
+    if (!lessonDrawer || !lessonDrawerBody || !builder) return;
+    const module = builder.modules.find((item) => item.id === Number(moduleId));
+    if (!module) return;
+    drawerReturnFocus = document.activeElement;
+    if (lessonDrawerTitle) lessonDrawerTitle.textContent = lesson ? "Edit lesson" : "Add lesson";
+    lessonDrawerBody.innerHTML = lessonFormHtml(lesson, module.id, builder);
+    const form = lessonDrawerBody.querySelector(".lms-lesson-form");
+    syncLessonKindFields(form);
+    lessonDrawer.classList.remove("hidden");
+    lessonDrawer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("lms-drawer-open");
+    form?.querySelector('input[name="title"]')?.focus();
+  }
+
+  function lessonHtml(lesson) {
     const kindLabel = KIND_LABELS[lesson.kind] || "Lesson";
     const live = lesson.kind === "live"
       ? `<span class="lms-lesson-meta">${esc(lesson.live_state || "scheduled")}${lesson.when ? `, ${esc(lesson.when)}` : ""}</span>`
@@ -766,52 +812,59 @@
       : '<span class="lms-pill">Draft</span>';
     return `<li class="lms-builder-lesson" data-lesson-id="${lesson.id}">
       <div class="lms-lesson-row">
-        <div>
+        <div class="lms-lesson-main">
           <strong class="lms-lesson-title">${esc(lesson.title)}</strong>
           <span class="lms-lesson-meta">${esc(kindLabel)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}</span>
           ${live}
           ${pill}
         </div>
         <div class="lms-inline-actions">
+          <button type="button" class="button button-small button-outline" data-lesson-edit>Edit</button>
           <button type="button" class="button button-small button-outline" data-lesson-move="up">Up</button>
           <button type="button" class="button button-small button-outline" data-lesson-move="down">Down</button>
           <button type="button" class="button button-small button-quiet" data-lesson-delete>Delete</button>
         </div>
       </div>
-      <details class="lms-lesson-edit">
-        <summary>Edit lesson</summary>
-        ${lessonFormHtml(lesson, lesson.module_id, data)}
-      </details>
     </li>`;
   }
 
   function moduleHtml(module, data) {
     const lessons = module.lessons.length
-      ? module.lessons.map((lesson) => lessonHtml(lesson, data)).join("")
-      : '<li class="lms-lesson-item is-empty">No lessons yet.</li>';
-    return `<details class="portal-section-card lms-module-card" data-module-id="${module.id}">
-      <summary class="lms-module-summary"><span class="lms-summary-chevron" aria-hidden="true"></span><span>${esc(module.title || "Untitled module")}</span><span class="lms-badge ${module.published ? "is-live" : "is-draft"}">${module.published ? "Published" : "Draft"}</span><span class="text-muted">${module.lessons.length} lesson${module.lessons.length === 1 ? "" : "s"}</span></summary>
-      <div class="lms-module-body">
-        <div class="lms-module-head">
-          <div class="form-group">
-            <label class="sr-only" for="lms-module-title-${module.id}">Module title</label>
-            <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
-          </div>
-          <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
-          <div class="lms-inline-actions">
-            <button type="button" class="button button-small" data-module-save>Save module</button>
-            <button type="button" class="button button-small button-outline" data-module-move="up">Up</button>
-            <button type="button" class="button button-small button-outline" data-module-move="down">Down</button>
-            <button type="button" class="button button-small button-quiet" data-module-delete>Delete</button>
-          </div>
+      ? module.lessons.map((lesson) => lessonHtml(lesson)).join("")
+      : '<li class="lms-lesson-item is-empty">No lessons yet. Use Add lesson to add one.</li>';
+    const count = module.lessons.length;
+    return `<article class="portal-section-card lms-module-card" data-module-id="${module.id}">
+      <div class="lms-module-head">
+        <div class="lms-module-title-wrap">
+          <h3 class="lms-module-title">${esc(module.title || "Untitled module")}</h3>
+          <span class="lms-badge ${module.published ? "is-live" : "is-draft"}">${module.published ? "Published" : "Draft"}</span>
+          <span class="text-muted">${count} lesson${count === 1 ? "" : "s"}</span>
         </div>
-        <ol class="lms-builder-lessons">${lessons}</ol>
-        <details class="lms-lesson-add">
-          <summary>Add a lesson to this module</summary>
-          ${lessonFormHtml(null, module.id, data)}
-        </details>
+        <div class="lms-inline-actions">
+          <button type="button" class="button button-small button-outline" data-module-edit>Edit</button>
+          <button type="button" class="button button-small button-outline" data-module-move="up">Up</button>
+          <button type="button" class="button button-small button-outline" data-module-move="down">Down</button>
+          <button type="button" class="button button-small button-quiet" data-module-delete>Delete</button>
+        </div>
       </div>
-    </details>`;
+      <form class="admin-form-grid lms-module-edit-form hidden" data-module-edit-form>
+        <div class="form-group">
+          <label for="lms-module-title-${module.id}">Module title</label>
+          <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
+        </div>
+        <div class="form-group">
+          <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
+        </div>
+        <div class="form-group-btn">
+          <button type="button" class="button button-small" data-module-save>Save module</button>
+          <button type="button" class="button button-small button-quiet" data-module-cancel>Cancel</button>
+        </div>
+      </form>
+      <ol class="lms-builder-lessons">${lessons}</ol>
+      <div class="lms-module-foot">
+        <button type="button" class="button button-small button-outline" data-lesson-add="${module.id}">Add lesson</button>
+      </div>
+    </article>`;
   }
 
   function renderModules(data) {
@@ -819,7 +872,7 @@
     modulesWrap.classList.remove("hidden");
     modulesList.innerHTML = data.modules.length
       ? data.modules.map((module) => moduleHtml(module, data)).join("")
-      : '<div class="portal-section-card"><p class="text-muted">No modules yet. Add the first module above.</p></div>';
+      : '<div class="portal-section-card"><p class="text-muted">No modules yet. Use Add module to add one.</p></div>';
   }
 
   function lessonPayload(form) {
@@ -848,75 +901,22 @@
     return payload;
   }
 
-  if (modulesList) {
-    modulesList.addEventListener("click", async (event) => {
-      const moduleCard = event.target.closest(".lms-module-card");
-      const lessonItem = event.target.closest(".lms-builder-lesson");
-      try {
-        const moduleButton = event.target.closest("[data-module-save],[data-module-move],[data-module-delete]");
-        if (moduleButton && moduleCard) {
-          const id = Number(moduleCard.getAttribute("data-module-id"));
-          if (moduleButton.hasAttribute("data-module-save")) {
-            const title = moduleCard.querySelector("[data-module-title]")?.value.trim() || "";
-            const published = Boolean(moduleCard.querySelector("[data-module-published]")?.checked);
-            const data = await postJson("update-module", { id, title, published });
-            setMsg(data.message, "success");
-            loadBuilder(currentSlug);
-          } else if (moduleButton.hasAttribute("data-module-move")) {
-            const data = await postJson("move-module", { id, direction: moduleButton.getAttribute("data-module-move") });
-            setMsg(data.message, "success");
-            loadBuilder(currentSlug);
-          } else if (moduleButton.hasAttribute("data-module-delete")) {
-            if (!window.confirm("Delete this module? This cannot be undone.")) return;
-            const data = await postJson("delete-module", { id });
-            setMsg(data.message, "success");
-            loadBuilder(currentSlug);
-          }
-          return;
-        }
-        const lessonButton = event.target.closest("[data-lesson-move],[data-lesson-delete]");
-        if (lessonButton && lessonItem) {
-          const id = Number(lessonItem.getAttribute("data-lesson-id"));
-          if (lessonButton.hasAttribute("data-lesson-move")) {
-            const data = await postJson("move-lesson", { id, direction: lessonButton.getAttribute("data-lesson-move") });
-            setMsg(data.message, "success");
-            loadBuilder(currentSlug);
-          } else if (lessonButton.hasAttribute("data-lesson-delete")) {
-            if (!window.confirm("Delete this lesson? Learner progress for it is removed too.")) return;
-            const data = await postJson("delete-lesson", { id });
-            setMsg(data.message, "success");
-            loadBuilder(currentSlug);
-          }
-        }
-      } catch (error) {
-        setMsg(error.message, "error");
-      }
+  if (lessonDrawer) {
+    lessonDrawer.addEventListener("click", (event) => {
+      if (event.target.closest("[data-lms-drawer-close]")) closeLessonDrawer();
     });
-
-    modulesList.addEventListener("submit", async (event) => {
-      const form = event.target.closest(".lms-lesson-form");
-      if (!form) return;
-      event.preventDefault();
-      setMsg("");
-      try {
-        const lessonId = form.getAttribute("data-lesson-id");
-        const payload = lessonPayload(form);
-        let data;
-        if (lessonId) {
-          payload.id = Number(lessonId);
-          data = await postJson("update-lesson", payload);
-        } else {
-          payload.module_id = Number(form.getAttribute("data-module-id"));
-          data = await postJson("add-lesson", payload);
-        }
-        setMsg(data.message, "success");
-        loadBuilder(currentSlug);
-      } catch (error) {
-        setMsg(error.message, "error");
-      }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !lessonDrawer.classList.contains("hidden")) closeLessonDrawer();
     });
+  }
 
-    modulesList.addEventListener("change", async (event) => {
+  if (lessonDrawerBody) {
+    lessonDrawerBody.addEventListener("change", async (event) => {
+      const kindSelect = event.target.closest('select[name="kind"]');
+      if (kindSelect) {
+        syncLessonKindFields(kindSelect.closest("form"));
+        return;
+      }
       const input = event.target.closest("[data-lms-upload]");
       if (!input || !input.files?.length) return;
       const form = input.closest(".lms-lesson-form");
@@ -940,6 +940,104 @@
         setMsg(error.message, "error");
       } finally {
         input.value = "";
+      }
+    });
+
+    lessonDrawerBody.addEventListener("submit", async (event) => {
+      const form = event.target.closest(".lms-lesson-form");
+      if (!form) return;
+      event.preventDefault();
+      setMsg("");
+      const button = form.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+      try {
+        const lessonId = form.getAttribute("data-lesson-id");
+        const payload = lessonPayload(form);
+        let data;
+        if (lessonId) {
+          payload.id = Number(lessonId);
+          data = await postJson("update-lesson", payload);
+        } else {
+          payload.module_id = Number(form.getAttribute("data-module-id"));
+          data = await postJson("add-lesson", payload);
+        }
+        setMsg(data.message, "success");
+        closeLessonDrawer();
+        await loadBuilder(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+
+  if (modulesList) {
+    modulesList.addEventListener("submit", (event) => {
+      if (event.target.closest("[data-module-edit-form]")) event.preventDefault();
+    });
+    modulesList.addEventListener("click", async (event) => {
+      const moduleCard = event.target.closest(".lms-module-card");
+      const lessonItem = event.target.closest(".lms-builder-lesson");
+      try {
+        const moduleButton = event.target.closest("[data-module-edit],[data-module-cancel],[data-module-save],[data-module-move],[data-module-delete]");
+        if (moduleButton && moduleCard) {
+          const id = Number(moduleCard.getAttribute("data-module-id"));
+          if (moduleButton.hasAttribute("data-module-edit")) {
+            moduleCard.querySelector("[data-module-edit-form]")?.classList.remove("hidden");
+            moduleCard.querySelector("[data-module-title]")?.focus();
+          } else if (moduleButton.hasAttribute("data-module-cancel")) {
+            moduleCard.querySelector("[data-module-edit-form]")?.classList.add("hidden");
+          } else if (moduleButton.hasAttribute("data-module-save")) {
+            const title = moduleCard.querySelector("[data-module-title]")?.value.trim() || "";
+            const published = Boolean(moduleCard.querySelector("[data-module-published]")?.checked);
+            if (!title) {
+              setMsg("Add a module title.", "error");
+              return;
+            }
+            const data = await postJson("update-module", { id, title, published });
+            setMsg(data.message, "success");
+            loadBuilder(currentSlug);
+          } else if (moduleButton.hasAttribute("data-module-move")) {
+            const data = await postJson("move-module", { id, direction: moduleButton.getAttribute("data-module-move") });
+            setMsg(data.message, "success");
+            loadBuilder(currentSlug);
+          } else if (moduleButton.hasAttribute("data-module-delete")) {
+            if (!window.confirm("Delete this module? This cannot be undone.")) return;
+            const data = await postJson("delete-module", { id });
+            setMsg(data.message, "success");
+            loadBuilder(currentSlug);
+          }
+          return;
+        }
+        if (event.target.closest("[data-lesson-add]")) {
+          const addButton = event.target.closest("[data-lesson-add]");
+          const moduleId = Number(addButton.getAttribute("data-lesson-add") || moduleCard?.getAttribute("data-module-id"));
+          openLessonDrawer(moduleId);
+          return;
+        }
+        if (event.target.closest("[data-lesson-edit]") && lessonItem) {
+          const lessonId = Number(lessonItem.getAttribute("data-lesson-id"));
+          const lesson = builder?.modules.flatMap((item) => item.lessons || []).find((item) => Number(item.id) === lessonId);
+          if (lesson) openLessonDrawer(lesson.module_id, lesson);
+          return;
+        }
+        const lessonButton = event.target.closest("[data-lesson-move],[data-lesson-delete]");
+        if (lessonButton && lessonItem) {
+          const id = Number(lessonItem.getAttribute("data-lesson-id"));
+          if (lessonButton.hasAttribute("data-lesson-move")) {
+            const data = await postJson("move-lesson", { id, direction: lessonButton.getAttribute("data-lesson-move") });
+            setMsg(data.message, "success");
+            loadBuilder(currentSlug);
+          } else if (lessonButton.hasAttribute("data-lesson-delete")) {
+            if (!window.confirm("Delete this lesson? Learner progress for it is removed too.")) return;
+            const data = await postJson("delete-lesson", { id });
+            setMsg(data.message, "success");
+            loadBuilder(currentSlug);
+          }
+        }
+      } catch (error) {
+        setMsg(error.message, "error");
       }
     });
   }

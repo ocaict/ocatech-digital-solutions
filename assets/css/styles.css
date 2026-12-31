@@ -7448,6 +7448,20 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-subtab.active { background: var(--dashboard-accent, var(--orange)); color: var(--navy-text, #071125); border-color: var(--dashboard-accent, var(--orange)); font-weight: 600; }
 .lms-subtab:focus-visible, .lms-check-label input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .lms-module-card { display: grid; gap: 0.75rem; }
+.lms-module-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.lms-module-title { margin: 0; font-size: 1.05rem; }
+.lms-module-card .lms-module-head { align-items: center; justify-content: space-between; }
+.lms-module-edit-form { padding: 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.lms-module-foot { display: flex; justify-content: flex-start; }
+.lms-lesson-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; }
+.lms-drawer { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: flex-end; }
+.lms-drawer-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 55%); }
+.lms-drawer-panel { position: relative; width: min(560px, 100%); height: 100%; overflow-y: auto; padding: 1.25rem; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgb(0 0 0 / 35%); }
+.lms-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+body.lms-drawer-open { overflow: hidden; }
+@media (max-width: 640px) {
+  .lms-drawer-panel { width: 100%; border-left: 0; }
+}
 .lms-module-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
 .lms-module-head .form-group { flex: 1 1 260px; margin: 0; }
 .lms-inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }

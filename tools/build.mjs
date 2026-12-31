@@ -3278,6 +3278,17 @@ function renderPortalAdmin() {
             <div id="lms-quiz-attempts"></div>
           </div>
         </div>
+
+        <div id="lms-lesson-drawer" class="lms-drawer hidden" aria-hidden="true">
+          <div class="lms-drawer-backdrop" data-lms-drawer-close></div>
+          <div class="lms-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="lms-drawer-title">
+            <div class="lms-drawer-head">
+              <h3 class="portal-card-heading" id="lms-drawer-title">Edit lesson</h3>
+              <button type="button" class="button button-small button-quiet" data-lms-drawer-close>Close</button>
+            </div>
+            <div id="lms-drawer-body"></div>
+          </div>
+        </div>
       </div>
 <div id="admin-page-attendance" class="admin-page" data-admin-page="attendance">
       <div class="portal-section-card">
