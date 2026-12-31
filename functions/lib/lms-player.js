@@ -318,7 +318,6 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">My courses</span>
       <h1>${esc(heading)}</h1>
     </div>
   </div>
