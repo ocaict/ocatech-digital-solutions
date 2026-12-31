@@ -51,6 +51,27 @@ test("role menus match the plan and keep legacy tab URLs working", () => {
   assert.match(adminJs, /data-admin-subtab/);
 });
 
+test("course workspace tabs, lesson drawer and settings cards are built", () => {
+  for (const id of ["lms-subtab-builder", "lms-subtab-settings", "lms-subtab-classes", "lms-subtab-quizzes", "lms-subtab-reports"]) {
+    assert.match(adminHtml, new RegExp(`id="${id}"`));
+  }
+  assert.match(adminHtml, /id="lms-view-settings"[^>]*data-lms-panel="settings"/);
+  assert.match(adminHtml, /id="lms-lesson-drawer"[^>]*lms-drawer/);
+  assert.match(adminHtml, /id="lms-publish-checklist"/);
+  assert.match(adminHtml, /id="lms-settings-dirty"/);
+  assert.match(adminHtml, /id="lms-group-toggle"[^>]*aria-expanded="false"/);
+  assert.match(adminHtml, /id="lms-class-toggle"[^>]*aria-expanded="false"/);
+});
+
+test("course builder script uses the lesson drawer and readiness checks", () => {
+  const staffLmsJs = fs.readFileSync(path.join(root, "assets", "js", "staff-lms.js"), "utf8");
+  assert.match(staffLmsJs, /function openLessonDrawer/);
+  assert.match(staffLmsJs, /function syncLessonKindFields/);
+  assert.match(staffLmsJs, /function renderPublishChecklist/);
+  assert.match(staffLmsJs, /function setSettingsDirty/);
+  assert.match(staffLmsJs, /data-kind-group/);
+});
+
 test("staff layout fixes are in the stylesheet", () => {
   assert.match(styles, /\.admin-metrics-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
   assert.match(styles, /\.admin-metrics-grid \.metric-val \{[^}]*overflow-wrap: anywhere/s);

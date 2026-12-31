@@ -3267,12 +3267,18 @@ function renderPortalAdmin() {
 
         <div id="lms-view-reports" class="hidden" data-lms-panel="reports">
           <div class="portal-section-card">
-            <h3 class="portal-card-heading">Course report</h3>
-            <p class="text-muted">Enrolments, fees, the next live class and quiz and exam pass rates for this course.</p>
+            <div class="portal-card-header-flex">
+              <div>
+                <h3 class="portal-card-heading">Course report</h3>
+                <p class="text-muted">Enrolments, fees, the next live class and quiz and exam pass rates for this course.</p>
+              </div>
+              <div class="admin-dir-actions">
+                <a id="lms-report-export" class="button button-small button-outline hidden" href="/api/staff/lms/export" download>Download CSV</a>
+              </div>
+            </div>
             <div id="lms-report-body"><p class="text-muted">Open a course to see its report.</p></div>
             <div id="lms-report-readiness" class="lms-report-section"></div>
             <div id="lms-report-projects" class="lms-report-section"></div>
-            <p><a id="lms-report-export" class="button button-small button-outline hidden" href="/api/staff/lms/export" download>Download CSV</a></p>
           </div>
         </div>
 

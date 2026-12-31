@@ -1121,17 +1121,30 @@
       groupsList.innerHTML = '<div class="portal-section-card"><p class="text-muted">No groups for this course yet. Use New group to add one.</p></div>';
       return;
     }
-    groupsList.innerHTML = data.groups.map((group) => {
+    const rows = data.groups.map((group) => {
       const capacity = group.capacity == null ? "No limit" : `${group.member_count} of ${group.capacity}`;
-      return `<div class="portal-section-card lms-group-card" data-group-id="${group.id}">
-        <h4 class="portal-card-heading">${esc(group.name)} <span class="lms-pill">${esc(group.status)}</span></h4>
-        <p class="text-muted">Schedule: ${esc(group.schedule || "not set")} · Start: ${esc(group.start_date || "not set")} · Teacher: ${esc(group.instructor_name || "not assigned")} · Mode: ${esc(group.mode || "not set")} · Learners: ${esc(capacity)}</p>
+      const statusClass = group.status === "active" ? "is-live" : group.status === "cancelled" ? "is-draft" : "";
+      return `<div class="lms-list-row lms-group-card" data-group-id="${group.id}">
+        <div class="lms-list-main">
+          <div class="lms-list-title-row">
+            <h4 class="lms-list-title">${esc(group.name)}</h4>
+            <span class="lms-badge ${statusClass}">${esc(group.status)}</span>
+          </div>
+          <dl class="lms-list-meta">
+            <div><dt>Schedule</dt><dd>${esc(group.schedule || "Not set")}</dd></div>
+            <div><dt>Start</dt><dd>${esc(group.start_date || "Not set")}</dd></div>
+            <div><dt>Teacher</dt><dd>${esc(group.instructor_name || "Not assigned")}</dd></div>
+            <div><dt>Mode</dt><dd>${esc(group.mode || "Not set")}</dd></div>
+            <div><dt>Learners</dt><dd>${esc(capacity)}</dd></div>
+          </dl>
+        </div>
         <div class="lms-inline-actions">
           <button type="button" class="button button-small button-outline" data-group-edit>Edit</button>
-          <button type="button" class="button button-small" data-group-assign>Assign learners</button>
+          <button type="button" class="button button-small button-outline" data-group-assign>Assign learners</button>
         </div>
       </div>`;
     }).join("");
+    groupsList.innerHTML = `<div class="portal-section-card"><div class="lms-list">${rows}</div></div>`;
   }
 
   if (groupsList) {
@@ -1284,15 +1297,15 @@
       liveList.innerHTML = '<p class="text-muted">No live classes for this course yet. Live classes are optional.</p>';
       return;
     }
-    liveList.innerHTML = items.map((item) => {
+    liveList.innerHTML = `<div class="lms-list">${items.map((item) => {
       const stateLabel = item.state === "live" ? "Live now" : item.state;
       const meta = [
         item.when || "Date not set",
         item.source === "lesson" ? "In module order" : "Extra class",
         item.group_id ? `Group: ${item.group_name || "group"}` : "Whole course",
-      ].join(" · ");
-      const pill = `<span class="lms-pill${item.state === "live" ? " lms-pill-done" : ""}">${esc(stateLabel)}</span>`;
-      const draft = item.published ? "" : '<span class="lms-pill">Draft</span>';
+      ].join(", ");
+      const pill = `<span class="lms-badge${item.state === "live" ? " is-live" : ""}">${esc(stateLabel)}</span>`;
+      const draft = item.published ? "" : '<span class="lms-badge is-draft">Draft</span>';
       const actions = [];
       if (canBuild()) {
         if (item.state === "scheduled" || item.state === "live") {
@@ -1304,12 +1317,18 @@
           actions.push('<button type="button" class="button button-small button-quiet" data-class-cancel>Cancel class</button>');
         }
       }
-      return `<div class="portal-section-card lms-class-card" data-class-source="${esc(item.source)}" data-class-id="${Number(item.id)}" data-session-id="${Number(item.session_id)}">
-        <h4 class="portal-card-heading">${esc(item.title)} ${pill} ${draft}</h4>
-        <p class="text-muted">${esc(meta)}</p>
+      return `<div class="lms-list-row lms-class-card" data-class-source="${esc(item.source)}" data-class-id="${Number(item.id)}" data-session-id="${Number(item.session_id)}">
+        <div class="lms-list-main">
+          <div class="lms-list-title-row">
+            <h4 class="lms-list-title">${esc(item.title)}</h4>
+            ${pill}
+            ${draft}
+          </div>
+          <p class="lms-list-sub">${esc(meta)}</p>
+        </div>
         ${actions.length ? `<div class="lms-inline-actions">${actions.join("")}</div>` : ""}
       </div>`;
-    }).join("");
+    }).join("")}</div>`;
   }
 
   if (liveList) {
@@ -1664,11 +1683,14 @@
     const quizSummary = quizReport.total
       ? `${quizReport.published} of ${quizReport.total} published.${quizReport.pass_rate != null ? ` Exam pass rate: ${quizReport.pass_rate}% (${quizReport.passed} of ${quizReport.attempts} submitted exam attempts passed).` : " No submitted exam attempts yet."}${quizItems ? ` ${quizItems}.` : ""}`
       : "No quizzes or exams yet.";
+    const passRate = quizReport.pass_rate != null ? `${quizReport.pass_rate}%` : "—";
     reportBody.innerHTML = `<div class="metrics-grid admin-metrics-grid">
       <div class="metric-card"><span class="metric-label">Enrolled</span><strong class="metric-val">${report.enrolled}</strong></div>
       <div class="metric-card"><span class="metric-label">Active</span><strong class="metric-val">${report.active}</strong></div>
       <div class="metric-card"><span class="metric-label">Completed</span><strong class="metric-val">${report.completed}</strong></div>
       <div class="metric-card"><span class="metric-label">Fees due</span><strong class="metric-val text-orange">${naira(report.fees.due)}</strong></div>
+      <div class="metric-card"><span class="metric-label">Lessons published</span><strong class="metric-val">${report.lessons.published} of ${report.lessons.total}</strong></div>
+      <div class="metric-card"><span class="metric-label">Exam pass rate</span><strong class="metric-val">${esc(passRate)}</strong></div>
     </div>
     <ul class="lms-report-list">
       <li><strong>Fees:</strong> billed ${naira(report.fees.billed)}, paid ${naira(report.fees.paid)}, due ${naira(report.fees.due)} across ${report.fees.learners_with_balance} learner${report.fees.learners_with_balance === 1 ? "" : "s"}.</li>
@@ -1763,13 +1785,18 @@
           item.kind === "exam" ? `${item.max_attempts} attempt${item.max_attempts === 1 ? "" : "s"}` : "Unlimited attempts",
           `Pass mark ${item.pass_percent}%`,
           item.time_limit_minutes ? `${item.time_limit_minutes} min` : "No time limit",
-          `Position ${item.position}`,
-        ].join(" · ");
-        return `<div class="lms-project-review lms-quiz-admin-item">
-          <p><strong>${esc(item.title)}</strong> <span class="lms-pill ${item.published ? "lms-pill-done" : ""}">${item.published ? "Published" : "Draft"}</span></p>
-          <p class="lms-lesson-meta">${esc(meta)} · ${item.attempt_count} attempt${item.attempt_count === 1 ? "" : "s"}</p>
+          `${item.attempt_count} attempt${item.attempt_count === 1 ? "" : "s"}`,
+        ].join(", ");
+        return `<div class="lms-list-row lms-quiz-admin-item">
+          <div class="lms-list-main">
+            <div class="lms-list-title-row">
+              <strong class="lms-list-title">${esc(item.title)}</strong>
+              <span class="lms-badge ${item.published ? "is-live" : "is-draft"}">${item.published ? "Published" : "Draft"}</span>
+            </div>
+            <p class="lms-list-sub">${esc(meta)}</p>
+          </div>
           <div class="lms-inline-actions">
-            <button type="button" class="button button-small" data-lms-quiz-action="edit" data-id="${item.id}">Edit</button>
+            <button type="button" class="button button-small button-outline" data-lms-quiz-action="edit" data-id="${item.id}">Edit</button>
             <button type="button" class="button button-small button-outline" data-lms-quiz-action="attempts" data-id="${item.id}">Attempts</button>
             <button type="button" class="button button-small button-outline" data-lms-quiz-action="toggle" data-id="${item.id}" data-published="${item.published ? "1" : "0"}">${item.published ? "Hide" : "Publish"}</button>
             <button type="button" class="button button-small button-quiet" data-lms-quiz-action="up" data-id="${item.id}">Move up</button>
@@ -1779,7 +1806,7 @@
         </div>`;
       })
       .join("");
-    quizList.innerHTML = `<div class="portal-section-card"><h3 class="portal-card-heading">Course quizzes and exams</h3><div class="lms-quiz-admin-list">${items}</div></div>`;
+    quizList.innerHTML = `<div class="portal-section-card"><h3 class="portal-card-heading">Course assessments</h3><div class="lms-list">${items}</div></div>`;
   }
 
   function moduleOptions(selectedId) {
