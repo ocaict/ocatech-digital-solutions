@@ -3103,16 +3103,19 @@ function renderPortalAdmin() {
 
         <div id="lms-view-builder" class="hidden" data-lms-panel="builder">
           <div id="lms-modules-wrap" class="hidden">
-            <div class="portal-section-card">
-              <div class="portal-card-header-flex">
-                <div>
-                  <h3 class="portal-card-heading">Modules and lessons</h3>
-                  <p class="text-muted">Add modules in order, then add lessons to each module. Drag the dotted handle to move an item, or use Up and Down.</p>
+            <div class="portal-section-card lms-curriculum-card">
+              <div class="lms-curriculum-top">
+                <div class="lms-curriculum-summary" id="lms-curriculum-summary" role="group" aria-label="Curriculum summary">
+                  <div class="lms-summary-stat"><span class="lms-summary-value" data-lms-stat="modules">0</span><span class="lms-summary-label">Modules</span></div>
+                  <div class="lms-summary-stat"><span class="lms-summary-value" data-lms-stat="lessons">0</span><span class="lms-summary-label">Lessons</span></div>
+                  <div class="lms-summary-stat"><span class="lms-summary-value" data-lms-stat="minutes">0</span><span class="lms-summary-label">Total minutes</span></div>
+                  <div class="lms-summary-stat"><span class="lms-summary-value" data-lms-stat="published">0</span><span class="lms-summary-label">Published lessons</span></div>
                 </div>
                 <div class="admin-dir-actions">
                   <button type="button" id="lms-add-module-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-add-module-card">Add module</button>
                 </div>
               </div>
+              <p class="text-muted lms-curriculum-hint">Drag the dotted handle to move an item, or use Up and Down. Open a module to see its lessons.</p>
               <div id="lms-add-module-card" class="lms-form-card hidden">
                 <form id="lms-add-module-form" class="admin-form-grid">
                   <div class="form-group">

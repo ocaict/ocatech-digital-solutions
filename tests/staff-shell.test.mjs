@@ -90,6 +90,26 @@ test("course builder script uses the lesson drawer and readiness checks", () => 
   assert.match(staffLmsJs, /reorder-lessons/);
 });
 
+test("curriculum summary strip and module accordion are built", () => {
+  const staffLmsJs = fs.readFileSync(path.join(root, "assets", "js", "staff-lms.js"), "utf8");
+  assert.match(adminHtml, /id="lms-curriculum-summary"/);
+  for (const key of ["modules", "lessons", "minutes", "published"]) {
+    assert.match(adminHtml, new RegExp(`data-lms-stat="${key}"`));
+  }
+  assert.match(staffLmsJs, /function renderCurriculumSummary/);
+  assert.match(staffLmsJs, /data-module-toggle/);
+  assert.match(staffLmsJs, /data-module-body/);
+  assert.match(staffLmsJs, /aria-controls="\$\{bodyId\}"/);
+  assert.match(staffLmsJs, /const collapsedModules = new Set\(\)/);
+  assert.match(staffLmsJs, /class="lms-menu"/);
+  assert.match(staffLmsJs, /data-module-edit>Edit module</);
+  assert.match(staffLmsJs, /data-module-delete>Delete module</);
+  assert.match(staffLmsJs, /class="lms-module-number">Module \$\{index \+ 1\}/);
+  for (const selector of [".lms-curriculum-summary", ".lms-module-toggle", ".lms-menu-list", ".lms-overflow-btn"]) {
+    assert.ok(styles.includes(selector), `missing style ${selector}`);
+  }
+});
+
 test("staff layout fixes are in the stylesheet", () => {
   assert.match(styles, /\.admin-metrics-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
   assert.match(styles, /\.admin-metrics-grid \.metric-val \{[^}]*overflow-wrap: anywhere/s);

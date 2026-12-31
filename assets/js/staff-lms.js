@@ -95,6 +95,9 @@
 
   const DRAG_GLYPH =
     '<svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true" focusable="false"><circle cx="3" cy="3" r="1.6" fill="currentColor"/><circle cx="9" cy="3" r="1.6" fill="currentColor"/><circle cx="3" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="3" cy="15" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/></svg>';
+  const UP_GLYPH = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path></svg>';
+  const DOWN_GLYPH = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M5 12l7 7 7-7"></path></svg>';
+  const CHEVRON_GLYPH = '<svg class="lms-module-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>';
 
   let role = "";
   let courses = [];
@@ -113,6 +116,7 @@
   let attemptsGroup = "";
   let drawerReturnFocus = null;
   let settingsDirty = false;
+  const collapsedModules = new Set();
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
   const canIssue = () => ["owner", "admin", "desk"].includes(role);
@@ -908,51 +912,94 @@
     </li>`;
   }
 
-  function moduleHtml(module, data) {
-    const lessons = module.lessons.length
-      ? module.lessons.map((lesson) => lessonHtml(lesson)).join("")
+  function moduleMinutes(module) {
+    return (module.lessons || []).reduce((sum, lesson) => {
+      const minutes = Number(lesson.duration_minutes);
+      return sum + (minutes > 0 ? minutes : 0);
+    }, 0);
+  }
+
+  function moduleHtml(module, index) {
+    const lessons = module.lessons || [];
+    const count = lessons.length;
+    const minutes = moduleMinutes(module);
+    const collapsed = collapsedModules.has(Number(module.id));
+    const title = esc(module.title || "Untitled module");
+    const bodyId = `lms-module-body-${module.id}`;
+    const meta = `${count} lesson${count === 1 ? "" : "s"}${minutes ? ` · ${minutes} min` : ""}`;
+    const lessonRows = count
+      ? lessons.map((lesson) => lessonHtml(lesson)).join("")
       : '<li class="lms-lesson-item is-empty">No lessons yet. Use Add lesson to add one.</li>';
-    const count = module.lessons.length;
-    return `<article class="portal-section-card lms-module-card" data-module-id="${module.id}">
+    return `<article class="portal-section-card lms-module-card${collapsed ? " is-collapsed" : ""}" data-module-id="${module.id}">
       <div class="lms-module-head">
         <div class="lms-module-title-wrap">
           <button type="button" class="lms-drag-handle" draggable="true" data-module-drag aria-label="Drag to reorder this module" title="Drag to reorder">${DRAG_GLYPH}</button>
-          <h3 class="lms-module-title">${esc(module.title || "Untitled module")}</h3>
+          <h3 class="lms-module-title">
+            <button type="button" class="lms-module-toggle" data-module-toggle aria-expanded="${collapsed ? "false" : "true"}" aria-controls="${bodyId}">
+              ${CHEVRON_GLYPH}
+              <span class="lms-module-number">Module ${index + 1}</span>
+              <span class="lms-module-name">${title}</span>
+            </button>
+          </h3>
           <span class="lms-badge ${module.published ? "is-live" : "is-draft"}">${module.published ? "Published" : "Draft"}</span>
-          <span class="text-muted">${count} lesson${count === 1 ? "" : "s"}</span>
+          <span class="text-muted lms-module-meta">${esc(meta)}</span>
         </div>
-        <div class="lms-inline-actions">
-          <button type="button" class="button button-small button-outline" data-module-edit>Edit</button>
-          <button type="button" class="button button-small button-outline" data-module-move="up">Up</button>
-          <button type="button" class="button button-small button-outline" data-module-move="down">Down</button>
-          <button type="button" class="button button-small button-quiet" data-module-delete>Delete</button>
+        <div class="lms-inline-actions lms-module-actions">
+          <button type="button" class="button button-small button-outline lms-icon-button" data-module-move="up" aria-label="Move module up: ${title}" title="Move up">${UP_GLYPH}</button>
+          <button type="button" class="button button-small button-outline lms-icon-button" data-module-move="down" aria-label="Move module down: ${title}" title="Move down">${DOWN_GLYPH}</button>
+          <details class="lms-menu">
+            <summary class="lms-overflow-btn" aria-label="More actions for ${title}"><span aria-hidden="true">⋯</span></summary>
+            <div class="lms-menu-list">
+              <button type="button" data-module-edit>Edit module</button>
+              <button type="button" data-module-delete>Delete module</button>
+            </div>
+          </details>
         </div>
       </div>
-      <form class="admin-form-grid lms-module-edit-form hidden" data-module-edit-form>
-        <div class="form-group">
-          <label for="lms-module-title-${module.id}">Module title</label>
-          <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
+      <div class="lms-module-body${collapsed ? " hidden" : ""}" id="${bodyId}" data-module-body>
+        <form class="admin-form-grid lms-module-edit-form hidden" data-module-edit-form>
+          <div class="form-group">
+            <label for="lms-module-title-${module.id}">Module title</label>
+            <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
+          </div>
+          <div class="form-group">
+            <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
+          </div>
+          <div class="form-group-btn">
+            <button type="button" class="button button-small" data-module-save>Save module</button>
+            <button type="button" class="button button-small button-quiet" data-module-cancel>Cancel</button>
+          </div>
+        </form>
+        <ol class="lms-builder-lessons">${lessonRows}</ol>
+        <div class="lms-module-foot">
+          <button type="button" class="button button-small button-outline" data-lesson-add="${module.id}">Add lesson</button>
         </div>
-        <div class="form-group">
-          <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
-        </div>
-        <div class="form-group-btn">
-          <button type="button" class="button button-small" data-module-save>Save module</button>
-          <button type="button" class="button button-small button-quiet" data-module-cancel>Cancel</button>
-        </div>
-      </form>
-      <ol class="lms-builder-lessons">${lessons}</ol>
-      <div class="lms-module-foot">
-        <button type="button" class="button button-small button-outline" data-lesson-add="${module.id}">Add lesson</button>
       </div>
     </article>`;
+  }
+
+  function renderCurriculumSummary(data) {
+    const modules = data.modules || [];
+    const lessons = modules.flatMap((module) => module.lessons || []);
+    const minutes = modules.reduce((sum, module) => sum + moduleMinutes(module), 0);
+    const stats = {
+      modules: modules.length,
+      lessons: lessons.length,
+      minutes,
+      published: lessons.filter((lesson) => lesson.published).length,
+    };
+    for (const el of document.querySelectorAll("[data-lms-stat]")) {
+      const key = el.getAttribute("data-lms-stat");
+      if (key in stats) el.textContent = String(stats[key]);
+    }
   }
 
   function renderModules(data) {
     if (!modulesWrap || !modulesList) return;
     modulesWrap.classList.remove("hidden");
+    renderCurriculumSummary(data);
     modulesList.innerHTML = data.modules.length
-      ? data.modules.map((module) => moduleHtml(module, data)).join("")
+      ? data.modules.map((module, index) => moduleHtml(module, index)).join("")
       : '<div class="portal-section-card"><p class="text-muted">No modules yet. Use Add module to add one.</p></div>';
   }
 
@@ -1061,10 +1108,28 @@
       const moduleCard = event.target.closest(".lms-module-card");
       const lessonItem = event.target.closest(".lms-builder-lesson");
       try {
+        const moduleToggle = event.target.closest("[data-module-toggle]");
+        if (moduleToggle && moduleCard) {
+          const id = Number(moduleCard.getAttribute("data-module-id"));
+          const next = moduleToggle.getAttribute("aria-expanded") !== "true";
+          const body = moduleCard.querySelector("[data-module-body]");
+          moduleToggle.setAttribute("aria-expanded", next ? "true" : "false");
+          moduleCard.classList.toggle("is-collapsed", !next);
+          if (body) body.classList.toggle("hidden", !next);
+          if (next) collapsedModules.delete(id);
+          else collapsedModules.add(id);
+          return;
+        }
         const moduleButton = event.target.closest("[data-module-edit],[data-module-cancel],[data-module-save],[data-module-move],[data-module-delete]");
         if (moduleButton && moduleCard) {
           const id = Number(moduleCard.getAttribute("data-module-id"));
           if (moduleButton.hasAttribute("data-module-edit")) {
+            collapsedModules.delete(id);
+            moduleCard.classList.remove("is-collapsed");
+            const toggle = moduleCard.querySelector("[data-module-toggle]");
+            if (toggle) toggle.setAttribute("aria-expanded", "true");
+            moduleCard.querySelector("[data-module-body]")?.classList.remove("hidden");
+            moduleCard.querySelector(".lms-menu")?.removeAttribute("open");
             moduleCard.querySelector("[data-module-edit-form]")?.classList.remove("hidden");
             moduleCard.querySelector("[data-module-title]")?.focus();
           } else if (moduleButton.hasAttribute("data-module-cancel")) {
@@ -1086,6 +1151,7 @@
           } else if (moduleButton.hasAttribute("data-module-delete")) {
             if (!window.confirm("Delete this module? This cannot be undone.")) return;
             const data = await postJson("delete-module", { id });
+            collapsedModules.delete(id);
             setMsg(data.message, "success");
             loadBuilder(currentSlug);
           }

@@ -7455,10 +7455,43 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
   .lms-tab { flex: 0 0 auto; white-space: nowrap; }
 }
 .lms-check-label input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+#lms-modules { display: grid; gap: 1rem; }
+.lms-curriculum-card { display: grid; gap: 0.5rem; }
+.lms-curriculum-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }
+.lms-curriculum-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1.75rem; }
+.lms-summary-stat { display: grid; gap: 0.1rem; }
+.lms-summary-value { font-family: var(--font-head); font-size: 1.4rem; font-weight: 600; line-height: 1.1; color: var(--text); }
+.lms-summary-label { color: var(--muted); font-size: 0.8rem; }
+.lms-curriculum-hint { margin: 0; font-size: 0.88rem; }
+@media (max-width: 480px) {
+  .lms-curriculum-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 1rem; width: 100%; }
+  .lms-curriculum-top .admin-dir-actions { width: 100%; }
+}
+.lms-curriculum-card .lms-form-card { margin-top: 0.25rem; }
 .lms-module-card { display: grid; gap: 0.75rem; }
-.lms-module-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.lms-module-title { margin: 0; font-size: 1.05rem; }
-.lms-module-card .lms-module-head { align-items: center; justify-content: space-between; }
+.lms-module-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.lms-module-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; flex: 1 1 260px; min-width: 0; }
+.lms-module-title { margin: 0; font-size: 1.05rem; line-height: 1.3; min-width: 0; }
+.lms-module-toggle { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; max-width: 100%; padding: 0.25rem 0.5rem 0.25rem 0.35rem; margin-left: -0.35rem; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.lms-module-toggle:hover { background: var(--surface-2); }
+.lms-module-toggle:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lms-module-chevron { flex: 0 0 auto; color: var(--muted); transition: transform 0.15s ease; }
+.lms-module-toggle[aria-expanded="false"] .lms-module-chevron { transform: rotate(-90deg); }
+.lms-module-number { color: var(--muted); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.lms-module-name { min-width: 0; overflow-wrap: anywhere; }
+.lms-module-meta { font-size: 0.88rem; }
+.lms-module-actions { gap: 0.35rem; }
+.lms-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; padding: 0; }
+.lms-menu { position: relative; }
+.lms-menu > summary { list-style: none; }
+.lms-menu > summary::-webkit-details-marker { display: none; }
+.lms-overflow-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.lms-overflow-btn:hover { border-color: var(--muted); }
+.lms-overflow-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lms-menu-list { position: absolute; right: 0; top: calc(100% + 0.35rem); z-index: 20; min-width: 11rem; display: grid; gap: 0.1rem; padding: 0.35rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%); }
+.lms-menu-list button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lms-menu-list button:hover { background: var(--surface-2); }
+.lms-menu-list button:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; background: var(--surface-2); }
 .lms-module-edit-form { padding: 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .lms-module-foot { display: flex; justify-content: flex-start; }
 .lms-list { display: grid; gap: 0.65rem; }
@@ -7485,7 +7518,6 @@ body.lms-drawer-open { overflow: hidden; }
 @media (max-width: 640px) {
   .lms-drawer-panel { width: 100%; border-left: 0; }
 }
-.lms-module-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
 .lms-module-head .form-group { flex: 1 1 260px; margin: 0; }
 .lms-inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .lms-fee-line { display: grid; gap: 0.5rem; margin: 0.65rem 0; }
@@ -7515,7 +7547,8 @@ body.lms-drawer-open { overflow: hidden; }
 .lms-group-card h4 { margin: 0 0 0.35rem; }
 .lms-report-list { margin: 1rem 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
 @media (max-width: 480px) {
-  .lms-builder-toolbar, .lms-module-head { flex-direction: column; align-items: stretch; }
+  .lms-builder-toolbar { flex-direction: column; align-items: stretch; }
+  .lms-module-actions { width: 100%; }
   .lms-lesson-row { align-items: flex-start; }
   .lms-form-card .form-group-btn { display: grid; gap: 0.5rem; }
   .lms-form-card .form-group-btn .button { width: 100%; }
@@ -7833,7 +7866,7 @@ th[aria-sort="descending"] .lms-sort-btn::after { transform: rotate(180deg); opa
 .lms-module-summary::-webkit-details-marker { display: none; }
 .lms-summary-chevron { width: 0.55rem; height: 0.55rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; flex: 0 0 auto; }
 details[open] > .lms-module-summary .lms-summary-chevron { transform: rotate(45deg); }
-.lms-module-body { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+.lms-module-body { display: grid; gap: 0.75rem; margin-top: 0; }
 .lms-panel-disclosure summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--orange); font-weight: 600; }
 .lms-form-section { margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .lms-form-section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
