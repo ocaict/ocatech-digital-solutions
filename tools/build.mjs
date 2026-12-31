@@ -2965,7 +2965,9 @@ function renderPortalAdmin() {
           </div>
         </div>
 
-        <div class="portal-section-card lms-workspace-card">
+        <div id="lms-msg" class="alert-box hidden" role="alert"></div>
+
+        <div class="portal-section-card lms-workspace-card hidden">
           <div class="lms-workspace-head">
             <div>
               <p class="eyebrow">Course workspace</p>
@@ -2979,7 +2981,6 @@ function renderPortalAdmin() {
               <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
             </div>
           </div>
-          <div id="lms-msg" class="alert-box hidden" role="alert"></div>
           <div class="lms-subtabs" role="tablist" aria-label="Course tools">
             <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true" aria-controls="lms-view-builder">Curriculum</button>
             <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes">Classes and groups</button>

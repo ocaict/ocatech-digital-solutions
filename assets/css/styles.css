@@ -7724,6 +7724,7 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2); }
 .lms-badge.is-live { color: var(--green); border-color: rgb(34 197 94 / 0.35); background: rgb(34 197 94 / 0.12); }
 .lms-badge.is-draft { color: var(--orange); border-color: rgb(255 102 0 / 0.35); background: rgb(255 102 0 / 0.12); }
+.lms-admin-course-row { cursor: pointer; }
 .lms-admin-course-row td:first-child { min-width: 220px; }
 .lms-admin-course-title { display: block; color: var(--text); }
 .lms-admin-course-sub { display: block; font-size: 0.85rem; }
@@ -7754,6 +7755,8 @@ th[aria-sort="descending"] .lms-sort-btn::after { transform: rotate(180deg); opa
 }
 .lms-workspace-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .lms-workspace-actions { display: grid; gap: 0.5rem; min-width: 240px; }
+.lms-course-select { width: 100%; min-height: 44px; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 0.9rem; }
+.lms-course-select:focus-visible { border-color: var(--orange); outline: 2px solid var(--orange); outline-offset: 2px; }
 .lms-workspace-title { margin-bottom: 0.25rem; }
 .lms-workspace-meta { margin: 0; }
 .lms-new-course-card { margin-bottom: 1.25rem; }

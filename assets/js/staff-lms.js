@@ -222,6 +222,7 @@
   const newCourseToggle = document.querySelector("#lms-new-course-toggle");
   const backToListBtn = document.querySelector("#lms-back-to-list");
   const newCourseCard = document.querySelector("#lms-new-course-card");
+  const workspaceCard = document.querySelector(".lms-workspace-card");
   const newCourseCancel = document.querySelector("#lms-new-course-cancel");
   const coursesTbody = document.querySelector("#lms-courses-tbody");
   const courseSearch = document.querySelector("#lms-course-search");
@@ -323,7 +324,7 @@
       const right = sortValue(b);
       if (left < right) return -1 * direction;
       if (left > right) return 1 * direction;
-      return 0;
+      return String(a.title || "").localeCompare(String(b.title || ""));
     });
     for (const th of document.querySelectorAll(".lms-courses-table thead th[aria-sort]")) {
       const button = th.querySelector("[data-lms-sort]");
@@ -338,7 +339,8 @@
     coursesList.innerHTML = filtered.map((course) => {
       const modules = Number(course.modules_total || 0);
       const lessons = Number(course.lessons_total || 0);
-      const updated = course.updated_at ? String(course.updated_at).slice(0, 10) : "Not edited yet";
+      const updated = course.updated_at ? String(course.updated_at).slice(0, 10) : "—";
+      const content = modules || lessons ? `${modules} module${modules === 1 ? "" : "s"}, ${lessons} lesson${lessons === 1 ? "" : "s"}` : "Empty";
       const status = course.published ? "Published" : "Draft";
       const statusClass = course.published ? "is-live" : "is-draft";
       return `<tr class="lms-admin-course-row" data-course-slug="${esc(course.slug)}">
@@ -348,7 +350,7 @@
         </td>
         <td data-label="Status"><span class="lms-badge ${statusClass}">${esc(status)}</span></td>
         <td data-label="Price">${esc(formatNaira(course.fee))}</td>
-        <td data-label="Content">${modules} module${modules === 1 ? "" : "s"}, ${lessons} lesson${lessons === 1 ? "" : "s"}</td>
+        <td data-label="Content">${content}</td>
         <td data-label="Updated">${esc(updated)}</td>
         <td><button type="button" class="button button-small button-outline" data-lms-open-course="${esc(course.slug)}">Open course</button></td>
       </tr>`;
@@ -376,6 +378,7 @@
   function showCourseList() {
     currentSlug = "";
     if (courseSelect) courseSelect.value = "";
+    if (workspaceCard) workspaceCard.classList.add("hidden");
     if (previewWrap) previewWrap.classList.add("hidden");
     settingsCard?.classList.add("hidden");
     modulesWrap?.classList.add("hidden");
@@ -389,6 +392,7 @@
     if (!course) return;
     if (currentSlug !== (slug || "")) resetQuizState();
     currentSlug = slug;
+    if (workspaceCard) workspaceCard.classList.remove("hidden");
     if (courseSelect) courseSelect.value = slug;
     updateWorkspaceMeta(course);
     if (previewWrap) previewWrap.classList.remove("hidden");
@@ -482,9 +486,9 @@
   }
   if (coursesList) {
     coursesList.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-lms-open-course]");
-      if (!button) return;
-      openCourse(button.getAttribute("data-lms-open-course"), { historyMode: "push" });
+      const row = event.target.closest("tr[data-course-slug]");
+      if (!row) return;
+      openCourse(row.getAttribute("data-course-slug"), { historyMode: "push" });
     });
   }
   if (backToListBtn) {
