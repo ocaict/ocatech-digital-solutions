@@ -53,6 +53,7 @@ import { onRequestPost as authCheckEmailPost } from "./api/auth/check-email.js";
 import { onRequestPost as authCompleteRegistrationPost } from "./api/auth/complete-registration.js";
 import { onRequestPost as portalLogoutPost } from "./api/portal/logout.js";
 import { onRequestGet as portalMeGet } from "./api/portal/me.js";
+import { onRequestGet as portalSessionGet } from "./api/portal/session.js";
 import { onRequestPost as portalChangePasswordPost } from "./api/portal/change-password.js";
 import { onRequestPost as portalPayBalancePost } from "./api/portal/pay-balance.js";
 import { onRequestPost as portalSubmitProjectPost } from "./api/portal/submit-project.js";
@@ -277,6 +278,9 @@ export default {
     if (pathname === "/api/portal/logout") return postOnly(request, env, ctx, portalLogoutPost);
     if (pathname === "/api/portal/me") {
       return secure(await portalMeGet({ request, env, ctx, params: {} }));
+    }
+    if (pathname === "/api/portal/session") {
+      return secure(await portalSessionGet({ request, env, ctx, params: {} }));
     }
     if (pathname === "/api/portal/change-password") return postOnly(request, env, ctx, portalChangePasswordPost);
     if (pathname === "/api/portal/pay-balance") return postOnly(request, env, ctx, portalPayBalancePost);

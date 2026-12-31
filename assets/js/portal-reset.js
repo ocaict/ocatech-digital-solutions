@@ -129,6 +129,7 @@
         if (!res.ok || !data.ok) {
           throw new Error(data.message || "Could not update password.");
         }
+        document.cookie = "ocatech_signed_in=1; Path=/; Max-Age=1209600; SameSite=Lax; Secure";
         window.location.href = "/portal/";
       } catch (err) {
         showBox(resetError, err.message || "Unable to reset password.", "error");

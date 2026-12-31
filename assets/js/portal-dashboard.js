@@ -341,6 +341,16 @@
       return;
     }
 
+    const welcomeBox = document.querySelector("#portal-welcome");
+    try {
+      if (welcomeBox && new URLSearchParams(window.location.search).get("welcome") === "registration-complete") {
+        welcomeBox.classList.remove("hidden");
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("welcome");
+        window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+    } catch {}
+
     try {
       // Signed-in account with no student row: webinars and account settings only.
       if (!data.student) {

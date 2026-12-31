@@ -1752,11 +1752,12 @@ function renderPortalLogin() {
     <div class="portal-card" id="login-card">
       <div id="login-error-msg" class="alert-box alert-error hidden" role="alert"></div>
 
-      <form id="portal-login-form" class="portal-form">
-        <div class="form-group">
+      <form id="portal-login-form" class="portal-form" novalidate>
+        <div class="form-group" id="login-email-group">
           <label for="login-identifier">Email address</label>
-          <input type="text" id="login-identifier" name="identifier" placeholder="you@example.com" autocomplete="username" inputmode="email" required>
+          <input type="email" id="login-identifier" name="identifier" placeholder="you@example.com" autocomplete="username" inputmode="email" aria-describedby="login-identifier-error" required>
           <small class="form-help">Use the email address you signed up with, or the one you gave at the centre.</small>
+          <p id="login-identifier-error" class="form-error hidden"></p>
         </div>
 
         <button type="button" id="login-continue-btn" class="button button-full">
@@ -1766,7 +1767,11 @@ function renderPortalLogin() {
         <div id="login-password-block" class="hidden">
           <div class="form-group">
             <label for="login-secret">Password</label>
-            <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" required>
+            <div class="password-field">
+              <input type="password" id="login-secret" name="secret" autocomplete="current-password" placeholder="Enter your password" aria-describedby="login-secret-error" required>
+              <button type="button" class="password-toggle" id="login-password-toggle" aria-controls="login-secret" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <p id="login-secret-error" class="form-error hidden"></p>
             <small class="form-help">Use the password you chose when you created your account.</small>
           </div>
 
@@ -1778,6 +1783,8 @@ function renderPortalLogin() {
         <div id="login-complete-block" class="hidden">
           <a id="login-complete-link" class="button button-full" href="/portal/complete-registration/">Complete your registration</a>
         </div>
+
+        <button type="button" id="login-change-email-btn" class="link-button hidden">Use a different email</button>
       </form>
 
       <div class="portal-card-footer">
@@ -1961,32 +1968,44 @@ function renderPortalCompleteRegistration() {
 <section class="page-head wrap text-center portal-hero">
   <span class="eyebrow">Complete registration</span>
   <h1>Complete your registration</h1>
+  <p class="section-lead">Set your password so you can sign in to your OCATECH account.</p>
 </section>
 
 <section class="section">
   <div class="wrap portal-wrap">
     <div class="portal-card">
+      <ol class="portal-steps">
+        <li><strong>Enter your email</strong> and request a code.</li>
+        <li><strong>Type the 6-digit code</strong> from your email.</li>
+        <li><strong>Choose a password</strong> and finish.</li>
+      </ol>
       <div id="complete-error-msg" class="alert-box alert-error hidden" role="alert"></div>
 
       <form id="complete-form" class="portal-form" novalidate>
         <div class="form-group">
           <label for="complete-email">Email address</label>
-          <input type="email" id="complete-email" name="email" placeholder="you@example.com" autocomplete="email" required>
-        </div>
-
-        <div class="form-group">
-          <label for="complete-code">6-digit code</label>
-          <input type="text" id="complete-code" name="code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="6" required>
+          <input type="email" id="complete-email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" aria-describedby="complete-email-help complete-email-error" required>
+          <small id="complete-email-help" class="form-help">Use the email address you gave at the centre.</small>
+          <p id="complete-email-error" class="form-error hidden"></p>
+          <button type="button" id="complete-change-email-btn" class="link-button hidden">Use a different email</button>
         </div>
 
         <div class="form-group">
           <button type="button" id="complete-send-code-btn" class="button button-secondary button-full">Send code to my email</button>
-          <p id="complete-send-status" class="text-muted hidden"></p>
+          <p id="complete-send-status" class="form-help hidden" role="status"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-code">6-digit code</label>
+          <input type="text" id="complete-code" name="code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="6" aria-describedby="complete-code-help complete-code-error" required>
+          <small id="complete-code-help" class="form-help">Enter the 6-digit code from your email. It works once and expires in 15 minutes.</small>
+          <p id="complete-code-error" class="form-error hidden"></p>
         </div>
 
         <div class="form-group">
           <label for="complete-name">Full name</label>
-          <input type="text" id="complete-name" name="name" placeholder="Your full name" autocomplete="name" maxlength="80" required>
+          <input type="text" id="complete-name" name="name" placeholder="Your full name" autocomplete="name" maxlength="80" aria-describedby="complete-name-error" required>
+          <p id="complete-name-error" class="form-error hidden"></p>
         </div>
 
         <div class="form-group">
@@ -1996,12 +2015,18 @@ function renderPortalCompleteRegistration() {
 
         <div class="form-group">
           <label for="complete-password">New password</label>
-          <input type="password" id="complete-password" name="password" autocomplete="new-password" minlength="8" placeholder="8+ chars (Aa1!)" required>
+          <div class="password-field">
+            <input type="password" id="complete-password" name="password" autocomplete="new-password" minlength="8" placeholder="Create a password" aria-describedby="complete-password-help complete-password-error" required>
+            <button type="button" id="complete-password-toggle" class="password-toggle" aria-controls="complete-password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+          <small id="complete-password-help" class="form-help">At least 8 characters, including uppercase, lowercase, a number, and a symbol (like !@#$).</small>
+          <p id="complete-password-error" class="form-error hidden"></p>
         </div>
 
         <div class="form-group">
           <label for="complete-confirm">Confirm password</label>
-          <input type="password" id="complete-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" required>
+          <input type="password" id="complete-confirm" name="confirm" autocomplete="new-password" minlength="8" placeholder="Type it again" aria-describedby="complete-confirm-error" required>
+          <p id="complete-confirm-error" class="form-error hidden"></p>
         </div>
 
         <button type="submit" id="complete-submit-btn" class="button button-full">
@@ -2018,7 +2043,7 @@ function renderPortalCompleteRegistration() {
 
   return {
     title: "Complete your registration | OCATECH Digital Solutions",
-    description: "Complete your OCATECH registration using the reset code you received.",
+    description: "Complete your OCATECH registration with the 6-digit code we email you and choose your password.",
     canonical: urls.for("/portal/complete-registration/"),
     inner,
     jsonLd: [breadcrumbJsonLd([["Home", urls.home], ["Student portal", urls.for("/portal/login/")], ["Complete registration", urls.for("/portal/complete-registration/")]])],
@@ -2046,6 +2071,7 @@ function renderPortalDashboard() {
 
 <section class="section">
   <div class="wrap portal-wrap">
+    <div id="portal-welcome" class="alert-box alert-success hidden" role="status">Registration complete. Welcome to your OCATECH account.</div>
     <div id="portal-loading" class="text-center py-8">
       <p class="text-lead">Loading your dashboard details…</p>
     </div>

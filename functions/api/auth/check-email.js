@@ -3,14 +3,13 @@
 // the address exists.  The response is always the same shape so that an
 // unauthenticated caller cannot enumerate valid emails.
 //
-// Rate limits: 10 calls per hashed IP per day, kind `email-status`.
-// If the limit is exceeded the endpoint returns a generic error and a
-// WhatsApp hand-off suggestion.
+// Rate limits: 30 calls per hashed IP per hour, kind `email-status`.
+// Each call is logged so the limit holds across requests.
 
-import { jsonResponse, normalizeEmail, isValidEmail, hashIp, countFailures } from "../../lib/auth.js";
-import { LOCKOUT_FAILURES, LOCKOUT_WINDOW_MS } from "../../lib/auth.js";
+import { jsonResponse, normalizeEmail, isValidEmail, hashIp, logAttempt } from "../../lib/auth.js";
 
-const MAX_ATTEMPTS = 10;
+const MAX_ATTEMPTS = 30;
+const WINDOW_MS = 60 * 60 * 1000;
 const GENERIC_ERROR = "We are checking the account. Please try again later.";
 
 export async function onRequestPost(context) {
@@ -32,18 +31,20 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Enter a valid email address." }, 400);
   }
 
-  // Throttle per hashed IP
+  // Throttle per hashed IP, checked before this request is logged.
   const ipHash = await hashIp(request, env.IP_SALT || "local");
   try {
-    const failures = await countFailures(env.DB, "email-status", email, LOCKOUT_WINDOW_MS);
-    // We count per-email attempts within the IP window, but the cap is per-IP.
-    // To keep the implementation simple we reuse the same throttle logic.
-    if (failures >= MAX_ATTEMPTS) {
-      return jsonResponse({ ok: false, message: "Too many attempts. Please try again later." }, 429, { "Retry-After": String(LOCKOUT_WINDOW_MS / 1000) });
+    const row = await env.DB
+      .prepare("SELECT COUNT(*) AS total FROM auth_attempts WHERE kind = 'email-status' AND ip_hash = ? AND created_at > ?")
+      .bind(ipHash, Date.now() - WINDOW_MS)
+      .first();
+    if (Number(row?.total || 0) >= MAX_ATTEMPTS) {
+      return jsonResponse({ ok: false, message: "Too many attempts. Please try again later." }, 429, { "Retry-After": "3600" });
     }
   } catch (e) {
     console.error("email-status throttle check failed:", e);
   }
+  await logAttempt(env.DB, "email-status", email, ipHash, "request");
 
   let status = "unknown"; // default: act as if not found
   try {

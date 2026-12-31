@@ -177,6 +177,7 @@
         if (!res.ok || !data.ok) {
           throw new Error(data.message || "That code did not work. Check it or request a new one.");
         }
+        document.cookie = "ocatech_signed_in=1; Path=/; Max-Age=1209600; SameSite=Lax; Secure";
         window.location.href = "/portal/";
       } catch (err) {
         showBox(verifyError, err.message || "Could not confirm the code. Check your network and try again.");

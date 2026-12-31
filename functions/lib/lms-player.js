@@ -74,7 +74,6 @@ function accountSidebar(activeNav) {
   <p class="lms-sidebar-title">My learning</p>
   <nav class="lms-sidebar-nav" aria-label="Account pages">${links}</nav>
   <div class="lms-sidebar-foot">
-    <a class="lms-sidebar-site" href="/">Main website</a>
     <form method="post" action="/portal/logout">
       <button type="submit" class="lms-sidebar-signout">Sign out</button>
     </form>
@@ -142,7 +141,12 @@ ${extraHead}
     <span><strong>OCA<span>TECH</span></strong><small>Learning</small></span>
   </a>
   <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
-  <a class="lms-topbar-site" href="/">Main website</a>
+  <div class="lms-topbar-actions">
+    <a class="lms-topbar-site" href="/">Main website</a>
+    <form method="post" action="/portal/logout" class="lms-topbar-signout-form">
+      <button type="submit" class="lms-topbar-signout">Sign out</button>
+    </form>
+  </div>
 </header>
 <div class="lms-account-shell">
 ${accountSidebar(activeNav)}

@@ -56,6 +56,88 @@
     });
   }
 
+  // Signed-in header: swap "Sign in" for an account menu once a session is confirmed.
+  function hasSignedInHint() {
+    return /(?:^|;\s*)ocatech_signed_in=1(?:;|$)/.test(document.cookie || "");
+  }
+  function clearSignedInHint() {
+    document.cookie = "ocatech_signed_in=; Path=/; Max-Age=0; SameSite=Lax; Secure";
+  }
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form && form.getAttribute && form.getAttribute("action") === "/portal/logout") clearSignedInHint();
+  }, true);
+  document.querySelector("#portal-logout-btn")?.addEventListener("click", clearSignedInHint);
+
+  async function enhanceSignedInNav() {
+    if (!nav || !hasSignedInHint()) return;
+    let data = null;
+    try {
+      const res = await fetch("/api/portal/session", { credentials: "same-origin" });
+      data = await res.json();
+    } catch {
+      return;
+    }
+    if (!data || !data.signedIn) {
+      clearSignedInHint();
+      return;
+    }
+    const actions = nav.querySelector(".nav-actions");
+    const portalLink = actions?.querySelector(".nav-portal-link");
+    if (!actions || !portalLink) return;
+
+    const details = document.createElement("details");
+    details.className = "nav-group nav-account";
+    const summary = document.createElement("summary");
+    summary.className = "nav-trigger";
+    const label = document.createElement("span");
+    label.textContent = "My account";
+    summary.append(label);
+    summary.insertAdjacentHTML("beforeend", '<svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>');
+    details.append(summary);
+
+    const menu = document.createElement("div");
+    menu.className = "nav-menu";
+    const nameEl = document.createElement("p");
+    nameEl.className = "nav-account-hello";
+    nameEl.textContent = data.name ? `Signed in as ${data.name}` : "Signed in";
+    menu.append(nameEl);
+
+    const path = location.pathname;
+    const links = [
+      ["My account", "/portal/", path === "/portal/" || path === "/portal"],
+      ["My courses", "/portal/courses/", path.startsWith("/portal/courses/")],
+      ["Live classes", "/portal/live/", path.startsWith("/portal/live/")],
+      ["Profile", "/portal/profile/", path.startsWith("/portal/profile/")],
+    ];
+    links.forEach(([text, href, current]) => {
+      const link = document.createElement("a");
+      link.href = href;
+      link.textContent = text;
+      if (current) link.setAttribute("aria-current", "page");
+      menu.append(link);
+    });
+
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = "/portal/logout";
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.className = "nav-signout";
+    button.textContent = "Sign out";
+    form.append(button);
+    menu.append(form);
+    details.append(menu);
+
+    portalLink.replaceWith(details);
+    navGroups.push(details);
+    details.addEventListener("toggle", () => {
+      if (!details.open) return;
+      navGroups.forEach((other) => { if (other !== details && other.open) other.open = false; });
+    });
+  }
+  enhanceSignedInNav();
+
   const courseList = document.querySelector("#course-list");
   if (courseList) {
     const track = new URLSearchParams(location.search).get("track") || "all";
