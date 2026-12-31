@@ -55,6 +55,15 @@ test("course workspace tabs, lesson drawer and settings cards are built", () => 
   for (const id of ["lms-subtab-builder", "lms-subtab-settings", "lms-subtab-classes", "lms-subtab-quizzes", "lms-subtab-reports"]) {
     assert.match(adminHtml, new RegExp(`id="${id}"`));
   }
+  assert.match(adminHtml, /id="lms-list-view"/);
+  assert.match(adminHtml, /id="lms-back-to-list"[^>]*class="lms-back-link"[^>]*>[^<]*<svg[^>]*>.*?<\/svg>All courses<\/a>/s);
+  assert.doesNotMatch(adminHtml, /id="lms-course-select"/);
+  assert.match(adminHtml, /class="lms-tabs" role="tablist"/);
+  for (const count of ["builder", "classes", "quizzes"]) {
+    assert.match(adminHtml, new RegExp(`data-lms-tab-count="${count}"`));
+  }
+  assert.ok(adminHtml.indexOf("id=\"lms-subtab-quizzes\"") < adminHtml.indexOf("id=\"lms-subtab-reports\""));
+  assert.ok(adminHtml.indexOf("id=\"lms-subtab-reports\"") < adminHtml.indexOf("id=\"lms-subtab-settings\""));
   assert.match(adminHtml, /id="lms-view-settings"[^>]*data-lms-panel="settings"/);
   assert.match(adminHtml, /id="lms-lesson-drawer"[^>]*lms-drawer/);
   assert.match(adminHtml, /id="lms-publish-checklist"/);
@@ -69,6 +78,11 @@ test("course builder script uses the lesson drawer and readiness checks", () => 
   assert.match(staffLmsJs, /function syncLessonKindFields/);
   assert.match(staffLmsJs, /function renderPublishChecklist/);
   assert.match(staffLmsJs, /function setSettingsDirty/);
+  assert.match(staffLmsJs, /function showCourseList/);
+  assert.match(staffLmsJs, /function prefetchTabCounts/);
+  assert.match(staffLmsJs, /data-lms-tab-count/);
+  assert.match(staffLmsJs, /listView\.classList\.add\("hidden"\)/);
+  assert.doesNotMatch(staffLmsJs, /lms-course-select/);
   assert.match(staffLmsJs, /data-kind-group/);
   assert.match(staffLmsJs, /data-module-drag/);
   assert.match(staffLmsJs, /data-lesson-drag/);

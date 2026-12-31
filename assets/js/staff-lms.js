@@ -3,8 +3,7 @@
 // server are escaped before they go into HTML. No inline scripts or styles.
 
 (() => {
-  const courseSelect = document.querySelector("#lms-course-select");
-  if (!courseSelect) return;
+  if (!document.querySelector(".lms-workspace-card")) return;
 
   const msgBox = document.querySelector("#lms-msg");
   const previewWrap = document.querySelector("#lms-preview-link-wrap");
@@ -246,6 +245,9 @@
   const backToListBtn = document.querySelector("#lms-back-to-list");
   const newCourseCard = document.querySelector("#lms-new-course-card");
   const workspaceCard = document.querySelector(".lms-workspace-card");
+  const listView = document.querySelector("#lms-list-view");
+  const listTitle = document.querySelector("#lms-list-title");
+  let tabCounts = { builder: null, classes: null, quizzes: null };
   const newCourseCancel = document.querySelector("#lms-new-course-cancel");
   const coursesTbody = document.querySelector("#lms-courses-tbody");
   const courseSearch = document.querySelector("#lms-course-search");
@@ -391,8 +393,8 @@
     workspaceTitle.textContent = course.title || "Untitled course";
     const modules = Number(course.modules_total || 0);
     const lessons = Number(course.lessons_total || 0);
-    const bits = [`${modules} module${modules === 1 ? "" : "s"}`, `${lessons} lesson${lessons === 1 ? "" : "s"}`, formatNaira(course.fee), deliveryLabel(course.delivery), course.published ? "Published" : "Draft"];
-    workspaceMeta.textContent = bits.join(", ");
+    const bits = [`${modules} module${modules === 1 ? "" : "s"}`, `${lessons} lesson${lessons === 1 ? "" : "s"}`, deliveryLabel(course.delivery), formatNaira(course.fee)];
+    workspaceMeta.textContent = bits.join(" · ");
     if (workspaceStatus) {
       workspaceStatus.textContent = course.published ? "Published" : "Draft";
       workspaceStatus.className = `lms-badge ${course.published ? "is-live" : "is-draft"}`;
@@ -400,44 +402,100 @@
     }
   }
 
-  function showCourseList() {
+  function resetTabCounts() {
+    tabCounts = { builder: null, classes: null, quizzes: null };
+    renderTabCounts();
+  }
+
+  function renderTabCounts() {
+    for (const el of document.querySelectorAll("[data-lms-tab-count]")) {
+      const key = el.getAttribute("data-lms-tab-count");
+      const value = tabCounts[key];
+      if (value == null) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = String(value);
+        el.classList.remove("hidden");
+      }
+    }
+  }
+
+  function setTabCount(name, value) {
+    if (!Object.prototype.hasOwnProperty.call(tabCounts, name)) return;
+    const number = Number(value);
+    tabCounts[name] = Number.isFinite(number) ? number : null;
+    renderTabCounts();
+  }
+
+  async function prefetchTabCounts(slug) {
+    const requests = [
+      getJson(`/api/staff/lms?action=groups&course=${encodeURIComponent(slug)}`)
+        .then((data) => ["classes", (data.groups || []).length])
+        .catch(() => null),
+    ];
+    if (canBuild()) {
+      requests.push(getJson(`/api/staff/lms?action=quizzes&course=${encodeURIComponent(slug)}`)
+        .then((data) => ["quizzes", (data.assessments || []).length])
+        .catch(() => null));
+    }
+    for (const result of await Promise.all(requests)) {
+      if (!result || currentSlug !== slug) continue;
+      setTabCount(result[0], result[1]);
+    }
+  }
+
+  function focusHeading(el, scrollTarget) {
+    if (!el) return;
+    if (scrollTarget) scrollTarget.scrollIntoView({ block: "start" });
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+  }
+
+  function showCourseList(options = {}) {
     closeLessonDrawer();
     currentSlug = "";
-    if (courseSelect) courseSelect.value = "";
     if (workspaceCard) workspaceCard.classList.add("hidden");
+    if (listView) listView.classList.remove("hidden");
+    for (const panel of viewPanels) panel.classList.add("hidden");
     if (previewWrap) previewWrap.classList.add("hidden");
     settingsCard?.classList.add("hidden");
     modulesWrap?.classList.add("hidden");
+    resetTabCounts();
     updateWorkspaceMeta(null);
-    if (backToListBtn) backToListBtn.classList.add("hidden");
     syncCourseUrl("replace");
+    if (options.focus) focusHeading(listTitle, listView);
   }
 
   function openCourse(slug, options = {}) {
     const course = courses.find((item) => item.slug === slug);
     if (!course) return;
     closeLessonDrawer();
-    if (currentSlug !== (slug || "")) resetQuizState();
+    if (currentSlug !== (slug || "")) {
+      resetQuizState();
+      resetTabCounts();
+    }
     currentSlug = slug;
+    if (listView) listView.classList.add("hidden");
     if (workspaceCard) workspaceCard.classList.remove("hidden");
-    if (courseSelect) courseSelect.value = slug;
     updateWorkspaceMeta(course);
+    setTabCount("builder", course.modules_total ?? 0);
     if (previewWrap) previewWrap.classList.remove("hidden");
     if (previewLink) previewLink.href = `/staff/preview/${encodeURIComponent(currentSlug)}/`;
-    if (backToListBtn) backToListBtn.classList.remove("hidden");
     const requestedView = normalizeView(options.view || "");
     const targetView = requestedView || (canBuild() ? "builder" : "classes");
     setView(targetView, options.historyMode === "push" ? "push" : "replace");
+    if (options.focus === true || options.historyMode === "push") focusHeading(workspaceTitle, workspaceCard);
+    prefetchTabCounts(slug);
   }
 
   async function loadCourses() {
     try {
       const data = await getJson("/api/staff/lms?action=courses");
       courses = data.courses || [];
-      courseSelect.innerHTML = '<option value="">Choose a course…</option>' + courses.map((course) => {
-        const status = course.published ? "Published" : "Draft";
-        return `<option value="${esc(course.slug)}">${esc(course.title)} (${esc(status)})</option>`;
-      }).join("");
       renderCourseList();
       const requestedSlug = new URLSearchParams(window.location.search).get("course") || "";
       if (requestedSlug && courses.some((course) => course.slug === requestedSlug) && coursesPageActive()) {
@@ -449,15 +507,6 @@
       setMsg(error.message, "error");
       if (coursesList) coursesList.innerHTML = '<tr><td colspan="6" class="text-center py-4">Could not load courses.</td></tr>';
     }
-  }
-
-  function selectCourse(slug) {
-    if (!slug) {
-      showCourseList();
-      return;
-    }
-    setMsg("");
-    openCourse(slug, { historyMode: "push" });
   }
 
   if (newCourseToggle && newCourseCard) {
@@ -519,16 +568,13 @@
     });
   }
   if (backToListBtn) {
-    backToListBtn.addEventListener("click", () => {
+    backToListBtn.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
       setMsg("");
-      showCourseList();
+      showCourseList({ focus: true });
     });
   }
-
-  courseSelect.addEventListener("change", () => {
-    setMsg("");
-    selectCourse(courseSelect.value);
-  });
 
   /* ---------------------------------------------------------------- */
   /* Builder: settings, modules, lessons                              */
@@ -538,6 +584,7 @@
     try {
       const data = await getJson(`/api/staff/lms?action=course&course=${encodeURIComponent(slug)}`);
       builder = data;
+      if (currentSlug === slug) setTabCount("builder", (data.modules || []).length);
       renderSettings(data.course);
       renderModules(data);
       renderPublishChecklist(data);
@@ -683,7 +730,7 @@
         if (newCourseToggle) newCourseToggle.setAttribute("aria-expanded", "false");
         await loadCourses();
         if (data.course?.slug) {
-          selectCourse(data.course.slug);
+          openCourse(data.course.slug, { historyMode: "push" });
         }
       } catch (error) {
         setMsg(error.message, "error");
@@ -1218,6 +1265,7 @@
     try {
       const data = await getJson(`/api/staff/lms?action=groups&course=${encodeURIComponent(slug)}`);
       groupsData = data;
+      if (currentSlug === slug) setTabCount("classes", (data.groups || []).length);
       if (groupInstructorSelect) {
         const current = groupInstructorSelect.value;
         groupInstructorSelect.innerHTML = '<option value="">Not assigned</option>' + (data.instructors || []).map((person) =>
@@ -1877,8 +1925,10 @@
   }
 
   async function reloadQuizData() {
-    const data = await getJson(`/api/staff/lms?action=quizzes&course=${encodeURIComponent(currentSlug)}`);
+    const slug = currentSlug;
+    const data = await getJson(`/api/staff/lms?action=quizzes&course=${encodeURIComponent(slug)}`);
     quizzes = data.assessments || [];
+    if (currentSlug === slug) setTabCount("quizzes", quizzes.length);
     renderQuizList();
     if (editingQuizId != null) {
       if (editingQuizId > 0) {

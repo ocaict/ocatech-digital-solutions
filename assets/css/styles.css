@@ -7443,10 +7443,18 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 /* Staff course builder, groups and reports (Phase 3.4) */
 .lms-builder-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; justify-content: space-between; margin-top: 0.75rem; }
 .lms-builder-toolbar .form-group { flex: 1 1 260px; margin: 0; }
-.lms-subtabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.lms-subtab { min-height: 44px; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
-.lms-subtab.active { background: var(--dashboard-accent, var(--orange)); color: var(--navy-text, #071125); border-color: var(--dashboard-accent, var(--orange)); font-weight: 600; }
-.lms-subtab:focus-visible, .lms-check-label input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lms-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+.lms-tab { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0.5rem 0.1rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
+.lms-tab:hover { color: var(--text); }
+.lms-tab.active { color: var(--text); border-bottom-color: var(--dashboard-accent, var(--orange)); font-weight: 600; }
+.lms-tab:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
+.lms-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
+.lms-tab.active .lms-tab-count { color: var(--text); }
+@media (max-width: 640px) {
+  .lms-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 0.25rem 1.25rem; scrollbar-width: thin; }
+  .lms-tab { flex: 0 0 auto; white-space: nowrap; }
+}
+.lms-check-label input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .lms-module-card { display: grid; gap: 0.75rem; }
 .lms-module-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .lms-module-title { margin: 0; font-size: 1.05rem; }
@@ -7508,7 +7516,6 @@ body.lms-drawer-open { overflow: hidden; }
 .lms-report-list { margin: 1rem 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
 @media (max-width: 480px) {
   .lms-builder-toolbar, .lms-module-head { flex-direction: column; align-items: stretch; }
-  .lms-subtab { flex: 1 1 auto; }
   .lms-lesson-row { align-items: flex-start; }
   .lms-form-card .form-group-btn { display: grid; gap: 0.5rem; }
   .lms-form-card .form-group-btn .button { width: 100%; }
@@ -7791,8 +7798,17 @@ th[aria-sort="descending"] .lms-sort-btn::after { transform: rotate(180deg); opa
   .lms-courses-table td:last-child { padding-top: 0.65rem; }
   .lms-courses-table td:last-child .button { width: 100%; }
 }
-.lms-workspace-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.lms-workspace-card, #lms-list-view { scroll-margin-top: 84px; }
+.lms-workspace-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.lms-workspace-ident { display: grid; gap: 0.2rem; min-width: 0; }
+.lms-back-link { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; width: fit-content; color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+.lms-back-link:hover { color: var(--text); text-decoration: underline; }
+.lms-back-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
 .lms-workspace-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.lms-workspace-title { margin: 0; font-size: 1.45rem; line-height: 1.2; }
+.lms-workspace-title:focus { outline: none; }
+.lms-workspace-title:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; border-radius: 4px; }
+.lms-workspace-meta { margin: 0; font-size: 0.92rem; }
 .lms-form-card { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .lms-settings-form { display: block; }
 .lms-settings-form .portal-section-card { margin-bottom: 1.25rem; }
@@ -7808,11 +7824,9 @@ th[aria-sort="descending"] .lms-sort-btn::after { transform: rotate(180deg); opa
   .lms-settings-save { flex-direction: column; align-items: stretch; }
   .lms-settings-save .button { width: 100%; margin-left: 0; }
 }
-.lms-workspace-actions { display: grid; gap: 0.5rem; min-width: 240px; }
-.lms-course-select { width: 100%; min-height: 44px; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 0.9rem; }
-.lms-course-select:focus-visible { border-color: var(--orange); outline: 2px solid var(--orange); outline-offset: 2px; }
-.lms-workspace-title { margin-bottom: 0.25rem; }
-.lms-workspace-meta { margin: 0; }
+.lms-workspace-actions { display: flex; align-items: center; gap: 0.5rem; }
+.lms-workspace-actions p { margin: 0; }
+.lms-workspace-actions .button { min-height: 44px; }
 .lms-new-course-card { margin-bottom: 1.25rem; }
 .lms-module-card { margin-bottom: 0; }
 .lms-module-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text); }
@@ -7824,6 +7838,6 @@ details[open] > .lms-module-summary .lms-summary-chevron { transform: rotate(45d
 .lms-form-section { margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .lms-form-section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
 @media (max-width: 900px) {
-  .lms-workspace-actions { min-width: 0; width: 100%; }
+  .lms-workspace-actions { min-width: 0; }
   .lms-admin-course-row td:first-child { min-width: 0; }
 }
