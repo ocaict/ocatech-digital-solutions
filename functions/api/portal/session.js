@@ -18,10 +18,12 @@ export async function onRequestGet(context) {
     ]);
     if (!account && !student) return jsonResponse({ ok: true, signedIn: false }, 200);
     const name = String(account?.name || student?.name || "").trim();
+    const email = String(account?.email || student?.email || "").trim();
     return jsonResponse({
       ok: true,
       signedIn: true,
       name,
+      email,
       firstName: name.split(/\s+/)[0] || "",
     }, 200);
   } catch (error) {

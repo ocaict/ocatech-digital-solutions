@@ -93,7 +93,7 @@ export async function onRequestGetList(context) {
   }
 
   const list = await getLmsLiveList(env.DB, account);
-  return htmlResponse(renderLiveListPage(list));
+  return htmlResponse(renderLiveListPage({ ...list, account }));
 }
 
 export async function onRequestGetRoom(context) {

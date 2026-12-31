@@ -118,13 +118,13 @@ export async function onRequestGet(context) {
 
   if (page === "quizzes") {
     const groups = await getAccountQuizzes(env.DB, account);
-    return htmlResponse(renderQuizzesPage({ groups }));
+    return htmlResponse(renderQuizzesPage({ groups, account }));
   }
 
   if (page === "certificates") {
     const home = await getLmsHome(env.DB, account);
     const items = await certificateItems(env.DB, account, home.courses || []);
-    return htmlResponse(renderCertificatesPage({ items }));
+    return htmlResponse(renderCertificatesPage({ items, account }));
   }
 
   if (page === "profile") {

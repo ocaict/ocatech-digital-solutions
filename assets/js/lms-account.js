@@ -38,6 +38,48 @@
     }
   }
 
+  // Account chip menu: close on outside click or Escape.
+  const userMenus = [...document.querySelectorAll("[data-user-menu]")];
+  if (userMenus.length) {
+    document.addEventListener("click", (event) => {
+      userMenus.forEach((menu) => {
+        if (menu.open && !menu.contains(event.target)) menu.open = false;
+      });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const openMenu = userMenus.find((menu) => menu.open);
+      if (!openMenu) return;
+      openMenu.open = false;
+      const summary = openMenu.querySelector("summary");
+      if (summary) summary.focus();
+    });
+  }
+
+  // Fill the account name, email and avatar from the light session check.
+  if (document.querySelector("[data-account-name], [data-account-email]")) {
+    (async () => {
+      try {
+        const res = await fetch("/api/portal/session", { credentials: "same-origin" });
+        const data = await res.json().catch(() => ({}));
+        if (!data || !data.signedIn) return;
+        const name = String(data.name || "").trim();
+        document.querySelectorAll("[data-account-name]").forEach((el) => {
+          const current = el.textContent.trim();
+          if (name && (!current || current === "My account")) el.textContent = name;
+        });
+        document.querySelectorAll("[data-account-email]").forEach((el) => {
+          if (!el.textContent.trim() && data.email) el.textContent = String(data.email).trim();
+        });
+        if (name) {
+          document.querySelectorAll("[data-account-initial]").forEach((el) => {
+            el.textContent = name.slice(0, 1).toUpperCase();
+          });
+        }
+      } catch {}
+    })();
+  }
+
   const projectForm = document.querySelector("[data-project-form]");
   if (!projectForm) return;
   const fileInput = projectForm.querySelector("[data-project-file]");

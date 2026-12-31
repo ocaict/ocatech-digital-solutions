@@ -56,6 +56,15 @@ export function redirectResponse(location, status = 302) {
   });
 }
 
+const NAV_ICON = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  courses: '<path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h8M8 11h6"/>',
+  live: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>',
+  quizzes: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 13l2 2 4-4"/>',
+  certificates: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 22l5-2.5L17 22l-1.5-8.5"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+};
+
 const ACCOUNT_NAV = [
   { key: "home", label: "Home", href: "/portal/" },
   { key: "courses", label: "My courses", href: "/portal/courses/" },
@@ -65,21 +74,68 @@ const ACCOUNT_NAV = [
   { key: "profile", label: "Profile", href: "/portal/profile/" },
 ];
 
-function accountSidebar(activeNav) {
+function navIcon(key) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[key] || ""}</svg>`;
+}
+
+function accountInitial(account) {
+  const text = String(account?.name || account?.email || "").trim();
+  return text ? text.slice(0, 1).toUpperCase() : "A";
+}
+
+function accountSidebar(activeNav, account = null) {
   const links = ACCOUNT_NAV.map((item) => {
     const current = item.key === activeNav ? ' aria-current="page" class="is-active"' : "";
-    return `<a${current} href="${item.href}">${esc(item.label)}</a>`;
+    return `<a${current} href="${item.href}">${navIcon(item.key)}<span>${esc(item.label)}</span></a>`;
   }).join("");
+  const name = account?.name || "My account";
+  const email = account?.email || "";
   return `<aside class="lms-sidebar" id="lms-sidebar" aria-label="Account menu">
+  <div class="lms-sidebar-user">
+    <span class="lms-avatar lms-avatar-sm" data-account-initial aria-hidden="true">${esc(accountInitial(account))}</span>
+    <div class="lms-sidebar-user-text">
+      <strong data-account-name>${esc(name)}</strong>
+      <span data-account-email>${esc(email)}</span>
+    </div>
+  </div>
   <p class="lms-sidebar-title">My learning</p>
   <nav class="lms-sidebar-nav" aria-label="Account pages">${links}</nav>
   <div class="lms-sidebar-foot">
     <form method="post" action="/portal/logout">
-      <button type="submit" class="lms-sidebar-signout">Sign out</button>
+      <button type="submit" class="lms-sidebar-signout"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>Sign out</span></button>
     </form>
   </div>
 </aside>
 <div class="lms-sidebar-backdrop" data-account-close hidden></div>`;
+}
+
+function accountTopbar(account = null) {
+  const name = account?.name || "My account";
+  const email = account?.email || "";
+  return `<header class="lms-topbar">
+  <a class="lms-topbar-brand" href="/portal/" aria-label="OCATECH learning home">
+    <img src="/assets/img/logo-192.webp" alt="" width="34" height="35">
+    <span><strong>OCA<span>TECH</span></strong><small>Learning</small></span>
+  </a>
+  <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
+  <div class="lms-topbar-actions">
+    <a class="lms-topbar-site" href="/">Main website</a>
+    <details class="lms-user" data-user-menu>
+      <summary class="lms-user-btn" aria-label="Account menu">
+        <span class="lms-avatar lms-avatar-sm" data-account-initial aria-hidden="true">${esc(accountInitial(account))}</span>
+        <span class="lms-user-name" data-account-name>${esc(name)}</span>
+        <svg class="lms-user-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      <div class="lms-user-menu">
+        <p class="lms-user-hello"><span data-account-email>${esc(email)}</span></p>
+        <a href="/portal/profile/">Profile</a>
+        <form method="post" action="/portal/logout">
+          <button type="submit">Sign out</button>
+        </form>
+      </div>
+    </details>
+  </div>
+</header>`;
 }
 
 export function layout({
@@ -91,6 +147,7 @@ export function layout({
   scriptTags = "",
   activeNav = "",
   shell = "account",
+  account = null,
 }) {
   if (shell === "site") {
     return `<!doctype html>
@@ -135,21 +192,9 @@ ${extraHead}
 </head>
 <body class="lms-account-body" data-lms-account>
 <a class="skip-link" href="#main">Skip to main content</a>
-<header class="lms-topbar">
-  <a class="lms-topbar-brand" href="/portal/" aria-label="OCATECH learning home">
-    <img src="/assets/img/logo-192.webp" alt="" width="34" height="35">
-    <span><strong>OCA<span>TECH</span></strong><small>Learning</small></span>
-  </a>
-  <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
-  <div class="lms-topbar-actions">
-    <a class="lms-topbar-site" href="/">Main website</a>
-    <form method="post" action="/portal/logout" class="lms-topbar-signout-form">
-      <button type="submit" class="lms-topbar-signout">Sign out</button>
-    </form>
-  </div>
-</header>
+${accountTopbar(account)}
 <div class="lms-account-shell">
-${accountSidebar(activeNav)}
+${accountSidebar(activeNav, account)}
 <main id="main" class="lms-account-main">
 ${inner}
 </main>

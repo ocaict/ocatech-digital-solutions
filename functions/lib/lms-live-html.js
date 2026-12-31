@@ -56,7 +56,7 @@ function liveStateNote(state) {
 }
 
 /** Upcoming and past live classes across the learner's enrolled courses. */
-export function renderLiveListPage({ upcoming = [], past = [] }) {
+export function renderLiveListPage({ upcoming = [], past = [], account = null }) {
   const itemHtml = (item) => {
     const title = item.state === "live" || !item.lesson_id
       ? `<a class="lms-lesson-title" href="${esc(item.room_url)}">${esc(item.title)}</a>`
@@ -89,7 +89,6 @@ export function renderLiveListPage({ upcoming = [], past = [] }) {
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">My account</span>
       <h1>Live classes</h1>
       <p class="section-lead">Live classes for the courses you are enrolled in. Live classes are optional; join when one is running.</p>
     </div>
@@ -104,7 +103,7 @@ export function renderLiveListPage({ upcoming = [], past = [] }) {
     ${section("Past classes", past, "No past classes yet.")}
   </div>
 </section>`;
-  return layout({ title: "Live classes", inner, activeNav: "live" });
+  return layout({ title: "Live classes", inner, activeNav: "live", account });
 }
 
 function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, state, backHref = "", backLabel = "" }) {

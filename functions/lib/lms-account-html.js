@@ -76,17 +76,18 @@ function courseCard(course) {
   </article>`;
 }
 
-function pageHead(eyebrow, heading, lead = "") {
+function pageHead(heading, lead = "") {
   return `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
-      <span class="eyebrow">${esc(eyebrow)}</span>
       <h1>${esc(heading)}</h1>
       ${lead ? `<p class="section-lead">${esc(lead)}</p>` : ""}
     </div>
   </div>
 </section>`;
 }
+
+const EMPTY_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h8M8 11h6"/></svg>';
 
 function alertBlock({ notice = "", error = "" } = {}) {
   const okText = noticeText(notice);
@@ -101,24 +102,37 @@ export function renderAccountHome({ account, home, certificateSummary = { issued
   const current = courses.find((course) => course.published) || null;
   const next = home.nextLiveClass || null;
   const firstName = String(account.name || "there").trim().split(/\s+/)[0];
+
+  const emptyCard = `<div class="portal-section-card lms-empty-card">
+    <span class="lms-empty-icon" aria-hidden="true">${EMPTY_ICON}</span>
+    <h2 class="portal-card-heading">Start learning</h2>
+    <p class="text-muted">You are not enrolled in a course yet. Browse the catalogue, or apply and confirm your start date.</p>
+    <div class="lms-inline-actions">
+      <a class="button button-small" href="/courses/">Browse courses</a>
+      <a class="button button-small button-outline" href="/apply/">Apply for a course</a>
+    </div>
+  </div>`;
+
+  const statsRow = courses.length
+    ? `<div class="lms-stats" aria-label="Your learning summary">
+        <div class="lms-stat"><span>Courses</span><strong>${courses.length}</strong></div>
+        <div class="lms-stat"><span>Next live class</span><strong>${next ? esc(next.when || (next.state === "live" ? "Live now" : "Scheduled")) : "None yet"}</strong></div>
+        <div class="lms-stat"><span>Certificates</span><strong>${Number(certificateSummary.issued || 0)}</strong></div>
+      </div>`
+    : "";
+
   const currentCard = current
     ? `<div class="portal-section-card lms-continue-card">
-        <span class="eyebrow">Continue learning</span>
-        <h2 class="portal-card-heading">${esc(current.title)}</h2>
+        <h2 class="portal-card-heading">Continue learning: ${esc(current.title)}</h2>
         ${progressBar(current.progress)}
         <div class="lms-inline-actions">
-          <a class="button button-small" href="${esc(current.continue_url || current.course_url)}">Continue</a>
+          <a class="button button-small" href="${esc(current.continue_url || current.course_url)}">Continue learning</a>
           <a class="button button-small button-outline" href="${esc(current.course_url)}">Open course</a>
         </div>
       </div>`
-    : `<div class="portal-section-card">
-        <h2 class="portal-card-heading">Start learning</h2>
-        <p class="text-muted">You are not enrolled in a course yet. Browse the catalogue and apply when you are ready.</p>
-        <p><a class="button button-small" href="/courses/">Browse courses</a></p>
-      </div>`;
+    : "";
   const liveCard = next
-    ? `<div class="portal-section-card">
-        <span class="eyebrow">Next live class</span>
+    ? `<div class="portal-section-card lms-card">
         <h2 class="portal-card-heading">${esc(next.title)}</h2>
         <p class="text-muted">${esc(next.course)}${next.when ? ` · ${esc(next.when)}` : ""} · ${next.state === "live" ? "Live now" : "Scheduled"}</p>
         <div class="lms-inline-actions">
@@ -127,22 +141,18 @@ export function renderAccountHome({ account, home, certificateSummary = { issued
           ${next.calendarUrl ? `<a class="text-link" href="${esc(next.calendarUrl)}" download="ocatech-class-${Number(next.session_id)}.ics">Add to calendar</a>` : ""}
         </div>
       </div>`
-    : `<div class="portal-section-card">
+    : `<div class="portal-section-card lms-card">
         <h2 class="portal-card-heading">Live classes</h2>
         <p class="text-muted">No live class is scheduled for your courses yet.</p>
-        <p><a class="text-link" href="/portal/live/">See all live classes</a></p>
+        <div class="lms-inline-actions"><a class="button button-small button-outline" href="/portal/live/">Open live classes</a></div>
       </div>`;
-  const certCard = `<div class="portal-section-card">
-    <span class="eyebrow">Certificates</span>
-    <h2 class="portal-card-heading">${certificateSummary.issued ? `${certificateSummary.issued} certificate${certificateSummary.issued === 1 ? "" : "s"} issued` : certificateSummary.ready ? "You are ready for a certificate" : "Your certificates"}</h2>
+  const certCard = `<div class="portal-section-card lms-card">
+    <h2 class="portal-card-heading">${certificateSummary.issued ? `${certificateSummary.issued} certificate${certificateSummary.issued === 1 ? "" : "s"} issued` : certificateSummary.ready ? "You are ready for a certificate" : "Certificates"}</h2>
     <p class="text-muted">${certificateSummary.ready && !certificateSummary.issued ? "Staff will issue it from your record." : "See your issued certificates and what is left on each course."}</p>
-    <p><a class="button button-small button-outline" href="/portal/certificates/">Open certificates</a></p>
+    <div class="lms-inline-actions"><a class="button button-small button-outline" href="/portal/certificates/">Open certificates</a></div>
   </div>`;
 
-  const inner = `${pageHead("My learning", `Welcome back, ${firstName}`, "Your courses, live classes and certificates in one place.")}
-<section class="section">
-  <div class="wrap portal-wrap">
-    ${alertBlock({ notice, error })}
+  const enrolledContent = `${statsRow}
     ${currentCard}
     <div class="lms-account-grid">
       ${liveCard}
@@ -156,15 +166,21 @@ export function renderAccountHome({ account, home, certificateSummary = { issued
         </div>
         <a class="button button-small button-outline" href="/portal/courses/">See all</a>
       </div>
-      ${courses.length ? `<div class="lms-course-list">${courses.map(courseCard).join("")}</div>` : '<p class="text-muted">No courses yet.</p>'}
-    </div>
+      <div class="lms-course-list">${courses.map(courseCard).join("")}</div>
+    </div>`;
+
+  const inner = `${pageHead(`Welcome back, ${firstName}`, "Your courses, live classes and certificates in one place.")}
+<section class="section">
+  <div class="wrap portal-wrap">
+    ${alertBlock({ notice, error })}
+    ${courses.length ? enrolledContent : emptyCard}
   </div>
 </section>`;
-  return layout({ title: "Home", inner, activeNav: "home" });
+  return layout({ title: "Home", inner, activeNav: "home", account });
 }
 
 export function renderMyCoursesPage({ account, courses = [] }) {
-  const inner = `${pageHead("My learning", "My courses", `${esc(account.name || "Your")} — open a course to see its lessons, live classes, final project and certificate.`)}
+  const inner = `${pageHead("My courses", `${account.name || "Your"} — open a course to see its lessons, live classes, final project and certificate.`)}
 <section class="section">
   <div class="wrap portal-wrap">
     <div class="portal-section-card">
@@ -172,10 +188,10 @@ export function renderMyCoursesPage({ account, courses = [] }) {
     </div>
   </div>
 </section>`;
-  return layout({ title: "My courses", inner, activeNav: "courses" });
+  return layout({ title: "My courses", inner, activeNav: "courses", account });
 }
 
-export function renderQuizzesPage({ groups = [] } = {}) {
+export function renderQuizzesPage({ groups = [], account = null } = {}) {
   const blocks = groups
     .filter((group) => group.assessments && group.assessments.length)
     .map((group) => {
@@ -229,16 +245,16 @@ export function renderQuizzesPage({ groups = [] } = {}) {
       </div>`;
     })
     .join("");
-  const inner = `${pageHead("My learning", "Quizzes and exams", "Practice quizzes and graded exams for your courses.")}
+  const inner = `${pageHead("Quizzes and exams", "Practice quizzes and graded exams for your courses.")}
 <section class="section">
   <div class="wrap portal-wrap">
     ${blocks || `<div class="portal-section-card"><p class="text-muted">No quizzes or exams are published yet. When a course has a quiz, it will show here.</p><p><a class="button button-small" href="/portal/courses/">Go to my courses</a></p></div>`}
   </div>
 </section>`;
-  return layout({ title: "Quizzes and exams", inner, activeNav: "quizzes" });
+  return layout({ title: "Quizzes and exams", inner, activeNav: "quizzes", account });
 }
 
-export function renderCertificatesPage({ items = [] }) {
+export function renderCertificatesPage({ items = [], account = null }) {
   const rows = items.map((item) => {
     let status = "";
     if (item.certificate) {
@@ -257,13 +273,13 @@ export function renderCertificatesPage({ items = [] }) {
       <p><a class="text-link" href="${esc(item.course_url)}">Open course</a></p>
     </article>`;
   }).join("");
-  const inner = `${pageHead("My learning", "Certificates", "Certificates are issued by staff when you meet the course rule. Every code can be checked on the verify page.")}
+  const inner = `${pageHead("Certificates", "Certificates are issued by staff when you meet the course rule. Every code can be checked on the verify page.")}
 <section class="section">
   <div class="wrap portal-wrap">
     ${items.length ? rows : `<div class="portal-section-card"><p class="text-muted">No certificates yet. Finish your course lessons and final project first.</p><p><a class="button button-small" href="/portal/courses/">Go to my courses</a></p></div>`}
   </div>
 </section>`;
-  return layout({ title: "Certificates", inner, activeNav: "certificates" });
+  return layout({ title: "Certificates", inner, activeNav: "certificates", account });
 }
 
 export function renderProfilePage({ account, student, tab = "details", notice = "", error = "" }) {
@@ -388,7 +404,7 @@ export function renderProfilePage({ account, student, tab = "details", notice = 
 `;
   }
 
-  const inner = `${pageHead("My account", "Profile", "Manage your details, password and sign-in email.")}
+  const inner = `${pageHead("Profile", "Manage your details, password and sign-in email.")}
 <section class="section">
   <div class="wrap portal-wrap">
     ${alertBlock({ notice, error })}
@@ -396,5 +412,5 @@ export function renderProfilePage({ account, student, tab = "details", notice = 
     ${panel}
   </div>
 </section>`;
-  return layout({ title: "Profile", inner, activeNav: "profile" });
+  return layout({ title: "Profile", inner, activeNav: "profile", account });
 }
