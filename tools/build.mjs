@@ -2994,79 +2994,108 @@ function renderPortalAdmin() {
         </div>
 
         <div id="lms-view-settings" class="hidden" data-lms-panel="settings">
-          <div id="lms-course-settings" class="portal-section-card hidden">
-            <h3 class="portal-card-heading">Course settings</h3>
-            <form id="lms-settings-form" class="admin-form-grid">
-              <div class="form-group">
-                <label for="lms-course-title">Course title</label>
-                <input type="text" id="lms-course-title" maxlength="120" placeholder="Course title">
-                <small class="form-help">You can change the title of a course you created in the builder. Catalogue titles stay as set in the course data.</small>
+          <div id="lms-course-settings" class="hidden">
+            <form id="lms-settings-form" class="lms-settings-form">
+              <div class="portal-section-card">
+                <h3 class="portal-card-heading">Basics</h3>
+                <div class="admin-form-grid">
+                  <div class="form-group">
+                    <label for="lms-course-title">Course title</label>
+                    <input type="text" id="lms-course-title" maxlength="120" placeholder="Course title">
+                    <small class="form-help">You can change the title of a course you created in the builder. Catalogue titles stay as set in the course data.</small>
+                  </div>
+                  <div class="form-group form-col-full">
+                    <label for="lms-summary">Course summary</label>
+                    <textarea id="lms-summary" rows="2" maxlength="600"></textarea>
+                    <small class="form-help">Shown on the course card and course page.</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="lms-delivery">Delivery</label>
+                    <select id="lms-delivery">
+                      <option value="self_paced">Self-paced (lessons only)</option>
+                      <option value="live">Live classes</option>
+                      <option value="hybrid">Hybrid (lessons and live classes)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="lms-sequential">Lesson order</label>
+                    <select id="lms-sequential">
+                      <option value="0">Open (any lesson in any order)</option>
+                      <option value="1">Sequential (finish the earlier lesson first)</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-              <fieldset class="form-group">
-                <legend>Course price</legend>
-                <label class="lms-check-label" for="lms-free"><input type="radio" id="lms-free" name="lms-pricing" value="free"> Free course</label>
-                <label class="lms-check-label" for="lms-paid"><input type="radio" id="lms-paid" name="lms-pricing" value="paid"> Paid course</label>
-              </fieldset>
-              <div class="form-group hidden" id="lms-fee-wrap">
-                <label for="lms-fee">Price in naira (₦) *</label>
-                <input type="number" id="lms-fee" min="1" max="100000000" step="1" placeholder="e.g. 30000">
-                <small class="form-help">One whole-naira price above 0. Changing it affects new enrolments only. Existing learners keep the fee saved on their enrolment.</small>
+
+              <div class="portal-section-card">
+                <h3 class="portal-card-heading">Price</h3>
+                <div class="admin-form-grid">
+                  <fieldset class="form-group">
+                    <legend>Course price</legend>
+                    <label class="lms-check-label" for="lms-free"><input type="radio" id="lms-free" name="lms-pricing" value="free"> Free course</label>
+                    <label class="lms-check-label" for="lms-paid"><input type="radio" id="lms-paid" name="lms-pricing" value="paid"> Paid course</label>
+                  </fieldset>
+                  <div class="form-group hidden" id="lms-fee-wrap">
+                    <label for="lms-fee">Price in naira (₦) *</label>
+                    <input type="number" id="lms-fee" min="1" max="100000000" step="1" placeholder="e.g. 30000">
+                    <small class="form-help">One whole-naira price above 0. Changing it affects new enrolments only. Existing learners keep the fee saved on their enrolment.</small>
+                  </div>
+                </div>
               </div>
-              <div class="form-group">
-                <label for="lms-delivery">Delivery</label>
-                <select id="lms-delivery">
-                  <option value="self_paced">Self-paced (lessons only)</option>
-                  <option value="live">Live classes</option>
-                  <option value="hybrid">Hybrid (lessons and live classes)</option>
-                </select>
+
+              <div class="portal-section-card">
+                <h3 class="portal-card-heading">Certificate and project</h3>
+                <div class="admin-form-grid">
+                  <div class="form-group form-col-full">
+                    <label for="lms-certificate-rule">Certificate note for learners (optional)</label>
+                    <input type="text" id="lms-certificate-rule" maxlength="500" placeholder="e.g. All lessons done and final project approved">
+                    <small class="form-help">Shown on the course page above the certificate checklist.</small>
+                  </div>
+                  <fieldset class="form-group form-col-full lms-rule-fieldset">
+                    <legend>Certificate rule</legend>
+                    <p class="form-help">Staff can issue a certificate only when every ticked check passes. Live attendance is never required.</p>
+                    <label class="lms-check-label" for="lms-require-lessons"><input type="checkbox" id="lms-require-lessons" checked> All lessons done</label>
+                    <label class="lms-check-label" for="lms-require-project"><input type="checkbox" id="lms-require-project"> Final project approved</label>
+                    <label class="lms-check-label" for="lms-require-fees"><input type="checkbox" id="lms-require-fees"> Fees paid in full</label>
+                    <label class="lms-check-label" for="lms-require-exam"><input type="checkbox" id="lms-require-exam"> Exam passed</label>
+                  </fieldset>
+                  <div class="form-group form-col-full">
+                    <h4 class="lms-form-subhead">Final project</h4>
+                  </div>
+                  <div class="form-group form-col-full">
+                    <label for="lms-project-title">Project title (optional)</label>
+                    <input type="text" id="lms-project-title" maxlength="120" placeholder="e.g. Build a customer record sheet">
+                  </div>
+                  <div class="form-group form-col-full">
+                    <label for="lms-project-instructions">Project instructions</label>
+                    <textarea id="lms-project-instructions" rows="4" maxlength="2000" placeholder="Plain paragraphs and lists, no HTML."></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="lms-project-due-date">Due date (optional)</label>
+                    <input type="date" id="lms-project-due-date">
+                  </div>
+                  <div class="form-group">
+                    <label class="lms-check-label" for="lms-project-published"><input type="checkbox" id="lms-project-published"> Show project to learners</label>
+                  </div>
+                </div>
               </div>
-              <div class="form-group">
-                <label for="lms-sequential">Lesson order</label>
-                <select id="lms-sequential">
-                  <option value="0">Open (any lesson in any order)</option>
-                  <option value="1">Sequential (finish the earlier lesson first)</option>
-                </select>
+
+              <div class="portal-section-card">
+                <h3 class="portal-card-heading">Publish</h3>
+                <div class="admin-form-grid">
+                  <div class="form-group form-col-full">
+                    <label class="lms-check-label" for="lms-published"><input type="checkbox" id="lms-published"> Publish this course for enrolled learners</label>
+                    <small class="form-help">Publish a module and at least one lesson or live class first.</small>
+                  </div>
+                  <div class="form-group form-col-full">
+                    <h4 class="lms-form-subhead">Ready to publish</h4>
+                    <ul class="lms-ready-list" id="lms-publish-checklist"></ul>
+                  </div>
+                </div>
               </div>
-              <div class="form-group form-col-full">
-                <label for="lms-certificate-rule">Certificate note for learners (optional)</label>
-                <input type="text" id="lms-certificate-rule" maxlength="500" placeholder="e.g. All lessons done and final project approved">
-                <small class="form-help">Shown on the course page above the certificate checklist.</small>
-              </div>
-              <fieldset class="form-group form-col-full lms-rule-fieldset">
-                <legend>Certificate rule</legend>
-                <p class="form-help">Staff can issue a certificate only when every ticked check passes. Live attendance is never required.</p>
-                <label class="lms-check-label" for="lms-require-lessons"><input type="checkbox" id="lms-require-lessons" checked> All lessons done</label>
-                <label class="lms-check-label" for="lms-require-project"><input type="checkbox" id="lms-require-project"> Final project approved</label>
-                <label class="lms-check-label" for="lms-require-fees"><input type="checkbox" id="lms-require-fees"> Fees paid in full</label>
-                <label class="lms-check-label" for="lms-require-exam"><input type="checkbox" id="lms-require-exam"> Exam passed</label>
-              </fieldset>
-              <div class="form-group form-col-full">
-                <h4 class="lms-form-subhead">Final project</h4>
-              </div>
-              <div class="form-group form-col-full">
-                <label for="lms-project-title">Project title (optional)</label>
-                <input type="text" id="lms-project-title" maxlength="120" placeholder="e.g. Build a customer record sheet">
-              </div>
-              <div class="form-group form-col-full">
-                <label for="lms-project-instructions">Project instructions</label>
-                <textarea id="lms-project-instructions" rows="4" maxlength="2000" placeholder="Plain paragraphs and lists, no HTML."></textarea>
-              </div>
-              <div class="form-group">
-                <label for="lms-project-due-date">Due date (optional)</label>
-                <input type="date" id="lms-project-due-date">
-              </div>
-              <div class="form-group">
-                <label class="lms-check-label" for="lms-project-published"><input type="checkbox" id="lms-project-published"> Show project to learners</label>
-              </div>
-              <div class="form-group form-col-full">
-                <label for="lms-summary">Course summary</label>
-                <textarea id="lms-summary" rows="2" maxlength="600"></textarea>
-              </div>
-              <div class="form-group form-col-full">
-                <label class="lms-check-label" for="lms-published"><input type="checkbox" id="lms-published"> Publish this course for enrolled learners</label>
-                <small class="form-help">Publish a module and at least one lesson or live class first.</small>
-              </div>
-              <div class="form-group-btn">
+
+              <div class="lms-settings-save">
+                <p class="lms-save-note hidden" id="lms-settings-dirty">You have unsaved changes.</p>
                 <button type="submit" id="lms-settings-submit" class="button">Save course settings</button>
               </div>
             </form>

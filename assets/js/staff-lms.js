@@ -14,6 +14,8 @@
 
   const settingsCard = document.querySelector("#lms-course-settings");
   const settingsForm = document.querySelector("#lms-settings-form");
+  const settingsDirtyNote = document.querySelector("#lms-settings-dirty");
+  const publishChecklist = document.querySelector("#lms-publish-checklist");
   const createCourseForm = document.querySelector("#lms-create-course-form");
   const addModuleFormCard = document.querySelector("#lms-add-module-card");
   const addModuleToggle = document.querySelector("#lms-add-module-toggle");
@@ -108,6 +110,7 @@
   let attemptsQuiz = null;
   let attemptsGroup = "";
   let drawerReturnFocus = null;
+  let settingsDirty = false;
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
   const canIssue = () => ["owner", "admin", "desk"].includes(role);
@@ -534,6 +537,7 @@
       builder = data;
       renderSettings(data.course);
       renderModules(data);
+      renderPublishChecklist(data);
     } catch (error) {
       setMsg(error.message, "error");
     }
@@ -557,6 +561,27 @@
   document.querySelectorAll('input[name="lms-new-course-pricing"]').forEach((radio) => {
     radio.addEventListener("change", () => syncPricingFields("lms-new-course-pricing", "lms-new-course-fee-wrap", "lms-new-course-fee"));
   });
+
+  function setSettingsDirty(dirty) {
+    settingsDirty = Boolean(dirty);
+    if (settingsDirtyNote) settingsDirtyNote.classList.toggle("hidden", !settingsDirty);
+  }
+
+  function renderPublishChecklist(data) {
+    if (!publishChecklist) return;
+    const course = data.course || {};
+    const modules = data.modules || [];
+    const lessons = modules.flatMap((module) => module.lessons || []);
+    const price = Number(course.fee || 0);
+    const items = [
+      { ok: Boolean(String(course.title || "").trim()), label: "Course title is set" },
+      { ok: Boolean(String(course.summary || "").trim()), label: "Short summary is added" },
+      { ok: modules.some((module) => module.published), label: "At least one module is published" },
+      { ok: lessons.some((lesson) => lesson.published), label: "At least one lesson or live class is published" },
+      { ok: true, label: price > 0 ? `Paid price is set (${naira(price)})` : "Free course" },
+    ];
+    publishChecklist.innerHTML = items.map((item) => `<li class="lms-ready-item${item.ok ? " is-ready" : ""}"><span class="lms-ready-mark" aria-hidden="true">${item.ok ? "✓" : "•"}</span><span>${esc(item.label)}</span><span class="sr-only">${item.ok ? " (ready)" : " (not ready)"}</span></li>`).join("");
+  }
 
   function renderSettings(course) {
     if (!settingsCard) return;
@@ -591,9 +616,12 @@
     document.querySelector("#lms-project-instructions").value = course.project_instructions || "";
     document.querySelector("#lms-project-due-date").value = course.project_due_date || "";
     document.querySelector("#lms-project-published").checked = Boolean(course.project_published);
+    setSettingsDirty(false);
   }
 
   if (settingsForm) {
+    settingsForm.addEventListener("input", () => setSettingsDirty(true));
+    settingsForm.addEventListener("change", () => setSettingsDirty(true));
     settingsForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!currentSlug) return;
@@ -621,6 +649,7 @@
           require_fees: document.querySelector("#lms-require-fees").checked,
         });
         setMsg(data.message, "success");
+        setSettingsDirty(false);
         loadBuilder(currentSlug);
       } catch (error) {
         setMsg(error.message, "error");
