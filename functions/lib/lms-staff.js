@@ -692,6 +692,28 @@ export async function moveModule(db, body) {
   return { ok: true, message: "Module order saved." };
 }
 
+/** Save a new module order. The ids must match the modules in the course. */
+export async function reorderModules(db, body) {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!slug) return { ok: false, status: 400, message: "Unknown course." };
+  const { results } = await db
+    .prepare("SELECT id FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+    .bind(slug)
+    .all();
+  const current = (results || []).map((row) => Number(row.id));
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map((value) => Number(value));
+  const valid =
+    ids.length === current.length &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => Number.isInteger(id) && current.includes(id));
+  if (!valid) return { ok: false, status: 400, message: "The module list changed. Reload and try again." };
+  if (ids.every((id, i) => id === current[i])) return { ok: true, message: "Module order unchanged." };
+  await db.batch(
+    ids.map((id, i) => db.prepare("UPDATE lms_modules SET position = ? WHERE id = ?").bind(i + 1, id)),
+  );
+  return { ok: true, message: "Module order saved." };
+}
+
 export async function deleteModule(db, body) {
   const module = await getModule(db, body.id);
   if (!module) return { ok: false, status: 404, message: "Module not found." };
@@ -906,6 +928,29 @@ export async function moveLesson(db, body) {
   [list[index], list[swapWith]] = [list[swapWith], list[index]];
   await db.batch(
     list.map((row, i) => db.prepare("UPDATE lms_lessons SET position = ? WHERE id = ?").bind(i + 1, row.id)),
+  );
+  return { ok: true, message: "Lesson order saved." };
+}
+
+/** Save a new lesson order inside one module. The ids must match the lessons in the module. */
+export async function reorderLessons(db, body) {
+  const moduleId = toInt(body.module_id, 0);
+  const module = await getModule(db, moduleId);
+  if (!module) return { ok: false, status: 404, message: "Module not found." };
+  const { results } = await db
+    .prepare("SELECT id FROM lms_lessons WHERE module_id = ? ORDER BY position ASC, id ASC")
+    .bind(moduleId)
+    .all();
+  const current = (results || []).map((row) => Number(row.id));
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map((value) => Number(value));
+  const valid =
+    ids.length === current.length &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => Number.isInteger(id) && current.includes(id));
+  if (!valid) return { ok: false, status: 400, message: "The lesson list changed. Reload and try again." };
+  if (ids.every((id, i) => id === current[i])) return { ok: true, message: "Lesson order unchanged." };
+  await db.batch(
+    ids.map((id, i) => db.prepare("UPDATE lms_lessons SET position = ? WHERE id = ?").bind(i + 1, id)),
   );
   return { ok: true, message: "Lesson order saved." };
 }

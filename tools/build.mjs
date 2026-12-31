@@ -3108,7 +3108,7 @@ function renderPortalAdmin() {
               <div class="portal-card-header-flex">
                 <div>
                   <h3 class="portal-card-heading">Modules and lessons</h3>
-                  <p class="text-muted">Add modules in order, then add lessons to each module.</p>
+                  <p class="text-muted">Add modules in order, then add lessons to each module. Drag the dotted handle to move an item, or use Up and Down.</p>
                 </div>
                 <div class="admin-dir-actions">
                   <button type="button" id="lms-add-module-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-add-module-card">Add module</button>

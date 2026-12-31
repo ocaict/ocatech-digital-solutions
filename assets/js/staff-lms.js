@@ -94,6 +94,9 @@
     live: "Live class",
   };
 
+  const DRAG_GLYPH =
+    '<svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true" focusable="false"><circle cx="3" cy="3" r="1.6" fill="currentColor"/><circle cx="9" cy="3" r="1.6" fill="currentColor"/><circle cx="3" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="3" cy="15" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/></svg>';
+
   let role = "";
   let courses = [];
   let currentSlug = "";
@@ -842,6 +845,7 @@
     return `<li class="lms-builder-lesson" data-lesson-id="${lesson.id}">
       <div class="lms-lesson-row">
         <div class="lms-lesson-main">
+          <button type="button" class="lms-drag-handle" draggable="true" data-lesson-drag aria-label="Drag to reorder this lesson" title="Drag to reorder">${DRAG_GLYPH}</button>
           <strong class="lms-lesson-title">${esc(lesson.title)}</strong>
           <span class="lms-lesson-meta">${esc(kindLabel)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}</span>
           ${live}
@@ -865,6 +869,7 @@
     return `<article class="portal-section-card lms-module-card" data-module-id="${module.id}">
       <div class="lms-module-head">
         <div class="lms-module-title-wrap">
+          <button type="button" class="lms-drag-handle" draggable="true" data-module-drag aria-label="Drag to reorder this module" title="Drag to reorder">${DRAG_GLYPH}</button>
           <h3 class="lms-module-title">${esc(module.title || "Untitled module")}</h3>
           <span class="lms-badge ${module.published ? "is-live" : "is-draft"}">${module.published ? "Published" : "Draft"}</span>
           <span class="text-muted">${count} lesson${count === 1 ? "" : "s"}</span>
@@ -1065,10 +1070,127 @@
             loadBuilder(currentSlug);
           }
         }
+                } catch (error) {
+        setMsg(error.message, "error");
+      }
+    });
+
+    const dragState = { active: false, kind: "", id: 0, moduleId: 0 };
+
+    function clearDropMarkers() {
+      modulesList.querySelectorAll(".is-drop-before,.is-drop-after").forEach((item) => {
+        item.classList.remove("is-drop-before", "is-drop-after");
+      });
+    }
+
+    function clearDragState() {
+      clearDropMarkers();
+      modulesList.querySelectorAll(".is-dragging").forEach((item) => item.classList.remove("is-dragging"));
+      dragState.active = false;
+      dragState.kind = "";
+      dragState.id = 0;
+      dragState.moduleId = 0;
+    }
+
+    function moveId(ids, movedId, targetId, after) {
+      const from = ids.indexOf(movedId);
+      if (from === -1 || movedId === targetId) return null;
+      ids.splice(from, 1);
+      const targetIndex = ids.indexOf(targetId);
+      if (targetIndex === -1) return null;
+      ids.splice(targetIndex + (after ? 1 : 0), 0, movedId);
+      return ids;
+    }
+
+    modulesList.addEventListener("dragstart", (event) => {
+      const handle = event.target.closest ? event.target.closest("[data-module-drag],[data-lesson-drag]") : null;
+      if (!handle) return;
+      const moduleCard = handle.closest(".lms-module-card");
+      const lessonItem = handle.closest(".lms-builder-lesson");
+      if (handle.hasAttribute("data-module-drag") && moduleCard) {
+        dragState.active = true;
+        dragState.kind = "module";
+        dragState.id = Number(moduleCard.getAttribute("data-module-id"));
+        moduleCard.classList.add("is-dragging");
+      } else if (handle.hasAttribute("data-lesson-drag") && lessonItem && moduleCard) {
+        dragState.active = true;
+        dragState.kind = "lesson";
+        dragState.id = Number(lessonItem.getAttribute("data-lesson-id"));
+        dragState.moduleId = Number(moduleCard.getAttribute("data-module-id"));
+        lessonItem.classList.add("is-dragging");
+      } else {
+        return;
+      }
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", String(dragState.id));
+      }
+    });
+
+    modulesList.addEventListener("dragover", (event) => {
+      if (!dragState.active) return;
+      if (dragState.kind === "module") {
+        const target = event.target.closest(".lms-module-card");
+        if (!target || Number(target.getAttribute("data-module-id")) === dragState.id) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        const rect = target.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2;
+        clearDropMarkers();
+        target.classList.add(after ? "is-drop-after" : "is-drop-before");
+        return;
+      }
+      const target = event.target.closest(".lms-builder-lesson");
+      const moduleCard = event.target.closest(".lms-module-card");
+      if (!target || !moduleCard) return;
+      if (Number(moduleCard.getAttribute("data-module-id")) !== dragState.moduleId) return;
+      if (Number(target.getAttribute("data-lesson-id")) === dragState.id) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      const rect = target.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      clearDropMarkers();
+      target.classList.add(after ? "is-drop-after" : "is-drop-before");
+    });
+
+    modulesList.addEventListener("dragleave", (event) => {
+      if (!dragState.active) return;
+      if (!modulesList.contains(event.relatedTarget)) clearDropMarkers();
+    });
+
+    modulesList.addEventListener("drop", async (event) => {
+      if (!dragState.active) return;
+      event.preventDefault();
+      const { kind, id: movedId, moduleId } = dragState;
+      const target = event.target.closest(kind === "module" ? ".lms-module-card" : ".lms-builder-lesson");
+      const after = Boolean(target && target.classList.contains("is-drop-after"));
+      const before = Boolean(target && target.classList.contains("is-drop-before"));
+      clearDragState();
+      if (!target || (!after && !before) || !builder) return;
+      try {
+        if (kind === "module") {
+          const ids = builder.modules.map((module) => Number(module.id));
+          const order = moveId(ids.slice(), movedId, Number(target.getAttribute("data-module-id")), after);
+          if (!order || order.every((value, i) => value === ids[i])) return;
+          const data = await postJson("reorder-modules", { course_slug: currentSlug, ids: order });
+          setMsg(data.message, "success");
+          await loadBuilder(currentSlug);
+          return;
+        }
+        const module = builder.modules.find((item) => Number(item.id) === moduleId);
+        if (!module) return;
+        const ids = (module.lessons || []).map((lesson) => Number(lesson.id));
+        const order = moveId(ids.slice(), movedId, Number(target.getAttribute("data-lesson-id")), after);
+        if (!order || order.every((value, i) => value === ids[i])) return;
+        const data = await postJson("reorder-lessons", { module_id: moduleId, ids: order });
+        setMsg(data.message, "success");
+        await loadBuilder(currentSlug);
       } catch (error) {
         setMsg(error.message, "error");
       }
     });
+
+    modulesList.addEventListener("dragend", () => clearDragState());
   }
 
   /* ---------------------------------------------------------------- */

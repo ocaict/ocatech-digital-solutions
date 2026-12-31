@@ -211,6 +211,41 @@ test("modules and lessons can be renamed, reordered and deleted safely", async (
   assert.ok(audit.n >= 5);
 });
 
+test("module and lesson order can be saved in one request, and stale lists are refused", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+
+  const m1 = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "One" })).json()).module;
+  const m2 = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Two" })).json()).module;
+  const m3 = (await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Three" })).json()).module;
+
+  const saved = await apiPost(env, "reorder-modules", owner, { course_slug: CERT, ids: [m3.id, m1.id, m2.id] });
+  assert.equal(saved.status, 200);
+  const builder1 = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.deepEqual(builder1.modules.slice(0, 3).map((module) => module.title), ["Three", "One", "Two"]);
+
+  // A list that misses, repeats or invents a module is refused.
+  assert.equal((await apiPost(env, "reorder-modules", owner, { course_slug: CERT, ids: [m3.id, m1.id] })).status, 400);
+  assert.equal((await apiPost(env, "reorder-modules", owner, { course_slug: CERT, ids: [m3.id, m1.id, m1.id] })).status, 400);
+  assert.equal((await apiPost(env, "reorder-modules", owner, { course_slug: CERT, ids: [m3.id, m1.id, 99999] })).status, 400);
+
+  const l1 = (await (await apiPost(env, "add-lesson", owner, { module_id: m1.id, title: "Alpha", kind: "text", body: "A" })).json()).lesson;
+  const l2 = (await (await apiPost(env, "add-lesson", owner, { module_id: m1.id, title: "Beta", kind: "text", body: "B" })).json()).lesson;
+  const l3 = (await (await apiPost(env, "add-lesson", owner, { module_id: m1.id, title: "Gamma", kind: "text", body: "C" })).json()).lesson;
+
+  const savedLessons = await apiPost(env, "reorder-lessons", owner, { module_id: m1.id, ids: [l3.id, l1.id, l2.id] });
+  assert.equal(savedLessons.status, 200);
+  const builder2 = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  const moduleOne = builder2.modules.find((module) => module.id === m1.id);
+  assert.deepEqual(moduleOne.lessons.map((lesson) => lesson.title), ["Gamma", "Alpha", "Beta"]);
+
+  assert.equal((await apiPost(env, "reorder-lessons", owner, { module_id: m1.id, ids: [l3.id] })).status, 400);
+  assert.equal((await apiPost(env, "reorder-lessons", owner, { module_id: 99999, ids: [l1.id] })).status, 404);
+
+  const audit = await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action IN ('lms-reorder-modules', 'lms-reorder-lessons')").first();
+  assert.ok(audit.n >= 2);
+});
+
 test("a live lesson can pick a scheduled class or schedule a new one in the same form", async () => {
   const env = freshEnv();
   const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");

@@ -31,6 +31,8 @@ import {
   markAttendance,
   moveLesson,
   moveModule,
+  reorderLessons,
+  reorderModules,
   reviewProject,
   roleOf,
   saveCourse,
@@ -60,10 +62,12 @@ const BUILDER_ACTIONS = new Set([
   "add-module",
   "update-module",
   "move-module",
+  "reorder-modules",
   "delete-module",
   "add-lesson",
   "update-lesson",
   "move-lesson",
+  "reorder-lessons",
   "delete-lesson",
   "schedule-class",
   "update-class",
@@ -239,6 +243,10 @@ export async function onRequestPost(context) {
         result = await moveModule(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-move-module", String(body.id), { direction: body.direction });
         break;
+      case "reorder-modules":
+        result = await reorderModules(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-reorder-modules", String(body.course_slug || ""), { count: Array.isArray(body.ids) ? body.ids.length : 0 });
+        break;
       case "delete-module":
         result = await deleteModule(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-delete-module", String(body.id));
@@ -254,6 +262,10 @@ export async function onRequestPost(context) {
       case "move-lesson":
         result = await moveLesson(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-move-lesson", String(body.id), { direction: body.direction });
+        break;
+      case "reorder-lessons":
+        result = await reorderLessons(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-reorder-lessons", String(body.module_id), { count: Array.isArray(body.ids) ? body.ids.length : 0 });
         break;
       case "delete-lesson":
         result = await deleteLesson(env.DB, body);

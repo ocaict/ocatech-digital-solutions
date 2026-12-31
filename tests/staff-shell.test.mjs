@@ -70,6 +70,10 @@ test("course builder script uses the lesson drawer and readiness checks", () => 
   assert.match(staffLmsJs, /function renderPublishChecklist/);
   assert.match(staffLmsJs, /function setSettingsDirty/);
   assert.match(staffLmsJs, /data-kind-group/);
+  assert.match(staffLmsJs, /data-module-drag/);
+  assert.match(staffLmsJs, /data-lesson-drag/);
+  assert.match(staffLmsJs, /reorder-modules/);
+  assert.match(staffLmsJs, /reorder-lessons/);
 });
 
 test("staff layout fixes are in the stylesheet", () => {
