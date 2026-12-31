@@ -2894,14 +2894,6 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
-        <div class="staff-page-head">
-          <div>
-            <h2 class="portal-card-heading staff-page-title">Courses</h2>
-            <p class="text-muted">Create courses, build lessons and manage classes.</p>
-          </div>
-          <button type="button" id="lms-new-course-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-new-course-card">New course</button>
-        </div>
-
         <div class="portal-section-card" id="lms-new-course-card" hidden>
           <h3 class="portal-card-heading">Create a new course</h3>
           <p class="text-muted">Add a course and choose Free or Paid. It starts as a draft. Then add modules, lessons and live classes.</p>
@@ -2941,23 +2933,29 @@ function renderPortalAdmin() {
         <div class="portal-section-card">
           <div class="portal-card-header-flex">
             <div>
-              <h3 class="portal-card-heading">Course list</h3>
+              <h2 class="portal-card-heading">Course list</h2>
               <p class="text-muted">Choose a course to open its builder, classes, quizzes and reports.</p>
             </div>
-            <div class="admin-dir-actions">
+            <div class="admin-dir-actions lms-course-tools">
+              <button type="button" id="lms-new-course-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-new-course-card">New course</button>
               <input type="search" id="lms-course-search" class="instructor-filter-input" placeholder="Search courses" aria-label="Search courses">
             </div>
+          </div>
+          <div class="instructor-filter-tabs lms-course-status-tabs" id="lms-course-status-tabs" role="group" aria-label="Filter courses by status">
+            <button type="button" class="filter-tab active" data-lms-course-status="all" aria-pressed="true">All (<span data-lms-course-count="all">0</span>)</button>
+            <button type="button" class="filter-tab" data-lms-course-status="published" aria-pressed="false">Published (<span data-lms-course-count="published">0</span>)</button>
+            <button type="button" class="filter-tab" data-lms-course-status="draft" aria-pressed="false">Draft (<span data-lms-course-count="draft">0</span>)</button>
           </div>
           <div class="table-responsive">
             <table class="admin-table lms-courses-table">
               <thead>
                 <tr>
-                  <th scope="col">Course</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Content</th>
-                  <th scope="col">Updated</th>
-                  <th scope="col">Action</th>
+                  <th scope="col" aria-sort="none"><button type="button" class="lms-sort-btn" data-lms-sort="title">Course</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" class="lms-sort-btn" data-lms-sort="status">Status</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" class="lms-sort-btn" data-lms-sort="price">Price</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" class="lms-sort-btn" data-lms-sort="content">Content</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" class="lms-sort-btn" data-lms-sort="updated">Updated</button></th>
+                  <th scope="col" class="lms-sort-none">Action</th>
                 </tr>
               </thead>
               <tbody id="lms-courses-tbody">

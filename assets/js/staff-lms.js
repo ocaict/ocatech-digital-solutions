@@ -229,7 +229,17 @@
   const workspaceMeta = document.querySelector("#lms-workspace-meta");
   const workspaceStatus = document.querySelector("#lms-workspace-status");
   const coursesList = document.querySelector("#lms-courses-tbody");
-  const coursesSearchState = { query: "" };
+  const courseStatusButtons = [...document.querySelectorAll("[data-lms-course-status]")];
+  const courseCountEls = [...document.querySelectorAll("[data-lms-course-count]")];
+  const coursesTableHead = document.querySelector(".lms-courses-table thead");
+  const coursesSearchState = { query: "", status: "all", sortKey: "status", sortDir: "asc" };
+  const COURSE_SORT = {
+    title: (course) => String(course.title || "").toLowerCase(),
+    status: (course) => (course.published ? 0 : 1),
+    price: (course) => Number(course.fee || 0),
+    content: (course) => Number(course.modules_total || 0) * 10000 + Number(course.lessons_total || 0),
+    updated: (course) => String(course.updated_at || ""),
+  };
 
   function deliveryLabel(value) {
     if (value === "hybrid") return "Hybrid";
@@ -291,10 +301,38 @@
 
   function renderCourseList() {
     if (!coursesList) return;
+    const publishedCount = courses.filter((course) => course.published).length;
+    const counts = { all: courses.length, published: publishedCount, draft: courses.length - publishedCount };
+    for (const el of courseCountEls) {
+      const key = el.getAttribute("data-lms-course-count");
+      el.textContent = String(counts[key] ?? 0);
+    }
     const query = String(coursesSearchState.query || "").trim().toLowerCase();
-    const filtered = courses.filter((course) => !query || String(course.title || "").toLowerCase().includes(query) || String(course.track || "").toLowerCase().includes(query));
+    const statusFilter = coursesSearchState.status || "all";
+    const filtered = courses.filter((course) => {
+      if (statusFilter === "published" && !course.published) return false;
+      if (statusFilter === "draft" && course.published) return false;
+      if (!query) return true;
+      const haystack = [course.title, course.track, deliveryLabel(course.delivery), course.published ? "Published" : "Draft"].join(" ").toLowerCase();
+      return haystack.includes(query);
+    });
+    const sortValue = COURSE_SORT[coursesSearchState.sortKey] || COURSE_SORT.status;
+    const direction = coursesSearchState.sortDir === "desc" ? -1 : 1;
+    filtered.sort((a, b) => {
+      const left = sortValue(a);
+      const right = sortValue(b);
+      if (left < right) return -1 * direction;
+      if (left > right) return 1 * direction;
+      return 0;
+    });
+    for (const th of document.querySelectorAll(".lms-courses-table thead th[aria-sort]")) {
+      const button = th.querySelector("[data-lms-sort]");
+      if (!button) continue;
+      const active = button.getAttribute("data-lms-sort") === coursesSearchState.sortKey;
+      th.setAttribute("aria-sort", active ? (coursesSearchState.sortDir === "desc" ? "descending" : "ascending") : "none");
+    }
     if (!filtered.length) {
-      coursesList.innerHTML = '<tr><td colspan="6" class="text-center py-4">No courses found.</td></tr>';
+      coursesList.innerHTML = '<tr><td colspan="6" class="text-center py-4">No courses match these filters.</td></tr>';
       return;
     }
     coursesList.innerHTML = filtered.map((course) => {
@@ -308,11 +346,11 @@
           <strong class="lms-admin-course-title">${esc(course.title)}</strong>
           <span class="text-muted lms-admin-course-sub">${esc(deliveryLabel(course.delivery))}</span>
         </td>
-        <td><span class="lms-badge ${statusClass}">${esc(status)}</span></td>
-        <td>${esc(formatNaira(course.fee))}</td>
-        <td>${modules} modules, ${lessons} lessons</td>
-        <td>${esc(updated)}</td>
-        <td><button type="button" class="button button-small" data-lms-open-course="${esc(course.slug)}">Open course</button></td>
+        <td data-label="Status"><span class="lms-badge ${statusClass}">${esc(status)}</span></td>
+        <td data-label="Price">${esc(formatNaira(course.fee))}</td>
+        <td data-label="Content">${modules} module${modules === 1 ? "" : "s"}, ${lessons} lesson${lessons === 1 ? "" : "s"}</td>
+        <td data-label="Updated">${esc(updated)}</td>
+        <td><button type="button" class="button button-small button-outline" data-lms-open-course="${esc(course.slug)}">Open course</button></td>
       </tr>`;
     }).join("");
   }
@@ -413,6 +451,32 @@
   if (courseSearch) {
     courseSearch.addEventListener("input", () => {
       coursesSearchState.query = courseSearch.value;
+      renderCourseList();
+    });
+  }
+  for (const button of courseStatusButtons) {
+    button.addEventListener("click", () => {
+      coursesSearchState.status = button.getAttribute("data-lms-course-status") || "all";
+      for (const item of courseStatusButtons) {
+        const active = item === button;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      renderCourseList();
+    });
+  }
+  if (coursesTableHead) {
+    coursesTableHead.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-lms-sort]");
+      if (!button) return;
+      const key = button.getAttribute("data-lms-sort");
+      if (!COURSE_SORT[key]) return;
+      if (coursesSearchState.sortKey === key) {
+        coursesSearchState.sortDir = coursesSearchState.sortDir === "asc" ? "desc" : "asc";
+      } else {
+        coursesSearchState.sortKey = key;
+        coursesSearchState.sortDir = key === "updated" ? "desc" : "asc";
+      }
       renderCourseList();
     });
   }
