@@ -27,12 +27,13 @@ import {
   renderMessagePage,
 } from "../../lib/lms-player.js";
 
-function messageFor(access) {
+function messageFor(access, account = null) {
   if (access.reason === "disabled") {
     return htmlResponse(
       renderMessagePage({
         heading: "Account not active",
         text: "Your account is disabled. Please contact the centre for help.",
+        account,
       }),
       403,
     );
@@ -44,6 +45,7 @@ function messageFor(access) {
         text: `You are not enrolled in ${access.title}. Enrol first, then come back to this course.`,
         courseTitle: access.title,
         courseSlug: access.slug,
+        account,
       }),
       403,
     );
@@ -53,6 +55,7 @@ function messageFor(access) {
       renderMessagePage({
         heading: "Course not found",
         text: "We could not find that course. Check the link or browse the courses page.",
+        account,
       }),
       404,
     );
@@ -63,6 +66,7 @@ function messageFor(access) {
       text: "This course is not published for learners yet. Please check back later.",
       courseTitle: access.title,
       courseSlug: access.slug,
+      account,
     }),
     404,
   );
@@ -80,7 +84,7 @@ export async function onRequestGet(context) {
 
   const slug = String(params?.slug || "").toLowerCase();
   const access = await getLmsAccess(env.DB, account, slug);
-  if (!access.ok) return messageFor(access);
+  if (!access.ok) return messageFor(access, account);
 
   const tree = await getCourseTree(env.DB, slug);
   const doneSet = await getDoneSet(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
@@ -96,6 +100,7 @@ export async function onRequestGet(context) {
           text: "This lesson is not available.",
           courseTitle: access.title,
           courseSlug: slug,
+          account,
         }),
         404,
       );
@@ -113,6 +118,7 @@ export async function onRequestGet(context) {
         locked: state.locked,
         prev,
         next,
+        account,
       }),
     );
   }
@@ -158,6 +164,7 @@ export async function onRequestGet(context) {
       tab,
       continueUrl,
       notice: notice || banner,
+      account,
     }),
   );
 }
@@ -174,7 +181,7 @@ export async function onRequestPostPay(context) {
   }
   const slug = String(params?.slug || "").toLowerCase();
   const access = await getLmsAccess(env.DB, account, slug);
-  if (!access.ok) return messageFor(access);
+  if (!access.ok) return messageFor(access, account);
   const student = await env.DB
     .prepare("SELECT student_id, name, phone, email FROM students WHERE student_id = ? LIMIT 1")
     .bind(access.enrolment.student_id)

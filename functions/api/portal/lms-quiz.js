@@ -38,12 +38,13 @@ const QUESTION_ERRORS = {
   closed: "This attempt is already submitted.",
 };
 
-function messageForPage(data) {
+function messageForPage(data, account = null) {
   if (data.reason === "disabled") {
     return htmlResponse(
       renderMessagePage({
         heading: "Account not active",
         text: "Your account is disabled. Please contact the centre for help.",
+        account,
       }),
       403,
     );
@@ -55,6 +56,7 @@ function messageForPage(data) {
         text: `You are not enrolled in ${data.title}. Enrol first, then come back to this course.`,
         courseTitle: data.title,
         courseSlug: data.slug,
+        account,
       }),
       403,
     );
@@ -66,6 +68,7 @@ function messageForPage(data) {
         text: "This quiz is not published or does not exist.",
         courseTitle: data.access?.title || "",
         courseSlug: data.access?.enrolment?.course_slug || data.access?.course?.course_slug || "",
+        account,
       }),
       404,
     );
@@ -75,6 +78,7 @@ function messageForPage(data) {
       renderMessagePage({
         heading: "Course not found",
         text: "We could not find that course. Check the link or browse the courses page.",
+        account,
       }),
       404,
     );
@@ -85,6 +89,7 @@ function messageForPage(data) {
       text: "This course is not published for learners yet. Please check back later.",
       courseTitle: data.title || "",
       courseSlug: data.slug || "",
+      account,
     }),
     404,
   );
@@ -122,6 +127,7 @@ async function renderResult(env, account, slug, page, attempt) {
       attempt,
       result,
       canRetry,
+      account,
     }),
   );
 }
@@ -138,7 +144,7 @@ export async function onRequestGet(context) {
   const current = account;
 
   const page = await getQuizPageData(env.DB, current, slug, params?.id);
-  if (!page.ok) return messageForPage(page);
+  if (!page.ok) return messageForPage(page, current);
   const { assessment, questions, locked, stats } = page;
   const base = `/portal/courses/${encodeURIComponent(slug)}`;
   const quizUrl = `${base}/quizzes/${assessment.id}/`;
@@ -156,6 +162,7 @@ export async function onRequestGet(context) {
           text: "That attempt is not on your account.",
           courseTitle: page.access.title,
           courseSlug: slug,
+          account: current,
         }),
         404,
       );
@@ -181,6 +188,7 @@ export async function onRequestGet(context) {
           text: "That attempt is not on your account.",
           courseTitle: page.access.title,
           courseSlug: slug,
+          account: current,
         }),
         404,
       );
@@ -199,6 +207,7 @@ export async function onRequestGet(context) {
         selected: data.selected,
         timeLeftSeconds: data.timeLeftSeconds,
         errorText: QUESTION_ERRORS[errorKey] || "",
+        account: current,
       }),
     );
   }
@@ -214,6 +223,7 @@ export async function onRequestGet(context) {
       preview: false,
       state: stateFromStats(stats),
       errorText: LANDING_ERRORS[errorKey] || "",
+      account: current,
     }),
   );
 }
@@ -231,7 +241,7 @@ export async function onRequestPost(context) {
   const current = account;
 
   const page = await getQuizPageData(env.DB, current, slug, params?.id);
-  if (!page.ok) return messageForPage(page);
+  if (!page.ok) return messageForPage(page, current);
   const { assessment, questions, locked } = page;
   const base = `/portal/courses/${encodeURIComponent(slug)}`;
   const quizUrl = `${base}/quizzes/${assessment.id}/`;

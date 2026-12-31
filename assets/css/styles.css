@@ -7482,7 +7482,8 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-class-card .lms-inline-actions { margin-top: 0.5rem; }
 .lms-live-item.is-locked { opacity: 0.8; }
 .lms-live-more { margin: 0.85rem 0 0; }
-.lms-room-card .join-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.lms-room-card .join-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.5rem; margin-top: 0.75rem; }
+.lms-continue-action { margin-top: 0.9rem; }
 .lms-room-card .join-actions .button { min-height: 44px; }
 
 /* LMS final project and certificates (Phase 3.6) */
@@ -7622,6 +7623,8 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
   .lms-user-menu { min-width: 200px; }
   .lms-account-main .page-head { padding-top: 1.25rem; }
   .lms-empty-card { padding: 1.25rem; }
+  .lms-course-tabs { flex-wrap: wrap; overflow-x: visible; gap: 0.15rem 0.35rem; }
+  .lms-course-tabs a { padding: 0.45rem 0.7rem; }
 }
 @media (max-width: 480px) {
   .lms-profile-head { align-items: flex-start; }

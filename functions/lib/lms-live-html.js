@@ -161,7 +161,7 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
 </section>`;
 }
 
-function roomPage({ title, inner, env, isHost = false }) {
+function roomPage({ title, inner, env, isHost = false, account = null }) {
   const { extraHead, scriptTags } = jaasHead(env);
   return layout({
     title,
@@ -171,11 +171,12 @@ function roomPage({ title, inner, env, isHost = false }) {
     scriptTags,
     activeNav: isHost ? "" : "live",
     shell: isHost ? "site" : "account",
+    account: isHost ? null : account,
   });
 }
 
 /** Learner room page for one course live class. */
-export function renderRoomPage({ slug, courseTitle, liveClass, env }) {
+export function renderRoomPage({ slug, courseTitle, liveClass, env, account = null }) {
   const state = liveClass.locked ? "locked" : liveClass.state;
   const lockedNote = liveClass.locked
     ? "Finish the earlier lessons first, then come back to this class."
@@ -215,6 +216,7 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env }) {
     inner,
     env,
     isHost: false,
+    account,
   });
 }
 

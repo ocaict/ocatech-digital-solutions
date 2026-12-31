@@ -310,7 +310,7 @@ function sessionBlock(session, { roomUrl = null, calendarUrl = null, preview = f
 }
 
 /** Page for a course the learner cannot open (not enrolled, hidden, missing). */
-export function renderMessagePage({ heading, text, courseTitle = "", courseSlug = "" }) {
+export function renderMessagePage({ heading, text, courseTitle = "", courseSlug = "", account = null }) {
   const courseLink =
     courseTitle && courseSlug
       ? `<p><a class="button button-small button-outline" href="/courses/${esc(courseSlug)}/">See the course page</a></p>`
@@ -331,11 +331,11 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
     </div>
   </div>
 </section>`;
-  return layout({ title: heading, inner });
+  return layout({ title: heading, inner, account });
 }
 
 /** Course overview page: progress, modules, lessons, live classes, project, certificate. */
-export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], quizzes = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null }) {
+export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], quizzes = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null, account = null }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
@@ -600,7 +600,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     <h2 class="portal-card-heading">Your progress</h2>
     ${summary ? `<p class="lms-course-summary">${esc(summary)}</p>` : ""}
     ${progressBlock(progress)}
-    ${continueUrl && !preview ? `<p><a class="button button-small" href="${esc(continueUrl)}">Continue learning</a></p>` : ""}
+    ${continueUrl && !preview ? `<p class="lms-continue-action"><a class="button button-small" href="${esc(continueUrl)}">Continue learning</a></p>` : ""}
     ${fee ? `<div class="lms-fee-line">
       <p class="text-muted">Fee status: ${esc(fee.label)}</p>
       ${!preview && Number(fee.balance || 0) > 0 ? `
@@ -663,7 +663,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     ${panels[currentTab]}
   </div>
 </section>`;
-  return layout({ title, inner, activeNav: preview ? "courses" : "courses" });
+  return layout({ title, inner, activeNav: preview ? "courses" : "courses", account });
 }
 
 const SHOW_RESULT_LABELS = {
@@ -695,6 +695,7 @@ export function renderQuizLandingPage({
   notice = "",
   errorText = "",
   state = {},
+  account = null,
 }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const quizUrl = `${base}/quizzes/${quiz.id}/`;
@@ -786,7 +787,7 @@ export function renderQuizLandingPage({
     </div>
   </div>
 </section>`;
-  return layout({ title: quiz.title, inner, activeNav: "courses" });
+  return layout({ title: quiz.title, inner, activeNav: "courses", account });
 }
 
 /** One question per page. No answer key is sent to the browser. */
@@ -802,6 +803,7 @@ export function renderQuizQuestionPage({
   timeLeftSeconds = null,
   basePath = null,
   errorText = "",
+  account = null,
 }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const action = `${base}/quizzes/${quiz.id}/attempt/${attempt.id}/`;
@@ -863,7 +865,7 @@ export function renderQuizQuestionPage({
     </div>
   </div>
 </section>`;
-  return layout({ title: `${quiz.title} · Question ${Number(index) + 1}`, inner, activeNav: "courses" });
+  return layout({ title: `${quiz.title} · Question ${Number(index) + 1}`, inner, activeNav: "courses", account });
 }
 
 /** Result page after submit. Answers only show when show_result allows them. */
@@ -875,6 +877,7 @@ export function renderQuizResultPage({
   result,
   canRetry = false,
   basePath = null,
+  account = null,
 }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const quizUrl = `${base}/quizzes/${quiz.id}/`;
@@ -930,7 +933,7 @@ export function renderQuizResultPage({
     <p class="lms-back"><a class="text-link" href="${esc(backUrl)}">Back to course quizzes</a></p>
   </div>
 </section>`;
-  return layout({ title: `${quiz.title} · Result`, inner, activeNav: "courses" });
+  return layout({ title: `${quiz.title} · Result`, inner, activeNav: "courses", account });
 }
 
 /** One lesson page with body, resource, mark done form and Previous/Next. */
@@ -946,6 +949,7 @@ export function renderLessonPage({
   next = null,
   basePath = null,
   preview = false,
+  account = null,
 }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const courseUrl = `${base}/`;
@@ -1040,5 +1044,6 @@ export function renderLessonPage({
     inner,
     withPlayerScript: !locked && !preview,
     activeNav: preview ? "courses" : "courses",
+    account,
   });
 }

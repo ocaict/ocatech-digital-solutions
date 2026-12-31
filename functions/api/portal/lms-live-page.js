@@ -24,12 +24,13 @@ function signedOutRedirect(request) {
   return redirectResponse(`/portal/login/?next=${encodeURIComponent(url.pathname + url.search)}`);
 }
 
-function messageFor(access, { forRoom = false } = {}) {
+function messageFor(access, { forRoom = false, account = null } = {}) {
   if (access.reason === "disabled") {
     return htmlResponse(
       renderMessagePage({
         heading: "Account not active",
         text: "Your account is disabled. Please contact the centre for help.",
+        account,
       }),
       403,
     );
@@ -41,6 +42,7 @@ function messageFor(access, { forRoom = false } = {}) {
         text: `You are not enrolled in ${access.title}. Enrol first, then come back to this course.`,
         courseTitle: access.title,
         courseSlug: access.slug,
+        account,
       }),
       403,
     );
@@ -52,6 +54,7 @@ function messageFor(access, { forRoom = false } = {}) {
         text: "We could not find that live class in this course.",
         courseTitle: access.title || "",
         courseSlug: access.slug || "",
+        account,
       }),
       404,
     );
@@ -61,6 +64,7 @@ function messageFor(access, { forRoom = false } = {}) {
       renderMessagePage({
         heading: "Course not found",
         text: "We could not find that course. Check the link or browse the courses page.",
+        account,
       }),
       404,
     );
@@ -71,6 +75,7 @@ function messageFor(access, { forRoom = false } = {}) {
       text: "This course is not published for learners yet. Please check back later.",
       courseTitle: access.title || "",
       courseSlug: access.slug || "",
+      account,
     }),
     404,
   );
@@ -87,6 +92,7 @@ export async function onRequestGetList(context) {
       renderMessagePage({
         heading: "Account not active",
         text: "Your account is disabled. Please contact the centre for help.",
+        account,
       }),
       403,
     );
@@ -115,12 +121,13 @@ export async function onRequestGetRoom(context) {
           courseTitle: access.title,
           liveClass: access.liveClass,
           env,
+          account,
         }),
         200,
         { "Content-Security-Policy": liveCsp(env) },
       );
     }
-    return messageFor(access, { forRoom: true });
+    return messageFor(access, { forRoom: true, account });
   }
 
   return htmlResponse(
@@ -129,6 +136,7 @@ export async function onRequestGetRoom(context) {
       courseTitle: access.title,
       liveClass: access.liveClass,
       env,
+      account,
     }),
     200,
     { "Content-Security-Policy": liveCsp(env) },
