@@ -2894,7 +2894,7 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
-        <div class="portal-section-card" id="lms-new-course-card" hidden>
+        <div class="portal-section-card hidden" id="lms-new-course-card">
           <h3 class="portal-card-heading">Create a new course</h3>
           <p class="text-muted">Add a course and choose Free or Paid. It starts as a draft. Then add modules, lessons and live classes.</p>
           <form id="lms-create-course-form" class="admin-form-grid">
