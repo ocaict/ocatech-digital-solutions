@@ -15,11 +15,16 @@
   const settingsCard = document.querySelector("#lms-course-settings");
   const settingsForm = document.querySelector("#lms-settings-form");
   const createCourseForm = document.querySelector("#lms-create-course-form");
+  const addModuleFormCard = document.querySelector("#lms-add-module-card");
+  const addModuleToggle = document.querySelector("#lms-add-module-toggle");
+  const addModuleCancel = document.querySelector("#lms-add-module-cancel");
   const modulesWrap = document.querySelector("#lms-modules-wrap");
   const modulesList = document.querySelector("#lms-modules");
   const addModuleForm = document.querySelector("#lms-add-module-form");
 
   const groupForm = document.querySelector("#lms-group-form");
+  const groupFormCard = document.querySelector("#lms-group-form-card");
+  const groupToggle = document.querySelector("#lms-group-toggle");
   const groupIdInput = document.querySelector("#lms-group-id");
   const groupNameInput = document.querySelector("#lms-group-name");
   const groupStartInput = document.querySelector("#lms-group-start");
@@ -45,6 +50,8 @@
   const attSaveBtn = document.querySelector("#lms-att-save");
 
   const classForm = document.querySelector("#lms-class-form");
+  const classFormCard = document.querySelector("#lms-class-form-card");
+  const classToggle = document.querySelector("#lms-class-toggle");
   const classMsg = document.querySelector("#lms-class-msg");
   const classIdInput = document.querySelector("#lms-class-id");
   const classSourceInput = document.querySelector("#lms-class-source");
@@ -105,6 +112,12 @@
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     }[char]));
+  }
+
+  function setFormCardOpen(card, toggle, open) {
+    if (!card) return;
+    card.classList.toggle("hidden", !open);
+    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function setMsg(text, kind = "success") {
@@ -191,7 +204,7 @@
 
   function refreshActiveView() {
     if (!currentSlug) return;
-    if (currentView === "builder" && canBuild()) loadBuilder(currentSlug);
+    if ((currentView === "builder" || currentView === "settings") && canBuild()) loadBuilder(currentSlug);
     else if (currentView === "classes") loadGroups(currentSlug);
     else if (currentView === "reports") loadReport(currentSlug);
     else if (currentView === "quizzes" && canBuild()) loadQuizzes(currentSlug);
@@ -362,6 +375,7 @@
     if (!course) {
       workspaceTitle.textContent = "Select a course";
       workspaceMeta.textContent = "Pick a course from the list to edit it. Changes save only when you click save.";
+      if (workspaceStatus) workspaceStatus.className = "lms-badge hidden";
       return;
     }
     workspaceTitle.textContent = course.title || "Untitled course";
@@ -372,6 +386,7 @@
     if (workspaceStatus) {
       workspaceStatus.textContent = course.published ? "Published" : "Draft";
       workspaceStatus.className = `lms-badge ${course.published ? "is-live" : "is-draft"}`;
+      workspaceStatus.classList.remove("hidden");
     }
   }
 
@@ -640,6 +655,20 @@
     });
   }
 
+  if (addModuleToggle) {
+    addModuleToggle.addEventListener("click", () => {
+      const open = addModuleFormCard?.classList.contains("hidden");
+      setFormCardOpen(addModuleFormCard, addModuleToggle, open);
+      if (open) document.querySelector("#lms-new-module-title")?.focus();
+    });
+  }
+  if (addModuleCancel) {
+    addModuleCancel.addEventListener("click", () => {
+      setFormCardOpen(addModuleFormCard, addModuleToggle, false);
+      addModuleForm?.reset();
+    });
+  }
+
   if (addModuleForm) {
     addModuleForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -652,6 +681,7 @@
         const data = await postJson("add-module", { course_slug: currentSlug, title });
         if (input) input.value = "";
         setMsg(data.message, "success");
+        setFormCardOpen(addModuleFormCard, addModuleToggle, false);
         loadBuilder(currentSlug);
       } catch (error) {
         setMsg(error.message, "error");
@@ -924,6 +954,15 @@
     if (groupStatusSelect) groupStatusSelect.value = "active";
     if (groupCancelBtn) groupCancelBtn.classList.add("hidden");
     if (groupSubmitBtn) groupSubmitBtn.textContent = "Save group";
+    setFormCardOpen(groupFormCard, groupToggle, false);
+  }
+
+  if (groupToggle) {
+    groupToggle.addEventListener("click", () => {
+      const open = groupFormCard?.classList.contains("hidden");
+      setFormCardOpen(groupFormCard, groupToggle, open);
+      if (open) groupNameInput?.focus();
+    });
   }
 
   async function loadGroups(slug) {
@@ -952,7 +991,7 @@
   function renderGroups(data) {
     if (!groupsList) return;
     if (!data.groups.length) {
-      groupsList.innerHTML = '<div class="portal-section-card"><p class="text-muted">No groups for this course yet. Add one above.</p></div>';
+      groupsList.innerHTML = '<div class="portal-section-card"><p class="text-muted">No groups for this course yet. Use New group to add one.</p></div>';
       return;
     }
     groupsList.innerHTML = data.groups.map((group) => {
@@ -986,6 +1025,7 @@
         if (groupStatusSelect) groupStatusSelect.value = group.status || "active";
         if (groupSubmitBtn) groupSubmitBtn.textContent = "Save changes";
         if (groupCancelBtn) groupCancelBtn.classList.remove("hidden");
+        setFormCardOpen(groupFormCard, groupToggle, true);
         groupForm?.scrollIntoView({ block: "start" });
         return;
       }
@@ -1099,6 +1139,15 @@
     if (classCancelBtn) classCancelBtn.classList.add("hidden");
     if (classModuleSelect) classModuleSelect.value = "";
     if (classGroupSelect) classGroupSelect.value = "";
+    setFormCardOpen(classFormCard, classToggle, false);
+  }
+
+  if (classToggle) {
+    classToggle.addEventListener("click", () => {
+      const open = classFormCard?.classList.contains("hidden");
+      setFormCardOpen(classFormCard, classToggle, open);
+      if (open) classTitleInput?.focus();
+    });
   }
 
   function renderLiveClasses(data) {
@@ -1162,6 +1211,7 @@
         }
         if (classSubmitBtn) classSubmitBtn.textContent = "Save class";
         if (classCancelBtn) classCancelBtn.classList.remove("hidden");
+        setFormCardOpen(classFormCard, classToggle, true);
         setClassMsg("", "success");
         classForm?.scrollIntoView({ block: "start" });
         return;

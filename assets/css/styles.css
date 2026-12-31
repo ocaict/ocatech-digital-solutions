@@ -7474,6 +7474,8 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
   .lms-builder-toolbar, .lms-module-head { flex-direction: column; align-items: stretch; }
   .lms-subtab { flex: 1 1 auto; }
   .lms-lesson-row { align-items: flex-start; }
+  .lms-form-card .form-group-btn { display: grid; gap: 0.5rem; }
+  .lms-form-card .form-group-btn .button { width: 100%; }
 }
 
 /* LMS live classes (Phase 3.5) */
@@ -7754,6 +7756,8 @@ th[aria-sort="descending"] .lms-sort-btn::after { transform: rotate(180deg); opa
   .lms-courses-table td:last-child .button { width: 100%; }
 }
 .lms-workspace-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.lms-workspace-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.lms-form-card { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .lms-workspace-actions { display: grid; gap: 0.5rem; min-width: 240px; }
 .lms-course-select { width: 100%; min-height: 44px; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 0.9rem; }
 .lms-course-select:focus-visible { border-color: var(--orange); outline: 2px solid var(--orange); outline-offset: 2px; }

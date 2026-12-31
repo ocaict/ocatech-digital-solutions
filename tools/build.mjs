@@ -2971,7 +2971,10 @@ function renderPortalAdmin() {
           <div class="lms-workspace-head">
             <div>
               <p class="eyebrow">Course workspace</p>
-              <h3 class="portal-card-heading" id="lms-workspace-title">Select a course</h3>
+              <div class="lms-workspace-title-row">
+                <h3 class="portal-card-heading" id="lms-workspace-title">Select a course</h3>
+                <span id="lms-workspace-status" class="lms-badge hidden"></span>
+              </div>
               <p class="text-muted" id="lms-workspace-meta">Pick a course from the list to edit it. Changes save only when you click save.</p>
             </div>
             <div class="lms-workspace-actions">
@@ -2983,13 +2986,14 @@ function renderPortalAdmin() {
           </div>
           <div class="lms-subtabs" role="tablist" aria-label="Course tools">
             <button type="button" class="lms-subtab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true" aria-controls="lms-view-builder">Curriculum</button>
-            <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes">Classes and groups</button>
-            <button type="button" class="lms-subtab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false" aria-controls="lms-view-quizzes">Quizzes and exams</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-settings" data-lms-view="settings" role="tab" aria-selected="false" aria-controls="lms-view-settings">Settings</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes">Classes</button>
+            <button type="button" class="lms-subtab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false" aria-controls="lms-view-quizzes">Assessments</button>
             <button type="button" class="lms-subtab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false" aria-controls="lms-view-reports">Reports</button>
           </div>
         </div>
 
-        <div id="lms-view-builder" data-lms-panel="builder">
+        <div id="lms-view-settings" class="hidden" data-lms-panel="settings">
           <div id="lms-course-settings" class="portal-section-card hidden">
             <h3 class="portal-card-heading">Course settings</h3>
             <form id="lms-settings-form" class="admin-form-grid">
@@ -3067,19 +3071,32 @@ function renderPortalAdmin() {
               </div>
             </form>
           </div>
+        </div>
 
+        <div id="lms-view-builder" data-lms-panel="builder">
           <div id="lms-modules-wrap" class="hidden">
             <div class="portal-section-card">
-              <h3 class="portal-card-heading">Add a module</h3>
-              <form id="lms-add-module-form" class="admin-form-grid">
-                <div class="form-group">
-                  <label for="lms-new-module-title">Module title</label>
-                  <input type="text" id="lms-new-module-title" maxlength="160" required placeholder="e.g. Week 1: Computer basics">
+              <div class="portal-card-header-flex">
+                <div>
+                  <h3 class="portal-card-heading">Modules and lessons</h3>
+                  <p class="text-muted">Add modules in order, then add lessons to each module.</p>
                 </div>
-                <div class="form-group-btn">
-                  <button type="submit" class="button button-small">Add module</button>
+                <div class="admin-dir-actions">
+                  <button type="button" id="lms-add-module-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-add-module-card">Add module</button>
                 </div>
-              </form>
+              </div>
+              <div id="lms-add-module-card" class="lms-form-card hidden">
+                <form id="lms-add-module-form" class="admin-form-grid">
+                  <div class="form-group">
+                    <label for="lms-new-module-title">Module title</label>
+                    <input type="text" id="lms-new-module-title" maxlength="160" required placeholder="e.g. Week 1: Computer basics">
+                  </div>
+                  <div class="form-group-btn">
+                    <button type="submit" class="button button-small">Add module</button>
+                    <button type="button" id="lms-add-module-cancel" class="button button-small button-quiet">Cancel</button>
+                  </div>
+                </form>
+              </div>
             </div>
             <div id="lms-modules"></div>
           </div>
@@ -3087,8 +3104,16 @@ function renderPortalAdmin() {
 
         <div id="lms-view-classes" class="hidden" data-lms-panel="classes">
           <div class="portal-section-card">
-            <h3 class="portal-card-heading">Class groups</h3>
-            <p class="text-muted">A group is one class or cohort. Set a teacher, start date, schedule and capacity, then put learners in it.</p>
+            <div class="portal-card-header-flex">
+              <div>
+                <h3 class="portal-card-heading">Class groups</h3>
+                <p class="text-muted">A group is one class or cohort. Set a teacher, start date, schedule and capacity, then put learners in it.</p>
+              </div>
+              <div class="admin-dir-actions">
+                <button type="button" id="lms-group-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-group-form-card">New group</button>
+              </div>
+            </div>
+            <div id="lms-group-form-card" class="lms-form-card hidden">
             <form id="lms-group-form" class="admin-form-grid">
               <input type="hidden" id="lms-group-id">
               <div class="form-group">
@@ -3129,6 +3154,7 @@ function renderPortalAdmin() {
                 <button type="button" id="lms-group-cancel" class="button button-quiet button-small hidden">Cancel edit</button>
               </div>
             </form>
+            </div>
           </div>
           <div id="lms-groups-list"></div>
           <div id="lms-assign-card" class="portal-section-card hidden">
@@ -3141,9 +3167,17 @@ function renderPortalAdmin() {
             </div>
           </div>
           <div class="portal-section-card">
-            <h3 class="portal-card-heading">Live classes</h3>
-            <p class="text-muted">Live classes are optional. Add one to a module or as an extra class for the whole course or one group. Only one live class can run at a time. Only the owner or an instructor can schedule, start or cancel a class.</p>
+            <div class="portal-card-header-flex">
+              <div>
+                <h3 class="portal-card-heading">Live classes</h3>
+                <p class="text-muted">Live classes are optional. Add one to a module or as an extra class for the whole course or one group. Only one live class can run at a time. Only the owner or an instructor can schedule, start or cancel a class.</p>
+              </div>
+              <div class="admin-dir-actions">
+                <button type="button" id="lms-class-toggle" class="button button-small" aria-expanded="false" aria-controls="lms-class-form-card">New live class</button>
+              </div>
+            </div>
             <div id="lms-class-msg" class="alert-box hidden" role="alert"></div>
+            <div id="lms-class-form-card" class="lms-form-card hidden">
             <form id="lms-class-form" class="admin-form-grid">
               <input type="hidden" id="lms-class-id">
               <input type="hidden" id="lms-class-source">
@@ -3180,6 +3214,7 @@ function renderPortalAdmin() {
                 <button type="button" id="lms-class-cancel" class="button button-quiet button-small hidden">Cancel edit</button>
               </div>
             </form>
+            </div>
             <div id="lms-live-list"></div>
           </div>
           <div class="portal-section-card">
