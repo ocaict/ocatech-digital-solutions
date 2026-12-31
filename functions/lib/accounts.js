@@ -27,7 +27,7 @@ export const RESET_CODE_TTL_MS = 60 * 60 * 1000;
 export const VERIFY_RESEND_COOLDOWN_MS = 60 * 1000;
 export const EMAIL_CHANGE_TTL_MS = 15 * 60 * 1000;
 
-const ACCOUNT_COLUMNS = `id, email, pending_email, name, phone, password_hash, email_verified_at, status, created_at, last_login_at`;
+const ACCOUNT_COLUMNS = `id, email, pending_email, name, phone, password_hash, email_verified_at, status, created_at, last_login_at, needs_completion`;
 const STUDENT_COLUMNS = `student_id, name, phone, email, password_hash, email_verified_at, email_verified_by,
   status, enrolled_at, notes, account_id`;
 

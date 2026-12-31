@@ -200,7 +200,7 @@ CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(acco
 CREATE TABLE IF NOT EXISTS account_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('verify', 'reset')),
+  kind TEXT NOT NULL CHECK (kind IN ('verify', 'reset', 'completion')),
   token_hash TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,

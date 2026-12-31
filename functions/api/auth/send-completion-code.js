@@ -67,23 +67,27 @@ export async function onRequestPost(context) {
   } catch (error) {
     console.error("send-completion-code ip throttle failed:", error);
   }
-  await logAttempt(env.DB, "send-completion-code", email, ipHash, "request");
 
   const account = await findAccountByEmail(env.DB, email);
   if (!account || account.status !== "active" || account.needs_completion !== 1) {
+    await logAttempt(env.DB, "send-completion-code", email, ipHash, "request");
     return jsonResponse({ ok: true, message: GENERIC_OK });
   }
 
-  // Per-email limit
+  // Per-email limit. Checked before this request is logged so a full quota
+  // does not count the request it is blocking.
+  let emailLimited = false;
   try {
     const emailRow = await env.DB
       .prepare("SELECT COUNT(*) AS total FROM auth_attempts WHERE kind = 'send-completion-code' AND identifier = ? AND created_at > ?")
       .bind(email, Date.now() - WINDOW_MS)
       .first();
-    if (Number(emailRow?.total || 0) >= EMAIL_LIMIT) {
-      return jsonResponse({ ok: true, message: GENERIC_OK });
-    }
+    if (Number(emailRow?.total || 0) >= EMAIL_LIMIT) emailLimited = true;
   } catch {}
+  await logAttempt(env.DB, "send-completion-code", email, ipHash, "request");
+  if (emailLimited) {
+    return jsonResponse({ ok: true, message: GENERIC_OK, retryAfter: 600 }, 200, { "Retry-After": "600" });
+  }
 
   const latest = await latestAccountToken(env.DB, account.id, "completion");
   const wait = cooldownSeconds(latest);
