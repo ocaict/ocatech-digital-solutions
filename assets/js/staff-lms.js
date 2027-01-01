@@ -124,6 +124,7 @@
   let attemptsGroup = "";
   let drawerReturnFocus = null;
   let settingsDirty = false;
+  let pendingBuilderFocus = null;
   const collapsedModules = new Set();
 
   const canBuild = () => ["owner", "admin", "instructor"].includes(role);
@@ -150,6 +151,17 @@
     }
     msgBox.textContent = text;
     msgBox.className = `alert-box alert-${kind === "error" ? "error" : "success"}`;
+  }
+
+  let announceTimer = null;
+  function announce(text) {
+    const region = document.querySelector("#lms-live");
+    if (!region || !text) return;
+    region.textContent = "";
+    window.clearTimeout(announceTimer);
+    announceTimer = window.setTimeout(() => {
+      region.textContent = text;
+    }, 60);
   }
 
   function setClassMsg(text, kind = "success") {
@@ -257,6 +269,7 @@
   const backToListBtn = document.querySelector("#lms-back-to-list");
   const newCourseCard = document.querySelector("#lms-new-course-card");
   const workspaceCard = document.querySelector(".lms-workspace-card");
+  const tabsBar = document.querySelector(".lms-tabs-bar");
   const listView = document.querySelector("#lms-list-view");
   const listTitle = document.querySelector("#lms-list-title");
   let tabCounts = { builder: null, classes: null, quizzes: null };
@@ -471,6 +484,7 @@
     closeLessonDrawer();
     currentSlug = "";
     if (workspaceCard) workspaceCard.classList.add("hidden");
+    if (tabsBar) tabsBar.classList.add("hidden");
     if (listView) listView.classList.remove("hidden");
     for (const panel of viewPanels) panel.classList.add("hidden");
     if (previewWrap) previewWrap.classList.add("hidden");
@@ -493,6 +507,7 @@
     currentSlug = slug;
     if (listView) listView.classList.add("hidden");
     if (workspaceCard) workspaceCard.classList.remove("hidden");
+    if (tabsBar) tabsBar.classList.remove("hidden");
     updateWorkspaceMeta(course);
     setTabCount("builder", course.modules_total ?? 0);
     if (previewWrap) previewWrap.classList.remove("hidden");
@@ -1014,6 +1029,18 @@
     modulesList.innerHTML = data.modules.length
       ? data.modules.map((module, index) => moduleHtml(module, index)).join("")
       : '<div class="portal-section-card"><p class="text-muted">No modules yet. Use Add module to add one.</p></div>';
+    if (pendingBuilderFocus) {
+      const selector = pendingBuilderFocus;
+      pendingBuilderFocus = null;
+      const target = modulesList.querySelector(selector);
+      if (target) {
+        try {
+          target.focus();
+        } catch {
+          /* Focus is only an improvement. */
+        }
+      }
+    }
   }
 
   function lessonPayload(form) {
@@ -1042,12 +1069,58 @@
     return payload;
   }
 
+  function closeOpenMenu(returnFocus) {
+    const menu = document.querySelector(".lms-menu[open]");
+    if (!menu) return false;
+    menu.removeAttribute("open");
+    if (returnFocus) menu.querySelector(":scope > summary")?.focus();
+    return true;
+  }
+
+  document.addEventListener("toggle", (event) => {
+    const menu = event.target;
+    if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains("lms-menu") || !menu.open) return;
+    for (const other of document.querySelectorAll(".lms-menu[open]")) {
+      if (other !== menu) other.removeAttribute("open");
+    }
+    const summary = menu.querySelector(":scope > summary");
+    if (summary && summary.matches(":focus-visible")) {
+      const first = menu.querySelector(".lms-menu-list button");
+      if (first) window.requestAnimationFrame(() => first.focus());
+    }
+  }, true);
+
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest && event.target.closest(".lms-menu")) return;
+    closeOpenMenu(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const menu = document.querySelector(".lms-menu[open]");
+    if (!menu) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeOpenMenu(true);
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = [...menu.querySelectorAll(".lms-menu-list button")];
+    if (!items.length || !items.includes(document.activeElement)) return;
+    event.preventDefault();
+    let next = items.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") next = (next + 1) % items.length;
+    else if (event.key === "ArrowUp") next = (next - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else next = items.length - 1;
+    items[next].focus();
+  });
+
   if (lessonDrawer) {
     lessonDrawer.addEventListener("click", (event) => {
       if (event.target.closest("[data-lms-drawer-close]")) closeLessonDrawer();
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !lessonDrawer.classList.contains("hidden")) closeLessonDrawer();
+      if (event.key === "Escape" && !document.querySelector(".lms-menu[open]") && !lessonDrawer.classList.contains("hidden")) closeLessonDrawer();
     });
   }
 
@@ -1158,8 +1231,11 @@
             setMsg(data.message, "success");
             loadBuilder(currentSlug);
           } else if (moduleButton.hasAttribute("data-module-move")) {
-            const data = await postJson("move-module", { id, direction: moduleButton.getAttribute("data-module-move") });
+            const direction = moduleButton.getAttribute("data-module-move");
+            pendingBuilderFocus = `[data-module-id="${id}"] [data-module-move="${direction}"]`;
+            const data = await postJson("move-module", { id, direction });
             setMsg(data.message, "success");
+            announce(data.message);
             loadBuilder(currentSlug);
           } else if (moduleButton.hasAttribute("data-module-delete")) {
             if (!window.confirm("Delete this module? This cannot be undone.")) return;
@@ -1188,8 +1264,11 @@
           const id = Number(lessonItem.getAttribute("data-lesson-id"));
           lessonItem.querySelector(".lms-menu")?.removeAttribute("open");
           if (lessonButton.hasAttribute("data-lesson-move")) {
-            const data = await postJson("move-lesson", { id, direction: lessonButton.getAttribute("data-lesson-move") });
+            const direction = lessonButton.getAttribute("data-lesson-move");
+            pendingBuilderFocus = `[data-lesson-id="${id}"] .lms-overflow-btn`;
+            const data = await postJson("move-lesson", { id, direction });
             setMsg(data.message, "success");
+            announce(data.message);
             loadBuilder(currentSlug);
           } else if (lessonButton.hasAttribute("data-lesson-delete")) {
             if (!window.confirm("Delete this lesson? Learner progress for it is removed too.")) return;
@@ -1300,8 +1379,10 @@
           const ids = builder.modules.map((module) => Number(module.id));
           const order = moveId(ids.slice(), movedId, Number(target.getAttribute("data-module-id")), after);
           if (!order || order.every((value, i) => value === ids[i])) return;
+          pendingBuilderFocus = `[data-module-id="${movedId}"] [data-module-drag]`;
           const data = await postJson("reorder-modules", { course_slug: currentSlug, ids: order });
           setMsg(data.message, "success");
+          announce(data.message);
           await loadBuilder(currentSlug);
           return;
         }
@@ -1310,8 +1391,10 @@
         const ids = (module.lessons || []).map((lesson) => Number(lesson.id));
         const order = moveId(ids.slice(), movedId, Number(target.getAttribute("data-lesson-id")), after);
         if (!order || order.every((value, i) => value === ids[i])) return;
+        pendingBuilderFocus = `[data-lesson-id="${movedId}"] [data-lesson-drag]`;
         const data = await postJson("reorder-lessons", { module_id: moduleId, ids: order });
         setMsg(data.message, "success");
+        announce(data.message);
         await loadBuilder(currentSlug);
       } catch (error) {
         setMsg(error.message, "error");

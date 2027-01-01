@@ -7443,7 +7443,8 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 /* Staff course builder, groups and reports (Phase 3.4) */
 .lms-builder-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; justify-content: space-between; margin-top: 0.75rem; }
 .lms-builder-toolbar .form-group { flex: 1 1 260px; margin: 0; }
-.lms-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+.lms-tabs-bar { position: sticky; top: 64px; z-index: 30; margin: -0.75rem 0 1.25rem; padding: 0 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 20px rgb(7 17 37 / 55%); }
+.lms-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; border-bottom: 0; }
 .lms-tab { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0.5rem 0.1rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
 .lms-tab:hover { color: var(--text); }
 .lms-tab.active { color: var(--text); border-bottom-color: var(--dashboard-accent, var(--orange)); font-weight: 600; }
@@ -7451,6 +7452,7 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
 .lms-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
 .lms-tab.active .lms-tab-count { color: var(--text); }
 @media (max-width: 640px) {
+  .lms-tabs-bar { padding: 0 1rem; }
   .lms-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 0.25rem 1.25rem; scrollbar-width: thin; }
   .lms-tab { flex: 0 0 auto; white-space: nowrap; }
 }
@@ -7468,7 +7470,7 @@ progress.lms-progress { width: 100%; height: 0.65rem; accent-color: var(--orange
   .lms-curriculum-top .admin-dir-actions { width: 100%; }
 }
 .lms-curriculum-card .lms-form-card { margin-top: 0.25rem; }
-.lms-module-card { display: grid; gap: 0.75rem; }
+.lms-module-card { display: grid; gap: 0.75rem; scroll-margin-top: 128px; }
 .lms-module-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
 .lms-module-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; flex: 1 1 260px; min-width: 0; }
 .lms-module-title { margin: 0; font-size: 1.05rem; line-height: 1.3; min-width: 0; }
@@ -7526,7 +7528,7 @@ body.lms-drawer-open { overflow: hidden; }
 .lms-check-label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
 .lms-check-label input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--orange); }
 .lms-builder-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.lms-builder-lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--border); }
+.lms-builder-lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--border); scroll-margin-top: 128px; }
 .lms-builder-lesson:last-child { border-bottom: 1px solid var(--border); }
 .lms-lesson-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
 .lms-lesson-info { display: grid; gap: 0.1rem; flex: 1 1 160px; min-width: 0; }

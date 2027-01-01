@@ -126,6 +126,26 @@ test("lesson rows are flat with icons, quiet actions and an add-lesson row", () 
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\)/);
 });
 
+test("phase 4 adds sticky tabs, menu keyboard support and a live region", () => {
+  const staffLmsJs = fs.readFileSync(path.join(root, "assets", "js", "staff-lms.js"), "utf8");
+  assert.match(adminHtml, /class="lms-tabs-bar hidden"/);
+  assert.ok(adminHtml.indexOf("lms-workspace-card") < adminHtml.indexOf("class=\"lms-tabs-bar hidden\""));
+  assert.match(adminHtml, /id="lms-live"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(adminHtml, /aria-orientation="horizontal"/);
+  for (const view of ["builder", "classes", "quizzes", "reports", "settings"]) {
+    assert.match(adminHtml, new RegExp(`id="lms-view-${view}"[^>]*role="tabpanel"[^>]*aria-labelledby="lms-subtab-${view}"`));
+  }
+  assert.match(staffLmsJs, /function announce\(text\)/);
+  assert.match(staffLmsJs, /closeOpenMenu/);
+  assert.match(staffLmsJs, /\.lms-menu\[open\]/);
+  assert.match(staffLmsJs, /addEventListener\("pointerdown"/);
+  assert.match(staffLmsJs, /ArrowRight/);
+  assert.match(staffLmsJs, /announce\(data\.message\)/);
+  assert.match(staffLmsJs, /pendingBuilderFocus/);
+  assert.match(styles, /\.lms-tabs-bar \{[^}]*position: sticky[^}]*top: 64px/s);
+  assert.match(styles, /\.lms-module-card \{[^}]*scroll-margin-top/s);
+});
+
 test("staff layout fixes are in the stylesheet", () => {
   assert.match(styles, /\.admin-metrics-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
   assert.match(styles, /\.admin-metrics-grid \.metric-val \{[^}]*overflow-wrap: anywhere/s);

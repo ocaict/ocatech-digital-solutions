@@ -2968,6 +2968,7 @@ function renderPortalAdmin() {
         </div>
 
         <div id="lms-msg" class="alert-box hidden" role="alert"></div>
+        <p id="lms-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 
         <div class="portal-section-card lms-workspace-card hidden">
           <div class="lms-workspace-head">
@@ -2983,16 +2984,19 @@ function renderPortalAdmin() {
               <p id="lms-preview-link-wrap" class="hidden"><a id="lms-preview-link" class="button button-small button-outline" href="#" target="_blank" rel="noopener noreferrer">View as learner</a></p>
             </div>
           </div>
-          <div class="lms-tabs" role="tablist" aria-label="Course tools">
+        </div>
+
+        <div class="lms-tabs-bar hidden">
+          <div class="lms-tabs" role="tablist" aria-label="Course tools" aria-orientation="horizontal">
             <button type="button" class="lms-tab active" id="lms-subtab-builder" data-lms-view="builder" role="tab" aria-selected="true" aria-controls="lms-view-builder">Curriculum <span class="lms-tab-count hidden" data-lms-tab-count="builder"></span></button>
-            <button type="button" class="lms-tab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes">Classes <span class="lms-tab-count hidden" data-lms-tab-count="classes"></span></button>
-            <button type="button" class="lms-tab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false" aria-controls="lms-view-quizzes">Assessments <span class="lms-tab-count hidden" data-lms-tab-count="quizzes"></span></button>
-            <button type="button" class="lms-tab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false" aria-controls="lms-view-reports">Reports</button>
-            <button type="button" class="lms-tab" id="lms-subtab-settings" data-lms-view="settings" role="tab" aria-selected="false" aria-controls="lms-view-settings">Settings</button>
+            <button type="button" class="lms-tab" id="lms-subtab-classes" data-lms-view="classes" role="tab" aria-selected="false" aria-controls="lms-view-classes" tabindex="-1">Classes <span class="lms-tab-count hidden" data-lms-tab-count="classes"></span></button>
+            <button type="button" class="lms-tab" id="lms-subtab-quizzes" data-lms-view="quizzes" role="tab" aria-selected="false" aria-controls="lms-view-quizzes" tabindex="-1">Assessments <span class="lms-tab-count hidden" data-lms-tab-count="quizzes"></span></button>
+            <button type="button" class="lms-tab" id="lms-subtab-reports" data-lms-view="reports" role="tab" aria-selected="false" aria-controls="lms-view-reports" tabindex="-1">Reports</button>
+            <button type="button" class="lms-tab" id="lms-subtab-settings" data-lms-view="settings" role="tab" aria-selected="false" aria-controls="lms-view-settings" tabindex="-1">Settings</button>
           </div>
         </div>
 
-        <div id="lms-view-settings" class="hidden" data-lms-panel="settings">
+        <div id="lms-view-settings" class="hidden" data-lms-panel="settings" role="tabpanel" aria-labelledby="lms-subtab-settings">
           <div id="lms-course-settings" class="hidden">
             <form id="lms-settings-form" class="lms-settings-form">
               <div class="portal-section-card">
@@ -3101,7 +3105,7 @@ function renderPortalAdmin() {
           </div>
         </div>
 
-        <div id="lms-view-builder" class="hidden" data-lms-panel="builder">
+        <div id="lms-view-builder" class="hidden" data-lms-panel="builder" role="tabpanel" aria-labelledby="lms-subtab-builder">
           <div id="lms-modules-wrap" class="hidden">
             <div class="portal-section-card lms-curriculum-card">
               <div class="lms-curriculum-top">
@@ -3133,7 +3137,7 @@ function renderPortalAdmin() {
           </div>
         </div>
 
-        <div id="lms-view-classes" class="hidden" data-lms-panel="classes">
+        <div id="lms-view-classes" class="hidden" data-lms-panel="classes" role="tabpanel" aria-labelledby="lms-subtab-classes">
           <div class="portal-section-card">
             <div class="portal-card-header-flex">
               <div>
@@ -3267,7 +3271,7 @@ function renderPortalAdmin() {
           </div>
         </div>
 
-        <div id="lms-view-reports" class="hidden" data-lms-panel="reports">
+        <div id="lms-view-reports" class="hidden" data-lms-panel="reports" role="tabpanel" aria-labelledby="lms-subtab-reports">
           <div class="portal-section-card">
             <div class="portal-card-header-flex">
               <div>
@@ -3284,7 +3288,7 @@ function renderPortalAdmin() {
           </div>
         </div>
 
-        <div id="lms-view-quizzes" class="hidden" data-lms-panel="quizzes">
+        <div id="lms-view-quizzes" class="hidden" data-lms-panel="quizzes" role="tabpanel" aria-labelledby="lms-subtab-quizzes">
           <div class="portal-section-card">
             <div class="portal-card-header-flex">
               <div>
