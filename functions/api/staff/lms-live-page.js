@@ -5,6 +5,7 @@
 import { verifyAdminSession } from "../../lib/auth.js";
 import { canBuildCourses, getLiveSessionContext } from "../../lib/lms-staff.js";
 import { getWebinarSessionById } from "../../lib/webinar.js";
+import { formatWhen } from "../../lib/lms.js";
 import {
   htmlResponse,
   redirectResponse,
@@ -60,6 +61,7 @@ export async function onRequestGet(context) {
       title: row.title || "Live class",
       courseSlug: lessonContext?.courseSlug || "",
       courseTitle: lessonContext?.courseTitle || "",
+      when: formatWhen(row.scheduled_at),
       state,
       env,
     }),

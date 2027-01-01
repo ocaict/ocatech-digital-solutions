@@ -127,9 +127,12 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
   const scheduleHref = courseSlug
     ? `/staff/?page=courses&course=${encodeURIComponent(courseSlug)}&view=classes`
     : "";
-  return `<div class="lms-room" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}">
+  return `<div class="lms-room" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}" data-title="${esc(title)}" data-course-title="${esc(course)}" data-when="${esc(when)}">
   <header class="lms-room-bar">
     <div class="lms-room-bar-lead">
+      <a class="lms-room-brand" href="/" aria-label="OCATECH Digital Solutions home">
+        <img src="/assets/img/logo-96.webp" alt="" width="96" height="99">
+      </a>
       ${backHref ? `<a class="button button-small button-quiet lms-room-back" href="${esc(backHref)}">${esc(backLabel || "Back")}</a>` : ""}
       <div class="lms-room-heading">
         <h1 class="lms-room-title" title="${esc(title)}">${esc(title)}</h1>
@@ -141,21 +144,62 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
       <span class="room-pill room-pill-timer" data-live-timer hidden>00:00</span>
       <button type="button" class="button button-small" data-live-join hidden>${esc(joinLabel)}</button>
       ${isHost ? "" : '<button type="button" class="button button-small button-outline" data-live-check hidden>Check again</button>'}
-      <button type="button" class="button button-small button-quiet" data-live-leave hidden>Leave room</button>
+      ${isHost ? `<div class="lms-room-tools" data-live-host-tools hidden>
+        <button type="button" class="button button-small button-quiet" data-live-people aria-expanded="false" aria-controls="lms-room-sidebar">People (<span data-live-people-count>0</span>)</button>
+        <details class="lms-room-menu">
+          <summary class="button button-small button-quiet">Tools</summary>
+          <div class="lms-room-menu-list">
+            <button type="button" class="button button-small button-quiet" data-live-copy-link>Copy learner link</button>
+            <button type="button" class="button button-small button-quiet" data-live-copy-invite>Copy invitation text</button>
+            <button type="button" class="button button-small button-quiet" data-live-mute-all disabled>Mute all</button>
+            <button type="button" class="button button-small button-quiet" data-live-share-screen disabled>Share screen</button>
+            <button type="button" class="button button-small button-quiet" data-live-lock disabled>Lock room</button>
+            <button type="button" class="button button-small button-quiet" data-live-lobby disabled>Turn lobby on</button>
+          </div>
+        </details>
+      </div>` : ""}
+      <button type="button" class="button button-small button-quiet" data-live-leave hidden>${isHost ? '<span class="lms-room-label-long">Leave room (class stays live)</span><span class="lms-room-label-short">Leave room</span>' : "Leave room"}</button>
       ${isHost ? '<button type="button" class="button button-small button-end-class" data-live-end hidden>End class</button>' : ""}
     </div>
   </header>
-  <div class="lms-room-panel" data-live-panel>
-    <div class="lms-room-panel-card">
-      <h2 class="lms-room-panel-title" data-live-heading>${esc(isHost && active ? "Starting the class" : roomStateLabel(state))}</h2>
-      <p class="lms-room-status" data-live-status role="status" aria-live="polite">${esc(initialStatus)}</p>
-      <p class="lms-room-note" data-live-note>${esc(initialNote)}</p>
-      ${isHost && scheduleHref ? `<p class="lms-room-panel-actions"><a class="button button-small button-outline" href="${esc(scheduleHref)}" data-live-schedule hidden>Schedule another class</a></p>` : ""}
-      <noscript><p class="text-muted">${isHost ? "JavaScript is off. Turn on JavaScript in your browser to host the class." : "JavaScript is off. Refresh this page to check the class again. To join the room, turn on JavaScript in your browser."}</p></noscript>
+  ${isHost ? `<div class="lms-room-lockbar" data-live-lockbar hidden>
+    <form class="lms-room-lockform" data-live-lockform>
+      <label class="sr-only" for="lms-room-lock-password">Room passcode</label>
+      <input type="text" id="lms-room-lock-password" maxlength="40" placeholder="Enter a passcode to lock the room" autocomplete="off" required>
+      <button type="submit" class="button button-small">Apply lock</button>
+      <button type="button" class="button button-small button-quiet" data-live-lock-cancel>Cancel</button>
+    </form>
+  </div>` : ""}
+  <div class="lms-room-workspace">
+    <div class="lms-room-panel" data-live-panel>
+      <div class="lms-room-panel-card">
+        <h2 class="lms-room-panel-title" data-live-heading>${esc(isHost && active ? "Starting the class" : roomStateLabel(state))}</h2>
+        <p class="lms-room-status" data-live-status role="status" aria-live="polite">${esc(initialStatus)}</p>
+        <p class="lms-room-note" data-live-note>${esc(initialNote)}</p>
+        <p class="lms-room-panel-actions">
+          <button type="button" class="button button-small" data-live-retry hidden>Retry</button>
+          ${isHost && scheduleHref ? `<a class="button button-small button-outline" href="${esc(scheduleHref)}" data-live-schedule hidden>Schedule another class</a>` : ""}
+        </p>
+        <noscript><p class="text-muted">${isHost ? "JavaScript is off. Turn on JavaScript in your browser to host the class." : "JavaScript is off. Refresh this page to check the class again. To join the room, turn on JavaScript in your browser."}</p></noscript>
+      </div>
     </div>
-  </div>
-  <div class="lms-room-frame" data-live-frame hidden>
-    <div class="lms-room-canvas" data-live-container></div>
+    <div class="lms-room-frame" data-live-frame hidden>
+      <div class="lms-room-canvas" data-live-container></div>
+    </div>
+    ${isHost ? `<aside id="lms-room-sidebar" class="meet-sidebar lms-room-sidebar" data-live-sidebar hidden aria-label="Participants and raised hands">
+      <div class="meet-sidebar-header">
+        <h3>Participants <span class="badge" data-live-side-count>0</span></h3>
+        <button type="button" class="meet-sidebar-close" data-live-sidebar-close aria-label="Close participants panel">&times;</button>
+      </div>
+      <div class="meet-participants-list" data-live-people-list><p class="text-muted small-text">No attendees in the room yet.</p></div>
+      <div class="meet-sidebar-divider"></div>
+      <div class="meet-sidebar-header">
+        <h3>Raised hands <span class="badge" data-live-hands-count>0</span></h3>
+        <button type="button" class="button button-small button-quiet" data-live-lower-all hidden>Lower all</button>
+      </div>
+      <div class="meet-hand-raise-list" data-live-hands-list><p class="text-muted small-text">No raised hands.</p></div>
+      <div class="meet-sidebar-footer"><small>Peak concurrent: <span data-live-peak>0</span></small></div>
+    </aside>` : ""}
   </div>
   <p class="lms-room-msg lms-save-note" data-live-msg role="alert"></p>
 </div>`;
@@ -225,14 +269,14 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env, account = nu
 }
 
 /** Staff host room page (owner or instructor). */
-export function renderStaffRoomPage({ sessionId, title = "Live class", courseSlug = "", courseTitle = "", state = "scheduled", env }) {
+export function renderStaffRoomPage({ sessionId, title = "Live class", courseSlug = "", courseTitle = "", when = "", state = "scheduled", env }) {
   const inner = roomCard({
     mode: "host",
     course: courseTitle,
     courseSlug,
     sessionId,
     title,
-    when: "",
+    when,
     state,
     backHref: "/staff/?tab=courses",
     backLabel: "Back to staff",
