@@ -928,15 +928,40 @@
   function setCourseFeeFromSelect() {
     if (!courseFormSlug || !courseFormFee) return;
     const option = courseFormSlug.options[courseFormSlug.selectedIndex];
-    const fee = Number(option?.getAttribute("data-fee") || 0);
-    if (fee > 0) courseFormFee.value = fee;
+    if (!option || !option.value) {
+      if (!courseFormId?.value) courseFormFee.value = "";
+      return;
+    }
+    courseFormFee.value = String(Number(option.getAttribute("data-fee") || 0));
+  }
+
+  async function loadAssignableCourses() {
+    if (!courseFormSlug) return;
+    try {
+      const res = await fetch("/api/portal/admin?action=assignable-courses", { credentials: "same-origin" });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not load courses.");
+      const courses = data.courses || [];
+      courseFormSlug.innerHTML = courses.length
+        ? '<option value="">Choose a published course</option>' + courses.map((c) => {
+            const fee = Number(c.fee || 0);
+            return `<option value="${escapeHtml(c.slug)}" data-fee="${fee}">${escapeHtml(c.title)} (${fee > 0 ? naira(fee) : "Free"})</option>`;
+          }).join("")
+        : '<option value="">No published courses yet</option>';
+    } catch (err) {
+      setCoursesMessage(err.message, "error");
+    }
   }
 
   function resetCourseForm() {
     if (!courseForm) return;
     courseForm.reset();
     if (courseFormId) courseFormId.value = "";
-    if (courseFormSlug) courseFormSlug.disabled = false;
+    if (courseFormSlug) courseFormSlug.disabled = ![...courseFormSlug.options].some((option) => option.value);
     if (courseFormStatusGroup) courseFormStatusGroup.classList.add("hidden");
     if (courseFormSubmit) courseFormSubmit.textContent = "Add course";
     if (courseFormCancel) courseFormCancel.classList.add("hidden");
@@ -1036,9 +1061,9 @@
     if (coursesModalTitle) coursesModalTitle.textContent = `Courses for ${coursesStudentName}`;
     if (coursesModalSub) coursesModalSub.textContent = `${studentId} · each course has its own fee, batch and balance.`;
     setCoursesMessage("");
-    resetCourseForm();
     if (coursesModal) coursesModal.classList.remove("hidden");
-    await loadCourses();
+    await Promise.all([loadAssignableCourses(), loadCourses()]);
+    resetCourseForm();
   }
 
   function closeCoursesModal() {
@@ -1053,6 +1078,12 @@
 
     if (courseFormId) courseFormId.value = enrolment.enrolment_id;
     if (courseFormSlug) {
+      if (![...courseFormSlug.options].some((option) => option.value === enrolment.course_slug)) {
+        const option = document.createElement("option");
+        option.value = enrolment.course_slug;
+        option.textContent = enrolment.course_title || enrolment.course_slug;
+        courseFormSlug.appendChild(option);
+      }
       courseFormSlug.value = enrolment.course_slug;
       courseFormSlug.disabled = true;
     }
@@ -1437,8 +1468,13 @@
       const enrolmentId = courseFormId ? courseFormId.value : "";
       const editing = Boolean(enrolmentId);
       const totalFee = Number(courseFormFee ? courseFormFee.value : 0);
+      const selectedOption = !editing && courseFormSlug ? courseFormSlug.options[courseFormSlug.selectedIndex] : null;
+      const selectedFee = Number(selectedOption?.getAttribute("data-fee") || 0);
+      const feeOk = Number.isFinite(totalFee) && (
+        editing ? totalFee > 0 : (totalFee > 0 || (totalFee === 0 && selectedOption?.value && selectedFee === 0))
+      );
 
-      if (!Number.isFinite(totalFee) || totalFee <= 0) {
+      if (!feeOk) {
         setCoursesMessage("Enter a valid course fee.", "error");
         return;
       }

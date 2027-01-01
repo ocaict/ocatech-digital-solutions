@@ -698,11 +698,21 @@ export async function onRequestPost(context) {
       .bind(studentId).first();
     if (!student) return jsonResponse({ ok: false, message: "Student not found." }, 404);
 
-    const course = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
-    if (!course) return jsonResponse({ ok: false, message: "Select a valid course." }, 400);
+    const catalogue = config.courseCatalog ? config.courseCatalog[courseSlug] : null;
+    const lmsCourse = await env.DB.prepare(
+      "SELECT course_slug, title, fee_kobo, is_custom, published FROM lms_courses WHERE course_slug = ?",
+    ).bind(courseSlug).first();
+    const lmsPublished = Number(lmsCourse?.published || 0) === 1;
+    if (!catalogue && !lmsPublished) return jsonResponse({ ok: false, message: "Select a valid course." }, 400);
 
-    const totalFee = Number.isFinite(requestedFee) && requestedFee > 0 ? requestedFee : course.fee;
-    if (!Number.isFinite(totalFee) || totalFee <= 0) {
+    const courseTitle = lmsPublished && Number(lmsCourse.is_custom || 0) === 1
+      ? (lmsCourse.title || lmsCourse.course_slug)
+      : (catalogue?.title || lmsCourse?.title || courseSlug);
+    const defaultFee = lmsPublished
+      ? Math.round(Number(lmsCourse.fee_kobo || 0) / 100)
+      : Number(catalogue?.fee || 0);
+    const totalFee = Number.isFinite(requestedFee) && requestedFee > 0 ? requestedFee : defaultFee;
+    if (!Number.isFinite(totalFee) || totalFee < 0 || (totalFee === 0 && defaultFee > 0)) {
       return jsonResponse({ ok: false, message: "Enter a valid course fee." }, 400);
     }
 
@@ -714,7 +724,7 @@ export async function onRequestPost(context) {
       return jsonResponse({
         ok: true,
         alreadyEnrolled: true,
-        message: `${student.name} is already enrolled on ${course.title}.`,
+        message: `${student.name} is already enrolled on ${courseTitle}.`,
         enrolment_id: existing.enrolment_id,
       });
     }
@@ -726,7 +736,7 @@ export async function onRequestPost(context) {
           INSERT INTO enrolments
             (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
           VALUES (?, ?, ?, ?, ?, ?)
-        `).bind(enrolmentId, studentId, courseSlug, course.title, batchSchedule, totalFee * 100),
+        `).bind(enrolmentId, studentId, courseSlug, courseTitle, batchSchedule, totalFee * 100),
         env.DB.prepare(`
           INSERT OR IGNORE INTO ledger_entries
             (student_id, enrolment_id, kind, reference, amount_kobo, note)
@@ -747,12 +757,12 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       ok: true,
-      message: `${student.name} added to ${course.title}.`,
+      message: `${student.name} added to ${courseTitle}.`,
       enrolment: {
         enrolment_id: enrolmentId,
         student_id: studentId,
         course_slug: courseSlug,
-        course_title: course.title,
+        course_title: courseTitle,
         batch_schedule: batchSchedule,
         total_fee: totalFee,
         balance_due: Math.round(balance.balanceKobo / 100),
@@ -1682,6 +1692,31 @@ export async function onRequestGet(context) {
     `).all();
 
     return jsonResponse({ ok: true, submissions: results || [] });
+  }
+
+  // Published LMS courses staff can assign to a student by hand.
+  if (action === "assignable-courses") {
+    const { results } = await env.DB.prepare(`
+      SELECT c.course_slug, c.title, c.fee_kobo, c.is_custom
+      FROM lms_courses c
+      WHERE c.published = 1
+        AND EXISTS (
+          SELECT 1 FROM lms_lessons l
+          JOIN lms_modules m ON m.id = l.module_id
+          WHERE m.course_slug = c.course_slug AND m.published = 1 AND l.published = 1
+        )
+      ORDER BY c.title COLLATE NOCASE ASC
+    `).all();
+    const courses = (results || []).map((row) => {
+      const known = config.courseCatalog?.[row.course_slug];
+      const custom = Number(row.is_custom || 0) === 1;
+      return {
+        slug: row.course_slug,
+        title: custom ? (row.title || row.course_slug) : (known?.title || row.title || row.course_slug),
+        fee: Math.round(Number(row.fee_kobo || 0) / 100),
+      };
+    });
+    return jsonResponse({ ok: true, courses });
   }
 
   // All courses held by one student, with the ledger balance for each.
