@@ -690,7 +690,14 @@
       examBox.disabled = false;
     }
     document.querySelector("#lms-project-title").value = course.project_title || "";
-    document.querySelector("#lms-project-instructions").value = course.project_instructions || "";
+    const projectInstructions = document.querySelector("#lms-project-instructions");
+    if (projectInstructions) {
+      if (window.LmsEditor) {
+        window.LmsEditor.setValue(projectInstructions, course.project_instructions || "", course.project_instructions_format === "html" ? "html" : "text");
+      } else {
+        projectInstructions.value = course.project_instructions || "";
+      }
+    }
     document.querySelector("#lms-project-due-date").value = course.project_due_date || "";
     document.querySelector("#lms-project-published").checked = Boolean(course.project_published);
     setSettingsDirty(false);
@@ -706,6 +713,7 @@
       const button = document.querySelector("#lms-settings-submit");
       if (button) button.disabled = true;
       try {
+        if (window.LmsEditor) window.LmsEditor.syncAll(settingsForm);
         const data = await postJson("save-course", {
           course_slug: currentSlug,
           title: document.querySelector("#lms-course-title")?.value || "",
@@ -718,6 +726,7 @@
           published: document.querySelector("#lms-published").checked,
           project_title: document.querySelector("#lms-project-title").value,
           project_instructions: document.querySelector("#lms-project-instructions").value,
+          project_instructions_format: document.querySelector("#lms-project-instructions")?._lmsRte ? "html" : "text",
           project_due_date: document.querySelector("#lms-project-due-date").value,
           project_published: document.querySelector("#lms-project-published").checked,
           require_lessons: document.querySelector("#lms-require-lessons").checked,
@@ -836,8 +845,9 @@
         <input type="number" id="lms-lesson-duration-${uid}" name="duration_minutes" min="0" max="600" step="1" value="${lesson?.duration_minutes ?? ""}">
       </div>
       <div class="form-group form-col-full" data-kind-group="text">
-        <label for="lms-lesson-body-${uid}">Lesson text (plain paragraphs and lists, no HTML)</label>
+        <label for="lms-lesson-body-${uid}">Lesson text</label>
         <textarea id="lms-lesson-body-${uid}" name="body" rows="5" maxlength="8000">${esc(lesson?.body || "")}</textarea>
+        <small class="form-help">Use the toolbar for headings, lists, links and code. Pasted text is kept plain.</small>
       </div>
       <div class="form-group form-col-full" data-kind-group="video link file">
         <label for="lms-lesson-url-${uid}" data-resource-label>Resource link *</label>
@@ -901,6 +911,13 @@
     if (lessonDrawerTitle) lessonDrawerTitle.textContent = lesson ? "Edit lesson" : "Add lesson";
     lessonDrawerBody.innerHTML = lessonFormHtml(lesson, module.id, builder);
     const form = lessonDrawerBody.querySelector(".lms-lesson-form");
+    if (window.LmsEditor) {
+      window.LmsEditor.enhance(form?.querySelector('textarea[name="body"]'), {
+        max: 8000,
+        label: "Lesson text",
+        format: lesson?.body_format === "html" ? "html" : "text",
+      });
+    }
     syncLessonKindFields(form);
     lessonDrawer.classList.remove("hidden");
     lessonDrawer.setAttribute("aria-hidden", "false");
@@ -1044,12 +1061,14 @@
   }
 
   function lessonPayload(form) {
+    if (window.LmsEditor) window.LmsEditor.syncAll(form);
     const data = new FormData(form);
     const kind = String(data.get("kind") || "text");
     const payload = {
       title: String(data.get("title") || "").trim(),
       kind,
       body: String(data.get("body") || ""),
+      body_format: form.querySelector('textarea[name="body"]')?._lmsRte ? "html" : "text",
       duration_minutes: String(data.get("duration_minutes") || ""),
       published: Boolean(form.querySelector('input[name="published"]')?.checked),
     };
@@ -2212,7 +2231,7 @@
       <div class="form-group"><label for="lms-quiz-time">Time limit in minutes (blank = none)</label><input type="number" id="lms-quiz-time" min="1" max="480" step="1" value="${quiz.time_limit_minutes ? Number(quiz.time_limit_minutes) : ""}"></div>
       <div class="form-group"><label for="lms-quiz-position">Position in course</label><input type="number" id="lms-quiz-position" min="1" max="999" step="1" value="${Number(quiz.position || quizzes.length + 1)}"></div>
       <div class="form-group"><label for="lms-quiz-show">Show learners after submit</label><select id="lms-quiz-show"><option value="score"${quiz.show_result === "score" ? " selected" : ""}>Score only</option><option value="score_and_answers"${quiz.show_result === "score_and_answers" ? " selected" : ""}>Score and answers</option><option value="none"${quiz.show_result === "none" ? " selected" : ""}>Nothing</option></select></div>
-      <div class="form-group form-col-full"><label for="lms-quiz-instructions">Instructions (optional)</label><textarea id="lms-quiz-instructions" rows="3" maxlength="2000" placeholder="Plain text. Add a note that the exam is open book.">${esc(quiz.instructions || "")}</textarea></div>
+      <div class="form-group form-col-full"><label for="lms-quiz-instructions">Instructions (optional)</label><textarea id="lms-quiz-instructions" rows="3" maxlength="2000" placeholder="Add a note that the exam is open book.">${esc(quiz.instructions || "")}</textarea><small class="form-help">Use the toolbar for headings, lists, links and code. Pasted text is kept plain.</small></div>
       <div class="form-group"><label class="lms-check-label" for="lms-quiz-shuffle"><input type="checkbox" id="lms-quiz-shuffle"${quiz.shuffle_questions ? " checked" : ""}> Shuffle questions</label></div>
       <div class="form-group"><label class="lms-check-label" for="lms-quiz-published"><input type="checkbox" id="lms-quiz-published"${quiz.published ? " checked" : ""}> Published (show to learners)</label></div>
       <div class="form-group-btn"><button type="submit" class="button button-small">${isNew ? "Save quiz" : "Save quiz settings"}</button> <button type="button" class="button button-quiet button-small" data-lms-quiz-cancel-edit>Cancel</button></div>
@@ -2242,6 +2261,13 @@
       </div>`;
     }
     quizEditor.innerHTML = form + questionsBlock;
+    if (window.LmsEditor) {
+      window.LmsEditor.enhance(quizEditor.querySelector("#lms-quiz-instructions"), {
+        max: 2000,
+        label: "Instructions",
+        format: quiz.instructions_format === "html" ? "html" : "text",
+      });
+    }
   }
 
   async function openAttempts(id) {
@@ -2401,6 +2427,7 @@
         const btn = form.querySelector('button[type="submit"]');
         if (btn) btn.disabled = true;
         try {
+          if (window.LmsEditor) window.LmsEditor.syncAll(form);
           const data = await postJson("save-quiz", {
             id: Number(form.querySelector('[name="id"]')?.value || 0),
             course_slug: currentSlug,
@@ -2413,6 +2440,7 @@
             position: form.querySelector("#lms-quiz-position")?.value || "",
             show_result: form.querySelector("#lms-quiz-show")?.value || "score",
             instructions: form.querySelector("#lms-quiz-instructions")?.value || "",
+            instructions_format: form.querySelector("#lms-quiz-instructions")?._lmsRte ? "html" : "text",
             shuffle_questions: Boolean(form.querySelector("#lms-quiz-shuffle")?.checked),
             published: Boolean(form.querySelector("#lms-quiz-published")?.checked),
           });

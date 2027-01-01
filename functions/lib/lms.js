@@ -86,7 +86,7 @@ export async function getCourseSettings(db, slug) {
   return db
     .prepare(
       `SELECT course_slug, title, fee_kobo, is_custom, delivery, sequential, certificate_rule, published, summary,
-              project_title, project_instructions, project_due_date, project_published,
+              project_title, project_instructions, project_instructions_format, project_due_date, project_published,
               require_lessons, require_project, require_exam, require_fees
        FROM lms_courses WHERE course_slug = ?`,
     )
@@ -209,7 +209,7 @@ export async function getCourseTree(db, slug) {
 export async function getLessonDetail(db, slug, lessonId) {
   return db
     .prepare(
-      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.resource_url, l.session_id,
+      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.body_format, l.resource_url, l.session_id,
               l.duration_minutes, l.position,
               m.title AS module_title, m.course_slug,
               s.title AS session_title, s.status AS session_status,

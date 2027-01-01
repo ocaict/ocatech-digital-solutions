@@ -4,6 +4,7 @@
 
 import { CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS, ACCOUNT_JS } from "../generated/lms-shell.mjs";
 import { deliveryLabel, kindLabel, sessionView } from "./lms.js";
+import { sanitizeRichHtml } from "./lms-html.js";
 import { projectStatusLabel } from "./lms-certificates.js";
 
 export const PORTAL_CSP = [
@@ -217,10 +218,11 @@ function progressBlock(progress) {
 }
 
 /**
- * Lesson body: plain paragraphs and simple hyphen lists only. Raw HTML and
- * script tags show as text.
+ * Lesson body text. Plain text becomes paragraphs and simple hyphen lists.
+ * Rich text uses the shared allowlist sanitizer.
  */
-export function renderLessonBody(body) {
+export function renderLessonBody(body, format = "text") {
+  if (format === "html") return sanitizeRichHtml(body);
   const text = String(body || "").replace(/\r\n?/g, "\n").trim();
   if (!text) return "";
   const blocks = text.split(/\n{2,}/);
@@ -493,7 +495,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
       ? `<p class="lms-project-meta">Due date: ${esc(dueText)}${duePassed ? ". The due date passed. You can still submit." : ""}</p>`
       : "";
     const instructionsHtml = projectSettings.instructions
-      ? `<div class="lms-project-instructions">${renderLessonBody(projectSettings.instructions)}</div>`
+      ? `<div class="lms-project-instructions">${renderLessonBody(projectSettings.instructions, projectSettings.instructions_format)}</div>`
       : "";
     let statusHtml = "";
     if (preview) {
@@ -702,7 +704,7 @@ export function renderQuizLandingPage({
   const backUrl = `${base}/?tab=quizzes`;
   const kindText = quizKindText(quiz.kind);
   const instructions = quiz.instructions
-    ? `<div class="lms-project-instructions">${renderLessonBody(quiz.instructions)}</div>`
+    ? `<div class="lms-project-instructions">${renderLessonBody(quiz.instructions, quiz.instructions_format)}</div>`
     : "";
   const inProgressId = state.in_progress_id || null;
   const latestId = state.latest_submitted_id || null;
@@ -971,7 +973,7 @@ export function renderLessonPage({
           },
         )
       : "";
-  const bodyHtml = renderLessonBody(lesson.body);
+  const bodyHtml = renderLessonBody(lesson.body, lesson.body_format);
   const resource = resourceBlock(lesson);
   const meta = `${kindLabel(lesson.kind)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}`;
 

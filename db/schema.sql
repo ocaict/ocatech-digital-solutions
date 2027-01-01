@@ -537,7 +537,8 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   duration TEXT,
   track TEXT,
   is_custom INTEGER NOT NULL DEFAULT 0,
-  created_by_staff_id TEXT
+  created_by_staff_id TEXT,
+  project_instructions_format TEXT NOT NULL DEFAULT 'text'
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (
@@ -561,7 +562,8 @@ CREATE TABLE IF NOT EXISTS lms_lessons (
   duration_minutes INTEGER,
   position INTEGER NOT NULL DEFAULT 1,
   published INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  body_format TEXT NOT NULL DEFAULT 'text'
 );
 
 CREATE TABLE IF NOT EXISTS lms_progress (
@@ -609,7 +611,8 @@ CREATE TABLE IF NOT EXISTS lms_assessments (
     CHECK (show_result IN ('score', 'score_and_answers', 'none')),
   published INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  position INTEGER NOT NULL DEFAULT 1
+  position INTEGER NOT NULL DEFAULT 1,
+  instructions_format TEXT NOT NULL DEFAULT 'text'
 );
 
 CREATE TABLE IF NOT EXISTS lms_questions (

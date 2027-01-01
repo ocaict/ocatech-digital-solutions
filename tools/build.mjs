@@ -119,6 +119,7 @@ const assets = {
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
   staffAccept: copyHashed("assets/js/staff-accept.js"),
   staffLms: copyHashed("assets/js/staff-lms.js"),
+  lmsEditor: copyHashed("assets/js/lms-editor.js"),
   lmsPlayer: copyHashed("assets/js/lms-player.js"),
   lmsLive: copyHashed("assets/js/lms-live.js"),
   lmsAccount: copyHashed("assets/js/lms-account.js"),
@@ -3071,7 +3072,8 @@ function renderPortalAdmin() {
                   </div>
                   <div class="form-group form-col-full">
                     <label for="lms-project-instructions">Project instructions</label>
-                    <textarea id="lms-project-instructions" rows="4" maxlength="2000" placeholder="Plain paragraphs and lists, no HTML."></textarea>
+                    <textarea id="lms-project-instructions" rows="4" maxlength="2000" placeholder="Explain what the learner should build and submit."></textarea>
+                    <small class="form-help">Use the toolbar for headings, lists, links and code. Pasted text is kept plain.</small>
                   </div>
                   <div class="form-group">
                     <label for="lms-project-due-date">Due date (optional)</label>
@@ -3769,7 +3771,7 @@ function renderPortalAdmin() {
     noindex: true,
     bare: true,
     bodyClass: "lms-account-body",
-    extraScripts: [assets.portalAdmin, assets.staffLms, assets.lmsAccount],
+    extraScripts: [assets.portalAdmin, assets.lmsEditor, assets.staffLms, assets.lmsAccount],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }

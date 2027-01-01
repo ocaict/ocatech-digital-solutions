@@ -109,7 +109,7 @@ function statsFromAttempts(rows, assessment) {
 export async function getLearnerAssessments(db, slug, accountId, { sequential = false } = {}) {
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.course_slug, a.module_id, a.title, a.kind, a.instructions,
+      `SELECT a.id, a.course_slug, a.module_id, a.title, a.kind, a.instructions, a.instructions_format,
               a.pass_percent, a.time_limit_minutes, a.max_attempts, a.shuffle_questions,
               a.show_result, a.position, m.title AS module_title,
               (SELECT COUNT(*) FROM lms_questions q WHERE q.assessment_id = a.id) AS question_count
@@ -132,6 +132,7 @@ export async function getLearnerAssessments(db, slug, accountId, { sequential = 
       title: row.title,
       kind: row.kind,
       instructions: row.instructions || "",
+      instructions_format: row.instructions_format === "html" ? "html" : "text",
       pass_percent: Number(row.pass_percent || 60),
       time_limit_minutes: row.time_limit_minutes == null ? null : Number(row.time_limit_minutes),
       max_attempts: Number(row.max_attempts || 2),
@@ -192,7 +193,7 @@ export async function getQuizPageData(db, account, slug, assessmentId) {
   const row = await db
     .prepare(
       `SELECT a.id, a.course_slug, a.module_id, m.title AS module_title, a.title, a.kind,
-              a.instructions, a.pass_percent, a.time_limit_minutes, a.max_attempts,
+              a.instructions, a.instructions_format, a.pass_percent, a.time_limit_minutes, a.max_attempts,
               a.shuffle_questions, a.show_result, a.published, a.position
        FROM lms_assessments a
        LEFT JOIN lms_modules m ON m.id = a.module_id
@@ -218,6 +219,7 @@ export async function getQuizPageData(db, account, slug, assessmentId) {
     title: row.title,
     kind: row.kind,
     instructions: row.instructions || "",
+    instructions_format: row.instructions_format === "html" ? "html" : "text",
     pass_percent: Number(row.pass_percent || 60),
     time_limit_minutes: row.time_limit_minutes == null ? null : Number(row.time_limit_minutes),
     max_attempts: Number(row.max_attempts || 2),
@@ -250,7 +252,7 @@ export async function getQuizPreviewData(db, slug, assessmentId) {
   const row = await db
     .prepare(
       `SELECT a.id, a.course_slug, a.module_id, m.title AS module_title, a.title, a.kind,
-              a.instructions, a.pass_percent, a.time_limit_minutes, a.max_attempts,
+              a.instructions, a.instructions_format, a.pass_percent, a.time_limit_minutes, a.max_attempts,
               a.shuffle_questions, a.show_result, a.published, a.position
        FROM lms_assessments a
        LEFT JOIN lms_modules m ON m.id = a.module_id
@@ -271,6 +273,7 @@ export async function getQuizPreviewData(db, slug, assessmentId) {
     title: row.title,
     kind: row.kind,
     instructions: row.instructions || "",
+    instructions_format: row.instructions_format === "html" ? "html" : "text",
     pass_percent: Number(row.pass_percent || 60),
     time_limit_minutes: row.time_limit_minutes == null ? null : Number(row.time_limit_minutes),
     max_attempts: Number(row.max_attempts || 2),

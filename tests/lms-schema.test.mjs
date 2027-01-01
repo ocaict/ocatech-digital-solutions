@@ -17,6 +17,7 @@ const migration37Sql = fs.readFileSync(path.join(root, "db", "migrations", "037-
 const migration38Sql = fs.readFileSync(path.join(root, "db", "migrations", "038-lms-custom-courses-profile.sql"), "utf8");
 const migration39Sql = fs.readFileSync(path.join(root, "db", "migrations", "039-lms-quizzes.sql"), "utf8");
 const migration41Sql = fs.readFileSync(path.join(root, "db", "migrations", "041-instructor-scope.sql"), "utf8");
+const migration54Sql = fs.readFileSync(path.join(root, "db", "migrations", "054-lms-rich-text.sql"), "utf8");
 
 const LMS_TABLES = [
   "lms_courses",
@@ -70,6 +71,7 @@ test("migrations 034 to 041 add the same tables and columns as schema.sql", () =
   migrated.exec(migration38Sql);
   migrated.exec(migration39Sql);
   migrated.exec(migration41Sql);
+  migrated.exec(migration54Sql);
 
   const fresh = freshDb();
   for (const table of LMS_TABLES) {

@@ -1,7 +1,7 @@
 // Phase 3.7: staff quiz and exam builder, question editor and attempts view.
 // Owner and instructors build quizzes. Answer keys stay on the server.
 
-import { cleanText, isKnownCourse, toInt } from "./lms-staff.js";
+import { cleanRichField, cleanText, isKnownCourse, toInt } from "./lms-staff.js";
 import { SHOW_RESULT_OPTIONS, parseCorrect, parseOptions } from "./lms-quizzes.js";
 
 const KINDS = new Set(["quiz", "exam"]);
@@ -20,6 +20,7 @@ function mapQuizRow(row) {
     title: row.title,
     kind: row.kind,
     instructions: row.instructions || "",
+    instructions_format: row.instructions_format === "html" ? "html" : "text",
     pass_percent: Number(row.pass_percent || 60),
     time_limit_minutes: row.time_limit_minutes == null ? null : Number(row.time_limit_minutes),
     max_attempts: Number(row.max_attempts || 2),
@@ -36,7 +37,7 @@ export async function listQuizzes(db, slug) {
   const { results } = await db
     .prepare(
       `SELECT a.id, a.course_slug, a.module_id, m.title AS module_title, a.title, a.kind,
-              a.instructions, a.pass_percent, a.time_limit_minutes, a.max_attempts,
+              a.instructions, a.instructions_format, a.pass_percent, a.time_limit_minutes, a.max_attempts,
               a.shuffle_questions, a.show_result, a.published, a.position,
               (SELECT COUNT(*) FROM lms_questions q WHERE q.assessment_id = a.id) AS question_count,
               (SELECT COUNT(*) FROM lms_attempts at WHERE at.assessment_id = a.id) AS attempt_count
@@ -54,7 +55,7 @@ async function getAssessment(db, id) {
   return db
     .prepare(
       `SELECT a.id, a.course_slug, a.module_id, m.title AS module_title, a.title, a.kind,
-              a.instructions, a.pass_percent, a.time_limit_minutes, a.max_attempts,
+              a.instructions, a.instructions_format, a.pass_percent, a.time_limit_minutes, a.max_attempts,
               a.shuffle_questions, a.show_result, a.published, a.position
        FROM lms_assessments a
        LEFT JOIN lms_modules m ON m.id = a.module_id
@@ -197,7 +198,18 @@ export async function saveQuiz(db, body) {
   if (!SHOW_RESULT_OPTIONS.has(showResult)) {
     return { ok: false, status: 400, message: "Choose when learners see their score." };
   }
-  const instructions = body.instructions === undefined ? existing?.instructions || null : cleanText(body.instructions, 2000) || null;
+  let instructions = existing?.instructions || null;
+  let instructionsFormat = existing?.instructions_format === "html" ? "html" : "text";
+  if (body.instructions !== undefined || body.instructions_format !== undefined) {
+    const field = cleanRichField(
+      body.instructions === undefined ? existing?.instructions || "" : body.instructions,
+      2000,
+      (body.instructions_format === undefined ? existing?.instructions_format : body.instructions_format) === "html" ? "html" : "text",
+    );
+    if (!field.ok) return { ok: false, status: 400, message: field.message };
+    instructions = field.value;
+    instructionsFormat = field.format;
+  }
   const published = body.published === undefined ? Number(existing?.published || 0) : boolInt(body.published);
 
   let position = existing ? Number(existing.position || 1) : 0;
@@ -231,22 +243,22 @@ export async function saveQuiz(db, body) {
     await db
       .prepare(
         `UPDATE lms_assessments
-         SET title = ?, kind = ?, instructions = ?, pass_percent = ?, time_limit_minutes = ?,
+         SET title = ?, kind = ?, instructions = ?, instructions_format = ?, pass_percent = ?, time_limit_minutes = ?,
              max_attempts = ?, shuffle_questions = ?, show_result = ?, published = ?,
              module_id = ?, position = ?
          WHERE id = ?`,
       )
-      .bind(title, kind, instructions, passPercent, timeLimit, maxAttempts, shuffle, showResult, published, moduleId, position, id)
+      .bind(title, kind, instructions, instructionsFormat, passPercent, timeLimit, maxAttempts, shuffle, showResult, published, moduleId, position, id)
       .run();
   } else {
     const result = await db
       .prepare(
         `INSERT INTO lms_assessments (
-           course_slug, module_id, title, kind, instructions, pass_percent,
+           course_slug, module_id, title, kind, instructions, instructions_format, pass_percent,
            time_limit_minutes, max_attempts, shuffle_questions, show_result, published, position
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(slug, moduleId, title, kind, instructions, passPercent, timeLimit, maxAttempts, shuffle, showResult, published, position)
+      .bind(slug, moduleId, title, kind, instructions, instructionsFormat, passPercent, timeLimit, maxAttempts, shuffle, showResult, published, position)
       .run();
     body.id = Number(result.meta?.last_row_id || 0);
   }

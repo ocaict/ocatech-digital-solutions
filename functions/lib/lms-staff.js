@@ -6,6 +6,7 @@
 //   - Instructors and the owner build courses; all staff manage groups and attendance.
 
 import { config } from "../generated/chat-facts.mjs";
+import { sanitizeRichHtml, richTextLength } from "./lms-html.js";
 import {
   cancelWebinarSession,
   endWebinarSession,
@@ -98,6 +99,25 @@ export function courseTitle(slug) {
 
 export function cleanText(value, max = 200) {
   return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+}
+
+/**
+ * Clean a rich text field on save. Plain fields keep the old behaviour.
+ * HTML fields are sanitized and limited by readable text length.
+ */
+export function cleanRichField(value, max, format) {
+  const raw = String(value ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!raw) return { ok: true, value: null, format: "text" };
+  if (format !== "html") return { ok: true, value: cleanText(value, max) || null, format: "text" };
+  if (raw.length > max * 4) {
+    return { ok: false, message: `This text is too long. Keep it under ${max} characters.` };
+  }
+  const html = sanitizeRichHtml(raw);
+  if (!html) return { ok: true, value: null, format: "text" };
+  if (richTextLength(html) > max) {
+    return { ok: false, message: `This text is too long. Keep it under ${max} characters.` };
+  }
+  return { ok: true, value: html, format: "html" };
 }
 
 export function toInt(value, fallback = 0) {
@@ -242,7 +262,7 @@ export async function getCourseBuilder(db, slug, scope = {}) {
     .all();
   const { results: lessonRows } = await db
     .prepare(
-      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.resource_url, l.session_id,
+      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.body_format, l.resource_url, l.session_id,
               l.duration_minutes, l.position, l.published,
               s.title AS session_title, s.status AS session_status,
               s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
@@ -273,6 +293,7 @@ export async function getCourseBuilder(db, slug, scope = {}) {
       title: raw.title,
       kind: raw.kind,
       body: raw.body || "",
+      body_format: raw.body_format === "html" ? "html" : "text",
       resource_url: raw.resource_url || "",
       session_id: raw.session_id ? Number(raw.session_id) : null,
       duration_minutes: raw.duration_minutes == null ? null : Number(raw.duration_minutes),
@@ -348,6 +369,7 @@ export async function getCourseBuilder(db, slug, scope = {}) {
       summary: settings?.summary || "",
       project_title: settings?.project_title || "",
       project_instructions: settings?.project_instructions || "",
+      project_instructions_format: settings?.project_instructions_format === "html" ? "html" : "text",
       project_due_date: settings?.project_due_date || "",
       project_published: Number(settings?.project_published || 0) === 1,
       require_lessons: flagOr(settings?.require_lessons, 1) === 1,
@@ -528,7 +550,15 @@ export async function saveCourse(db, body) {
   const published = boolInt(body.published);
 
   const projectTitle = cleanText(body.project_title, 120) || null;
-  const projectInstructions = cleanText(body.project_instructions, 2000) || null;
+  const projectInstructions = cleanRichField(
+    body.project_instructions,
+    2000,
+    body.project_instructions_format === "html" ? "html" : "text",
+  );
+  if (!projectInstructions.ok) {
+    return { ok: false, status: 400, message: projectInstructions.message };
+  }
+  const projectInstructionsFormat = projectInstructions.format;
   const dueRaw = cleanText(body.project_due_date, 20);
   if (dueRaw && !dateOnly(dueRaw)) {
     return { ok: false, status: 400, message: "Use a valid date for the project due date." };
@@ -559,10 +589,10 @@ export async function saveCourse(db, body) {
       `INSERT INTO lms_courses (
          course_slug, title, fee_kobo, level, duration, track, is_custom,
          delivery, sequential, certificate_rule, published, summary, updated_at,
-         project_title, project_instructions, project_due_date, project_published,
+         project_title, project_instructions, project_instructions_format, project_due_date, project_published,
          require_lessons, require_project, require_exam, require_fees
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_slug) DO UPDATE SET
          title = excluded.title,
          fee_kobo = excluded.fee_kobo,
@@ -577,6 +607,7 @@ export async function saveCourse(db, body) {
          summary = excluded.summary,
          project_title = excluded.project_title,
          project_instructions = excluded.project_instructions,
+         project_instructions_format = excluded.project_instructions_format,
          project_due_date = excluded.project_due_date,
          project_published = excluded.project_published,
          require_lessons = excluded.require_lessons,
@@ -592,7 +623,7 @@ export async function saveCourse(db, body) {
       cleanText(body.track, 40) || existing?.track || "foundation",
       isCustom ? 1 : 0,
       delivery, sequential, certificateRule, published, summary,
-      projectTitle, projectInstructions, projectDueDate, projectPublished,
+      projectTitle, projectInstructions.value, projectInstructionsFormat, projectDueDate, projectPublished,
       requireLessons, requireProject, requireExam, requireFees,
     )
     .run();
@@ -611,7 +642,8 @@ export async function saveCourse(db, body) {
       summary: summary || "",
       published: published === 1,
       project_title: projectTitle || "",
-      project_instructions: projectInstructions || "",
+      project_instructions: projectInstructions.value || "",
+      project_instructions_format: projectInstructionsFormat,
       project_due_date: projectDueDate || "",
       project_published: projectPublished === 1,
       require_lessons: requireLessons === 1,
@@ -735,7 +767,7 @@ export async function deleteModule(db, body) {
 async function getLesson(db, id) {
   const row = await db
     .prepare(
-      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.resource_url, l.session_id,
+      `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.body_format, l.resource_url, l.session_id,
               l.duration_minutes, l.position, l.published, m.course_slug,
               s.title AS session_title, s.status AS session_status,
               s.scheduled_at AS session_scheduled_at, s.scheduled_end_at AS session_scheduled_end_at,
@@ -825,7 +857,10 @@ export async function addLesson(db, body) {
   const title = cleanText(body.title, 160);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a lesson title." };
   const kind = LESSON_KINDS.has(body.kind) ? body.kind : "text";
-  const text = cleanText(body.body, 8000) || null;
+  const bodyField = cleanRichField(body.body, 8000, body.body_format === "html" ? "html" : "text");
+  if (!bodyField.ok) return { ok: false, status: 400, message: bodyField.message };
+  const text = bodyField.value;
+  const bodyFormat = bodyField.format;
   const duration = body.duration_minutes === "" || body.duration_minutes == null ? null : Math.min(600, Math.max(0, toInt(body.duration_minutes, 0)));
   const published = boolInt(body.published);
 
@@ -849,10 +884,10 @@ export async function addLesson(db, body) {
   const inserted = await db
     .prepare(
       `INSERT INTO lms_lessons
-         (module_id, title, kind, body, resource_url, session_id, duration_minutes, position, published)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (module_id, title, kind, body, body_format, resource_url, session_id, duration_minutes, position, published)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(module.id, title, kind, text, resourceUrl, sessionId, duration, position, published)
+    .bind(module.id, title, kind, text, bodyFormat, resourceUrl, sessionId, duration, position, published)
     .run();
 
   const lesson = await getLesson(db, Number(inserted?.meta?.last_row_id || 0));
@@ -870,7 +905,18 @@ export async function updateLesson(db, body) {
   const title = body.title === undefined ? lesson.title : cleanText(body.title, 160);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a lesson title." };
   const kind = body.kind === undefined ? lesson.kind : LESSON_KINDS.has(body.kind) ? body.kind : lesson.kind;
-  const text = body.body === undefined ? lesson.body : cleanText(body.body, 8000) || null;
+  let text = lesson.body;
+  let bodyFormat = lesson.body_format === "html" ? "html" : "text";
+  if (body.body !== undefined || body.body_format !== undefined) {
+    const bodyField = cleanRichField(
+      body.body === undefined ? lesson.body : body.body,
+      8000,
+      (body.body_format === undefined ? lesson.body_format : body.body_format) === "html" ? "html" : "text",
+    );
+    if (!bodyField.ok) return { ok: false, status: 400, message: bodyField.message };
+    text = bodyField.value;
+    bodyFormat = bodyField.format;
+  }
   const duration =
     body.duration_minutes === undefined
       ? lesson.duration_minutes
@@ -901,10 +947,10 @@ export async function updateLesson(db, body) {
   await db
     .prepare(
       `UPDATE lms_lessons
-       SET title = ?, kind = ?, body = ?, resource_url = ?, session_id = ?, duration_minutes = ?, published = ?
+       SET title = ?, kind = ?, body = ?, body_format = ?, resource_url = ?, session_id = ?, duration_minutes = ?, published = ?
        WHERE id = ?`,
     )
-    .bind(title, kind, text, resourceUrl, sessionId, duration, published, lesson.id)
+    .bind(title, kind, text, bodyFormat, resourceUrl, sessionId, duration, published, lesson.id)
     .run();
 
   const updated = await getLesson(db, lesson.id);
@@ -1945,6 +1991,7 @@ export async function getCourseReport(db, slug) {
     project: {
       title: settings.project_title || "",
       instructions: settings.project_instructions || "",
+      instructions_format: settings.project_instructions_format === "html" ? "html" : "text",
       due_date: settings.project_due_date || "",
       published: Number(settings.project_published || 0) === 1,
     },

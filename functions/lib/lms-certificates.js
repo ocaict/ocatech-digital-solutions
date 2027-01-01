@@ -17,7 +17,7 @@ export function projectStatusLabel(status) {
 
 const SETTINGS_COLUMNS = `course_slug, title, fee_kobo, level, duration, track, is_custom,
   delivery, sequential, certificate_rule, published, summary, updated_at,
-  project_title, project_instructions, project_due_date, project_published,
+  project_title, project_instructions, project_instructions_format, project_due_date, project_published,
   require_lessons, require_project, require_exam, require_fees`;
 
 export async function getCourseCertificateSettings(db, slug) {
@@ -89,6 +89,7 @@ export async function getCertificateEligibility(db, {
   const projectSettings = {
     title: courseSettings?.project_title || "",
     instructions: courseSettings?.project_instructions || "",
+    instructions_format: courseSettings?.project_instructions_format === "html" ? "html" : "text",
     due_date: courseSettings?.project_due_date || "",
     published: flag(courseSettings?.project_published, 0) === 1,
   };
