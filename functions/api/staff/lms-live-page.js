@@ -3,7 +3,7 @@
 // and calls the staff host-class action to start and moderate the class.
 
 import { verifyAdminSession } from "../../lib/auth.js";
-import { canBuildCourses } from "../../lib/lms-staff.js";
+import { canBuildCourses, getLiveSessionContext } from "../../lib/lms-staff.js";
 import { getWebinarSessionById } from "../../lib/webinar.js";
 import {
   htmlResponse,
@@ -45,10 +45,22 @@ export async function onRequestGet(context) {
     );
   }
 
+  const lessonContext = await getLiveSessionContext(env.DB, sessionId).catch(() => null);
+  const state = row.cancelled_at
+    ? "cancelled"
+    : row.status === "ended"
+      ? "ended"
+      : row.status === "live"
+        ? "live"
+        : "scheduled";
+
   return htmlResponse(
     renderStaffRoomPage({
       sessionId,
       title: row.title || "Live class",
+      courseSlug: lessonContext?.courseSlug || "",
+      courseTitle: lessonContext?.courseTitle || "",
+      state,
       env,
     }),
     200,

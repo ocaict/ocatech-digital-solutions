@@ -150,6 +150,30 @@ export function layout({
   shell = "account",
   account = null,
 }) {
+  if (shell === "room") {
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
+<link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${CSS}">
+${extraHead}
+</head>
+<body class="lms-room-body" data-lms-room-shell>
+<a class="skip-link" href="#main">Skip to main content</a>
+<main id="main" class="lms-room-main">
+${inner}
+</main>
+${scriptTags}
+${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
+</body>
+</html>`;
+  }
   if (shell === "site") {
     return `<!doctype html>
 <html lang="en">

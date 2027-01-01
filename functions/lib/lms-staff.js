@@ -1522,6 +1522,26 @@ export async function cancelClass(db, body) {
   return { ok: true, message: "Live class cancelled. Learners will see that it was cancelled." };
 }
 
+/** Course context for one live class (staff host room header). */
+export async function getLiveSessionContext(db, sessionId) {
+  const id = Number(sessionId);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const owner = await getSessionOwner(db, id);
+  if (!owner) return null;
+  const row = await db
+    .prepare("SELECT course_slug, title, is_custom FROM lms_courses WHERE course_slug = ?")
+    .bind(owner.course_slug)
+    .first()
+    .catch(() => null);
+  const known = config.courseCatalog?.[owner.course_slug]?.title;
+  const custom = Number(row?.is_custom || 0) === 1;
+  return {
+    courseSlug: owner.course_slug,
+    source: owner.source,
+    courseTitle: custom ? (row?.title || owner.course_slug) : (known || row?.title || owner.course_slug),
+  };
+}
+
 /** Start (if needed) and mint a moderator seat for the staff host room. */
 export async function hostClass(env, staffSession, body) {
   const db = env.DB;
@@ -1580,6 +1600,7 @@ export async function hostClass(env, staffSession, body) {
       .catch(() => {});
   }
 
+  const current = await getWebinarSessionById(db, sessionId).catch(() => null);
   return {
     ok: true,
     status: "live",
@@ -1590,6 +1611,7 @@ export async function hostClass(env, staffSession, body) {
     name,
     title: session.title,
     sessionId,
+    startedAt: current?.started_at || null,
     expiresIn: seat.expiresIn,
   };
 }

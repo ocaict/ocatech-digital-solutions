@@ -106,62 +106,62 @@ export function renderLiveListPage({ upcoming = [], past = [], account = null })
   return layout({ title: "Live classes", inner, activeNav: "live", account });
 }
 
-function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, state, backHref = "", backLabel = "" }) {
-  const canJoin = state === "live";
-  const canCheck = state === "scheduled";
-  const isHost = mode === "host";
-  const joinLabel = isHost ? "Open host room" : "Join class";
-  const actions = [];
-  if (canJoin || isHost) {
-    actions.push(`<button type="button" class="button button-small" data-live-join>${joinLabel}</button>`);
-  }
-  if (canCheck && !isHost) {
-    actions.push('<button type="button" class="button button-small button-outline" data-live-check>Check again</button>');
-  }
-  if (isHost) {
-    actions.push('<button type="button" class="button button-small button-quiet" data-live-end hidden>End class</button>');
-  }
-  const back = backHref
-    ? `<a class="button button-small button-outline" href="${esc(backHref)}">${esc(backLabel || "Back")}</a>`
-    : "";
-  return `<section class="page-head wrap portal-hero">
-  <div class="portal-head-row">
-    <div>
-      <span class="eyebrow">${isHost ? "Staff host room" : "Live class"}</span>
-      <h1>${esc(title)}</h1>
-      <p class="section-lead">${course ? `${esc(course)}${when ? ` · ${esc(when)}` : ""}` : when ? esc(when) : ""}</p>
-    </div>
-    <div class="portal-head-actions">
-      ${back}
-    </div>
-  </div>
-</section>
-<section class="section">
-  <div class="wrap portal-wrap">
-    <div class="portal-section-card lms-room-card" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}">
-      <h2 class="portal-card-heading">${isHost ? "Host the class" : "Class room"}</h2>
-      <p class="lms-room-status" data-live-status role="status" aria-live="polite">${esc(isHost && state !== "ended" && state !== "cancelled" ? "Starting the class and opening the host room…" : liveStateText(state, when))}</p>
-      <p class="text-muted" data-live-note>${esc(isHost ? "Only the owner or an instructor can open the host room. Only one live class can run at a time." : liveStateNote(state))}</p>
-      <div class="join-actions" data-live-actions>
-        ${actions.join("")}
-      </div>
-      <p class="lms-save-note" data-live-msg role="alert"></p>
-      <noscript><p class="text-muted">JavaScript is off. Refresh this page to check the class again. To join the room, turn on JavaScript in your browser.</p></noscript>
-    </div>
-    <div class="jaas-container-wrap webinar-room-frame" data-live-frame hidden>
-      <div class="room-bar">
-        <span class="room-bar-title">${esc(title)}</span>
-        <div class="room-bar-actions">
-          <button type="button" class="button button-small button-quiet" data-live-leave>Leave room</button>
-        </div>
-      </div>
-      <div data-live-container></div>
-    </div>
-  </div>
-</section>`;
+function roomStateLabel(state) {
+  if (state === "live") return "Live";
+  if (state === "scheduled") return "Scheduled";
+  if (state === "cancelled") return "Cancelled";
+  return "Ended";
 }
 
-function roomPage({ title, inner, env, isHost = false, account = null }) {
+function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, state, backHref = "", backLabel = "" }) {
+  const isHost = mode === "host";
+  const active = state === "live" || state === "scheduled";
+  const joinLabel = isHost ? "Open host room" : "Join class";
+  const initialStatus = isHost && active
+    ? "Starting the class and opening the host room…"
+    : liveStateText(state, when);
+  const initialNote = isHost
+    ? (active ? "Only the owner or an instructor can open the host room. Only one live class can run at a time." : liveStateNote(state))
+    : liveStateNote(state);
+  const meta = [course, when].filter(Boolean).join(" · ");
+  const scheduleHref = courseSlug
+    ? `/staff/?page=courses&course=${encodeURIComponent(courseSlug)}&view=classes`
+    : "";
+  return `<div class="lms-room" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}">
+  <header class="lms-room-bar">
+    <div class="lms-room-bar-lead">
+      ${backHref ? `<a class="button button-small button-quiet lms-room-back" href="${esc(backHref)}">${esc(backLabel || "Back")}</a>` : ""}
+      <div class="lms-room-heading">
+        <h1 class="lms-room-title" title="${esc(title)}">${esc(title)}</h1>
+        ${meta ? `<p class="lms-room-meta">${esc(meta)}</p>` : ""}
+      </div>
+    </div>
+    <div class="lms-room-bar-actions">
+      <span class="room-pill${state === "live" ? " is-live" : ""}" data-live-pill>${esc(isHost && active ? "Starting…" : roomStateLabel(state))}</span>
+      <span class="room-pill room-pill-timer" data-live-timer hidden>00:00</span>
+      <button type="button" class="button button-small" data-live-join hidden>${esc(joinLabel)}</button>
+      ${isHost ? "" : '<button type="button" class="button button-small button-outline" data-live-check hidden>Check again</button>'}
+      <button type="button" class="button button-small button-quiet" data-live-leave hidden>Leave room</button>
+      ${isHost ? '<button type="button" class="button button-small button-end-class" data-live-end hidden>End class</button>' : ""}
+    </div>
+  </header>
+  <div class="lms-room-panel" data-live-panel>
+    <div class="lms-room-panel-card">
+      <h2 class="lms-room-panel-title" data-live-heading>${esc(isHost && active ? "Starting the class" : roomStateLabel(state))}</h2>
+      <p class="lms-room-status" data-live-status role="status" aria-live="polite">${esc(initialStatus)}</p>
+      <p class="lms-room-note" data-live-note>${esc(initialNote)}</p>
+      ${isHost && scheduleHref ? `<p class="lms-room-panel-actions"><a class="button button-small button-outline" href="${esc(scheduleHref)}" data-live-schedule hidden>Schedule another class</a></p>` : ""}
+      <noscript><p class="text-muted">${isHost ? "JavaScript is off. Turn on JavaScript in your browser to host the class." : "JavaScript is off. Refresh this page to check the class again. To join the room, turn on JavaScript in your browser."}</p></noscript>
+    </div>
+  </div>
+  <div class="lms-room-frame" data-live-frame hidden>
+    <div class="lms-room-canvas" data-live-container></div>
+  </div>
+  <p class="lms-room-msg lms-save-note" data-live-msg role="alert"></p>
+</div>`;
+}
+
+function roomPage({ title, inner, env }) {
   const { extraHead, scriptTags } = jaasHead(env);
   return layout({
     title,
@@ -169,9 +169,7 @@ function roomPage({ title, inner, env, isHost = false, account = null }) {
     withLiveScript: true,
     extraHead,
     scriptTags,
-    activeNav: isHost ? "" : "live",
-    shell: isHost ? "site" : "account",
-    account: isHost ? null : account,
+    shell: "room",
   });
 }
 
@@ -181,8 +179,8 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env, account = nu
   const lockedNote = liveClass.locked
     ? "Finish the earlier lessons first, then come back to this class."
     : "";
-  const inner = liveClass.locked
-    ? `<section class="page-head wrap portal-hero">
+  if (liveClass.locked) {
+    const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
       <span class="eyebrow">Live class</span>
@@ -200,36 +198,44 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env, account = nu
     <p>${esc(lockedNote)}</p>
     <p><a class="button button-small" href="/portal/courses/${encodeURIComponent(slug)}/">Back to course</a></p>
   </div>
-</div></section>`
-    : roomCard({
-        mode: "learner",
-        courseSlug: slug,
-        sessionId: liveClass.session_id,
-        title: liveClass.title,
-        when: liveClass.when,
-        state,
-        backHref: `/portal/courses/${encodeURIComponent(slug)}/`,
-        backLabel: "Back to course",
-      });
+</div></section>`;
+    return layout({
+      title: `${liveClass.title} | ${courseTitle}`,
+      inner,
+      activeNav: "live",
+      account,
+    });
+  }
+  const inner = roomCard({
+    mode: "learner",
+    course: courseTitle,
+    courseSlug: slug,
+    sessionId: liveClass.session_id,
+    title: liveClass.title,
+    when: liveClass.when,
+    state,
+    backHref: `/portal/courses/${encodeURIComponent(slug)}/`,
+    backLabel: "Back to course",
+  });
   return roomPage({
     title: `${liveClass.title} | ${courseTitle}`,
     inner,
     env,
-    isHost: false,
-    account,
   });
 }
 
 /** Staff host room page (owner or instructor). */
-export function renderStaffRoomPage({ sessionId, title = "Live class", env }) {
+export function renderStaffRoomPage({ sessionId, title = "Live class", courseSlug = "", courseTitle = "", state = "scheduled", env }) {
   const inner = roomCard({
     mode: "host",
+    course: courseTitle,
+    courseSlug,
     sessionId,
     title,
     when: "",
-    state: "scheduled",
+    state,
     backHref: "/staff/?tab=courses",
     backLabel: "Back to staff",
   });
-  return roomPage({ title: `${title} | Host room`, inner, env, isHost: true });
+  return roomPage({ title: `${title} | Host room`, inner, env });
 }

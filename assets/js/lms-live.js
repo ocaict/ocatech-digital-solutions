@@ -9,66 +9,124 @@
   if (!root) return;
 
   const mode = root.getAttribute("data-mode") || "learner";
+  const isHost = mode === "host";
   const course = root.getAttribute("data-course") || "";
   const sessionId = Number(root.getAttribute("data-session") || 0);
+  const panelEl = root.querySelector("[data-live-panel]");
+  const headingEl = root.querySelector("[data-live-heading]");
   const statusEl = root.querySelector("[data-live-status]");
   const noteEl = root.querySelector("[data-live-note]");
   const msgEl = root.querySelector("[data-live-msg]");
-  const actionsEl = root.querySelector("[data-live-actions]");
   const joinBtn = root.querySelector("[data-live-join]");
   const checkBtn = root.querySelector("[data-live-check]");
+  const leaveBtn = root.querySelector("[data-live-leave]");
   const endBtn = root.querySelector("[data-live-end]");
-  const frame = document.querySelector("[data-live-frame]");
-  const container = document.querySelector("[data-live-container]");
-  const leaveBtn = document.querySelector("[data-live-leave]");
+  const pillEl = root.querySelector("[data-live-pill]");
+  const timerEl = root.querySelector("[data-live-timer]");
+  const scheduleEl = root.querySelector("[data-live-schedule]");
+  const frame = root.querySelector("[data-live-frame]");
+  const container = root.querySelector("[data-live-container]");
 
   let state = root.getAttribute("data-state") || "scheduled";
   let opening = false;
   let inRoom = false;
+  let everOpened = false;
+  let failed = false;
   let api = null;
   let pollTimer = null;
-
-  function esc(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    }[char]));
-  }
+  let timerStart = null;
+  let timerInterval = null;
 
   function setMsg(text, kind = "error") {
     if (!msgEl) return;
     msgEl.textContent = text || "";
-    msgEl.className = text ? `lms-save-note ${kind === "error" ? "text-orange" : ""}`.trim() : "lms-save-note";
+    msgEl.className = text ? `lms-room-msg lms-save-note ${kind === "error" ? "text-orange" : ""}`.trim() : "lms-room-msg lms-save-note";
   }
 
-  function stateText(next, when) {
-    if (mode === "host" && next !== "ended" && next !== "cancelled") return "Host room ready.";
-    if (next === "live") return "This class is live now.";
-    if (next === "scheduled") return when ? `Scheduled for ${when}.` : "The date is not set yet.";
-    if (next === "cancelled") return "This class was cancelled.";
-    return "This class has ended.";
+  function setPill(text, live = false) {
+    if (!pillEl) return;
+    pillEl.textContent = text || "";
+    pillEl.className = `room-pill${live ? " is-live" : ""}`;
+    pillEl.hidden = !text;
   }
 
-  function stateNote(next) {
-    if (mode === "host") return "Only one live class can run at a time. End the class here when you finish.";
-    if (next === "scheduled") return "The room opens when the class starts. Keep this page open; it checks again every 20 seconds.";
-    if (next === "live") return "Join with your OCATECH account. The room opens in this page.";
-    if (next === "cancelled") return "Check the course page for the next class.";
-    return "Go back to the course page to see your lessons and other classes.";
+  function setPanel({ heading, status, note }) {
+    if (headingEl) headingEl.textContent = heading || "";
+    if (statusEl) statusEl.textContent = status || "";
+    if (noteEl) noteEl.textContent = note || "";
   }
 
-  function updateUi(next, when = "") {
+  function showPanel() {
+    if (panelEl) panelEl.hidden = false;
+    if (frame) frame.hidden = true;
+  }
+
+  function showFrame() {
+    if (panelEl) panelEl.hidden = true;
+    if (frame) frame.hidden = false;
+  }
+
+  function setState(next) {
     state = next;
     root.setAttribute("data-state", next);
-    if (statusEl) statusEl.textContent = stateText(next, when);
-    if (noteEl) noteEl.textContent = stateNote(next);
-    if (joinBtn) {
-      joinBtn.hidden = false;
-      joinBtn.textContent = mode === "host" ? "Open host room" : "Join class";
-      joinBtn.disabled = false;
+  }
+
+  function parseUtc(value) {
+    if (!value) return null;
+    const text = String(value);
+    const iso = text.includes("T") ? text : `${text.replace(" ", "T")}Z`;
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatElapsed(startDate) {
+    if (!startDate) return "00:00";
+    const secs = Math.max(0, Math.floor((Date.now() - startDate.getTime()) / 1000));
+    const hrs = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
+    const rem = secs % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(rem)}` : `${pad(mins)}:${pad(rem)}`;
+  }
+
+  function tickTimer() {
+    if (timerEl && timerStart) timerEl.textContent = formatElapsed(timerStart);
+  }
+
+  function startTimer(value) {
+    if (!timerEl || timerInterval) return;
+    timerStart = parseUtc(value) || new Date();
+    timerEl.hidden = false;
+    tickTimer();
+    timerInterval = setInterval(tickTimer, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
     }
-    if (checkBtn) checkBtn.hidden = !(next === "scheduled" && mode === "learner");
-    if (endBtn) endBtn.hidden = !(mode === "host" && next === "live");
-    if (actionsEl) actionsEl.hidden = false;
+    if (timerEl) timerEl.hidden = true;
+  }
+
+  function joinLabel() {
+    if (everOpened) return isHost ? "Rejoin room" : "Rejoin class";
+    if (failed) return "Try again";
+    return isHost ? "Open host room" : "Join class";
+  }
+
+  function updateControls() {
+    const active = state === "live" || state === "scheduled";
+    if (joinBtn) {
+      joinBtn.hidden = !(state === "live" && !inRoom && !opening);
+      joinBtn.textContent = joinLabel();
+      joinBtn.disabled = opening;
+    }
+    if (checkBtn) checkBtn.hidden = !(state === "scheduled" && !isHost && !inRoom && !opening);
+    if (leaveBtn) leaveBtn.hidden = !(inRoom && !opening);
+    if (endBtn) endBtn.hidden = !(isHost && state === "live");
+    if (scheduleEl) scheduleEl.hidden = !(isHost && (state === "ended" || state === "cancelled"));
+    if (!active && timerInterval && (state === "ended" || state === "cancelled")) stopTimer();
   }
 
   function stopPolling() {
@@ -76,6 +134,11 @@
       clearInterval(pollTimer);
       pollTimer = null;
     }
+  }
+
+  function startPolling() {
+    if (mode !== "learner" || pollTimer) return;
+    pollTimer = setInterval(checkState, 20000);
   }
 
   function waitForApi() {
@@ -106,14 +169,58 @@
     if (container) container.textContent = "";
   }
 
+  function applyStateUi(next, when = "") {
+    setState(next);
+    if (next === "ended" || next === "cancelled") {
+      if (inRoom || api) closeRoom();
+      opening = false;
+      inRoom = false;
+      stopPolling();
+      stopTimer();
+      setPill(next === "cancelled" ? "Cancelled" : "Ended", false);
+      setPanel({
+        heading: next === "cancelled" ? "Class cancelled" : "Class ended",
+        status: next === "cancelled" ? "This class was cancelled." : "This class has ended.",
+        note: isHost
+          ? "Learners can no longer join this class. Schedule another class when you are ready."
+          : (next === "cancelled"
+              ? "Check the course page for the next class."
+              : "Go back to the course page to see your lessons and other classes."),
+      });
+      showPanel();
+      updateControls();
+      return;
+    }
+    if (next === "scheduled") {
+      setPill("Scheduled", false);
+      setPanel({
+        heading: "Class scheduled",
+        status: when ? `Scheduled for ${when}.` : "The date is not set yet.",
+        note: isHost
+          ? "Press Open host room to start the class. Only one live class can run at a time."
+          : "The room opens when the class starts. Keep this page open; it checks again every 20 seconds.",
+      });
+      showPanel();
+      setMsg("");
+      updateControls();
+      if (!isHost) startPolling();
+      return;
+    }
+    setPill("Live", true);
+    updateControls();
+  }
+
   async function embed(data) {
-    if (!container) return;
+    if (!container) {
+      opening = false;
+      updateControls();
+      return;
+    }
     const appId = document.querySelector('meta[name="jaas-appid"]')?.getAttribute("content") || "";
     const domain = data.domain || document.querySelector('meta[name="jaas-domain"]')?.getAttribute("content") || "";
     const room = data.room || document.querySelector('meta[name="jaas-room"]')?.getAttribute("content") || "";
     try {
       const API = await waitForApi();
-      if (frame) frame.hidden = false;
       api = new API(domain, {
         roomName: `${appId}/${room}`,
         parentNode: container,
@@ -121,8 +228,9 @@
         height: "100%",
         jwt: data.token,
         configOverwrite: {
+          prejoinConfig: { enabled: false },
           prejoinPageEnabled: false,
-          startWithAudioMuted: mode !== "host",
+          startWithAudioMuted: !isHost,
           startWithVideoMuted: true,
           disableDeepLinking: true,
         },
@@ -133,31 +241,51 @@
       });
       inRoom = true;
       opening = false;
-      if (joinBtn) joinBtn.disabled = false;
+      failed = false;
+      everOpened = true;
+      setMsg("");
+      showFrame();
+      updateControls();
       api.addEventListener("readyToClose", () => {
-        closeRoom();
-        updateUi(state);
-        setMsg("You left the room. Press Join class to come back.", "info");
+        if (state === "live") leaveRoom();
       });
     } catch {
       opening = false;
-      if (joinBtn) joinBtn.disabled = false;
+      inRoom = false;
+      failed = true;
+      setPill("Not open", false);
+      setPanel({
+        heading: "Room not open",
+        status: "The live room could not open. Check your connection and try again.",
+        note: isHost
+          ? "Only one live class can run at a time. Press Rejoin room when you are ready."
+          : "Press Join class when you are ready.",
+      });
+      showPanel();
       setMsg("The live room could not open. Check your connection and try again.");
+      updateControls();
     }
   }
 
   async function openRoom() {
     if (opening || inRoom) return;
     opening = true;
+    failed = false;
     setMsg("");
-    if (joinBtn) joinBtn.disabled = true;
-    if (statusEl) statusEl.textContent = mode === "host" ? "Starting the class and opening the host room…" : "Opening the room…";
+    stopPolling();
+    setPill(isHost ? "Starting…" : "Opening…", false);
+    setPanel({
+      heading: isHost ? "Starting the class" : "Joining the class",
+      status: isHost ? "Starting the class and opening the host room…" : "Opening the room…",
+      note: isHost
+        ? "Only the owner or an instructor can open the host room. Only one live class can run at a time."
+        : "Join with your OCATECH account. The room opens in this page.",
+    });
+    showPanel();
+    updateControls();
 
-    const isHost = mode === "host";
     const url = isHost ? "/api/staff/lms?action=host-class" : "/api/portal/lms/join";
-    const payload = isHost
-      ? { session_id: sessionId }
-      : { course, session: sessionId };
+    const payload = isHost ? { session_id: sessionId } : { course, session: sessionId };
 
     try {
       const res = await fetch(url, {
@@ -168,34 +296,67 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        opening = false;
         if (data.status && ["scheduled", "ended", "cancelled"].includes(data.status)) {
-          stopPolling();
-          updateUi(data.status, data.when || "");
-          if (joinBtn) joinBtn.disabled = false;
-        } else if (joinBtn) {
-          joinBtn.disabled = false;
+          applyStateUi(data.status, data.when || "");
+        } else {
+          failed = true;
+          setPill("Not open", false);
+          setPanel({
+            heading: "Room not open",
+            status: "The room could not open right now.",
+            note: isHost
+              ? "Only one live class can run at a time. End any other live class, then try again."
+              : "Try again in a moment.",
+          });
+          showPanel();
+          updateControls();
         }
         setMsg(data.message || "Could not open the room. Please try again.");
-        opening = false;
         return;
       }
       if (data.status && data.status !== "live") {
-        stopPolling();
-        updateUi(data.status, data.when || "");
-        if (joinBtn) joinBtn.disabled = false;
         opening = false;
+        applyStateUi(data.status, data.when || "");
         return;
       }
-      stopPolling();
-      updateUi("live");
-      if (joinBtn) joinBtn.hidden = true;
-      if (endBtn) endBtn.hidden = mode !== "host";
+      setState("live");
+      setPill("Live", true);
+      startTimer(data.startedAt);
+      updateControls();
       await embed(data);
     } catch {
       opening = false;
-      if (joinBtn) joinBtn.disabled = false;
+      failed = true;
+      setPill("Not open", false);
+      setPanel({
+        heading: "Room not open",
+        status: "The room could not open right now.",
+        note: "Check your connection and try again.",
+      });
+      showPanel();
       setMsg("Could not reach the room. Check your connection and try again.");
+      updateControls();
     }
+  }
+
+  function leaveRoom() {
+    closeRoom();
+    inRoom = false;
+    opening = false;
+    if (state === "live") {
+      setPill("Live", true);
+      setPanel({
+        heading: "You left the room",
+        status: isHost ? "This class is still live for learners." : "This class is still live.",
+        note: isHost
+          ? "Press Rejoin room to come back. End the class here when you finish."
+          : "Press Rejoin class to come back.",
+      });
+      showPanel();
+      setMsg("");
+    }
+    updateControls();
   }
 
   async function checkState() {
@@ -209,14 +370,11 @@
       if (!res.ok || !data.ok) return;
       if (data.status === "live" && state !== "live") {
         stopPolling();
-        updateUi("live", data.when || "");
+        setState("live");
         await openRoom();
         return;
       }
-      if (data.status !== state) {
-        updateUi(data.status, data.when || "");
-        if (data.status !== "scheduled") stopPolling();
-      }
+      if (data.status !== state) applyStateUi(data.status, data.when || "");
     } catch {
       // A failed check changes nothing; the next one tries again.
     }
@@ -224,13 +382,7 @@
 
   if (joinBtn) joinBtn.addEventListener("click", openRoom);
   if (checkBtn) checkBtn.addEventListener("click", checkState);
-  if (leaveBtn) {
-    leaveBtn.addEventListener("click", () => {
-      closeRoom();
-      updateUi(state);
-      setMsg("", "info");
-    });
-  }
+  if (leaveBtn) leaveBtn.addEventListener("click", leaveRoom);
   if (endBtn) {
     endBtn.addEventListener("click", async () => {
       if (!window.confirm("End this live class for everyone?")) return;
@@ -245,7 +397,9 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.message || "Could not end the class.");
         closeRoom();
-        updateUi("ended");
+        inRoom = false;
+        opening = false;
+        applyStateUi("ended");
         setMsg("The live class has ended.", "info");
       } catch (error) {
         setMsg(error.message || "Could not end the class.");
@@ -255,11 +409,14 @@
     });
   }
 
-  if (mode === "host") {
+  if (state === "ended" || state === "cancelled") {
+    applyStateUi(state);
+  } else if (isHost) {
     openRoom();
   } else if (state === "live") {
     openRoom();
   } else if (state === "scheduled") {
-    pollTimer = setInterval(checkState, 20000);
+    updateControls();
+    startPolling();
   }
 })();
