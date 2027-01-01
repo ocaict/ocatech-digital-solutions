@@ -110,6 +110,22 @@ test("curriculum summary strip and module accordion are built", () => {
   }
 });
 
+test("lesson rows are flat with icons, quiet actions and an add-lesson row", () => {
+  const staffLmsJs = fs.readFileSync(path.join(root, "assets", "js", "staff-lms.js"), "utf8");
+  assert.match(staffLmsJs, /const KIND_ICONS = \{/);
+  assert.match(staffLmsJs, /class="lms-lesson-icon"/);
+  assert.match(staffLmsJs, /lms-badge is-draft">Draft</);
+  assert.doesNotMatch(staffLmsJs, /lms-pill lms-pill-done">Published</);
+  assert.match(staffLmsJs, /data-lesson-move="up">Move up</);
+  assert.match(staffLmsJs, /data-lesson-move="down">Move down</);
+  assert.match(staffLmsJs, /data-lesson-delete>Delete lesson</);
+  assert.match(staffLmsJs, /class="lms-add-lesson" data-lesson-add="\$\{module\.id\}"/);
+  for (const selector of [".lms-builder-lesson", ".lms-lesson-icon", ".lms-lesson-actions", ".lms-add-lesson", ".lms-lesson-empty"]) {
+    assert.ok(styles.includes(selector), `missing style ${selector}`);
+  }
+  assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\)/);
+});
+
 test("staff layout fixes are in the stylesheet", () => {
   assert.match(styles, /\.admin-metrics-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
   assert.match(styles, /\.admin-metrics-grid \.metric-val \{[^}]*overflow-wrap: anywhere/s);

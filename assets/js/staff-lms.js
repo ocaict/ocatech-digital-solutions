@@ -98,6 +98,14 @@
   const UP_GLYPH = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path></svg>';
   const DOWN_GLYPH = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M5 12l7 7 7-7"></path></svg>';
   const CHEVRON_GLYPH = '<svg class="lms-module-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>';
+  const PENCIL_GLYPH = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16z"></path><path d="M14 6l4 4"></path></svg>';
+  const KIND_ICONS = {
+    text: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"></path><path d="M9 12h6"></path><path d="M9 16h6"></path></svg>',
+    video: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5 3.5-5 3.5z"></path></svg>',
+    file: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7"></path></svg>',
+    link: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1.5 1.5"></path><path d="M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1.5-1.5"></path></svg>',
+    live: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="M16 10l5-3v10l-5-3z"></path></svg>',
+  };
 
   let role = "";
   let courses = [];
@@ -886,28 +894,33 @@
   }
 
   function lessonHtml(lesson) {
-    const kindLabel = KIND_LABELS[lesson.kind] || "Lesson";
-    const live = lesson.kind === "live"
-      ? `<span class="lms-lesson-meta">${esc(lesson.live_state || "scheduled")}${lesson.when ? `, ${esc(lesson.when)}` : ""}</span>`
-      : "";
-    const pill = lesson.published
-      ? '<span class="lms-pill lms-pill-done">Published</span>'
-      : '<span class="lms-pill">Draft</span>';
+    const kind = KIND_LABELS[lesson.kind] ? lesson.kind : "text";
+    const parts = [KIND_LABELS[kind]];
+    if (lesson.duration_minutes) parts.push(`${Number(lesson.duration_minutes)} min`);
+    if (kind === "live") {
+      parts.push(`${lesson.live_state || "scheduled"}${lesson.when ? `, ${lesson.when}` : ""}`);
+    }
+    const meta = parts.join(" · ");
+    const draft = lesson.published ? "" : '<span class="lms-badge is-draft">Draft</span>';
+    const title = esc(lesson.title);
     return `<li class="lms-builder-lesson" data-lesson-id="${lesson.id}">
-      <div class="lms-lesson-row">
-        <div class="lms-lesson-main">
-          <button type="button" class="lms-drag-handle" draggable="true" data-lesson-drag aria-label="Drag to reorder this lesson" title="Drag to reorder">${DRAG_GLYPH}</button>
-          <strong class="lms-lesson-title">${esc(lesson.title)}</strong>
-          <span class="lms-lesson-meta">${esc(kindLabel)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}</span>
-          ${live}
-          ${pill}
-        </div>
-        <div class="lms-inline-actions">
-          <button type="button" class="button button-small button-outline" data-lesson-edit>Edit</button>
-          <button type="button" class="button button-small button-outline" data-lesson-move="up">Up</button>
-          <button type="button" class="button button-small button-outline" data-lesson-move="down">Down</button>
-          <button type="button" class="button button-small button-quiet" data-lesson-delete>Delete</button>
-        </div>
+      <button type="button" class="lms-drag-handle" draggable="true" data-lesson-drag aria-label="Drag to reorder this lesson" title="Drag to reorder">${DRAG_GLYPH}</button>
+      <span class="lms-lesson-icon" aria-hidden="true">${KIND_ICONS[kind]}</span>
+      <span class="lms-lesson-info">
+        <strong class="lms-lesson-title">${title}</strong>
+        <span class="lms-lesson-meta">${esc(meta)}</span>
+      </span>
+      ${draft}
+      <div class="lms-inline-actions lms-lesson-actions">
+        <button type="button" class="button button-small button-outline lms-icon-button" data-lesson-edit aria-label="Edit lesson: ${title}" title="Edit">${PENCIL_GLYPH}</button>
+        <details class="lms-menu">
+          <summary class="lms-overflow-btn" aria-label="More actions for ${title}"><span aria-hidden="true">⋯</span></summary>
+          <div class="lms-menu-list">
+            <button type="button" data-lesson-move="up">Move up</button>
+            <button type="button" data-lesson-move="down">Move down</button>
+            <button type="button" data-lesson-delete>Delete lesson</button>
+          </div>
+        </details>
       </div>
     </li>`;
   }
@@ -929,7 +942,7 @@
     const meta = `${count} lesson${count === 1 ? "" : "s"}${minutes ? ` · ${minutes} min` : ""}`;
     const lessonRows = count
       ? lessons.map((lesson) => lessonHtml(lesson)).join("")
-      : '<li class="lms-lesson-item is-empty">No lessons yet. Use Add lesson to add one.</li>';
+      : '<li class="lms-lesson-empty">No lessons yet. Use Add lesson to add one.</li>';
     return `<article class="portal-section-card lms-module-card${collapsed ? " is-collapsed" : ""}" data-module-id="${module.id}">
       <div class="lms-module-head">
         <div class="lms-module-title-wrap">
@@ -972,7 +985,7 @@
         </form>
         <ol class="lms-builder-lessons">${lessonRows}</ol>
         <div class="lms-module-foot">
-          <button type="button" class="button button-small button-outline" data-lesson-add="${module.id}">Add lesson</button>
+          <button type="button" class="lms-add-lesson" data-lesson-add="${module.id}"><span aria-hidden="true">+</span> Add lesson</button>
         </div>
       </div>
     </article>`;
@@ -1166,12 +1179,14 @@
         if (event.target.closest("[data-lesson-edit]") && lessonItem) {
           const lessonId = Number(lessonItem.getAttribute("data-lesson-id"));
           const lesson = builder?.modules.flatMap((item) => item.lessons || []).find((item) => Number(item.id) === lessonId);
+          lessonItem.querySelector(".lms-menu")?.removeAttribute("open");
           if (lesson) openLessonDrawer(lesson.module_id, lesson);
           return;
         }
         const lessonButton = event.target.closest("[data-lesson-move],[data-lesson-delete]");
         if (lessonButton && lessonItem) {
           const id = Number(lessonItem.getAttribute("data-lesson-id"));
+          lessonItem.querySelector(".lms-menu")?.removeAttribute("open");
           if (lessonButton.hasAttribute("data-lesson-move")) {
             const data = await postJson("move-lesson", { id, direction: lessonButton.getAttribute("data-lesson-move") });
             setMsg(data.message, "success");
