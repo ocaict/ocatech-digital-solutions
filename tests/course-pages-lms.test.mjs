@@ -141,6 +141,10 @@ test("catalogue track filter works on the server and JSON-LD matches visible cou
   const collection = scripts.find((item) => item["@type"] === "CollectionPage");
   assert.equal(collection.mainEntity.numberOfItems, 2);
   assert.deepEqual(collection.mainEntity.itemListElement.map((item) => item.name).sort(), ["Certificate in Computer Application", "Free Intro"]);
+  assert.deepEqual(
+    collection.mainEntity.itemListElement.map((item) => item.url).sort(),
+    ["https://ict.ocatech.workers.dev/courses/certificate-in-computer-application/", "https://ict.ocatech.workers.dev/courses/free-intro/"],
+  );
 
   const web = await (await get(env, "/courses/?track=web")).text();
   assert.match(web, /data-course-slug="free-intro"/);

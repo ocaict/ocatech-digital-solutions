@@ -231,7 +231,12 @@ export function patchCatalogueJsonLd(html, visibleCourses) {
       return match;
     }
     if (!data || data["@type"] !== "CollectionPage") return match;
-    const url = String(data.url || "").replace(/\/$/, "");
+    let origin = "";
+    try {
+      origin = new URL(data.url).origin;
+    } catch {
+      origin = String(data.url || "").replace(/\/courses\/?$/, "").replace(/\/$/, "");
+    }
     data.mainEntity = {
       "@type": "ItemList",
       numberOfItems: courses.length,
@@ -239,7 +244,7 @@ export function patchCatalogueJsonLd(html, visibleCourses) {
         "@type": "ListItem",
         position: index + 1,
         name: course.title || course.slug,
-        url: `${url}/courses/${course.slug}/`,
+        url: `${origin}/courses/${course.slug}/`,
       })),
     };
     return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
