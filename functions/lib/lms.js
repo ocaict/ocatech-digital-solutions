@@ -229,12 +229,19 @@ export async function getLessonDetail(db, slug, lessonId) {
 
 export async function getDoneSet(db, accountId, lessonIds) {
   if (!lessonIds.length) return new Set();
-  const marks = lessonIds.map(() => "?").join(", ");
-  const { results } = await db
-    .prepare(`SELECT lesson_id FROM lms_progress WHERE account_id = ? AND lesson_id IN (${marks})`)
-    .bind(accountId, ...lessonIds)
-    .all();
-  return new Set((results || []).map((row) => Number(row.lesson_id)));
+  // D1 allows at most 100 bound variables per query, so query in batches.
+  const done = new Set();
+  const batchSize = 80;
+  for (let i = 0; i < lessonIds.length; i += batchSize) {
+    const batch = lessonIds.slice(i, i + batchSize);
+    const marks = batch.map(() => "?").join(", ");
+    const { results } = await db
+      .prepare(`SELECT lesson_id FROM lms_progress WHERE account_id = ? AND lesson_id IN (${marks})`)
+      .bind(accountId, ...batch)
+      .all();
+    for (const row of results || []) done.add(Number(row.lesson_id));
+  }
+  return done;
 }
 
 export function progressSummary(tree, doneSet) {
