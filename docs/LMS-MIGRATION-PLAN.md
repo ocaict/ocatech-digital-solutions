@@ -1289,7 +1289,7 @@ The old plans were removed. Their still-open items are kept here.
 - [x] Add owner-only retention review, hold/release history, and per-enrolment cleanup approval. Cleanup is never automatic; shared lesson materials, lesson notes/activity, receipts, financial records and certificates are excluded.
 - [x] Mark assignment objects pending before R2 deletion and deny learner downloads while pending. Failed R2 deletion remains retryable from the Files page; progress is preserved until the deletion succeeds.
 - [x] Add migration `059-retention-holds.sql` for owner holds and per-enrolment cleanup tracking, with matching fresh-schema coverage.
-- [ ] After a D1 backup, apply migrations 058 and 059 in order, then deploy the Worker changes.
+- [x] Export a D1 backup, apply migrations 058 and 059 in order, and deploy the Worker on 2 January 2027.
 - [ ] Consider direct-to-R2 uploads only if the existing 4 MB Worker-proxy limit becomes a real owner requirement; do not add S3 credentials now.
 
 ### Deferred or optional
