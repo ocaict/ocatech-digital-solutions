@@ -3287,6 +3287,7 @@ function renderPortalAdmin() {
             <div id="lms-report-body"><p class="text-muted">Open a course to see its report.</p></div>
             <div id="lms-report-readiness" class="lms-report-section"></div>
             <div id="lms-report-projects" class="lms-report-section"></div>
+            <div id="lms-report-activity" class="lms-report-section"></div>
           </div>
         </div>
 

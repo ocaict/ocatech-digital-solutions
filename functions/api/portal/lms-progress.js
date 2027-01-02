@@ -8,10 +8,11 @@ import {
   getLmsAccess,
   getLessonDetail,
   lessonStates,
-  neighbours,
+  nextStep,
   progressSummary,
   resolveLmsAccount,
 } from "../../lib/lms.js";
+import { getLearnerAssessments } from "../../lib/lms-quizzes.js";
 import { htmlResponse, redirectResponse, renderMessagePage } from "../../lib/lms-player.js";
 
 function wantsJson(request) {
@@ -98,10 +99,15 @@ export async function onRequestPost(context) {
   const nextDoneSet = await getDoneSet(env.DB, account.id, tree.lessons.map((item) => item.id));
   const progress = progressSummary(tree, nextDoneSet);
   const nextStates = lessonStates(tree, nextDoneSet, access.course.sequential);
-  const { next } = neighbours(tree, lessonId, nextStates);
-  const courseUrl = `/portal/courses/${encodeURIComponent(slug)}/`;
+  const quizzes = await getLearnerAssessments(env.DB, slug, account.id, {
+    sequential: Boolean(access.course.sequential),
+  });
+  const base = `/portal/courses/${encodeURIComponent(slug)}`;
+  const nextTarget = nextStep(tree, { lessonId }, nextStates, quizzes, { base });
+  const courseUrl = `${base}/`;
   const lessonUrl = `${courseUrl}lessons/${lessonId}/`;
-  const targetUrl = done && next ? `${courseUrl}lessons/${next.id}/` : lessonUrl;
+  const targetUrl = done && nextTarget ? nextTarget.url : lessonUrl;
+  const formUrl = `${lessonUrl}?saved=${done ? "done" : "not_done"}`;
 
   if (wantsJson(request)) {
     return jsonResponse({
@@ -109,8 +115,8 @@ export async function onRequestPost(context) {
       done,
       progress,
       next_url: targetUrl,
-      next_title: done && next ? next.title : null,
+      next_title: done && nextTarget ? nextTarget.title : null,
     });
   }
-  return redirectResponse(targetUrl, 303);
+  return redirectResponse(formUrl, 303);
 }

@@ -1,6 +1,6 @@
 # Owner decisions and assets
 
-Updated 30 December 2026. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
+Updated 2 January 2027. Merged from `OPEN-QUESTIONS.md` and `ASSETS-TODO.md`. This is the only file for owner decisions, confirmations, owner-run checks and media. Confirmed rows are live on the site; unconfirmed rows stay hidden or use cautious wording. Answer **later** and the item stays hidden.
 
 Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 
@@ -18,6 +18,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
 - [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.
 - [ ] Review the updated "Accounts" section on the privacy page.
+- [x] Learner course player (Phase 0): decided 2 January 2027 — course outline sidebar, YouTube unlisted embed, store last viewed and time spent, “Mark done” stays on page. See **Learner course player (Phase 0)** below.
 
 ## Still needs your decision or review
 
@@ -45,6 +46,17 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 | Account sign-up | Confirm open sign-up for everyone, phone optional, and that a verified email sender (Resend domain or Apps Script relay) is acceptable | Built 28 Dec 2026: anyone can create one account with name, email and password; a 6-digit email code confirms it. Sign-up is closed while no email sender works. Existing students were copied into accounts |
 | Privacy wording for accounts | Review the updated "Accounts" section (free accounts, optional phone, email codes) | Published in the privacy draft wording; flagged for owner review, not legal advice |
 
+## Learner course player (Phase 0)
+
+Plan: [COURSE-PLAYER-PLAN.md](COURSE-PLAYER-PLAN.md). Decided 2 January 2027. Phases 1 and 2 are built (not yet deployed).
+
+- [x] **Course outline sidebar: yes.** Lesson pages show the course outline (modules, lessons and states) in place of the account sidebar. The account links (Home, My courses, Live classes, Quizzes and exams, Certificates, Profile, Sign out) move to the top bar account menu. The course page and other account pages keep the account sidebar.
+- [x] **Video path: YouTube unlisted embed.** Video lessons play in the page from an unlisted YouTube video. No R2 video storage for now. Phase 3 adds `frame-src https://www.youtube-nocookie.com` to the player CSP and a click-to-load player.
+- [x] **Activity tracking: yes, store both.** Store the last viewed lesson and time spent per lesson in `lms_activity`. No name, contact detail or answer is stored in that table. Time spent is an estimate for staff reports only and never blocks a certificate.
+- [x] **“Mark done”: stay on the page.** “Mark done” saves and stays. The learner moves on with the “Next” button. No auto-advance.
+- [ ] **Review the privacy sentence (added 2 January 2027).** The sentence is now on `/privacy/` in the “Learning activity” section: “When you open a lesson, we store the last lesson you viewed, the time you spent and the video position so you can continue where you stopped. Time spent is an estimate for reports only and does not affect your certificate. Notes you write on lessons are stored on your account and are shown only to you.” Tell us if you want different words.
+- Lesson notes (Phase 6): private to the learner, saved from the lesson page as a plain form. Staff activity reports show time spent as an estimate, not proof of attendance.
+
 ## Owner-run checks
 
 - [ ] **Refund drill (8.3).** Run the ₦100 Paystack test-mode drill once before launch; steps are in `SETUP.md` §19.
@@ -65,6 +77,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - Live classes: staff can add a `live` link or `video` resource in the admin materials form. The portal shows a Live classes card only when a live link exists, with action labels for live class, video and downloads.
 - Discount: 75% discount badge removed; current + strikethrough prices shown.
 - Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
+- Learner course player (2 January 2027): course outline sidebar replaces the account sidebar inside lessons; account links move to the top bar menu; video lessons use unlisted YouTube embeds; activity table stores last viewed lesson, time spent and video position; “Mark done” stays on the page and “Next” moves on.
 - Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/fees/` and receipt emails.
 - Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/fees/`.
 - Student sign-in: every enrolled student needs an email address; phone + PIN sign-in retired; students create an account at `/portal/register/` with email and password, then sign in at `/portal/login/`. Desk setup codes use `/portal/reset/`. The old `/portal/activate/` page is retired and redirects to `/portal/reset/`.

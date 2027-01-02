@@ -2,15 +2,18 @@
 // Server-rendered learner course player (Phase 3.3). Works without JS.
 
 import {
-  continueTarget,
+  getActivityMap,
   getCourseLiveClasses,
   getCourseTree,
   getDoneSet,
   getFeeStatus,
   getLessonDetail,
+  getLessonNote,
   getLmsAccess,
+  getResumeLesson,
   lessonStates,
   neighbours,
+  nextStep,
   progressSummary,
   resolveLmsAccount,
 } from "../../lib/lms.js";
@@ -20,6 +23,7 @@ import { isSameOrigin } from "../../lib/auth.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import { getLearnerAssessments } from "../../lib/lms-quizzes.js";
 import {
+  VIDEO_CSP,
   htmlResponse,
   redirectResponse,
   renderCoursePage,
@@ -106,7 +110,24 @@ export async function onRequestGet(context) {
       );
     }
     const state = states.get(Number(lesson.id)) || { locked: false, complete: false };
-    const { prev, next } = neighbours(tree, lesson.id, states);
+    const { prev, index } = neighbours(tree, lesson.id, states);
+    const quizzes = await getLearnerAssessments(env.DB, slug, account.id, {
+      sequential: Boolean(access.course.sequential),
+    });
+    const base = `/portal/courses/${encodeURIComponent(slug)}`;
+    const nextTarget = nextStep(tree, { lessonId: Number(lesson.id) }, states, quizzes, { base });
+    const saved = String(new URL(request.url).searchParams.get("saved") || "");
+    const notice =
+      saved === "done"
+        ? "Lesson saved as done."
+        : saved === "not_done"
+          ? "Lesson saved as not done."
+          : saved === "note"
+            ? "Note saved."
+            : saved === "note_cleared"
+              ? "Note cleared."
+              : "";
+    const note = state.locked ? "" : await getLessonNote(env.DB, account.id, Number(lesson.id));
     return htmlResponse(
       renderLessonPage({
         slug,
@@ -117,9 +138,17 @@ export async function onRequestGet(context) {
         isDone: doneSet.has(Number(lesson.id)),
         locked: state.locked,
         prev,
-        next,
+        nextTarget,
+        modules: tree.modules,
+        states,
+        quizzes,
+        position: { number: index + 1, total: tree.lessons.length },
+        note,
+        notice,
         account,
       }),
+      200,
+      lesson.kind === "video" ? { "Content-Security-Policy": VIDEO_CSP } : {},
     );
   }
 
@@ -145,7 +174,8 @@ export async function onRequestGet(context) {
   const error = String(url.searchParams.get("error") || "");
   const notice = saved === "project_saved" ? noticeText(saved) : "";
   const banner = error ? errorText(error) : "";
-  const target = continueTarget(tree, states);
+  const activityMap = await getActivityMap(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
+  const target = getResumeLesson(tree, states, activityMap);
   const continueUrl = target ? `/portal/courses/${slug}/lessons/${target.id}/` : null;
   return htmlResponse(
     renderCoursePage({

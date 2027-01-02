@@ -26,6 +26,33 @@ export function kindLabel(kind) {
   return LESSON_KIND_LABELS[kind] || "Lesson";
 }
 
+/** 11-character YouTube video id from a link or bare id, or an empty string. */
+export function youtubeVideoId(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+  const host = url.hostname.replace(/^www\./, "").toLowerCase();
+  let id = "";
+  if (host === "youtu.be") {
+    id = url.pathname.split("/").filter(Boolean)[0] || "";
+  } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+    if (url.pathname === "/watch") {
+      id = url.searchParams.get("v") || "";
+    } else {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (["embed", "shorts", "live", "v"].includes(parts[0])) id = parts[1] || "";
+    }
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : "";
+}
+
 export function deliveryLabel(delivery) {
   return DELIVERY_LABELS[delivery] || DELIVERY_LABELS.self_paced;
 }
@@ -282,6 +309,125 @@ export function continueTarget(tree, states) {
     return state && !state.locked && !state.complete;
   });
   return open || tree.lessons[0] || null;
+}
+
+/** Private note for one lesson, or an empty string. */
+export async function getLessonNote(db, accountId, lessonId) {
+  const row = await db
+    .prepare("SELECT note FROM lms_notes WHERE account_id = ? AND lesson_id = ? LIMIT 1")
+    .bind(accountId, lessonId)
+    .first()
+    .catch(() => null);
+  return String(row?.note || "");
+}
+
+/** Activity rows for the given lessons, keyed by lesson id. */
+export async function getActivityMap(db, accountId, lessonIds) {
+  const map = new Map();
+  if (!lessonIds.length) return map;
+  // D1 allows at most 100 bound variables per query, so query in batches.
+  const batchSize = 80;
+  for (let i = 0; i < lessonIds.length; i += batchSize) {
+    const batch = lessonIds.slice(i, i + batchSize);
+    const marks = batch.map(() => "?").join(", ");
+    const { results } = await db
+      .prepare(
+        `SELECT lesson_id, last_viewed_at, seconds_spent, media_percent
+         FROM lms_activity WHERE account_id = ? AND lesson_id IN (${marks})`,
+      )
+      .bind(accountId, ...batch)
+      .all();
+    for (const row of results || []) {
+      map.set(Number(row.lesson_id), {
+        last_viewed_at: row.last_viewed_at || "",
+        seconds_spent: Number(row.seconds_spent || 0),
+        media_percent: Number(row.media_percent || 0),
+      });
+    }
+  }
+  return map;
+}
+
+/**
+ * Resume target: the last viewed lesson if it is open, else the next open
+ * lesson the learner has not finished, else the first lesson.
+ */
+export function getResumeLesson(tree, states, activityMap = new Map()) {
+  let best = null;
+  let bestAt = "";
+  for (const lesson of tree.lessons) {
+    const activity = activityMap.get(lesson.id);
+    if (!activity) continue;
+    const state = states.get(lesson.id);
+    if (!state || state.locked) continue;
+    const at = String(activity.last_viewed_at || "");
+    if (!best || at > bestAt) {
+      best = lesson;
+      bestAt = at;
+    }
+  }
+  return best || continueTarget(tree, states);
+}
+
+/**
+ * Next item in the learning path after a lesson or a quiz/exam:
+ *   1. the next open lesson in tree order (or the next quiz in the same module)
+ *   2. a module quiz or exam after the last lesson of that module, when open
+ *   3. the first open lesson of a later module
+ * Returns { url, title, kind } or null. Locked items are skipped.
+ */
+export function nextStep(tree, source, states, quizzes = [], { base = "" } = {}) {
+  const lessonUrl = (lesson) => `${base}/lessons/${lesson.id}/`;
+  const quizUrl = (quiz) => `${base}/quizzes/${quiz.id}/`;
+  const quizKind = (quiz) => (quiz.kind === "exam" ? "exam" : "quiz");
+  const moduleOrder = new Map(tree.modules.map((module, index) => [Number(module.id), index]));
+  const isOpenLesson = (lesson) => {
+    const state = states.get(lesson.id);
+    return Boolean(state && !state.locked);
+  };
+  const moduleQuizzes = (moduleId) =>
+    quizzes.filter((quiz) => quiz.module_id != null && Number(quiz.module_id) === Number(moduleId));
+
+  const quizId = source && source.quizId != null ? Number(source.quizId) : null;
+  if (quizId != null) {
+    const quiz = quizzes.find((item) => Number(item.id) === quizId);
+    if (!quiz || quiz.module_id == null) return null;
+    const order = moduleQuizzes(quiz.module_id);
+    const position = order.findIndex((item) => Number(item.id) === quizId);
+    for (let i = position + 1; i < order.length; i += 1) {
+      const nextQuiz = order[i];
+      if (!nextQuiz.locked) return { url: quizUrl(nextQuiz), title: nextQuiz.title, kind: quizKind(nextQuiz) };
+    }
+    const quizModuleIndex = moduleOrder.get(Number(quiz.module_id));
+    if (quizModuleIndex == null) return null;
+    for (const lesson of tree.lessons) {
+      const index = moduleOrder.get(Number(lesson.module_id));
+      if (index == null || index <= quizModuleIndex) continue;
+      if (isOpenLesson(lesson)) return { url: lessonUrl(lesson), title: lesson.title, kind: "lesson" };
+    }
+    return null;
+  }
+
+  const lessonId = source && source.lessonId != null ? Number(source.lessonId) : null;
+  if (lessonId == null) return null;
+  const index = tree.lessons.findIndex((lesson) => Number(lesson.id) === lessonId);
+  if (index === -1) return null;
+  const lesson = tree.lessons[index];
+  const module = tree.modules.find((item) => Number(item.id) === Number(lesson.module_id));
+  const moduleLessons = module ? module.lessons : [];
+  const lastInModule = moduleLessons.length ? moduleLessons[moduleLessons.length - 1] : null;
+  const isLastInModule = Boolean(lastInModule && Number(lastInModule.id) === Number(lesson.id));
+  // A module quiz comes right after the last lesson in that module.
+  if (isLastInModule) {
+    for (const quiz of moduleQuizzes(lesson.module_id)) {
+      if (!quiz.locked) return { url: quizUrl(quiz), title: quiz.title, kind: quizKind(quiz) };
+    }
+  }
+  const after = tree.lessons[index + 1] || null;
+  if (after && isOpenLesson(after)) {
+    return { url: lessonUrl(after), title: after.title, kind: "lesson" };
+  }
+  return null;
 }
 
 export function sessionView(session, { roomUrl = null, calendarUrl = null } = {}) {
@@ -581,7 +727,8 @@ export async function getLmsHome(db, account) {
       const doneSet = await getDoneSet(db, account.id, tree.lessons.map((lesson) => lesson.id));
       entry.progress = progressSummary(tree, doneSet);
       const states = lessonStates(tree, doneSet, row.sequential);
-      const target = continueTarget(tree, states);
+      const activityMap = await getActivityMap(db, account.id, tree.lessons.map((lesson) => lesson.id));
+      const target = getResumeLesson(tree, states, activityMap);
       if (target) entry.continue_url = `/portal/courses/${slug}/lessons/${target.id}/`;
       const liveClasses = await getCourseLiveClasses(db, slug, {
         accountId: account.id,

@@ -3,7 +3,7 @@
 // so the page works under the strict portal Content-Security-Policy.
 
 import { CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS, ACCOUNT_JS } from "../generated/lms-shell.mjs";
-import { deliveryLabel, kindLabel, sessionView } from "./lms.js";
+import { deliveryLabel, kindLabel, sessionView, youtubeVideoId } from "./lms.js";
 import { sanitizeRichHtml } from "./lms-html.js";
 import { projectStatusLabel } from "./lms-certificates.js";
 
@@ -21,6 +21,10 @@ export const PORTAL_CSP = [
   "frame-src 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
+
+// Learner lesson pages with a video lesson may embed the YouTube player after a
+// click. Other portal and public pages keep frame-src 'none'.
+export const VIDEO_CSP = PORTAL_CSP.replace("frame-src 'none'", "frame-src https://www.youtube-nocookie.com");
 
 export function esc(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -110,15 +114,16 @@ function accountSidebar(activeNav, account = null) {
 <div class="lms-sidebar-backdrop" data-account-close hidden></div>`;
 }
 
-function accountTopbar(account = null) {
+function accountTopbar(account = null, { menuLabel = "Menu", menuAttr = "data-account-menu", menuControls = "lms-sidebar" } = {}) {
   const name = account?.name || "My account";
   const email = account?.email || "";
+  const links = ACCOUNT_NAV.map((item) => `<a href="${item.href}">${esc(item.label)}</a>`).join("");
   return `<header class="lms-topbar">
   <a class="lms-topbar-brand" href="/portal/" aria-label="OCATECH learning home">
     <img src="/assets/img/logo-192.webp" alt="" width="34" height="35">
     <span><strong>OCA<span>TECH</span></strong><small>Learning</small></span>
   </a>
-  <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="lms-sidebar" data-account-menu>Menu</button>
+  <button type="button" class="lms-menu-btn" aria-expanded="false" aria-controls="${esc(menuControls)}" ${menuAttr}>${esc(menuLabel)}</button>
   <div class="lms-topbar-actions">
     <a class="lms-topbar-site" href="/">Main website</a>
     <details class="lms-user" data-user-menu>
@@ -129,7 +134,7 @@ function accountTopbar(account = null) {
       </summary>
       <div class="lms-user-menu">
         <p class="lms-user-hello"><span data-account-email>${esc(email)}</span></p>
-        <a href="/portal/profile/">Profile</a>
+        <nav aria-label="Account pages">${links}</nav>
         <form method="post" action="/portal/logout">
           <button type="submit">Sign out</button>
         </form>
@@ -149,6 +154,8 @@ export function layout({
   activeNav = "",
   shell = "account",
   account = null,
+  outline = null,
+  activityUrl = "",
 }) {
   if (shell === "room") {
     return `<!doctype html>
@@ -200,6 +207,37 @@ ${FOOTER}
 ${scriptTags}
 ${withPlayerScript ? `<script src="${LMS_JS}" defer></script>` : ""}
 ${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
+</body>
+</html>`;
+  }
+  if (shell === "player") {
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} | OCATECH account</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
+<link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${CSS}">
+${extraHead}
+</head>
+<body class="lms-account-body lms-player-body" data-lms-player-shell${activityUrl ? ` data-lms-activity-url="${esc(activityUrl)}"` : ""}>
+<a class="skip-link" href="#main">Skip to main content</a>
+${accountTopbar(account, { menuLabel: "Lessons", menuAttr: "data-outline-menu", menuControls: "lms-outline" })}
+<div class="lms-player-shell">
+<aside class="lms-outline" id="lms-outline" aria-label="Course outline">${outline || ""}</aside>
+<div class="lms-outline-backdrop" data-outline-close hidden></div>
+<main id="main" class="lms-account-main lms-player-main">
+${inner}
+</main>
+</div>
+${scriptTags}
+${withPlayerScript ? `<script src="${LMS_JS}" defer></script>` : ""}
+${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
+<script src="${ACCOUNT_JS}" defer></script>
 </body>
 </html>`;
   }
@@ -290,12 +328,35 @@ function fileHref(value) {
   return "";
 }
 
+function videoBlock(lesson) {
+  const id = youtubeVideoId(lesson.resource_url);
+  if (!id) return "";
+  const title = lesson.title || "Lesson video";
+  const minutes = Number(lesson.duration_minutes || 0);
+  const seconds = minutes > 0 ? Math.round(minutes * 60) : 0;
+  const watchUrl = `https://www.youtube.com/watch?v=${id}`;
+  return `<div class="lms-video" data-lms-video data-video-id="${id}" data-video-title="${esc(title)}"${seconds ? ` data-video-seconds="${seconds}"` : ""}>
+    <button type="button" class="lms-video-play" data-lms-video-play aria-label="Play video: ${esc(title)}">
+      <img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" width="480" height="360" loading="lazy">
+      <span class="lms-video-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+    </button>
+    <noscript><p class="lms-video-fallback"><a class="button button-small button-outline" href="${watchUrl}" target="_blank" rel="noopener noreferrer">Open video on YouTube<span class="sr-only"> (opens in a new tab)</span></a></p></noscript>
+  </div>`;
+}
+
 function resourceBlock(lesson) {
-  if (lesson.kind === "link" || lesson.kind === "video") {
+  if (lesson.kind === "video") {
+    const embed = videoBlock(lesson);
+    if (embed) return embed;
+    // A saved non-YouTube link still opens in a new tab.
     const href = safeHttpUrl(lesson.resource_url);
     if (!href) return "";
-    const label = lesson.kind === "video" ? "Open video" : "Open resource";
-    return `<p class="lms-resource"><a class="button button-small button-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}<span class="sr-only"> (opens in a new tab)</span></a></p>`;
+    return `<p class="lms-resource"><a class="button button-small button-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open video<span class="sr-only"> (opens in a new tab)</span></a></p>`;
+  }
+  if (lesson.kind === "link") {
+    const href = safeHttpUrl(lesson.resource_url);
+    if (!href) return "";
+    return `<p class="lms-resource"><a class="button button-small button-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open resource<span class="sr-only"> (opens in a new tab)</span></a></p>`;
   }
   if (lesson.kind === "file") {
     const href = fileHref(lesson.resource_url);
@@ -903,6 +964,7 @@ export function renderQuizResultPage({
   attempt,
   result,
   canRetry = false,
+  nextTarget = null,
   basePath = null,
   account = null,
 }) {
@@ -937,6 +999,16 @@ export function renderQuizResultPage({
   const retry = canRetry
     ? `<p><a class="button button-small" href="${quizUrl}">${quiz.kind === "exam" ? "Start new attempt" : "Retake quiz"}</a></p>`
     : "";
+  const nextLabel = nextTarget
+    ? nextTarget.kind === "exam"
+      ? "Next exam"
+      : nextTarget.kind === "quiz"
+        ? "Next quiz"
+        : "Next lesson"
+    : "";
+  const nextBlock = nextTarget
+    ? `<p class="lms-quiz-next"><a class="button button-small lms-nav-btn lms-nav-next" href="${esc(nextTarget.url)}"><span class="lms-nav-dir">${esc(nextLabel)}</span><span class="lms-nav-title">${esc(nextTarget.title)}</span></a></p>`
+    : "";
   const inner = `<section class="page-head wrap portal-hero">
   <div class="portal-head-row">
     <div>
@@ -954,6 +1026,7 @@ export function renderQuizResultPage({
     <div class="portal-section-card">
       <h2 class="portal-card-heading">Result</h2>
       ${scoreBlock}
+      ${nextBlock}
       ${retry}
     </div>
     ${review ? `<div class="portal-section-card">${review}</div>` : ""}
@@ -963,7 +1036,70 @@ export function renderQuizResultPage({
   return layout({ title: `${quiz.title} · Result`, inner, activeNav: "courses", account });
 }
 
-/** One lesson page with body, resource, mark done form and Previous/Next. */
+/** Course outline for the lesson player sidebar: modules, lessons and states. */
+export function renderCourseOutline({ base = "", modules = [], states = new Map(), currentId = null, progress = null, courseTitle = "", courseUrl = "", quizzes = [] }) {
+  const quizRow = (quiz) => {
+    const kindText = quiz.kind === "exam" ? "Exam" : "Quiz";
+    const title = `<span class="lms-outline-title">${esc(quiz.title)}</span><span class="lms-outline-meta">${esc(kindText)}</span>`;
+    if (quiz.locked) {
+      return `<li class="lms-outline-item is-locked" data-quiz-id="${Number(quiz.id)}"><span class="lms-outline-row">${title}<span class="lms-outline-state">Locked</span></span></li>`;
+    }
+    const label = quiz.passed
+      ? "Passed"
+      : quiz.in_progress_id
+        ? "In progress"
+        : Number(quiz.attempts_used || 0) > 0
+          ? "Not passed"
+          : "Not started";
+    const classes = ["lms-outline-item", "is-quiz"];
+    if (quiz.passed) classes.push("is-done");
+    return `<li class="${classes.join(" ")}" data-quiz-id="${Number(quiz.id)}"><a href="${base}/quizzes/${Number(quiz.id)}/">${title}<span class="lms-outline-state">${label}</span></a></li>`;
+  };
+  const modulesHtml = modules.length
+    ? modules
+        .map((module) => {
+          const lessonRows = module.lessons
+            .map((lesson) => {
+              const state = states.get(lesson.id) || { locked: false, complete: false };
+              const meta = `${kindLabel(lesson.kind)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}`;
+              const title = `<span class="lms-outline-title">${esc(lesson.title)}</span><span class="lms-outline-meta">${esc(meta)}</span>`;
+              if (state.locked) {
+                return `<li class="lms-outline-item is-locked" data-lesson-id="${lesson.id}"><span class="lms-outline-row">${title}<span class="lms-outline-state">Locked</span></span></li>`;
+              }
+              const isCurrent = Number(lesson.id) === Number(currentId);
+              const classes = ["lms-outline-item"];
+              if (isCurrent) classes.push("is-current");
+              if (state.complete) classes.push("is-done");
+              const stateLabel = state.complete ? "Done" : isCurrent ? "Current" : "";
+              const pill = stateLabel ? `<span class="lms-outline-state">${stateLabel}</span>` : "";
+              return `<li class="${classes.join(" ")}" data-lesson-id="${lesson.id}"><a href="${base}/lessons/${lesson.id}/"${isCurrent ? ' aria-current="page"' : ""}>${title}${pill}</a></li>`;
+            })
+            .join("");
+          const quizRows = quizzes
+            .filter((quiz) => quiz.module_id != null && Number(quiz.module_id) === Number(module.id))
+            .map(quizRow)
+            .join("");
+          const rows = lessonRows || quizRows ? `${lessonRows}${quizRows}` : '<li class="lms-outline-empty">No lessons in this module yet.</li>';
+          const count = `${module.lessons.length} lesson${module.lessons.length === 1 ? "" : "s"}`;
+          return `<li class="lms-outline-module"><div class="lms-outline-module-head"><p class="lms-outline-module-title">${esc(module.title)}</p><span class="lms-outline-count">${count}</span></div><ol class="lms-outline-list" aria-label="${esc(module.title)}">${rows}</ol></li>`;
+        })
+        .join("")
+    : '<li class="lms-outline-empty">No lessons are published for this course yet.</li>';
+  return `<div class="lms-outline-head">
+  ${courseTitle ? `<a class="lms-outline-course" href="${courseUrl}">${esc(courseTitle)}</a>` : ""}
+  ${progress ? progressBlock(progress) : ""}
+  <div class="lms-outline-search" data-outline-search hidden>
+    <label class="sr-only" for="lms-outline-search-input">Search lessons</label>
+    <input type="search" id="lms-outline-search-input" placeholder="Search lessons" autocomplete="off" data-outline-search-input>
+    <p class="lms-outline-search-status" role="status" aria-live="polite" data-outline-search-status></p>
+  </div>
+</div>
+<nav class="lms-outline-nav" aria-label="Lessons">
+  <ol class="lms-outline-modules">${modulesHtml}</ol>
+</nav>`;
+}
+
+/** One lesson page with course outline, body, resource, mark done form and Previous/Next. */
 export function renderLessonPage({
   slug,
   courseTitle,
@@ -973,14 +1109,40 @@ export function renderLessonPage({
   isDone,
   locked = false,
   prev = null,
-  next = null,
+  nextTarget = null,
+  modules = [],
+  states = new Map(),
+  quizzes = [],
+  position = null,
+  note = "",
   basePath = null,
   preview = false,
+  notice = "",
   account = null,
 }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const courseUrl = `${base}/`;
   const lessonUrl = `${base}/lessons/${lesson.id}/`;
+  const activityUrl = !preview && !locked ? `${lessonUrl}activity` : "";
+  const outline = renderCourseOutline({
+    base,
+    modules,
+    states,
+    currentId: lesson.id,
+    progress,
+    courseTitle,
+    courseUrl,
+    quizzes,
+  });
+  const rootHref = preview ? `/staff/?tab=courses&course=${encodeURIComponent(slug)}` : "/portal/courses/";
+  const rootLabel = preview ? "Builder" : "My courses";
+  const breadcrumb = `<nav class="lms-breadcrumb" aria-label="Breadcrumb">
+    <a href="${rootHref}">${esc(rootLabel)}</a><span aria-hidden="true">/</span><a href="${courseUrl}">${esc(courseTitle)}</a>${moduleTitle ? `<span aria-hidden="true">/</span><span>${esc(moduleTitle)}</span>` : ""}
+  </nav>`;
+  const positionLine =
+    position && Number(position.total) > 0
+      ? `<p class="lms-lesson-position">Lesson ${Number(position.number)} of ${Number(position.total)}</p>`
+      : "";
   const session =
     lesson.kind === "live"
       ? sessionBlock(
@@ -1017,17 +1179,17 @@ export function renderLessonPage({
     } else if (lesson.kind === "live") {
       form = '<p class="lms-save-note">Live classes count as done after the class ends.</p>';
     } else {
-      form = `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${next ? `${base}/lessons/${next.id}/` : courseUrl}">
+      form = `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${nextTarget ? esc(nextTarget.url) : courseUrl}">
       <input type="hidden" name="done" value="${isDone ? "0" : "1"}">
       <button type="submit" class="button button-small${isDone ? " button-outline" : ""}" data-lms-progress-btn>${isDone ? "Mark not done" : "Mark done"}</button>
     </form>`;
     }
     const prevLink = prev
-      ? `<a class="button button-small button-outline" href="${base}/lessons/${prev.id}/">Previous</a>`
+      ? `<a class="button button-small button-outline lms-nav-btn" href="${base}/lessons/${prev.id}/"><span class="lms-nav-dir">Previous</span><span class="lms-nav-title">${esc(prev.title)}</span></a>`
       : '<span class="lms-nav-spacer"></span>';
-    const nextLink = next
-      ? `<a class="button button-small" href="${base}/lessons/${next.id}/">Next</a>`
-      : `<a class="button button-small button-outline" href="${courseUrl}">Back to course</a>`;
+    const nextLink = nextTarget
+      ? `<a class="button button-small lms-nav-btn lms-nav-next" data-lms-next-link href="${esc(nextTarget.url)}"><span class="lms-nav-dir">Next</span><span class="lms-nav-title">${esc(nextTarget.title)}</span></a>`
+      : `<a class="button button-small button-outline" data-lms-next-link href="${courseUrl}">Back to course</a>`;
     mainBlock = `<div class="portal-section-card lms-lesson-card" data-lms-lesson="${lesson.id}">
       ${bodyHtml ? `<div class="lms-body">${bodyHtml}</div>` : '<p class="text-muted">This lesson has no reading text. Use the resource below.</p>'}
       ${resource}
@@ -1044,33 +1206,54 @@ export function renderLessonPage({
     </div>`;
   }
 
-  const inner = `<section class="page-head wrap portal-hero">
+  let notesBlock = "";
+  if (!locked && !preview) {
+    notesBlock = `<div class="portal-section-card lms-notes-card" data-lms-notes>
+      <h2 class="portal-card-heading">My notes</h2>
+      <p class="text-muted">Only you can see this note.</p>
+      <form method="post" action="${lessonUrl}note" class="lms-notes-form">
+        <div class="form-group">
+          <label for="lms-note">Note for this lesson</label>
+          <textarea id="lms-note" name="note" rows="4" maxlength="2000">${esc(note)}</textarea>
+          <small class="form-help">Up to 2000 characters. Clear the box and save to remove the note.</small>
+        </div>
+        <button type="submit" class="button button-small button-outline">Save note</button>
+      </form>
+    </div>`;
+  } else if (preview) {
+    notesBlock = `<div class="portal-section-card lms-notes-card">
+      <h2 class="portal-card-heading">My notes</h2>
+      <p class="text-muted">Preview: each learner can write a private note here.</p>
+    </div>`;
+  }
+
+  const inner = `<section class="page-head wrap portal-hero lms-lesson-hero">
+  ${breadcrumb}
   <div class="portal-head-row">
     <div>
       <span class="eyebrow">${preview ? "Preview · " : ""}${esc(courseTitle)}${moduleTitle ? ` · ${esc(moduleTitle)}` : ""}</span>
       <h1>${esc(lesson.title)}</h1>
       <p class="section-lead">${esc(meta)}</p>
-    </div>
-    <div class="portal-head-actions">
-      <a class="button button-small button-outline" href="${courseUrl}">Back to course</a>
+      ${positionLine}
     </div>
   </div>
 </section>
 <section class="section">
   <div class="wrap portal-wrap">
-    <div class="portal-section-card">
-      <h2 class="portal-card-heading">Your progress</h2>
-      ${progressBlock(progress)}
-    </div>
+    ${notice ? `<p class="alert-box alert-info" role="status">${esc(notice)}</p>` : ""}
     ${mainBlock}
+    ${notesBlock}
   </div>
 </section>`;
 
   return layout({
     title: `${lesson.title} | ${courseTitle}`,
     inner,
-    withPlayerScript: !locked && !preview,
+    withPlayerScript: true,
     activeNav: preview ? "courses" : "courses",
     account,
+    shell: "player",
+    outline,
+    activityUrl,
   });
 }

@@ -18,7 +18,7 @@ import {
   scheduleWebinarSession,
   startWebinarSession,
 } from "./webinar.js";
-import { formatWhen, getCourseTree } from "./lms.js";
+import { formatWhen, getCourseTree, youtubeVideoId } from "./lms.js";
 import {
   getCertificateEligibility,
   getCourseCertificateSettings,
@@ -794,7 +794,17 @@ async function getLesson(db, id) {
 
 function validateResource(slug, kind, resourceUrl) {
   const value = cleanText(resourceUrl, 500);
-  if (kind === "link" || kind === "video") {
+  if (kind === "video") {
+    const id = youtubeVideoId(value);
+    if (!id) {
+      return {
+        ok: false,
+        message: "Enter a YouTube link, for example https://youtu.be/… or https://www.youtube.com/watch?v=…",
+      };
+    }
+    return { ok: true, value: `https://www.youtube.com/watch?v=${id}` };
+  }
+  if (kind === "link") {
     if (!isHttpUrl(value)) return { ok: false, message: "Enter a full web link that starts with https://" };
     return { ok: true, value };
   }
@@ -1968,6 +1978,55 @@ export async function getCourseReport(db, slug) {
     items: quizItems,
   };
 
+  // Activity report: time spent is an estimate from lesson pages that were
+  // open. It is not proof of attendance.
+  const { results: learnerActivityRows } = await db
+    .prepare(
+      `SELECT a.account_id, acc.name, COUNT(*) AS lessons_viewed,
+              SUM(a.seconds_spent) AS seconds, MAX(a.last_viewed_at) AS last_viewed_at
+       FROM lms_activity a
+       JOIN accounts acc ON acc.id = a.account_id
+       JOIN lms_lessons l ON l.id = a.lesson_id
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1
+       GROUP BY a.account_id, acc.name
+       ORDER BY seconds DESC, acc.name ASC`,
+    )
+    .bind(slug)
+    .all();
+  const { results: lessonActivityRows } = await db
+    .prepare(
+      `SELECT l.id AS lesson_id, l.title, m.title AS module_title,
+              COUNT(*) AS learners, SUM(a.seconds_spent) AS seconds
+       FROM lms_activity a
+       JOIN lms_lessons l ON l.id = a.lesson_id
+       JOIN lms_modules m ON m.id = l.module_id
+       WHERE m.course_slug = ? AND m.published = 1 AND l.published = 1
+       GROUP BY l.id, l.title, m.title, m.position, m.id, l.position
+       ORDER BY m.position ASC, m.id ASC, l.position ASC, l.id ASC`,
+    )
+    .bind(slug)
+    .all();
+  const activityLearners = (learnerActivityRows || []).map((row) => ({
+    account_id: Number(row.account_id),
+    name: row.name,
+    lessons_viewed: Number(row.lessons_viewed || 0),
+    seconds_spent: Number(row.seconds || 0),
+    last_viewed_at: row.last_viewed_at || null,
+  }));
+  const activityLessons = (lessonActivityRows || []).map((row) => ({
+    lesson_id: Number(row.lesson_id),
+    title: row.title,
+    module_title: row.module_title,
+    learners: Number(row.learners || 0),
+    seconds_spent: Number(row.seconds || 0),
+  }));
+  const activity = {
+    learners: activityLearners,
+    lessons: activityLessons,
+    total_seconds: activityLearners.reduce((sum, row) => sum + row.seconds_spent, 0),
+  };
+
   const totalBilled = learners.reduce((sum, row) => sum + row.total_fee, 0);
   const totalPaid = learners.reduce((sum, row) => sum + row.paid, 0);
   const totalDue = learners.reduce((sum, row) => sum + row.balance_due, 0);
@@ -2025,6 +2084,7 @@ export async function getCourseReport(db, slug) {
       require_fees: flagOr(settings.require_fees, 0) === 1,
     },
     certificate_readiness: certificateReadiness,
+    activity,
     projects: (projectRows || []).map((row) => ({
       enrolment_id: row.enrolment_id,
       student_id: row.student_id,

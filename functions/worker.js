@@ -69,6 +69,8 @@ import { onRequestGet as portalFilesGet } from "./api/portal/files.js";
 import { onRequestGet as portalLmsHomeGet } from "./api/portal/lms-home.js";
 import { onRequestGet as portalLmsPageGet, onRequestPostPay as portalLmsPayPost } from "./api/portal/lms-page.js";
 import { onRequestPost as portalLmsProgressPost } from "./api/portal/lms-progress.js";
+import { onRequestPost as portalLmsActivityPost } from "./api/portal/lms-activity.js";
+import { onRequestPost as portalLmsNotePost } from "./api/portal/lms-note.js";
 import { onRequestGet as portalLmsLiveGet, onRequestPost as portalLmsJoinPost } from "./api/portal/lms-live.js";
 import { onRequestGetList as portalLmsLiveListGet, onRequestGetRoom as portalLmsRoomGet } from "./api/portal/lms-live-page.js";
 import { resolveLmsAccount } from "./lib/lms.js";
@@ -349,6 +351,30 @@ export default {
       return secure(await portalLmsProgressPost({
         request, env, ctx,
         params: { slug: lmsProgressMatch[1], lessonId: lmsProgressMatch[2] },
+      }));
+    }
+
+    // Private lesson note form from the course player (Phase 6).
+    const lmsNoteMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)\/note$/);
+    if (lmsNoteMatch) {
+      if (request.method !== "POST") {
+        return secure(new Response(null, { status: 405, headers: { Allow: "POST" } }));
+      }
+      return secure(await portalLmsNotePost({
+        request, env, ctx,
+        params: { slug: lmsNoteMatch[1], lessonId: lmsNoteMatch[2] },
+      }));
+    }
+
+    // Lesson activity ping from the course player (Phase 2).
+    const lmsActivityMatch = pathname.match(/^\/portal\/courses\/([a-z0-9-]+)\/lessons\/(\d+)\/activity$/);
+    if (lmsActivityMatch) {
+      if (request.method !== "POST") {
+        return secure(new Response(null, { status: 405, headers: { Allow: "POST" } }));
+      }
+      return secure(await portalLmsActivityPost({
+        request, env, ctx,
+        params: { slug: lmsActivityMatch[1], lessonId: lmsActivityMatch[2] },
       }));
     }
 

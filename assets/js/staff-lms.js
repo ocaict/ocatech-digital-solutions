@@ -72,6 +72,7 @@
   const reportBody = document.querySelector("#lms-report-body");
   const reportReadiness = document.querySelector("#lms-report-readiness");
   const reportProjects = document.querySelector("#lms-report-projects");
+  const reportActivity = document.querySelector("#lms-report-activity");
   const reportExport = document.querySelector("#lms-report-export");
 
   const quizMsg = document.querySelector("#lms-quiz-msg");
@@ -852,7 +853,7 @@
       <div class="form-group form-col-full" data-kind-group="video link file">
         <label for="lms-lesson-url-${uid}" data-resource-label>Resource link *</label>
         <input type="text" id="lms-lesson-url-${uid}" name="resource_url" maxlength="500" value="${esc(lesson?.resource_url || "")}" placeholder="https://… or lms/course/file.pdf">
-        <small class="form-help">Video and link lessons need a full https link. File lessons need an upload or a full link.</small>
+        <small class="form-help">Video lessons need a YouTube link. Link lessons need a full https link. File lessons need an upload or a full link.</small>
         <div class="lms-upload-row" data-kind-group="file">
           <label class="button button-small button-outline lms-upload-label" for="lms-lesson-file-${uid}">Upload a file</label>
           <input type="file" id="lms-lesson-file-${uid}" class="sr-only" data-lms-upload accept=".pdf,.zip,.docx,.xlsx,.pptx,.txt,.csv,.png,.jpg,.jpeg">
@@ -889,7 +890,7 @@
     }
     const label = form.querySelector("[data-resource-label]");
     if (label) {
-      label.textContent = kind === "video" ? "Video link *" : kind === "file" ? "File link or uploaded file key" : "Resource link *";
+      label.textContent = kind === "video" ? "YouTube video link *" : kind === "file" ? "File link or uploaded file key" : "Resource link *";
     }
   }
 
@@ -1977,6 +1978,49 @@
       ${list}`;
   }
 
+  function formatSpent(seconds) {
+    const safe = Math.max(0, Number(seconds || 0));
+    const mins = Math.round(safe / 60);
+    if (!mins) return safe > 0 ? "Under 1 min" : "—";
+    if (mins < 60) return `About ${mins} min`;
+    const hours = Math.floor(mins / 60);
+    const rest = mins % 60;
+    return rest ? `About ${hours} h ${rest} min` : `About ${hours} h`;
+  }
+
+  function renderActivity(report) {
+    if (!reportActivity) return;
+    const activity = report.activity || { learners: [], lessons: [] };
+    const learners = activity.learners || [];
+    const lessons = activity.lessons || [];
+    const learnerTable = learners.length
+      ? `<div class="lms-table-wrap"><table class="lms-table">
+          <thead><tr><th>Learner</th><th>Lessons opened</th><th>Time spent (estimate)</th><th>Last opened</th></tr></thead>
+          <tbody>${learners
+            .map(
+              (row) => `<tr><td>${esc(row.name)}</td><td>${row.lessons_viewed}</td><td>${esc(formatSpent(row.seconds_spent))}</td><td>${row.last_viewed_at ? esc(niceDate(row.last_viewed_at)) : "—"}</td></tr>`,
+            )
+            .join("")}</tbody>
+        </table></div>`
+      : '<p class="text-muted">No learners have opened a lesson yet.</p>';
+    const lessonTable = lessons.length
+      ? `<div class="lms-table-wrap"><table class="lms-table">
+          <thead><tr><th>Lesson</th><th>Module</th><th>Learners</th><th>Time spent (estimate)</th></tr></thead>
+          <tbody>${lessons
+            .map(
+              (row) => `<tr><td>${esc(row.title)}</td><td>${esc(row.module_title || "")}</td><td>${row.learners}</td><td>${esc(formatSpent(row.seconds_spent))}</td></tr>`,
+            )
+            .join("")}</tbody>
+        </table></div>`
+      : '<p class="text-muted">No lesson activity yet.</p>';
+    reportActivity.innerHTML = `<h3 class="portal-card-heading">Learning activity</h3>
+      <p class="text-muted">Time spent is an estimate from lesson pages that were open. It is not proof of attendance, and it does not affect certificates.</p>
+      <h4 class="lms-report-subhead">By learner</h4>
+      ${learnerTable}
+      <h4 class="lms-report-subhead">By lesson</h4>
+      ${lessonTable}`;
+  }
+
   if (reportReadiness) {
     reportReadiness.addEventListener("click", async (event) => {
       const btn = event.target.closest("[data-lms-issue]");
@@ -2055,6 +2099,7 @@
     <p class="text-muted">Generated ${esc(niceDate(report.generated_at))}.</p>`;
     renderReadiness(report);
     renderProjects(report);
+    renderActivity(report);
     if (reportExport) {
       reportExport.href = `/api/staff/lms/export?course=${encodeURIComponent(report.slug)}`;
       reportExport.classList.remove("hidden");

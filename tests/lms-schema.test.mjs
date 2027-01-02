@@ -18,12 +18,14 @@ const migration38Sql = fs.readFileSync(path.join(root, "db", "migrations", "038-
 const migration39Sql = fs.readFileSync(path.join(root, "db", "migrations", "039-lms-quizzes.sql"), "utf8");
 const migration41Sql = fs.readFileSync(path.join(root, "db", "migrations", "041-instructor-scope.sql"), "utf8");
 const migration54Sql = fs.readFileSync(path.join(root, "db", "migrations", "054-lms-rich-text.sql"), "utf8");
+const migration55Sql = fs.readFileSync(path.join(root, "db", "migrations", "055-lms-activity.sql"), "utf8");
 
 const LMS_TABLES = [
   "lms_courses",
   "lms_modules",
   "lms_lessons",
   "lms_progress",
+  "lms_activity",
   "lms_groups",
   "lms_course_sessions",
   "lms_assessments",
@@ -72,6 +74,7 @@ test("migrations 034 to 041 add the same tables and columns as schema.sql", () =
   migrated.exec(migration39Sql);
   migrated.exec(migration41Sql);
   migrated.exec(migration54Sql);
+  migrated.exec(migration55Sql);
 
   const fresh = freshDb();
   for (const table of LMS_TABLES) {
@@ -128,8 +131,12 @@ test("deleting a parent row cleans up children and progress", () => {
   DB.raw.prepare("INSERT INTO lms_lessons (module_id, title) VALUES (?, 'Lesson 1')").run(moduleId);
   const lessonId = DB.raw.prepare("SELECT id FROM lms_lessons").get().id;
   DB.raw.prepare("INSERT INTO lms_progress (account_id, lesson_id) VALUES (?, ?)").run(accountId, lessonId);
+  DB.raw.prepare("INSERT INTO lms_activity (account_id, lesson_id, seconds_spent) VALUES (?, ?, 45)").run(accountId, lessonId);
   assert.throws(() => {
     DB.raw.prepare("INSERT INTO lms_progress (account_id, lesson_id) VALUES (?, ?)").run(accountId, lessonId);
+  }, /PRIMARY KEY|UNIQUE/);
+  assert.throws(() => {
+    DB.raw.prepare("INSERT INTO lms_activity (account_id, lesson_id) VALUES (?, ?)").run(accountId, lessonId);
   }, /PRIMARY KEY|UNIQUE/);
 
   DB.raw.prepare("INSERT INTO lms_assessments (course_slug, module_id, title) VALUES ('frontend-development', ?, 'Module exam')").run(moduleId);
@@ -143,6 +150,7 @@ test("deleting a parent row cleans up children and progress", () => {
   // Account delete removes progress, attempts and answers.
   DB.raw.prepare("DELETE FROM accounts WHERE id = ?").run(accountId);
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM lms_progress").get().n, 0);
+  assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM lms_activity").get().n, 0);
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM lms_attempts").get().n, 0);
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM lms_answers").get().n, 0);
 

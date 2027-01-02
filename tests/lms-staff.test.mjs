@@ -412,6 +412,95 @@ test("course report and CSV export show enrolments, fees and the next class", as
   assert.equal(anonCsv.status, 401);
 });
 
+test("course report shows learning activity per learner and per lesson as an estimate", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const { lesson, mod } = await buildPublishedCourse(env, owner);
+
+  let report = (await (await apiGet(env, "report", owner, `&course=${CERT}`)).json()).report;
+  assert.deepEqual(report.activity.learners, []);
+  assert.deepEqual(report.activity.lessons, []);
+  assert.equal(report.activity.total_seconds, 0);
+
+  const lessonId = lesson.lesson.id;
+  env.DB.prepare(
+    "INSERT INTO lms_activity (account_id, lesson_id, last_viewed_at, seconds_spent, media_percent) VALUES (1, ?, '2027-01-02 09:00:00', 125, 0)",
+  ).bind(lessonId).run();
+  env.DB.prepare(
+    "INSERT INTO lms_activity (account_id, lesson_id, last_viewed_at, seconds_spent, media_percent) VALUES (2, ?, '2027-01-02 10:00:00', 240, 0)",
+  ).bind(lessonId).run();
+
+  report = (await (await apiGet(env, "report", owner, `&course=${CERT}`)).json()).report;
+  assert.equal(report.activity.total_seconds, 365);
+  assert.equal(report.activity.learners.length, 2);
+  const ada = report.activity.learners.find((row) => row.name === "Ada");
+  const bola = report.activity.learners.find((row) => row.name === "Bola");
+  assert.equal(ada.lessons_viewed, 1);
+  assert.equal(ada.seconds_spent, 125);
+  assert.equal(ada.last_viewed_at, "2027-01-02 09:00:00");
+  assert.equal(bola.seconds_spent, 240);
+  assert.equal(report.activity.lessons.length, 1);
+  assert.equal(report.activity.lessons[0].lesson_id, lessonId);
+  assert.equal(report.activity.lessons[0].title, "Lesson one");
+  assert.equal(report.activity.lessons[0].module_title, mod.module.title);
+  assert.equal(report.activity.lessons[0].learners, 2);
+  assert.equal(report.activity.lessons[0].seconds_spent, 365);
+
+  // Draft lessons and other courses stay out of the report.
+  env.DB.prepare("INSERT INTO lms_lessons (module_id, title, kind, body, position, published) VALUES (?, 'Draft lesson', 'text', 'x', 2, 0)").bind(mod.module.id).run();
+  const draftId = env.DB.raw.prepare("SELECT MAX(id) AS id FROM lms_lessons").get().id;
+  env.DB.prepare("INSERT INTO lms_activity (account_id, lesson_id, seconds_spent) VALUES (1, ?, 999)").bind(draftId).run();
+  report = (await (await apiGet(env, "report", owner, `&course=${CERT}`)).json()).report;
+  assert.equal(report.activity.total_seconds, 365);
+  assert.equal(report.activity.lessons.length, 1);
+});
+
+test("video lessons accept YouTube links only and store the canonical link", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const mod = await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Week 1" })).json();
+
+  const bad = await apiPost(env, "add-lesson", owner, {
+    module_id: mod.module.id,
+    title: "Clip",
+    kind: "video",
+    resource_url: "https://example.com/clip.mp4",
+    published: true,
+  });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).message, /YouTube link/);
+
+  const good = await apiPost(env, "add-lesson", owner, {
+    module_id: mod.module.id,
+    title: "Clip",
+    kind: "video",
+    resource_url: "https://youtu.be/dQw4w9WgXcQ",
+    published: true,
+  });
+  assert.equal(good.status, 200);
+  const lesson = (await good.json()).lesson;
+  assert.equal(lesson.resource_url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+
+  // Updating a link lesson to video also needs a YouTube link.
+  const link = await apiPost(env, "add-lesson", owner, {
+    module_id: mod.module.id,
+    title: "Resource",
+    kind: "link",
+    resource_url: "https://example.com/guide",
+    published: true,
+  });
+  assert.equal(link.status, 200);
+  const linkLesson = (await link.json()).lesson;
+  const update = await apiPost(env, "update-lesson", owner, {
+    id: linkLesson.id,
+    title: "Resource",
+    kind: "video",
+    resource_url: "https://example.com/guide",
+    published: true,
+  });
+  assert.equal(update.status, 400);
+});
+
 test("staff preview shows published content to staff only and hides the mark-done form", async () => {
   const env = freshEnv();
   const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");

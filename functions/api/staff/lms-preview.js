@@ -10,12 +10,14 @@ import {
   getLessonDetail,
   lessonStates,
   neighbours,
+  nextStep,
   progressSummary,
 } from "../../lib/lms.js";
 import { getCertificateEligibility } from "../../lib/lms-certificates.js";
 import { getLearnerAssessments, getQuizPreviewData } from "../../lib/lms-quizzes.js";
 import { courseTitle, getCourseTitle, isKnownCourse } from "../../lib/lms-staff.js";
 import {
+  VIDEO_CSP,
   htmlResponse,
   redirectResponse,
   renderCoursePage,
@@ -64,7 +66,9 @@ export async function onRequestGet(context) {
       );
     }
     const state = states.get(Number(lesson.id)) || { locked: false, complete: false };
-    const { prev, next } = neighbours(tree, lesson.id, states);
+    const { prev, index } = neighbours(tree, lesson.id, states);
+    const quizzes = await getLearnerAssessments(env.DB, slug, null, { sequential: false });
+    const nextTarget = nextStep(tree, { lessonId: Number(lesson.id) }, states, quizzes, { base: basePath });
     return htmlResponse(
       renderLessonPage({
         slug,
@@ -75,10 +79,16 @@ export async function onRequestGet(context) {
         isDone: false,
         locked: state.locked,
         prev,
-        next,
+        nextTarget,
+        modules: tree.modules,
+        states,
+        quizzes,
+        position: { number: index + 1, total: tree.lessons.length },
         basePath,
         preview: true,
       }),
+      200,
+      lesson.kind === "video" ? { "Content-Security-Policy": VIDEO_CSP } : {},
     );
   }
 

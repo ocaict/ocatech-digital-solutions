@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createD1 } from "./helpers/d1.mjs";
 import worker from "../functions/worker.js";
 import { createAccountSession } from "../functions/lib/accounts.js";
-import { canReadLmsKey } from "../functions/lib/lms.js";
+import { canReadLmsKey, nextStep, youtubeVideoId } from "../functions/lib/lms.js";
 import { mayRead } from "../functions/api/portal/files.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -197,6 +197,86 @@ test("the course page lists published modules in order, escapes text and renders
   assert.ok(overview.includes("Fee status: Balance due: ₦30,000"));
 });
 
+test("lesson pages show the course outline, position, breadcrumb and account links in the top bar", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.equal((html.match(/<h1\b/g) || []).length, 1);
+  assert.ok(html.includes("data-lms-player-shell"));
+  assert.ok(html.includes('id="lms-outline"'));
+  assert.ok(html.includes('aria-label="Course outline"'));
+  assert.ok(!html.includes('class="lms-sidebar"'), "the account sidebar is not in the player");
+  // Outline lists published modules and lessons only, in order.
+  assert.ok(html.includes("Week 1") && html.includes("Week 2"));
+  assert.ok(html.indexOf("Week 1") < html.indexOf("Week 2"));
+  assert.ok(html.indexOf("Lesson one") < html.indexOf("Lesson two"));
+  assert.ok(html.includes("Live class one"));
+  assert.ok(!html.includes("Hidden module") && !html.includes("Draft lesson"));
+  assert.ok(html.includes('aria-current="page"'));
+  assert.ok(html.includes("lms-outline-item is-current"));
+  assert.ok(html.includes("Lesson 1 of 3"));
+  assert.ok(html.includes('aria-label="Breadcrumb"'));
+  assert.ok(html.includes('href="/portal/courses/"'));
+  assert.ok(html.includes("Reading"));
+  // Account links moved into the top bar account menu; the Lessons drawer button is present.
+  assert.ok(html.includes('aria-label="Account pages"'));
+  assert.ok(html.includes("data-outline-menu"));
+  assert.ok(html.includes('aria-controls="lms-outline"'));
+  assert.ok(html.includes('aria-label="Lessons"'), "the outline nav has its own label");
+  assert.ok(html.includes('data-lms-next-link'), "the next slot can be updated after a save");
+  assert.ok(html.includes(`data-lesson-id="${env.ids.l2}"`), "outline rows carry the lesson id");
+  assert.ok(html.includes('data-lms-save-note role="status" aria-live="polite"'), "progress saves have a live region");
+  for (const label of ["Home", "My courses", "Live classes", "Quizzes and exams", "Certificates", "Profile", "Sign out"]) {
+    assert.ok(html.includes(label), `top bar menu has ${label}`);
+  }
+  // The next button carries the next lesson title.
+  assert.ok(html.includes('class="lms-nav-title">Lesson two</span>'));
+  assert.ok(!/\sstyle="/.test(html), "no inline styles");
+  assert.ok(!/<script>/.test(html), "no inline scripts");
+
+  // A done lesson shows Done in the outline and keeps the current marker.
+  env.DB.prepare("INSERT INTO lms_progress (account_id, lesson_id) VALUES (1, ?)").bind(env.ids.l1).run();
+  const after = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(after.includes('class="lms-outline-item is-current is-done"'));
+  assert.ok(after.includes("data-lms-progress"));
+});
+
+test("locked lesson pages still show the outline with locked lessons as text", async () => {
+  const env = freshEnv();
+  env.DB.prepare("UPDATE lms_courses SET sequential = 1 WHERE course_slug = ?").bind(CERT).run();
+  const cookieA = await cookieFor(env.DB, 1);
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l2}/`, cookieA), env)).text();
+  assert.ok(html.includes("This lesson is locked"));
+  assert.ok(html.includes('id="lms-outline"'));
+  assert.ok(html.includes("lms-outline-item is-locked"));
+  assert.ok(html.includes('class="lms-outline-row"'), "locked lessons are not links");
+  assert.ok(html.includes("Lesson 2 of 3"));
+  assert.ok(html.includes("data-outline-menu"), "the outline drawer works on locked pages too");
+});
+
+test("the outline keeps a 160 lesson page under the 60 KB HTML budget", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  for (let m = 0; m < 9; m += 1) {
+    env.DB.prepare("INSERT INTO lms_modules (course_slug, title, position, published) VALUES (?, ?, ?, 1)").bind(CERT, `Module ${m + 4}`, m + 4).run();
+  }
+  const publishedModules = env.DB.raw.prepare("SELECT id FROM lms_modules WHERE course_slug = ? AND published = 1 ORDER BY position, id").all(CERT).map((row) => row.id);
+  let remaining = 157;
+  let n = 0;
+  for (const moduleId of publishedModules) {
+    for (let i = 0; remaining > 0 && i < 15; i += 1) {
+      n += 1;
+      insertLesson(env.DB, { moduleId, title: `Generated lesson ${n}`, body: "Text", position: 20 + i });
+      remaining -= 1;
+    }
+    if (remaining <= 0) break;
+  }
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(html.includes("Lesson 1 of 160"));
+  const bytes = Buffer.byteLength(html, "utf8");
+  assert.ok(bytes < 60 * 1024, `lesson page is ${bytes} bytes, over the 60 KB budget`);
+});
+
 test("mark done works as a plain form post and as a JSON fetch without touching other accounts", async () => {
   const env = freshEnv();
   const cookieA = await cookieFor(env.DB, 1);
@@ -208,7 +288,7 @@ test("mark done works as a plain form post and as a JSON fetch without touching 
     env,
   );
   assert.equal(formSave.status, 303);
-  assert.equal(formSave.headers.get("Location"), `/portal/courses/${CERT}/lessons/${env.ids.l2}/`);
+  assert.equal(formSave.headers.get("Location"), `/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=done`);
 
   const marked = await env.DB.prepare("SELECT COUNT(*) AS n FROM lms_progress WHERE account_id = 1").first();
   assert.equal(marked.n, 1);
@@ -225,6 +305,13 @@ test("mark done works as a plain form post and as a JSON fetch without touching 
   assert.ok(lessonHtml.includes("<li>Point one</li>"));
   assert.ok(lessonHtml.includes(`/api/portal/files/lms/certificate-in-computer-application/guide.pdf`));
   assert.ok(!/\sstyle="/.test(lessonHtml), "no inline styles");
+
+  // The page stays on the same lesson and shows a saved note.
+  const savedView = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=done`, cookieA), env)).text();
+  assert.ok(savedView.includes("Lesson saved as done."));
+  assert.ok(savedView.includes("Mark not done"));
+  assert.ok(savedView.includes("lms-outline-item is-current is-done"));
+  assert.ok(savedView.includes("data-lms-activity-url=\"/portal/courses/"));
 
   const jsonSave = await fetchWorker(
     post(`/portal/courses/${CERT}/lessons/${env.ids.l1}/progress`, {
@@ -250,6 +337,7 @@ test("mark done works as a plain form post and as a JSON fetch without touching 
       env,
     );
     assert.equal(again.status, 303);
+    assert.equal(again.headers.get("Location"), `/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=done`);
   }
   const once = await env.DB.prepare("SELECT COUNT(*) AS n FROM lms_progress WHERE account_id = 1").first();
   assert.equal(once.n, 1);
@@ -283,6 +371,369 @@ test("mark done works as a plain form post and as a JSON fetch without touching 
     env,
   );
   assert.equal(hidden.status, 404);
+});
+
+test("activity route saves last viewed, time spent and video position for open lessons only", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const cookieB = await cookieFor(env.DB, 2);
+  const origin = { Origin: "https://ict.ocatech.workers.dev", Accept: "application/json" };
+  const url = `/portal/courses/${CERT}/lessons/${env.ids.l1}/activity`;
+
+  const signedOut = await fetchWorker(post(url, { body: "{}", headers: origin }), env);
+  assert.equal(signedOut.status, 401);
+
+  const crossSite = await fetchWorker(
+    post(url, {
+      cookie: cookieA,
+      body: JSON.stringify({ seconds: 10 }),
+      contentType: "application/json",
+      headers: { Origin: "https://example.com", Accept: "application/json" },
+    }),
+    env,
+  );
+  assert.equal(crossSite.status, 403);
+
+  const first = await fetchWorker(
+    post(url, {
+      cookie: cookieA,
+      body: JSON.stringify({ seconds: 30, mediaPercent: 40 }),
+      contentType: "application/json",
+      headers: origin,
+    }),
+    env,
+  );
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { ok: true });
+  let row = await env.DB.prepare("SELECT * FROM lms_activity WHERE account_id = 1 AND lesson_id = ?").bind(env.ids.l1).first();
+  assert.equal(row.seconds_spent, 30);
+  assert.equal(row.media_percent, 40);
+  assert.ok(row.last_viewed_at);
+
+  // A second ping adds time, keeps the highest video position and accepts form data too.
+  const second = await fetchWorker(post(url, { cookie: cookieA, body: "seconds=20&mediaPercent=80", headers: origin }), env);
+  assert.equal(second.status, 200);
+  row = await env.DB.prepare("SELECT * FROM lms_activity WHERE account_id = 1 AND lesson_id = ?").bind(env.ids.l1).first();
+  assert.equal(row.seconds_spent, 50);
+  assert.equal(row.media_percent, 80);
+
+  const lower = await fetchWorker(
+    post(url, { cookie: cookieA, body: JSON.stringify({ seconds: 0, mediaPercent: 20 }), contentType: "application/json", headers: origin }),
+    env,
+  );
+  assert.equal(lower.status, 200);
+  row = await env.DB.prepare("SELECT media_percent FROM lms_activity WHERE account_id = 1 AND lesson_id = ?").bind(env.ids.l1).first();
+  assert.equal(row.media_percent, 80);
+
+  // Whole numbers only, within range.
+  for (const bad of [{ seconds: -1 }, { seconds: 301 }, { seconds: 1.5 }, { seconds: "abc" }, { seconds: 1, mediaPercent: 101 }, { seconds: 1, mediaPercent: -2 }]) {
+    const res = await fetchWorker(
+      post(url, { cookie: cookieA, body: JSON.stringify(bad), contentType: "application/json", headers: origin }),
+      env,
+    );
+    assert.equal(res.status, 400, `rejects ${JSON.stringify(bad)}`);
+  }
+
+  // Another learner, a hidden lesson and a locked lesson are refused.
+  const other = await fetchWorker(post(url, { cookie: cookieB, body: "{}", headers: origin }), env);
+  assert.equal(other.status, 403);
+  const hidden = await fetchWorker(post(`/portal/courses/${CERT}/lessons/${env.ids.lHidden}/activity`, { cookie: cookieA, body: "{}", headers: origin }), env);
+  assert.equal(hidden.status, 404);
+  env.DB.prepare("UPDATE lms_courses SET sequential = 1 WHERE course_slug = ?").bind(CERT).run();
+  const locked = await fetchWorker(post(`/portal/courses/${CERT}/lessons/${env.ids.l2}/activity`, { cookie: cookieA, body: "{}", headers: origin }), env);
+  assert.equal(locked.status, 403);
+
+  // The table holds activity columns only: no names, contacts or answers.
+  const columns = env.DB.raw.prepare("PRAGMA table_info(lms_activity)").all().map((col) => col.name);
+  assert.deepEqual(columns, ["account_id", "lesson_id", "last_viewed_at", "seconds_spent", "media_percent"]);
+  const rows = await env.DB.prepare("SELECT COUNT(*) AS n FROM lms_activity WHERE account_id = 1").first();
+  assert.equal(rows.n, 1);
+});
+
+test("resume target uses the last viewed open lesson and falls back when it is locked", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  env.DB.prepare("INSERT INTO lms_activity (account_id, lesson_id, last_viewed_at) VALUES (1, ?, '2027-01-01 09:00:00')").bind(env.ids.l1).run();
+  env.DB.prepare("INSERT INTO lms_activity (account_id, lesson_id, last_viewed_at) VALUES (1, ?, '2027-01-01 10:00:00')").bind(env.ids.l2).run();
+
+  const overview = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  assert.ok(
+    overview.includes(`href="/portal/courses/${CERT}/lessons/${env.ids.l2}/"`),
+    "Continue learning points at the last viewed lesson",
+  );
+  const home = await (await fetchWorker(get("/api/portal/lms/home", cookieA), env)).json();
+  assert.equal(home.courses[0].continue_url, `/portal/courses/${CERT}/lessons/${env.ids.l2}/`);
+
+  // In a sequential course a locked last-viewed lesson is skipped.
+  env.DB.prepare("UPDATE lms_courses SET sequential = 1 WHERE course_slug = ?").bind(CERT).run();
+  const sequentialOverview = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  assert.ok(
+    sequentialOverview.includes(`href="/portal/courses/${CERT}/lessons/${env.ids.l1}/"`),
+    "locked last-viewed lesson falls back to the first open lesson",
+  );
+  const sequentialHome = await (await fetchWorker(get("/api/portal/lms/home", cookieA), env)).json();
+  assert.equal(sequentialHome.courses[0].continue_url, `/portal/courses/${CERT}/lessons/${env.ids.l1}/`);
+});
+
+test("video lessons render a click-to-load YouTube player and only those pages allow the frame", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const videoId = insertLesson(env.DB, {
+    moduleId: 1,
+    title: "Watch the intro",
+    kind: "video",
+    resourceUrl: "https://youtu.be/dQw4w9WgXcQ",
+    position: 9,
+  });
+  env.DB.prepare("UPDATE lms_lessons SET duration_minutes = 10 WHERE id = ?").bind(videoId).run();
+
+  const res = await fetchWorker(get(`/portal/courses/${CERT}/lessons/${videoId}/`, cookieA), env);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Content-Security-Policy"), /frame-src https:\/\/www\.youtube-nocookie\.com/);
+  const html = await res.text();
+  assert.ok(html.includes("data-lms-video"));
+  assert.ok(html.includes('data-video-id="dQw4w9WgXcQ"'));
+  assert.ok(html.includes('data-video-seconds="600"'));
+  assert.ok(html.includes("data-lms-video-play"));
+  assert.ok(html.includes("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"));
+  assert.ok(html.includes("<noscript>"));
+  assert.ok(html.includes("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+  assert.ok(html.includes("Play video: Watch the intro"));
+  assert.ok(!html.includes("<iframe"), "the YouTube frame loads only after the learner taps play");
+  assert.ok(!/\sstyle="/.test(html), "no inline styles");
+
+  // Reading lessons keep the strict frame CSP.
+  const textRes = await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env);
+  assert.ok(textRes.headers.get("Content-Security-Policy").includes("frame-src 'none'"));
+
+  // A saved non-YouTube video link still opens in a new tab, with no player.
+  const outside = insertLesson(env.DB, {
+    moduleId: 1,
+    title: "Outside clip",
+    kind: "video",
+    resourceUrl: "https://example.com/clip.mp4",
+    position: 10,
+  });
+  const outsideHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${outside}/`, cookieA), env)).text();
+  assert.ok(outsideHtml.includes("Open video"));
+  assert.ok(outsideHtml.includes('https://example.com/clip.mp4'));
+  assert.ok(!outsideHtml.includes("data-lms-video"));
+
+  // The embed id comes from common YouTube link forms only.
+  for (const link of [
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://youtu.be/dQw4w9WgXcQ",
+    "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+    "https://www.youtube.com/embed/dQw4w9WgXcQ",
+    "https://www.youtube.com/live/dQw4w9WgXcQ",
+    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    "dQw4w9WgXcQ",
+  ]) {
+    assert.equal(youtubeVideoId(link), "dQw4w9WgXcQ", link);
+  }
+  for (const bad of ["", "https://example.com/watch?v=dQw4w9WgXcQ", "javascript:alert(1)", "https://youtu.be/short", "not a link"]) {
+    assert.equal(youtubeVideoId(bad), "", bad);
+  }
+});
+
+test("nextStep follows lessons, then the module quiz, then the next module lesson", () => {
+  const tree = {
+    modules: [
+      { id: 10, title: "M1", lessons: [{ id: 1, module_id: 10, title: "L1" }, { id: 2, module_id: 10, title: "L2" }] },
+      { id: 20, title: "M2", lessons: [{ id: 3, module_id: 20, title: "L3" }] },
+    ],
+    lessons: [
+      { id: 1, module_id: 10, title: "L1" },
+      { id: 2, module_id: 10, title: "L2" },
+      { id: 3, module_id: 20, title: "L3" },
+    ],
+  };
+  const open = new Map([
+    [1, { locked: false, complete: false }],
+    [2, { locked: false, complete: false }],
+    [3, { locked: false, complete: false }],
+  ]);
+  const quizzes = [
+    { id: 7, module_id: 10, title: "Module 1 quiz", kind: "quiz", locked: false },
+    { id: 8, module_id: null, title: "Final exam", kind: "exam", locked: false },
+  ];
+  const base = "/portal/courses/demo";
+  assert.deepEqual(nextStep(tree, { lessonId: 1 }, open, quizzes, { base }), { url: `${base}/lessons/2/`, title: "L2", kind: "lesson" });
+  assert.deepEqual(nextStep(tree, { lessonId: 2 }, open, quizzes, { base }), { url: `${base}/quizzes/7/`, title: "Module 1 quiz", kind: "quiz" });
+  assert.deepEqual(nextStep(tree, { quizId: 7 }, open, quizzes, { base }), { url: `${base}/lessons/3/`, title: "L3", kind: "lesson" });
+
+  // A locked quiz stays out of the path; the next open lesson still wins.
+  const lockedQuiz = quizzes.map((quiz) => (quiz.id === 7 ? { ...quiz, locked: true } : quiz));
+  assert.deepEqual(nextStep(tree, { lessonId: 2 }, open, lockedQuiz, { base }), { url: `${base}/lessons/3/`, title: "L3", kind: "lesson" });
+
+  // When the next module is locked, a quiz has no next step.
+  const lockedNext = new Map(open);
+  lockedNext.set(3, { locked: true, complete: false });
+  assert.equal(nextStep(tree, { quizId: 7 }, lockedNext, quizzes, { base }), null);
+
+  // A course-wide exam has no next step.
+  assert.equal(nextStep(tree, { quizId: 8 }, open, quizzes, { base }), null);
+});
+
+test("module quizzes join the outline and the Next flow, and the result page offers the next lesson", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const origin = { Origin: "https://ict.ocatech.workers.dev" };
+  env.DB.prepare(
+    "INSERT INTO lms_assessments (id, course_slug, module_id, title, kind, published, position) VALUES (5, ?, 1, 'Week 1 quiz', 'quiz', 1, 1)",
+  ).bind(CERT).run();
+  env.DB.prepare(
+    "INSERT INTO lms_questions (assessment_id, prompt, options_json, correct_json, kind, points, position) VALUES (5, 'Pick A', '[\"A\",\"B\"]', '0', 'single', 1, 1)",
+  ).run();
+  const questionId = env.DB.raw.prepare("SELECT id FROM lms_questions WHERE assessment_id = 5").get().id;
+
+  // Lesson two is the last lesson in Week 1; Next goes to the module quiz.
+  const lessonHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l2}/`, cookieA), env)).text();
+  assert.ok(lessonHtml.includes(`data-lms-next-link href="/portal/courses/${CERT}/quizzes/5/"`));
+  assert.ok(lessonHtml.includes("Week 1 quiz"));
+  assert.ok(lessonHtml.includes('data-quiz-id="5"'));
+  assert.ok(lessonHtml.includes(`href="/portal/courses/${CERT}/quizzes/5/"`));
+  assert.ok(lessonHtml.includes("Not started"));
+
+  // Marking the last lesson done reports the quiz as the next item.
+  const save = await fetchWorker(
+    post(`/portal/courses/${CERT}/lessons/${env.ids.l2}/progress`, {
+      cookie: cookieA,
+      body: "done=1",
+      headers: { ...origin, Accept: "application/json" },
+    }),
+    env,
+  );
+  const saved = await save.json();
+  assert.equal(saved.next_url, `/portal/courses/${CERT}/quizzes/5/`);
+  assert.equal(saved.next_title, "Week 1 quiz");
+
+  // Start and submit the quiz to reach the result page.
+  const quizUrl = `/portal/courses/${CERT}/quizzes/5/`;
+  const start = await fetchWorker(post(quizUrl, { cookie: cookieA, body: "action=start", headers: origin }), env);
+  assert.equal(start.status, 303);
+  const attemptUrl = new URL(start.headers.get("Location"), "https://ict.ocatech.workers.dev").pathname;
+  const submit = await fetchWorker(
+    post(attemptUrl, { cookie: cookieA, body: `question_id=${questionId}&index=0&choice=0&go=submit`, headers: origin }),
+    env,
+  );
+  assert.equal(submit.status, 303);
+  const resultHtml = await (await fetchWorker(get(attemptUrl, cookieA), env)).text();
+  assert.ok(resultHtml.includes("Next lesson"));
+  assert.ok(resultHtml.includes(`href="/portal/courses/${CERT}/lessons/${env.ids.l3}/"`));
+  assert.ok(resultHtml.includes("Live class one"));
+
+  // The outline shows the quiz state after the attempt.
+  const afterHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(afterHtml.includes("Passed"));
+
+  // In a sequential course a locked quiz row is text, not a link.
+  env.DB.prepare("UPDATE lms_courses SET sequential = 1 WHERE course_slug = ?").bind(CERT).run();
+  const lockedHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(lockedHtml.includes('<li class="lms-outline-item is-locked" data-quiz-id="5">'));
+  assert.ok(!lockedHtml.includes(`href="/portal/courses/${CERT}/quizzes/5/"`));
+});
+
+test("private lesson notes save as a plain form and show only to that learner", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const cookieB = await cookieFor(env.DB, 2);
+  env.DB.prepare(
+    "INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status) VALUES ('E-3', 'OCA-2', ?, 'Certificate in Computer Application', 3000000, 'active')",
+  ).bind(CERT).run();
+  const origin = { Origin: "https://ict.ocatech.workers.dev" };
+  const noteUrl = `/portal/courses/${CERT}/lessons/${env.ids.l1}/note`;
+
+  const signedOut = await fetchWorker(post(noteUrl, { body: "note=Hi", headers: origin }), env);
+  assert.equal(signedOut.status, 302);
+  assert.match(signedOut.headers.get("Location"), /\/portal\/login\//);
+
+  const crossSite = await fetchWorker(
+    post(noteUrl, { cookie: cookieA, body: "note=Hi", headers: { Origin: "https://example.com" } }),
+    env,
+  );
+  assert.equal(crossSite.status, 403);
+
+  const save = await fetchWorker(
+    post(noteUrl, { cookie: cookieA, body: "note=Remember+to+revise+lists", headers: origin }),
+    env,
+  );
+  assert.equal(save.status, 303);
+  assert.equal(save.headers.get("Location"), `/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=note`);
+
+  const page = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=note`, cookieA), env)).text();
+  assert.ok(page.includes("Note saved."));
+  assert.ok(page.includes('<h2 class="portal-card-heading">My notes</h2>'));
+  assert.ok(page.includes(`action="/portal/courses/${CERT}/lessons/${env.ids.l1}/note"`));
+  assert.ok(page.includes(">Remember to revise lists</textarea>"));
+  assert.ok(page.includes("Only you can see this note."));
+  assert.ok(!/\sstyle="/.test(page), "no inline styles");
+  assert.ok(!/<script>/.test(page), "no inline scripts");
+
+  // Another learner in the same course does not see the note.
+  const other = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieB), env)).text();
+  assert.ok(other.includes("My notes"));
+  assert.ok(!other.includes("Remember to revise lists"));
+
+  // JSON save replaces the note and escapes HTML on the page.
+  const update = await fetchWorker(
+    post(noteUrl, {
+      cookie: cookieA,
+      body: JSON.stringify({ note: "<b>Watch</b> the video" }),
+      contentType: "application/json",
+      headers: { ...origin, Accept: "application/json" },
+    }),
+    env,
+  );
+  assert.equal(update.status, 200);
+  assert.equal((await update.json()).note, "<b>Watch</b> the video");
+  const escaped = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(escaped.includes("&lt;b&gt;Watch&lt;/b&gt; the video"));
+  assert.ok(!escaped.includes("<b>Watch</b> the video"));
+
+  // Clear the box and save to remove the note.
+  const clear = await fetchWorker(post(noteUrl, { cookie: cookieA, body: "note=", headers: origin }), env);
+  assert.equal(clear.status, 303);
+  assert.match(clear.headers.get("Location"), /\?saved=note_cleared$/);
+  const cleared = await env.DB.prepare("SELECT COUNT(*) AS n FROM lms_notes WHERE account_id = 1").first();
+  assert.equal(cleared.n, 0);
+  const clearedPage = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/?saved=note_cleared`, cookieA), env)).text();
+  assert.ok(clearedPage.includes("Note cleared."));
+
+  // Too long, hidden and locked lessons are refused.
+  const tooLong = await fetchWorker(
+    post(noteUrl, {
+      cookie: cookieA,
+      body: `note=${"a".repeat(2001)}`,
+      headers: { ...origin, Accept: "application/json" },
+    }),
+    env,
+  );
+  assert.equal(tooLong.status, 400);
+  const hidden = await fetchWorker(post(`/portal/courses/${CERT}/lessons/${env.ids.lHidden}/note`, { cookie: cookieA, body: "note=x", headers: origin }), env);
+  assert.equal(hidden.status, 404);
+  env.DB.prepare("UPDATE lms_courses SET sequential = 1 WHERE course_slug = ?").bind(CERT).run();
+  const locked = await fetchWorker(post(`/portal/courses/${CERT}/lessons/${env.ids.l2}/note`, { cookie: cookieA, body: "note=x", headers: origin }), env);
+  assert.equal(locked.status, 403);
+  const lockedPage = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l2}/`, cookieA), env)).text();
+  assert.ok(!lockedPage.includes("data-lms-notes"), "no note form on a locked lesson");
+
+  // The table holds the note only: no names or contact details.
+  const columns = env.DB.raw.prepare("PRAGMA table_info(lms_notes)").all().map((col) => col.name);
+  assert.deepEqual(columns, ["account_id", "lesson_id", "note", "updated_at"]);
+});
+
+test("outline search is hidden without JavaScript and the full outline stays", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(html.includes("data-outline-search hidden"), "the search box needs JavaScript");
+  assert.ok(html.includes('<label class="sr-only" for="lms-outline-search-input">Search lessons</label>'));
+  assert.ok(html.includes("data-outline-search-input"));
+  assert.ok(html.includes('role="status" aria-live="polite" data-outline-search-status'));
+  // Without JavaScript every lesson is still in the outline.
+  assert.ok(html.includes("Lesson one") && html.includes("Lesson two") && html.includes("Live class one"));
 });
 
 test("sequential courses lock later lessons until earlier work is done", async () => {

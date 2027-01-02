@@ -5,12 +5,19 @@
 // Admin: attempt pages show one question per page and grade on the server.
 
 import { isSameOrigin } from "../../lib/auth.js";
-import { resolveLmsAccount } from "../../lib/lms.js";
+import {
+  getCourseTree,
+  getDoneSet,
+  lessonStates,
+  nextStep,
+  resolveLmsAccount,
+} from "../../lib/lms.js";
 import {
   attemptExpired,
   finalizeAttempt,
   getAttemptPageData,
   getAttemptResultData,
+  getLearnerAssessments,
   getQuizPageData,
   loadAttemptForAccount,
   saveAttemptResponse,
@@ -119,6 +126,12 @@ async function renderResult(env, account, slug, page, attempt) {
       fresh.questions.length &&
       (assessment.kind === "quiz" || Number(fresh.stats.left || 0) > 0),
   );
+  const sequential = Boolean(page.access.course?.sequential);
+  const tree = await getCourseTree(env.DB, slug);
+  const doneSet = await getDoneSet(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
+  const states = lessonStates(tree, doneSet, sequential);
+  const quizzes = await getLearnerAssessments(env.DB, slug, account.id, { sequential });
+  const nextTarget = nextStep(tree, { quizId: assessment.id }, states, quizzes, { base: `/portal/courses/${encodeURIComponent(slug)}` });
   return htmlResponse(
     renderQuizResultPage({
       slug,
@@ -127,6 +140,7 @@ async function renderResult(env, account, slug, page, attempt) {
       attempt,
       result,
       canRetry,
+      nextTarget,
       account,
     }),
   );
