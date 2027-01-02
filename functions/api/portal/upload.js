@@ -65,6 +65,9 @@ export async function onRequestPost(context) {
       message: "R2 storage bucket is not bound. Please bind BUCKET in Cloudflare Functions settings.",
     }, 503);
   }
+  if (!env.DB) {
+    return jsonResponse({ ok: false, message: "Storage registry is unavailable. Please try again later." }, 503);
+  }
 
   // Authenticate: Must be student OR admin
   let uploaderType = "anonymous";
@@ -188,6 +191,32 @@ export async function onRequestPost(context) {
       },
     });
 
+    try {
+      await env.DB.prepare(
+        `INSERT INTO storage_objects
+         (object_key, purpose, uploader_type, uploader_id, original_name, content_type,
+          size_bytes, student_id, course_slug)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        objectKey,
+        purpose,
+        uploaderType,
+        uploaderId,
+        originalName,
+        CONTENT_TYPES[ext] || "application/octet-stream",
+        file.size,
+        purpose === "submissions" && uploaderType === "student" ? uploaderId : null,
+        purpose === "lms" ? lmsCourse : null,
+      ).run();
+    } catch (error) {
+      try {
+        await env.BUCKET.delete(objectKey);
+      } catch (cleanupError) {
+        console.error("R2 cleanup after registry failure failed:", cleanupError);
+      }
+      throw error;
+    }
+
     const fileUrl = `/api/portal/files/${encodeURIComponent(objectKey)}`;
 
     return jsonResponse({
@@ -201,6 +230,6 @@ export async function onRequestPost(context) {
     });
   } catch (err) {
     console.error("R2 upload error:", err);
-    return jsonResponse({ ok: false, message: "Failed to store file in R2 object storage." }, 500);
+    return jsonResponse({ ok: false, message: "Could not save this upload to storage. Please try again." }, 500);
   }
 }

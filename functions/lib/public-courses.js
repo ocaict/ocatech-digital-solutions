@@ -154,6 +154,22 @@ export function patchApplyCoursesHtml(html, visibleCourses) {
   return String(html).replace("<!--apply-course-options-->", () => options);
 }
 
+/** Fill the computer skills check with published courses only. */
+export function patchPretestCoursesHtml(html, visibleCourses) {
+  const courses = Array.isArray(visibleCourses) ? visibleCourses : [];
+  const options = courses
+    .map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`)
+    .join("\n            ");
+  let out = String(html).replace("<!--pretest-course-options-->", () => options);
+  const beginnerVisible = courses.some((course) =>
+    String(course.slug || "") === "certificate-in-computer-application"
+  );
+  if (!beginnerVisible) {
+    out = out.replace(/<!--pretest-fallback-course-start-->[\s\S]*?<!--pretest-fallback-course-end-->/, "");
+  }
+  return out;
+}
+
 function homeCard(course, trackNames = {}) {
   const slug = course.slug || course.course_slug || "";
   const price = Number(course.fee_naira || 0) > 0 ? formatNaira(course.fee_naira) : "Free";

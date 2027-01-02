@@ -1277,6 +1277,21 @@ All owner questions are in Phase 3.0. In short:
 
 The old plans were removed. Their still-open items are kept here.
 
+### R2 file registry and retention (started 2 January 2027)
+
+- [x] Add migration `058-storage-registry.sql` and matching `storage_objects` table to `db/schema.sql`. R2 remains the byte store; D1 records object key, purpose, uploader, original name, content type, size, student/course scope and project link.
+- [x] New uploads write the registry after the R2 put. If D1 registration fails, the Worker attempts to remove the just-uploaded object and reports a storage error.
+- [x] Project submissions accept only a registered upload owned by that learner, then link it to the enrolment. External HTTPS links continue to work.
+- [x] Student erasure reads registered keys and retains failed deletions as `delete_pending`; legacy submission keys are still found by R2 listing.
+- [x] LMS lesson saves link registered course files to the lesson; replacing a file or deleting the lesson clears the registry link without deleting the R2 object.
+- [x] Add the staff Files page with name/course/key search, status filtering and a 100-result cap. Instructors see catalogue files plus files for courses they own or teach; the owner can see learner uploads. Only unlinked LMS files can be removed, and the owner can retry pending R2 cleanup after the API confirms there are no lesson or project references.
+- [x] Implement the owner-approved retention rule: assignment uploads and course-progress ticks become eligible six months after `enrolments.completed_at`. Reopening an enrolment clears the completion date; completing it again starts a fresh period. Only files linked to that enrolment are eligible; progress shared with another enrolment is retained.
+- [x] Add owner-only retention review, hold/release history, and per-enrolment cleanup approval. Cleanup is never automatic; shared lesson materials, lesson notes/activity, receipts, financial records and certificates are excluded.
+- [x] Mark assignment objects pending before R2 deletion and deny learner downloads while pending. Failed R2 deletion remains retryable from the Files page; progress is preserved until the deletion succeeds.
+- [x] Add migration `059-retention-holds.sql` for owner holds and per-enrolment cleanup tracking, with matching fresh-schema coverage.
+- [ ] After a D1 backup, apply migrations 058 and 059 in order, then deploy the Worker changes.
+- [ ] Consider direct-to-R2 uploads only if the existing 4 MB Worker-proxy limit becomes a real owner requirement; do not add S3 credentials now.
+
 ### Deferred or optional
 
 - [ ] **Split `tools/build.mjs`** into `tools/pages/*.mjs` modules. Housekeeping only; do last or when the file becomes hard to maintain.

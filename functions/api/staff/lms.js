@@ -8,6 +8,7 @@ import {
   addAnnouncement,
   addLesson,
   addModule,
+  approveRetentionCleanup,
   assignGroup,
   audit,
   canBuildCourses,
@@ -18,6 +19,7 @@ import {
   courseReportCsv,
   createCourse,
   deleteAnnouncement,
+  deleteStorageFile,
   deleteLesson,
   deleteModule,
   endClass,
@@ -30,13 +32,17 @@ import {
   hostClass,
   isKnownCourse,
   issueCertificateForEnrolment,
+  listStorageFiles,
+  listRetentionCandidates,
   markAttendance,
   moveLesson,
   moveModule,
   reorderLessons,
   reorderModules,
   reviewProject,
+  retryStorageDeletion,
   roleOf,
+  setRetentionHold,
   saveCourse,
   saveGroup,
   scheduleClass,
@@ -73,6 +79,7 @@ const BUILDER_ACTIONS = new Set([
   "delete-lesson",
   "add-announcement",
   "delete-announcement",
+  "delete-file",
   "schedule-class",
   "update-class",
   "cancel-class",
@@ -123,6 +130,21 @@ export async function onRequestGet(context) {
   try {
     if (action === "courses") {
       return jsonResponse({ ok: true, courses: await getCoursesOverview(env.DB, { role: roleOf(session), staffId: session.staff_id || session.actor }), role: roleOf(session) });
+    }
+
+    if (action === "files") {
+      const result = await listStorageFiles(env.DB, session, {
+        search: url.searchParams.get("q") || "",
+        status: url.searchParams.get("status") || "all",
+      });
+      if (!result.ok) return jsonResponse({ ok: false, message: result.message }, result.status);
+      return jsonResponse({ ...result, role: roleOf(session) });
+    }
+
+    if (action === "retention") {
+      const result = await listRetentionCandidates(env.DB, session);
+      if (!result.ok) return jsonResponse({ ok: false, message: result.message }, result.status);
+      return jsonResponse(result);
     }
 
     if (action === "course") {
@@ -216,6 +238,12 @@ export async function onRequestPost(context) {
       403,
     );
   }
+  if (action === "retry-file-deletion" && roleOf(session) !== "owner") {
+    return jsonResponse({ ok: false, message: "Only the owner can retry file cleanup." }, 403);
+  }
+  if (["retention-hold", "retention-cleanup"].includes(action) && roleOf(session) !== "owner") {
+    return jsonResponse({ ok: false, message: "Only the owner can manage retention cleanup." }, 403);
+  }
   if (action === "review-project" && !canReviewProjects(session)) {
     return jsonResponse({ ok: false, message: "Only the owner or an instructor can review a project." }, 403);
   }
@@ -274,6 +302,41 @@ export async function onRequestPost(context) {
       case "delete-lesson":
         result = await deleteLesson(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-delete-lesson", String(body.id));
+        break;
+      case "delete-file": {
+        const key = cleanText(body.object_key, 500);
+        result = await deleteStorageFile(env.DB, env.BUCKET, session, key);
+        if (result.ok) await audit(env, actor, "lms-delete-file", key);
+        break;
+      }
+      case "retry-file-deletion": {
+        const key = cleanText(body.object_key, 500);
+        result = await retryStorageDeletion(env.DB, env.BUCKET, key);
+        if (result.ok) await audit(env, actor, "lms-retry-file-deletion", key);
+        break;
+      }
+      case "retention-hold":
+        result = await setRetentionHold(env.DB, body.enrolment_id, body.hold, body.reason, actor);
+        if (result.ok) {
+          await audit(
+            env,
+            actor,
+            body.hold ? "lms-retention-hold" : "lms-retention-release",
+            cleanText(body.enrolment_id, 80),
+            body.hold ? { reason: cleanText(body.reason, 200) } : undefined,
+          );
+        }
+        break;
+      case "retention-cleanup":
+        result = await approveRetentionCleanup(env.DB, env.BUCKET, body.enrolment_id);
+        if (result.ok) {
+          await audit(env, actor, "lms-retention-cleanup", cleanText(body.enrolment_id, 80), {
+            deleted_files: result.deleted_files,
+            pending_files: result.pending_files,
+            topic_ticks_deleted: result.topic_ticks_deleted,
+            lms_ticks_deleted: result.lms_ticks_deleted,
+          });
+        }
         break;
       case "add-announcement":
         result = await addAnnouncement(env.DB, body, session.name || session.actor || roleOf(session));

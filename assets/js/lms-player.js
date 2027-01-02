@@ -81,6 +81,167 @@
     }
   }
 
+  // Keep one course outline module open and make module headers easy to scan.
+  const outlineNav = shell ? shell.querySelector(".lms-outline-nav") : null;
+  if (outlineNav) {
+    const details = [...outlineNav.querySelectorAll("[data-outline-module]")];
+    details.forEach((detail) => {
+      detail.addEventListener("toggle", () => {
+        if (!detail.open) return;
+        details.forEach((other) => {
+          if (other !== detail) other.open = false;
+        });
+      });
+    });
+    const summaries = details.map((detail) => detail.querySelector(".lms-outline-module-head")).filter(Boolean);
+    summaries.forEach((summary, index) => {
+      summary.setAttribute("tabindex", "0");
+      summary.addEventListener("keydown", (event) => {
+        let targetIndex = null;
+        if (event.key === "ArrowDown") targetIndex = Math.min(summaries.length - 1, index + 1);
+        if (event.key === "ArrowUp") targetIndex = Math.max(0, index - 1);
+        if (event.key === "Home") targetIndex = 0;
+        if (event.key === "End") targetIndex = summaries.length - 1;
+        if (targetIndex !== null) {
+          event.preventDefault();
+          summaries[targetIndex].focus();
+        }
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          const detail = summaries[index].closest("details");
+          if (detail) detail.open = event.key === "ArrowRight";
+        }
+      });
+    });
+  }
+
+  // Lesson section navigation and reading progress.
+  if (shell) {
+    const toc = shell.querySelector("[data-lms-lesson-toc]");
+    if (toc && window.matchMedia("(min-width: 901px)").matches) toc.open = true;
+    if (toc) {
+      toc.querySelectorAll("nav a").forEach((link) => {
+        link.addEventListener("click", () => {
+          if (window.matchMedia("(max-width: 900px)").matches) toc.open = false;
+        });
+      });
+    }
+    const body = shell.querySelector("[data-lms-body]");
+    const progress = shell.querySelector("[data-lms-reading-progress]");
+    const bar = progress ? progress.querySelector("[data-lms-reading-bar]") : null;
+    const label = progress ? progress.querySelector("[data-lms-reading-label]") : null;
+    if (body && bar && label) {
+      let frame = 0;
+      const update = () => {
+        frame = 0;
+        const rect = body.getBoundingClientRect();
+        const viewportLine = Math.min(window.innerHeight * 0.72, window.innerHeight - 96);
+        const height = Math.max(1, rect.height);
+        const travelled = viewportLine - rect.top;
+        const percent = Math.max(0, Math.min(100, Math.round((travelled / height) * 100)));
+        bar.value = percent;
+        bar.textContent = `${percent}%`;
+        bar.setAttribute("aria-label", `Lesson reading progress (${percent}%)`);
+        label.textContent = `${percent}% read`;
+      };
+      const requestUpdate = () => {
+        if (!frame) frame = window.requestAnimationFrame(update);
+      };
+      window.addEventListener("scroll", requestUpdate, { passive: true });
+      window.addEventListener("resize", requestUpdate);
+      update();
+    }
+  }
+
+  // Private lesson notes drawer.
+  if (shell) {
+    const trigger = shell.querySelector("[data-notes-menu]");
+    const drawer = shell.querySelector("#lms-notes-drawer");
+    const backdrop = shell.querySelector("[data-notes-close][class*=\"backdrop\"]");
+    const closeButton = shell.querySelector(".lms-notes-close[data-notes-close]");
+    const fallback = shell.querySelector("[data-lms-notes-fallback]");
+    const form = drawer ? drawer.querySelector("[data-lms-notes-form]") : null;
+    const input = drawer ? drawer.querySelector("[data-lms-notes-input]") : null;
+    const count = drawer ? drawer.querySelector("[data-lms-notes-count]") : null;
+    const status = drawer ? drawer.querySelector("[data-lms-notes-status]") : null;
+    if (trigger && drawer) {
+      trigger.hidden = false;
+      if (fallback) fallback.hidden = true;
+      const setOpen = (open, moveFocus = true) => {
+        trigger.setAttribute("aria-expanded", open ? "true" : "false");
+        drawer.hidden = !open;
+        if (backdrop) backdrop.hidden = !open;
+        document.body.classList.toggle("lms-notes-drawer-open", open);
+        if (!moveFocus) return;
+        if (open) {
+          if (input) {
+            input.focus();
+            if (typeof input.setSelectionRange === "function") {
+              input.setSelectionRange(input.value.length, input.value.length);
+            }
+          }
+        } else {
+          trigger.focus();
+        }
+      };
+      trigger.addEventListener("click", () => setOpen(trigger.getAttribute("aria-expanded") !== "true"));
+      if (backdrop) backdrop.addEventListener("click", () => setOpen(false));
+      if (closeButton) closeButton.addEventListener("click", () => setOpen(false));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && trigger.getAttribute("aria-expanded") === "true") {
+          event.preventDefault();
+          setOpen(false);
+        }
+        if (event.key !== "Tab" || trigger.getAttribute("aria-expanded") !== "true") return;
+        const focusable = [...drawer.querySelectorAll("button, textarea, input, select, a")].filter((el) => !el.hasAttribute("disabled"));
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+      if (input && count) {
+        const updateCount = () => {
+          count.textContent = `${input.value.length}/2000`;
+        };
+        input.addEventListener("input", updateCount);
+      }
+      if (form && input) {
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const submit = form.querySelector('button[type="submit"]');
+          if (submit) submit.disabled = true;
+          if (status) status.textContent = "Saving…";
+          try {
+            const res = await fetch(form.getAttribute("action"), {
+              method: "POST",
+              credentials: "same-origin",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({ note: input.value }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) throw new Error(data.message || "Could not save the note.");
+            if (status) status.textContent = data.cleared ? "Note cleared." : "Note saved.";
+            const fallbackInput = fallback ? fallback.querySelector("textarea") : null;
+            if (fallbackInput) fallbackInput.value = data.note || "";
+          } catch (error) {
+            if (status) status.textContent = error.message || "Could not save the note.";
+          } finally {
+            if (submit) submit.disabled = false;
+          }
+        });
+      }
+    }
+  }
+
   // Lesson activity: record last viewed, time spent and video position.
   // Failures are ignored.
   const activityUrl = document.body.dataset.lmsActivityUrl || "";
@@ -226,13 +387,17 @@
       link.setAttribute("href", nextUrl);
       link.classList.remove("button-outline");
       link.classList.add("lms-nav-btn", "lms-nav-next");
+      const icon = document.createElement("span");
+      icon.className = "lms-nav-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = "&#8594;";
       const dir = document.createElement("span");
       dir.className = "lms-nav-dir";
       dir.textContent = "Next";
       const title = document.createElement("span");
       title.className = "lms-nav-title";
       title.textContent = nextTitle || "Next lesson";
-      link.replaceChildren(dir, title);
+      link.replaceChildren(icon, dir, title);
     }
     const unlockRow = (selector) => {
       const item = document.querySelector(selector);

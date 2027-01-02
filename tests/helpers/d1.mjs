@@ -54,7 +54,10 @@ export function createD1(path = ":memory:") {
           const info = sqlite.prepare(bound.sql).run(...(bound.params || []));
           results.push({
             success: true,
-            meta: { changes: Number(info.changes ?? 0) },
+            meta: {
+              changes: Number(info.changes ?? 0),
+              last_row_id: Number(info.lastInsertRowid ?? 0),
+            },
           });
         }
         sqlite.exec("COMMIT");

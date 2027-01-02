@@ -307,6 +307,44 @@ export function renderLessonBody(body, format = "text") {
   return out.join("\n");
 }
 
+function lessonHeadingIndex(bodyHtml) {
+  const headings = [];
+  const used = new Set();
+  let index = 0;
+  const withIds = String(bodyHtml || "").replace(/<(h2|h3)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
+    const plain = inner
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!plain) return match;
+    let slug = plain
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 72) || `section-${index + 1}`;
+    let unique = slug;
+    let suffix = 2;
+    while (used.has(unique)) {
+      unique = `${slug}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(unique);
+    index += 1;
+    headings.push({ tag: tag.toLowerCase(), id: unique, title: plain });
+    const cleanAttrs = String(attrs || "").replace(/\s+id\s*=("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    return `<${tag}${cleanAttrs} id="${esc(unique)}">${inner}</${tag}>`;
+  });
+  return { bodyHtml: withIds, headings };
+}
+
 function formatDueDate(value) {
   const text = String(value || "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
@@ -360,13 +398,19 @@ function resourceBlock(lesson) {
   if (lesson.kind === "link") {
     const href = safeHttpUrl(lesson.resource_url);
     if (!href) return "";
-    return `<p class="lms-resource"><a class="button button-small button-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open resource<span class="sr-only"> (opens in a new tab)</span></a></p>`;
+    return `<aside class="lms-resource-panel" aria-label="Lesson resource">
+      <span class="lms-resource-kind">Resource</span>
+      <a class="button button-small button-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open resource<span class="sr-only"> (opens in a new tab)</span></a>
+    </aside>`;
   }
   if (lesson.kind === "file") {
     const href = fileHref(lesson.resource_url);
     if (!href) return "";
     const external = /^https?:\/\//i.test(href);
-    return `<p class="lms-resource"><a class="button button-small button-outline" href="${esc(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>Open file${external ? '<span class="sr-only"> (opens in a new tab)</span>' : ""}</a></p>`;
+    return `<aside class="lms-resource-panel" aria-label="Lesson file">
+      <span class="lms-resource-kind">Download</span>
+      <a class="button button-small button-outline" href="${esc(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>Open file${external ? '<span class="sr-only"> (opens in a new tab)</span>' : ""}</a>
+    </aside>`;
   }
   return "";
 }
@@ -1115,7 +1159,17 @@ export function renderCourseOutline({ base = "", modules = [], states = new Map(
             module.lessons.length > 0 &&
             module.lessons.every((lesson) => (states.get(lesson.id) || {}).complete);
           const openAttr = hasCurrent || !allDone || !currentId ? " open" : "";
-          return `<li class="lms-outline-module"><details class="lms-outline-details"${openAttr}><summary class="lms-outline-module-head"><span class="lms-outline-module-title">${esc(module.title)}</span><span class="lms-outline-count">${count}${allDone ? " · Done" : ""}</span></summary><ol class="lms-outline-list" aria-label="${esc(module.title)}">${rows}</ol></details></li>`;
+          const moduleStatus = allDone ? "Done" : hasCurrent ? "Current" : "";
+          const moduleClasses = ["lms-outline-details"];
+          if (hasCurrent) moduleClasses.push("is-current");
+          if (allDone) moduleClasses.push("is-done");
+          return `<li class="lms-outline-module"><details class="${moduleClasses.join(" ")}"${openAttr} data-outline-module>
+            <summary class="lms-outline-module-head">
+              <span class="lms-outline-module-title">${esc(module.title)}</span>
+              <span class="lms-outline-count">${count}${moduleStatus ? ` · ${moduleStatus}` : ""}</span>
+            </summary>
+            <ol class="lms-outline-list" aria-label="${esc(module.title)}">${rows}</ol>
+          </details></li>`;
         })
         .join("")
     : '<li class="lms-outline-empty">No lessons are published for this course yet.</li>';
@@ -1195,66 +1249,109 @@ export function renderLessonPage({
           },
         )
       : "";
-  const bodyHtml = renderLessonBody(lesson.body, lesson.body_format);
+  const renderedBody = renderLessonBody(lesson.body, lesson.body_format);
+  const lessonContent = lessonHeadingIndex(renderedBody);
+  const bodyHtml = lessonContent.bodyHtml;
+  const tocHtml = lessonContent.headings.length >= 2
+    ? `<details class="lms-lesson-toc" data-lms-lesson-toc>
+      <summary>On this page</summary>
+      <nav aria-label="Lesson sections">
+        ${lessonContent.headings.map((heading) =>
+          `<a class="${heading.tag === "h3" ? "lms-toc-h3" : "lms-toc-h2"}" href="#${esc(heading.id)}">${esc(heading.title)}</a>`
+        ).join("")}
+      </nav>
+    </details>`
+    : "";
   const resource = resourceBlock(lesson);
   const meta = `${kindLabel(lesson.kind)}${lesson.duration_minutes ? `, ${Number(lesson.duration_minutes)} min` : ""}`;
 
   let mainBlock = "";
   if (locked) {
-    mainBlock = `<div class="portal-section-card">
+    mainBlock = `<div class="portal-section-card lms-lesson-card lms-lesson-card-locked">
       <h2 class="portal-card-heading">This lesson is locked</h2>
       <p>${esc(unlockNote || "Finish the earlier lessons first, then come back to this one.")}</p>
       <p><a class="button button-small" href="${courseUrl}">Back to course</a></p>
     </div>`;
   } else {
     // Live lessons count as done after the class ends, so they have no tick box.
-    let form = "";
+    let completion = "";
+    let formClass = "lms-lesson-actions";
     if (preview) {
-      form = '<p class="lms-save-note">Preview: learners can mark this lesson done here.</p>';
+      completion = '<p class="lms-save-note">Preview: learners can mark this lesson done here.</p>';
     } else if (lesson.kind === "live") {
-      form = '<p class="lms-save-note">Live classes count as done after the class ends.</p>';
+      completion = '<p class="lms-save-note">Live classes count as done after the class ends.</p>';
     } else {
-      form = `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${nextTarget ? esc(nextTarget.url) : courseUrl}">
+      completion = `<form method="post" action="${lessonUrl}progress" class="lms-progress-form" data-lms-progress-form data-next-url="${nextTarget ? esc(nextTarget.url) : courseUrl}">
       <input type="hidden" name="done" value="${isDone ? "0" : "1"}">
-      <button type="submit" class="button button-small${isDone ? " button-outline" : ""}" data-lms-progress-btn>${isDone ? "Mark not done" : "Mark done"}</button>
-    </form>`;
+      <button type="submit" class="button${isDone ? " button-outline" : ""}" data-lms-progress-btn>${isDone ? "Mark not done" : "Mark done"}</button>
+      </form>
+      <p class="lms-save-note" data-lms-save-note role="status" aria-live="polite"></p>`;
+      formClass = "lms-lesson-completion lms-lesson-completion-with-status";
     }
     const prevLink = prev
-      ? `<a class="button button-small button-outline lms-nav-btn" href="${base}/lessons/${prev.id}/"><span class="lms-nav-dir">Previous</span><span class="lms-nav-title">${esc(prev.title)}</span></a>`
-      : '<span class="lms-nav-spacer"></span>';
+      ? `<a class="button button-small button-outline lms-nav-btn" href="${base}/lessons/${prev.id}/" aria-label="Previous: ${esc(prev.title)}"><span class="lms-nav-icon" aria-hidden="true">&#8592;</span><span class="lms-nav-dir">Previous</span><span class="lms-nav-title">${esc(prev.title)}</span></a>`
+      : '<span class="lms-nav-spacer" aria-hidden="true"></span>';
     const nextLink = nextTarget
-      ? `<a class="button button-small lms-nav-btn lms-nav-next" data-lms-next-link href="${esc(nextTarget.url)}"><span class="lms-nav-dir">Next</span><span class="lms-nav-title">${esc(nextTarget.title)}</span></a>`
-      : `<a class="button button-small button-outline" data-lms-next-link href="${courseUrl}">Back to course</a>`;
+      ? `<a class="button button-small lms-nav-btn lms-nav-next" data-lms-next-link href="${esc(nextTarget.url)}" aria-label="Next: ${esc(nextTarget.title)}"><span class="lms-nav-icon" aria-hidden="true">&#8594;</span><span class="lms-nav-dir">Next</span><span class="lms-nav-title">${esc(nextTarget.title)}</span></a>`
+      : `<a class="button button-small button-outline lms-nav-btn lms-nav-next" data-lms-next-link href="${courseUrl}" aria-label="Back to course"><span class="lms-nav-icon" aria-hidden="true">&#8594;</span><span class="lms-nav-dir">Back</span><span class="lms-nav-title">Course</span></a>`;
     mainBlock = `<div class="portal-section-card lms-lesson-card" data-lms-lesson="${lesson.id}">
-      ${bodyHtml ? `<div class="lms-body">${bodyHtml}</div>` : '<p class="text-muted">This lesson has no reading text. Use the resource below.</p>'}
+      <div class="lms-reading-progress" data-lms-reading-progress>
+        <span data-lms-reading-label>0% read</span>
+        <progress max="100" value="0" aria-label="Lesson reading progress" data-lms-reading-bar>0%</progress>
+      </div>
+      ${tocHtml}
+      ${bodyHtml ? `<div class="lms-body" data-lms-body>${bodyHtml}</div>` : '<p class="text-muted">This lesson has no reading text. Use the resource below.</p>'}
       ${resource}
       ${session}
-      <div class="lms-lesson-actions">
-        ${form}
-        <p class="lms-save-note" data-lms-save-note role="status" aria-live="polite"></p>
+      <div class="lms-lesson-action-dock" data-lms-action-dock>
+        <nav class="lms-lesson-nav" aria-label="Lesson navigation">
+          ${prevLink}
+          <div class="${formClass}">${completion}</div>
+          ${nextLink}
+        </nav>
       </div>
-      <nav class="lms-lesson-nav" aria-label="Lesson navigation">
-        ${prevLink}
-        ${nextLink}
-      </nav>
-      <p class="lms-back"><a class="text-link" href="${courseUrl}">Back to ${esc(courseTitle)}</a></p>
     </div>`;
   }
 
   let notesBlock = "";
   if (!locked && !preview) {
-    notesBlock = `<div class="portal-section-card lms-notes-card" data-lms-notes>
+    notesBlock = `<div class="portal-section-card lms-notes-card lms-notes-fallback" data-lms-notes data-lms-notes-fallback>
       <h2 class="portal-card-heading">My notes</h2>
       <p class="text-muted">Only you can see this note.</p>
       <form method="post" action="${lessonUrl}note" class="lms-notes-form">
         <div class="form-group">
-          <label for="lms-note">Note for this lesson</label>
-          <textarea id="lms-note" name="note" rows="4" maxlength="2000">${esc(note)}</textarea>
+          <label for="lms-note-fallback">Note for this lesson</label>
+          <textarea id="lms-note-fallback" name="note" rows="4" maxlength="2000">${esc(note)}</textarea>
           <small class="form-help">Up to 2000 characters. Clear the box and save to remove the note.</small>
         </div>
         <button type="submit" class="button button-small button-outline">Save note</button>
       </form>
-    </div>`;
+    </div>
+    <button type="button" class="lms-notes-trigger button button-small button-outline" data-notes-menu aria-controls="lms-notes-drawer" aria-expanded="false" hidden>
+      Notes
+    </button>
+    <div class="lms-notes-drawer-backdrop" data-notes-close hidden></div>
+    <aside class="lms-notes-drawer" id="lms-notes-drawer" role="dialog" aria-modal="true" aria-labelledby="lms-notes-drawer-title" hidden>
+      <div class="lms-notes-drawer-head">
+        <div>
+          <p class="lms-notes-drawer-kicker">Private study note</p>
+          <h2 id="lms-notes-drawer-title">My notes</h2>
+        </div>
+        <button type="button" class="lms-notes-close" data-notes-close aria-label="Close notes">&#215;</button>
+      </div>
+      <p class="text-muted">Only you can see this note.</p>
+      <form method="post" action="${lessonUrl}note" class="lms-notes-form" data-lms-notes-form>
+        <div class="form-group">
+          <label for="lms-note">Note for this lesson</label>
+          <textarea id="lms-note" name="note" rows="12" maxlength="2000" data-lms-notes-input>${esc(note)}</textarea>
+          <small class="form-help"><span data-lms-notes-count>${note.length}/2000</span>. Clear the box and save to remove the note.</small>
+        </div>
+        <div class="lms-notes-drawer-actions">
+          <button type="submit" class="button button-small">Save note</button>
+          <p class="lms-save-note" data-lms-notes-status role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </aside>`;
   } else if (preview) {
     notesBlock = `<div class="portal-section-card lms-notes-card">
       <h2 class="portal-card-heading">My notes</h2>
@@ -1268,8 +1365,10 @@ export function renderLessonPage({
     <div>
       <span class="eyebrow">${preview ? "Preview · " : ""}${esc(courseTitle)}${moduleTitle ? ` · ${esc(moduleTitle)}` : ""}</span>
       <h1>${esc(lesson.title)}</h1>
-      <p class="section-lead">${esc(meta)}</p>
-      ${positionLine}
+      <div class="lms-lesson-header-meta">
+        <span>${esc(meta)}</span>
+        ${positionLine}
+      </div>
     </div>
   </div>
 </section>

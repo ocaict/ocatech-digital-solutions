@@ -223,7 +223,12 @@ test("lesson pages show the course outline, position, breadcrumb and account lin
   assert.ok(html.includes("data-outline-menu"));
   assert.ok(html.includes('aria-controls="lms-outline"'));
   assert.ok(html.includes('aria-label="Lessons"'), "the outline nav has its own label");
+  assert.ok(html.includes('data-outline-module'), "outline modules expose structured accordion state");
+  assert.ok(html.includes('class="lms-outline-details is-current"'), "the active module is visually identified");
   assert.ok(html.includes('data-lms-next-link'), "the next slot can be updated after a save");
+  assert.ok(html.includes('class="lms-lesson-action-dock"'), "lesson actions use the primary action dock");
+  assert.ok(html.includes('class="lms-lesson-header-meta"'), "lesson type, duration and position share one header meta row");
+  assert.ok(html.includes('data-lms-progress-btn'), "Mark done is available as the primary completion action");
   assert.ok(html.includes(`data-lesson-id="${env.ids.l2}"`), "outline rows carry the lesson id");
   assert.ok(html.includes('data-lms-save-note role="status" aria-live="polite"'), "progress saves have a live region");
   for (const label of ["Home", "My courses", "Live classes", "Quizzes and exams", "Certificates", "Profile", "Sign out"]) {
@@ -239,6 +244,35 @@ test("lesson pages show the course outline, position, breadcrumb and account lin
   const after = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
   assert.ok(after.includes('class="lms-outline-item is-current is-done"'));
   assert.ok(after.includes("data-lms-progress"));
+});
+
+test("lesson pages add section navigation, reading progress and a resource panel", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  env.DB.prepare(
+    "UPDATE lms_lessons SET kind = 'file', body_format = 'html', body = '<h2>What you will learn</h2><p>Start here.</p><h3>Practice task</h3><p>Complete the lab.</p>' WHERE id = ?"
+  ).bind(env.ids.l1).run();
+  env.DB.prepare("UPDATE lms_lessons SET resource_url = 'lms/certificate-in-computer-application/guide.pdf' WHERE id = ?").bind(env.ids.l1).run();
+  const html = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l1}/`, cookieA), env)).text();
+  assert.ok(html.includes('data-lms-lesson-toc'));
+  assert.ok(html.includes('href="#what-you-will-learn"'));
+  assert.ok(html.includes('href="#practice-task"'));
+  assert.ok(html.includes('id="what-you-will-learn"'));
+  assert.ok(html.includes('id="practice-task"'));
+  assert.ok(html.includes('data-lms-reading-progress'));
+  assert.ok(html.includes('data-lms-reading-bar'));
+  assert.ok(html.includes('class="lms-resource-panel"'));
+  assert.ok(html.includes("Download"));
+  assert.ok(!/\sstyle="/.test(html), "no inline styles");
+});
+
+test("player CSS keeps mobile, safe-area and reduced-motion behavior", () => {
+  const css = fs.readFileSync(path.join(root, "assets/css/lms.css"), "utf8");
+  assert.ok(css.includes("env(safe-area-inset-top"));
+  assert.ok(css.includes("scroll-margin-top: 76px"));
+  assert.ok(css.includes("max-height: calc(100dvh - 180px)"));
+  assert.ok(css.includes("prefers-reduced-motion"));
+  assert.ok(css.includes("data-lms-action-dock") || css.includes(".lms-lesson-action-dock"));
 });
 
 test("locked lesson pages still show the outline with locked lessons as text", async () => {
@@ -668,6 +702,11 @@ test("private lesson notes save as a plain form and show only to that learner", 
   assert.ok(page.includes(`action="/portal/courses/${CERT}/lessons/${env.ids.l1}/note"`));
   assert.ok(page.includes(">Remember to revise lists</textarea>"));
   assert.ok(page.includes("Only you can see this note."));
+  assert.ok(page.includes('data-notes-menu'));
+  assert.ok(page.includes('id="lms-notes-drawer"'));
+  assert.ok(page.includes('aria-modal="true"'));
+  assert.ok(page.includes('data-lms-notes-fallback'));
+  assert.ok(page.includes('data-lms-notes-form'));
   assert.ok(!/\sstyle="/.test(page), "no inline styles");
   assert.ok(!/<script>/.test(page), "no inline scripts");
 

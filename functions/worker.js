@@ -85,10 +85,11 @@ import { onRequestGet as certificatePrintGet } from "./api/portal/certificate-pr
 import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCoursePage } from "./lib/course-page.js";
-import { listVisibleCourses, getVisibleCourse, filterCatalogueHtml, patchCatalogueJsonLd, patchApplyCoursesHtml, patchHomeCoursesHtml } from "./lib/public-courses.js";
+import { listVisibleCourses, getVisibleCourse, filterCatalogueHtml, patchCatalogueJsonLd, patchApplyCoursesHtml, patchHomeCoursesHtml, patchPretestCoursesHtml } from "./lib/public-courses.js";
 import catalogueTemplate from "./generated/catalogue.mjs";
 import applyTemplate from "./generated/apply.mjs";
 import homeTemplate from "./generated/home.mjs";
+import pretestTemplate from "./generated/pretest.mjs";
 import { siteUrl as sitemapSiteUrl, staticPaths as sitemapStaticPaths } from "./generated/sitemap.mjs";
 import { config as publicConfig } from "./generated/chat-facts.mjs";
 import { onRequestGet as enrolGet, onRequestPost as enrolPost } from "./api/portal/enrol.js";
@@ -510,6 +511,26 @@ export default {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=60",
           "Content-Security-Policy": applyCsp,
+        },
+      }));
+    }
+
+    // Computer skills check: show only published courses in the optional course choice.
+    if ((pathname === "/computer-skills-check" || pathname === "/computer-skills-check/index.html") && (request.method === "GET" || request.method === "HEAD") && env.DB) {
+      if (originalPathname === "/computer-skills-check") {
+        return secure(new Response(null, {
+          status: 301,
+          headers: { Location: new URL("/computer-skills-check/", request.url).toString(), "Cache-Control": "public, max-age=3600" },
+        }));
+      }
+      const visible = await listVisibleCourses(env.DB);
+      const html = patchPretestCoursesHtml(pretestTemplate, visible);
+      return secure(new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Content-Security-Policy": PORTAL_CSP,
         },
       }));
     }

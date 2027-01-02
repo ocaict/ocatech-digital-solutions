@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { createD1 } from "./helpers/d1.mjs";
 import worker from "../functions/worker.js";
-import { patchHomeCoursesHtml, filterCatalogueHtml, listVisibleCourses } from "../functions/lib/public-courses.js";
+import { patchHomeCoursesHtml, filterCatalogueHtml, listVisibleCourses, patchPretestCoursesHtml } from "../functions/lib/public-courses.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -130,6 +130,31 @@ test("filterCatalogueHtml matches title, summary and track", () => {
   assert.doesNotMatch(byTrack, /data-course-slug="a"/);
   assert.match(byTrack, /value="data-ai"/);
   assert.match(byTrack, /₦10,000/);
+});
+
+test("patchPretestCoursesHtml replaces static choices with published courses", () => {
+  const template = '<select><option value="">No preference</option><!--pretest-course-options--></select><p><!--pretest-fallback-course-start-->, or <a href="/courses/certificate-in-computer-application/">Start with computer</a><!--pretest-fallback-course-end--></p>';
+  const html = patchPretestCoursesHtml(template, [
+    { slug: "certificate-in-computer-application", title: "Certificate in Computer Application" },
+  ]);
+  assert.match(html, /Certificate in Computer Application/);
+  assert.doesNotMatch(html, /<!--pretest-course-options-->/);
+  assert.match(html, /Start with computer/);
+
+  const hidden = patchPretestCoursesHtml(template, [
+    { slug: "data-analysis", title: "Data Analysis" },
+  ]);
+  assert.doesNotMatch(hidden, /Start with computer/);
+});
+
+test("the computer skills check lists only published courses", async () => {
+  const env = freshEnv();
+  const res = await get(env, "/computer-skills-check/");
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /Certificate in Computer/);
+  assert.match(html, /Data Analysis/);
+  assert.doesNotMatch(html, /value="frontend-development"/);
 });
 
 test("the built home page has the LMS sections and 5 FAQs", () => {

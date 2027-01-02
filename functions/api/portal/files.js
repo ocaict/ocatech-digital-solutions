@@ -81,6 +81,18 @@ export async function onRequestGet(context) {
     return text("Sign in to download this file.", 401);
   }
 
+  if (student && !staff && key.startsWith("submissions/")) {
+    try {
+      const file = await env.DB.prepare(
+        "SELECT status FROM storage_objects WHERE object_key = ? AND purpose = 'submissions'",
+      ).bind(key).first();
+      if (file?.status === "delete_pending") return text("File not found in storage.", 404);
+    } catch (error) {
+      console.error("R2 file retention status check failed:", error);
+      return text("Storage unavailable.", 503);
+    }
+  }
+
   const lmsAllowed = account && !staff ? await canReadLmsKey(env.DB, account, key) : false;
   if (!mayRead({ key, student, staff, lmsAllowed })) {
     // Same response as a missing object: do not confirm that a key exists.

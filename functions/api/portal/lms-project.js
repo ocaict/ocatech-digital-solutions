@@ -5,6 +5,7 @@ import { isSameOrigin } from "../../lib/auth.js";
 import { clean } from "../../lib/auth.js";
 import { getLmsAccess, resolveLmsAccount } from "../../lib/lms.js";
 import { redirectResponse } from "../../lib/lms-player.js";
+import { isRegisteredSubmission, submissionObjectKey } from "../../lib/storage.js";
 
 export async function onRequestPost(context) {
   const { request, env, params } = context;
@@ -42,19 +43,46 @@ export async function onRequestPost(context) {
     return redirectResponse(`${back}&error=project_missing`, 303);
   }
 
+  const fileKey = url.startsWith("/api/portal/files/")
+    ? submissionObjectKey(url, access.enrolment.student_id)
+    : null;
+  if (url.startsWith("/api/portal/files/")) {
+    try {
+      if (!fileKey || !await isRegisteredSubmission(env.DB, fileKey, access.enrolment.student_id, access.enrolment.enrolment_id)) {
+        return redirectResponse(`${back}&error=project_missing`, 303);
+      }
+    } catch (error) {
+      console.error("LMS project file registry lookup failed:", error);
+      return redirectResponse(`${back}&error=project_missing`, 303);
+    }
+  }
+
   try {
-    await env.DB.prepare(
-      `INSERT INTO project_submissions (student_id, enrolment_id, project_title, project_url, notes, status, submitted_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', datetime('now'))
-       ON CONFLICT(enrolment_id) DO UPDATE SET
-         project_title = excluded.project_title,
-         project_url = excluded.project_url,
-         notes = excluded.notes,
-         status = 'pending',
-         submitted_at = datetime('now')`,
-    )
-      .bind(access.enrolment.student_id, access.enrolment.enrolment_id, title, url, notes || null)
-      .run();
+    const statements = [
+      env.DB.prepare(
+        `INSERT INTO project_submissions (student_id, enrolment_id, project_title, project_url, notes, status, submitted_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', datetime('now'))
+         ON CONFLICT(enrolment_id) DO UPDATE SET
+           project_title = excluded.project_title,
+           project_url = excluded.project_url,
+           notes = excluded.notes,
+           status = 'pending',
+           submitted_at = datetime('now')`,
+      ).bind(access.enrolment.student_id, access.enrolment.enrolment_id, title, url, notes || null),
+      env.DB.prepare(
+        `UPDATE storage_objects
+         SET linked_type = NULL, linked_id = NULL, updated_at = datetime('now')
+         WHERE linked_type = 'project_submission' AND linked_id = ?`,
+      ).bind(access.enrolment.enrolment_id),
+    ];
+    if (fileKey) {
+      statements.push(env.DB.prepare(
+        `UPDATE storage_objects
+         SET linked_type = 'project_submission', linked_id = ?, updated_at = datetime('now')
+         WHERE object_key = ? AND student_id = ? AND status = 'active'`,
+      ).bind(access.enrolment.enrolment_id, fileKey, access.enrolment.student_id));
+    }
+    await env.DB.batch(statements);
   } catch (error) {
     console.error("LMS project submit failed:", error);
     return redirectResponse(`${back}&error=project_missing`, 303);

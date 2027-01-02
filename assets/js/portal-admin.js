@@ -152,6 +152,8 @@
     overview: { title: "Staff dashboard", lead: "Students, payments, attendance and live classes in one place." },
     students: { title: "Students", lead: "Find learners, check balances and register walk-ins." },
     courses: { title: "Courses", lead: "Create courses, build lessons and manage classes." },
+    files: { title: "Files", lead: "Find course uploads and clean up unlinked files." },
+    retention: { title: "Retention review", lead: "Review due assignment files and course-progress cleanup." },
     attendance: { title: "Attendance", lead: "Mark and review class attendance." },
     projects: { title: "Student projects", lead: "Check finished projects submitted by students before issuing certificates." },
     enquiries: { title: "Enquiries", lead: "Track new enquiries and follow up." },
@@ -180,9 +182,9 @@
   }
 
   const ROLE_PAGES = {
-    owner: ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai", "email"],
+    owner: ["overview", "students", "courses", "files", "attendance", "projects", "enquiries", "staff", "retention", "ai", "email"],
     desk: ["overview", "students", "courses", "attendance", "projects", "enquiries"],
-    instructor: ["overview", "courses", "attendance", "projects"],
+    instructor: ["overview", "courses", "files", "attendance", "projects"],
   };
   const ROLE_HOME = { owner: "overview", desk: "overview", instructor: "courses" };
   const LEGACY_TABS = {

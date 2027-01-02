@@ -118,6 +118,8 @@ const assets = {
   portalCompleteRegistration: copyHashed("assets/js/portal-complete-registration.js"),
   portalRegister: copyHashed("assets/js/portal-register.js"),
   portalAdmin: copyHashed("assets/js/portal-admin.js"),
+  staffFiles: copyHashed("assets/js/staff-files.js"),
+  staffRetention: copyHashed("assets/js/staff-retention.js"),
   staffAccept: copyHashed("assets/js/staff-accept.js"),
   staffLms: copyHashed("assets/js/staff-lms.js"),
   lmsEditor: copyHashed("assets/js/lms-editor.js"),
@@ -2677,6 +2679,7 @@ function renderPortalAdmin() {
         <p class="lms-nav-label">Learning</p>
         <a href="/staff/?page=students#admin-page-students" data-admin-page-link="students"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Students</span></a>
         <a href="/staff/?page=courses#admin-page-courses" data-admin-page-link="courses"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg><span>Courses</span></a>
+        <a href="/staff/?page=files#admin-page-files" data-admin-page-link="files"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h8"></path></svg><span>Files</span></a>
         <a href="/staff/?page=attendance#admin-page-attendance" data-admin-page-link="attendance"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path><path d="M9 16l2 2 4-4"></path></svg><span>Attendance</span></a>
         <a href="/staff/?page=projects#admin-page-projects" data-admin-page-link="projects"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><span>Projects</span></a>
       </div>
@@ -2687,6 +2690,7 @@ function renderPortalAdmin() {
       <div class="lms-nav-group" data-admin-group>
         <p class="lms-nav-label">Administration</p>
         <a class="hidden" href="/staff/?page=staff#admin-page-staff" data-admin-page-link="staff"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 11h-6"></path><path d="M20 8v6"></path></svg><span>Staff</span></a>
+        <a class="hidden" href="/staff/?page=retention#admin-page-retention" data-admin-page-link="retention"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Retention</span></a>
                  <a class="hidden" href="/staff/?page=ai#admin-page-ai" data-admin-page-link="ai"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 9h6"></path><path d="M9 15h6"></path><path d="M9 12h.01"></path><path d="M15 12h.01"></path></svg><span>AI model</span></a>\n         <a class="hidden" href="/staff/?page=email#admin-page-email" data-admin-page-link="email"><svg class="lms-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg><span>Email sender</span></a>
       </div>
     </nav>
@@ -3444,6 +3448,90 @@ function renderPortalAdmin() {
 
       </div>
 
+      <div id="admin-page-files" class="admin-page" data-admin-page="files">
+        <div class="portal-section-card">
+          <div class="portal-card-header-flex">
+            <div>
+              <h2 class="portal-card-heading">Files</h2>
+              <p class="text-muted">Find course materials and learner uploads. Linked course files must be removed from their lesson first.</p>
+            </div>
+          </div>
+          <form id="staff-files-search" class="admin-form-grid">
+            <div class="form-group">
+              <label for="staff-files-query">Search by file name, course or key</label>
+              <input id="staff-files-query" name="q" type="search" maxlength="100">
+            </div>
+            <div class="form-group">
+              <label for="staff-files-status">File status</label>
+              <select id="staff-files-status" name="status">
+                <option value="all">All files</option>
+                <option value="active">Available</option>
+                <option value="delete_pending">Cleanup pending</option>
+              </select>
+            </div>
+            <div class="form-group-btn">
+              <button type="submit" class="button button-small">Search files</button>
+            </div>
+          </form>
+          <p id="staff-files-msg" class="alert-box hidden" role="status"></p>
+          <p class="form-help">The list shows up to 100 matches. Add a search term to narrow larger lists.</p>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Purpose</th>
+                  <th scope="col">Course or link</th>
+                  <th scope="col">Size</th>
+                  <th scope="col">Uploaded</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staff-files-body">
+                <tr><td colspan="7" class="text-center py-4">Open Files to load registered uploads.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-page-retention" class="admin-page" data-admin-page="retention">
+        <div class="portal-section-card">
+          <div class="portal-card-header-flex">
+            <div>
+              <h2 class="portal-card-heading">Retention review</h2>
+              <p class="text-muted">Review assignment files and course-progress ticks for completed enrolments older than six months. Shared course materials, progress used by another enrolment, receipts, and financial or certificate records are kept.</p>
+            </div>
+            <button type="button" class="button button-small button-outline" id="retention-refresh">Refresh list</button>
+          </div>
+          <p class="form-help">Cleanup runs only after you approve each enrolment. A hold protects its files and progress until you clear it.</p>
+          <div class="form-group">
+            <label for="retention-hold-reason">Reason for a new hold</label>
+            <input id="retention-hold-reason" type="text" maxlength="200" autocomplete="off" placeholder="For example, project review is still open">
+          </div>
+          <p id="retention-msg" class="alert-box hidden" role="status"></p>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Learner and course</th>
+                  <th scope="col">Completed</th>
+                  <th scope="col">Due since</th>
+                  <th scope="col">Assignment files</th>
+                  <th scope="col">Progress ticks</th>
+                  <th scope="col">Hold</th>
+                  <th scope="col">Owner action</th>
+                </tr>
+              </thead>
+              <tbody id="retention-body">
+                <tr><td colspan="7" class="text-center py-4">Open Retention to load due enrolments.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
              <div id="admin-page-ai" class="admin-page" data-admin-page="ai"><div class="portal-section-card"><h2 class="portal-card-heading">AI model</h2><div id="ai-model-msg" class="alert-box hidden" role="alert"></div><form id="ai-model-form" class="admin-form-grid"><div class="form-group form-col-full"><label for="ai-model-select">Free Groq model</label><select id="ai-model-select" required></select><small class="form-help">Only free Groq chat models are listed. Paid and enterprise models are hidden.</small></div><div class="form-group-btn"><button type="submit" id="ai-model-submit" class="button">Save model</button></div></form></div></div>\n       <div id="admin-page-email" class="admin-page" data-admin-page="email"><div class="portal-section-card"><h2 class="portal-card-heading">Email sender</h2><div id="email-settings-msg" class="alert-box hidden" role="alert"></div><p class="text-muted">App script email is primary. Resend is used as a fallback. Save Resend details here for later use; set the env vars in Cloudflare to enable sending.</p><form id="email-settings-form" class="admin-form-grid"><div class="form-group form-col-full"><label for="resend-api-key">Resend API key</label><input id="resend-api-key" type="password" autocomplete="off" placeholder="re_..."></div><div class="form-group form-col-full"><label for="resend-from">Resend from address</label><input id="resend-from" type="text" placeholder="OCATECH <noreply@yourdomain.com>"></div><div class="form-group-btn"><button type="submit" id="email-settings-submit" class="button">Save email settings</button></div></form></div></div>
 
       <div id="admin-page-staff" class="admin-page" data-admin-page="staff">
@@ -3802,7 +3890,7 @@ function renderPortalAdmin() {
     bare: true,
     bodyClass: "lms-account-body",
     extraStyles: [assets.lmsCss],
-    extraScripts: [assets.portalAdmin, assets.lmsEditor, assets.staffLms, assets.lmsAccount],
+    extraScripts: [assets.portalAdmin, assets.staffFiles, assets.staffRetention, assets.lmsEditor, assets.staffLms, assets.lmsAccount],
     extraHead: `<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#012d96">`,
   };
 }
@@ -4504,7 +4592,7 @@ function renderLiveClassPanel() {
 }
 
 function renderPretest() {
-  const courseOptions = courseData.map((course) => `<option value="${esc(course.slug)}">${esc(course.title)}</option>`).join("");
+  const courseOptions = "<!--pretest-course-options-->";
   const topics = Object.entries(pretestData.blueprint).map(([id]) => `<li>${esc(pretest.topicLabels[id] || id)}</li>`).join("");
   const guideWa = whatsapp("Hello OCATECH, I would like advice on which computer course to start with.");
   const inner = `${renderBreadcrumbs([["Home", "/"], ["Computer skills check", "/computer-skills-check/"]])}
@@ -4530,7 +4618,7 @@ function renderPretest() {
         <button class="button pretest-start" type="button" data-pretest-start>${esc(pretest.start)}</button>
         <p class="pretest-small">${esc(pretest.startNote)}</p>
       </div>
-      <p class="pretest-guide">${esc(pretest.guideLead)} <a href="/courses/">${esc(pretest.guideCourses)}</a>, or <a href="/courses/certificate-in-computer-application/">${esc(pretest.guideBeginner)}</a>. You can also <a href="${esc(guideWa)}">${esc(pretest.guideWa)}</a>.</p>
+      <p class="pretest-guide">${esc(pretest.guideLead)} <a href="/courses/">${esc(pretest.guideCourses)}</a><!--pretest-fallback-course-start-->, or <a href="/courses/certificate-in-computer-application/">${esc(pretest.guideBeginner)}</a><!--pretest-fallback-course-end-->. You can also <a target="_blank" rel="noopener noreferrer" href="${esc(guideWa)}">${esc(pretest.guideWa)}<span class="sr-only"> (opens in a new tab)</span></a>.</p>
       <noscript><p class="pretest-small">${esc(pretest.noscript)}</p></noscript>
     </div>
     <div id="pretest-status" class="pretest-status" role="status"></div>
@@ -5055,6 +5143,15 @@ fs.writeFileSync(
   `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(homePageHtml)};\n`,
   "utf8",
 );
+const pretestPageMeta = pages.find(([file]) => file === "computer-skills-check/index.html");
+if (pretestPageMeta) {
+  const pretestPageHtml = page(site, sharedCopy, assets, pretestPageMeta[1], pretestPageMeta[1].inner, pretestPageMeta[1].jsonLd);
+  fs.writeFileSync(
+    path.join(generatedDir, "pretest.mjs"),
+    `// Generated by tools/build.mjs. Do not edit by hand.\nexport default ${json(pretestPageHtml)};\n`,
+    "utf8",
+  );
+}
 const staticSitemapPaths = sitemapPaths.filter((route) => !courseData.some((course) => route === `/courses/${course.slug}/`));
 fs.writeFileSync(
   path.join(generatedDir, "sitemap.mjs"),

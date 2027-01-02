@@ -17,6 +17,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
 - [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.
 - [ ] Review the updated "Accounts" section on the privacy page.
+- [ ] Review the updated assignment-upload and course-progress retention wording on the privacy page.
 - [x] Learner course player (Phase 0): decided 2 January 2027 — course outline sidebar, YouTube unlisted embed, store last viewed and time spent, “Mark done” stays on page. See **Learner course player (Phase 0)** below.
 
 ## Still needs your decision or review
@@ -75,7 +76,8 @@ Plan: [COURSE-PLAYER-PLAN.md](COURSE-PLAYER-PLAN.md). Decided 2 January 2027. Ph
 - Portal module ticks: Certificate in Computer Application uses a grouped module checklist. Old flat Certificate ticks are reset one time at deployment; other courses keep the flat checklist until they get modules.
 - Live classes: staff can add a `live` link or `video` resource in the admin materials form. The portal shows a Live classes card only when a live link exists, with action labels for live class, video and downloads.
 - Discount: 75% discount badge removed; current + strikethrough prices shown.
-- Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
+- Privacy/retention: enquiries up to 12 months, financial/certificate records 7 years, and analytics off. The retention schedule is six months after enrolment completion, with owner review, optional holds and approval required before cleanup.
+- Retention workflow (2 January 2027): assignment uploads and course-progress ticks become eligible for owner review six months after enrolment completion. The owner may place or clear holds and must approve each cleanup; no automatic deletion. Reopening an enrolment resets the completion date. Shared lesson files, lesson notes/activity, receipts, financial records and certificates are excluded. Migrations 058 and 059 plus a D1 backup are required before deployment.
 - Learner course player (2 January 2027): course outline sidebar replaces the account sidebar inside lessons; account links move to the top bar menu; video lessons use unlisted YouTube embeds; activity table stores last viewed lesson, time spent and video position; “Mark done” stays on the page and “Next” moves on.
 - Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/courses/` and receipt emails.
 - Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/courses/`.

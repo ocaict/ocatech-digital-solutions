@@ -26,6 +26,7 @@ import {
   parseRubric,
   projectStatusLabel,
 } from "./lms-certificates.js";
+import { submissionObjectKey } from "./storage.js";
 
 export const DELIVERIES = new Set(["self_paced", "live", "hybrid"]);
 export const LESSON_KINDS = new Set(["text", "video", "file", "link", "live"]);
@@ -913,6 +914,550 @@ function validateResource(slug, kind, resourceUrl) {
   return { ok: true, value: value || null };
 }
 
+async function getRegisteredLessonFile(db, slug, resourceUrl, lessonId = null) {
+  if (!resourceUrl?.startsWith(`lms/${slug}/`)) return { ok: true, key: null };
+  const file = await db.prepare(
+    `SELECT object_key, purpose, course_slug, status, linked_type, linked_id
+     FROM storage_objects WHERE object_key = ?`,
+  ).bind(resourceUrl).first();
+  if (!file) return { ok: true, key: null };
+  if (file.purpose !== "lms" || file.course_slug !== slug || file.status !== "active") {
+    return { ok: false, message: "This file is unavailable for the course. Upload it again or choose another file." };
+  }
+  if (
+    file.linked_type &&
+    !(file.linked_type === "lms_lesson" && String(file.linked_id) === String(lessonId))
+  ) {
+    return { ok: false, message: "This file is already attached elsewhere. Upload another copy for this lesson." };
+  }
+  return { ok: true, key: file.object_key };
+}
+
+async function instructorFileCourses(db, staffId) {
+  const slugs = new Set(Object.keys(config.courseCatalog || {}));
+  if (!staffId) return slugs;
+  const [custom, groups] = await Promise.all([
+    db.prepare(
+      "SELECT course_slug FROM lms_courses WHERE is_custom = 1 AND created_by_staff_id = ?",
+    ).bind(staffId).all(),
+    db.prepare(
+      "SELECT DISTINCT course_slug FROM lms_groups WHERE instructor_staff_id = ?",
+    ).bind(staffId).all(),
+  ]);
+  for (const row of custom.results || []) slugs.add(row.course_slug);
+  for (const row of groups.results || []) slugs.add(row.course_slug);
+  return slugs;
+}
+
+export async function listStorageFiles(db, session, { search = "", status = "all" } = {}) {
+  const role = roleOf(session);
+  if (role === "desk") return { ok: false, status: 403, message: "Only the owner or an instructor can manage course files." };
+  const query = cleanText(search, 100).toLowerCase();
+  if (!["all", "active", "delete_pending"].includes(status)) {
+    return { ok: false, status: 400, message: "Choose a valid file status." };
+  }
+  const selectedStatus = status;
+  const conditions = [];
+  const binds = [];
+
+  if (role === "instructor") {
+    const courses = await instructorFileCourses(db, session.staff_id || session.actor);
+    if (!courses.size) return { ok: true, files: [], has_more: false };
+    const slugs = [...courses];
+    conditions.push(`(f.purpose = 'lms' AND f.course_slug IN (${slugs.map(() => "?").join(", ")}))`);
+    binds.push(...slugs);
+  }
+  if (selectedStatus !== "all") {
+    conditions.push("f.status = ?");
+    binds.push(selectedStatus);
+  }
+  if (query) {
+    conditions.push("(f.original_name LIKE ? COLLATE NOCASE OR f.course_slug LIKE ? COLLATE NOCASE OR f.object_key LIKE ? COLLATE NOCASE)");
+    const needle = `%${query}%`;
+    binds.push(needle, needle, needle);
+  }
+
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const { results } = await db.prepare(
+    `SELECT f.object_key, f.purpose, f.original_name, f.content_type, f.size_bytes, f.course_slug,
+            f.linked_type, f.linked_id, f.status, f.uploaded_at, c.title AS stored_course_title
+     FROM storage_objects f LEFT JOIN lms_courses c ON c.course_slug = f.course_slug
+     ${where}
+     ORDER BY f.uploaded_at DESC, f.object_key DESC
+     LIMIT 101`,
+  ).bind(...binds).all();
+  const files = (results || []).map((file) => ({
+    ...file,
+    course_title: config.courseCatalog?.[file.course_slug]?.title || file.stored_course_title || file.course_slug || "",
+  }));
+  return { ok: true, files: files.slice(0, 100), has_more: files.length > 100 };
+}
+
+export async function deleteStorageFile(db, bucket, session, objectKey) {
+  if (!canBuildCourses(session)) return { ok: false, status: 403, message: "Only the owner or an instructor can remove course files." };
+  if (!bucket || typeof bucket.delete !== "function") {
+    return { ok: false, status: 503, message: "R2 storage is unavailable. Try again later." };
+  }
+  const file = await db.prepare(
+    "SELECT purpose, course_slug, status FROM storage_objects WHERE object_key = ?",
+  ).bind(objectKey).first();
+  if (!file) return { ok: false, status: 404, message: "File not found." };
+  if (file.purpose !== "lms") {
+    return { ok: false, status: 403, message: "Only course files can be removed here." };
+  }
+  if (roleOf(session) === "instructor") {
+    const courses = await instructorFileCourses(db, session.staff_id || session.actor);
+    if (!courses.has(file.course_slug)) return { ok: false, status: 404, message: "File not found." };
+  }
+  if (file.status !== "active") {
+    return { ok: false, status: 409, message: "This file is already waiting for cleanup. Ask the owner to retry it." };
+  }
+
+  const claimed = await db.prepare(
+    `UPDATE storage_objects
+     SET status = 'delete_pending', updated_at = datetime('now')
+     WHERE object_key = ? AND purpose = 'lms' AND status = 'active' AND linked_type IS NULL
+       AND NOT EXISTS (SELECT 1 FROM lms_lessons WHERE resource_url = ?)
+       AND NOT EXISTS (SELECT 1 FROM project_submissions WHERE project_url IN (?, ?))`,
+  ).bind(
+    objectKey,
+    objectKey,
+    `/api/portal/files/${encodeURIComponent(objectKey)}`,
+    `/api/portal/files/${objectKey}`,
+  ).run();
+  if (Number(claimed?.meta?.changes || 0) !== 1) {
+    return { ok: false, status: 409, message: "This file is linked or no longer available for deletion." };
+  }
+
+  try {
+    await bucket.delete(objectKey);
+  } catch (error) {
+    console.error("R2 course file deletion failed:", error);
+    return { ok: false, status: 502, message: "R2 could not delete the file. It is marked for cleanup; the owner can retry." };
+  }
+  try {
+    await db.prepare(
+      "DELETE FROM storage_objects WHERE object_key = ? AND status = 'delete_pending'",
+    ).bind(objectKey).run();
+  } catch (error) {
+    console.error("Deleted R2 course file registry cleanup failed:", error);
+    return { ok: false, status: 500, message: "The file was removed, but its cleanup record remains for the owner to retry." };
+  }
+  return { ok: true, message: "File deleted." };
+}
+
+export async function retryStorageDeletion(db, bucket, objectKey) {
+  if (!bucket || typeof bucket.delete !== "function") {
+    return { ok: false, status: 503, message: "R2 storage is unavailable. Try again later." };
+  }
+  const file = await db.prepare(
+    "SELECT linked_type FROM storage_objects WHERE object_key = ? AND status = 'delete_pending'",
+  ).bind(objectKey).first();
+  if (!file) return { ok: false, status: 404, message: "Pending file not found." };
+
+  const fileUrl = `/api/portal/files/${encodeURIComponent(objectKey)}`;
+  const [lesson, project] = await Promise.all([
+    db.prepare("SELECT 1 AS found FROM lms_lessons WHERE resource_url = ? LIMIT 1").bind(objectKey).first(),
+    db.prepare(
+      "SELECT 1 AS found FROM project_submissions WHERE project_url IN (?, ?) LIMIT 1",
+    ).bind(fileUrl, `/api/portal/files/${objectKey}`).first(),
+  ]);
+  if (file.linked_type || lesson || project) {
+    return { ok: false, status: 409, message: "This file is still linked to course work and cannot be cleaned up yet." };
+  }
+
+  try {
+    await bucket.delete(objectKey);
+    await db.prepare(
+      "DELETE FROM storage_objects WHERE object_key = ? AND status = 'delete_pending'",
+    ).bind(objectKey).run();
+  } catch (error) {
+    console.error("R2 pending file cleanup retry failed:", error);
+    return { ok: false, status: 502, message: "Cleanup did not finish. The file remains marked for retry." };
+  }
+  return { ok: true, message: "Pending file removed." };
+}
+
+const RETENTION_CANDIDATE_SELECT = `
+  SELECT e.enrolment_id, e.student_id, e.course_slug, e.course_title, e.completed_at,
+         date(e.completed_at, '+6 months') AS expires_at,
+         s.name AS student_name,
+         (SELECT COUNT(*) FROM storage_objects f
+          WHERE f.purpose = 'submissions' AND f.student_id = e.student_id
+            AND f.status IN ('active', 'delete_pending')
+            AND (f.retention_enrolment_id = e.enrolment_id
+              OR (f.linked_type = 'project_submission' AND f.linked_id = e.enrolment_id))) AS assignment_file_count,
+         (SELECT COUNT(*) FROM topic_progress tp
+          WHERE tp.enrolment_id = e.enrolment_id) AS topic_progress_count,
+         (SELECT COUNT(*) FROM lms_progress lp
+          JOIN lms_lessons ll ON ll.id = lp.lesson_id
+          JOIN lms_modules lm ON lm.id = ll.module_id
+          WHERE lp.account_id = s.account_id AND lm.course_slug = e.course_slug
+            AND NOT EXISTS (
+              SELECT 1 FROM enrolments other
+              WHERE other.student_id = e.student_id AND other.course_slug = e.course_slug
+                AND other.enrolment_id != e.enrolment_id
+            )) AS lms_progress_count,
+         (SELECT p.project_url FROM project_submissions p
+          WHERE p.enrolment_id = e.enrolment_id LIMIT 1) AS project_url,
+         h.reason AS hold_reason, h.held_at
+  FROM enrolments e
+  LEFT JOIN students s ON s.student_id = e.student_id
+  LEFT JOIN retention_holds h
+    ON h.enrolment_id = e.enrolment_id AND h.released_at IS NULL
+  WHERE e.status = 'completed' AND e.completed_at IS NOT NULL
+    AND date(e.completed_at, '+6 months') <= date('now')
+`;
+
+function retentionRowHasTrackedData(row) {
+  return Number(row.assignment_file_count || 0) > 0
+    || Number(row.topic_progress_count || 0) > 0
+    || Number(row.lms_progress_count || 0) > 0
+    || Boolean(submissionObjectKey(row.project_url, row.student_id));
+}
+
+export async function listRetentionCandidates(db, session) {
+  if (roleOf(session) !== "owner") {
+    return { ok: false, status: 403, message: "Only the owner can review retention cleanup." };
+  }
+  const { results } = await db.prepare(
+    `${RETENTION_CANDIDATE_SELECT}
+     AND (
+       EXISTS (SELECT 1 FROM storage_objects f
+               WHERE f.purpose = 'submissions' AND f.student_id = e.student_id
+                 AND f.status IN ('active', 'delete_pending')
+                 AND (f.retention_enrolment_id = e.enrolment_id
+                   OR (f.linked_type = 'project_submission' AND f.linked_id = e.enrolment_id)))
+       OR EXISTS (SELECT 1 FROM topic_progress tp WHERE tp.enrolment_id = e.enrolment_id)
+       OR EXISTS (SELECT 1 FROM lms_progress lp
+                  JOIN lms_lessons ll ON ll.id = lp.lesson_id
+                  JOIN lms_modules lm ON lm.id = ll.module_id
+                  WHERE lp.account_id = s.account_id AND lm.course_slug = e.course_slug
+                    AND NOT EXISTS (
+                      SELECT 1 FROM enrolments other
+                      WHERE other.student_id = e.student_id AND other.course_slug = e.course_slug
+                        AND other.enrolment_id != e.enrolment_id
+                    ))
+       OR EXISTS (SELECT 1 FROM project_submissions p
+                  WHERE p.enrolment_id = e.enrolment_id
+                    AND p.project_url LIKE '/api/portal/files/%')
+     )
+     ORDER BY date(e.completed_at, '+6 months') ASC, e.enrolment_id ASC
+     LIMIT 101`,
+  ).all();
+  const rows = results || [];
+  const candidates = rows.filter(retentionRowHasTrackedData);
+  const projectKeys = [...new Set(candidates
+    .map((row) => submissionObjectKey(row.project_url, row.student_id))
+    .filter(Boolean))];
+  const knownProjectKeys = new Map();
+  if (projectKeys.length) {
+    const known = await db.prepare(
+      `SELECT object_key, purpose, student_id, retention_enrolment_id, linked_type, linked_id
+       FROM storage_objects
+       WHERE object_key IN (${projectKeys.map(() => "?").join(", ")})`,
+    ).bind(...projectKeys).all();
+    for (const file of known.results || []) knownProjectKeys.set(file.object_key, file);
+  }
+  return {
+    ok: true,
+    candidates: candidates.slice(0, 100).map((row) => {
+      const projectKey = submissionObjectKey(row.project_url, row.student_id);
+      const projectFile = projectKey ? knownProjectKeys.get(projectKey) : null;
+      const projectFileIsRegistered = projectFile?.purpose === "submissions"
+        && projectFile.student_id === row.student_id
+        && (projectFile.retention_enrolment_id === row.enrolment_id
+          || (projectFile.linked_type === "project_submission" && projectFile.linked_id === row.enrolment_id));
+      return {
+        enrolment_id: row.enrolment_id,
+        student_id: row.student_id,
+        student_name: row.student_name || "",
+        course_slug: row.course_slug,
+        course_title: row.course_title,
+        completed_at: row.completed_at,
+        expires_at: row.expires_at,
+        assignment_file_count: Number(row.assignment_file_count || 0) + (projectKey && !projectFileIsRegistered ? 1 : 0),
+        topic_progress_count: Number(row.topic_progress_count || 0),
+        lms_progress_count: Number(row.lms_progress_count || 0),
+        hold_reason: row.hold_reason || "",
+        held_at: row.held_at || "",
+      };
+    }),
+    has_more: candidates.length > 100,
+  };
+}
+
+export async function setRetentionHold(db, enrolmentIdValue, shouldHold, reasonValue, actorValue) {
+  const enrolmentId = cleanText(enrolmentIdValue, 80);
+  if (!enrolmentId) return { ok: false, status: 400, message: "Choose an enrolment." };
+  if (typeof shouldHold !== "boolean") {
+    return { ok: false, status: 400, message: "Choose whether to place or clear the hold." };
+  }
+  const candidate = await db.prepare(
+    `${RETENTION_CANDIDATE_SELECT} AND e.enrolment_id = ?`,
+  ).bind(enrolmentId).first();
+  if (!candidate) return { ok: false, status: 404, message: "This enrolment is not due for retention review." };
+
+  if (shouldHold) {
+    if (candidate.hold_reason) return { ok: false, status: 409, message: "This enrolment already has a retention hold." };
+    const reason = cleanText(reasonValue, 200);
+    if (reason.length < 3) return { ok: false, status: 400, message: "Enter a short reason for the hold." };
+    const pending = await db.prepare(
+      `SELECT 1 AS found FROM storage_objects
+       WHERE purpose = 'submissions' AND student_id = ? AND status = 'delete_pending'
+         AND (retention_enrolment_id = ?
+           OR (linked_type = 'project_submission' AND linked_id = ?))
+       LIMIT 1`,
+    ).bind(candidate.student_id, enrolmentId, enrolmentId).first();
+    if (pending) return { ok: false, status: 409, message: "A file cleanup is already in progress. Finish that cleanup before placing a hold." };
+    await db.prepare(
+      "INSERT INTO retention_holds (enrolment_id, reason, held_by) VALUES (?, ?, ?)",
+    ).bind(enrolmentId, reason, cleanText(actorValue, 120) || "Owner").run();
+    return { ok: true, message: "Retention hold placed." };
+  }
+
+  if (!candidate.hold_reason) return { ok: false, status: 409, message: "This enrolment does not have an active retention hold." };
+  const released = await db.prepare(
+    `UPDATE retention_holds SET released_by = ?, released_at = datetime('now')
+     WHERE enrolment_id = ? AND released_at IS NULL`,
+  ).bind(cleanText(actorValue, 120) || "Owner", enrolmentId).run();
+  if (Number(released?.meta?.changes || 0) !== 1) {
+    return { ok: false, status: 409, message: "The retention hold changed. Refresh the list and try again." };
+  }
+  return { ok: true, message: "Retention hold cleared." };
+}
+
+export async function approveRetentionCleanup(db, bucket, enrolmentIdValue) {
+  const enrolmentId = cleanText(enrolmentIdValue, 80);
+  if (!enrolmentId) return { ok: false, status: 400, message: "Choose an enrolment." };
+  const candidate = await db.prepare(
+    `${RETENTION_CANDIDATE_SELECT} AND e.enrolment_id = ?`,
+  ).bind(enrolmentId).first();
+  if (!candidate || !retentionRowHasTrackedData(candidate)) {
+    return { ok: false, status: 404, message: "This enrolment has no due assignment files or course progress to clean up." };
+  }
+  if (candidate.hold_reason) return { ok: false, status: 409, message: "Clear the retention hold before approving cleanup." };
+
+  const { results } = await db.prepare(
+    `SELECT object_key, status, linked_type, linked_id, retention_enrolment_id
+     FROM storage_objects
+     WHERE purpose = 'submissions' AND student_id = ?
+       AND status IN ('active', 'delete_pending')
+       AND (retention_enrolment_id = ?
+         OR (linked_type = 'project_submission' AND linked_id = ?)
+         OR object_key = ?)
+     ORDER BY object_key`,
+  ).bind(
+    candidate.student_id,
+    enrolmentId,
+    enrolmentId,
+    submissionObjectKey(candidate.project_url, candidate.student_id) || "",
+  ).all();
+  const registeredFiles = results || [];
+  if (registeredFiles.some((file) => (
+    (file.linked_type && (
+      file.linked_type !== "project_submission" || String(file.linked_id) !== enrolmentId
+    ))
+    || (file.retention_enrolment_id && file.retention_enrolment_id !== enrolmentId)
+  ))) {
+    return { ok: false, status: 409, message: "An assignment file is linked to other course work. Resolve that link before cleanup." };
+  }
+
+  const projectKey = submissionObjectKey(candidate.project_url, candidate.student_id);
+  if (projectKey) {
+    const sharedSubmission = await db.prepare(
+      `SELECT 1 AS found FROM project_submissions
+       WHERE enrolment_id != ? AND project_url IN (?, ?, ?) LIMIT 1`,
+    ).bind(
+      enrolmentId,
+      candidate.project_url,
+      `/api/portal/files/${encodeURIComponent(projectKey)}`,
+      `/api/portal/files/${projectKey}`,
+    ).first();
+    if (sharedSubmission) {
+      return { ok: false, status: 409, message: "This file is also attached to other course work. Resolve that link before cleanup." };
+    }
+  }
+  const registeredKeys = new Set(registeredFiles.map((file) => file.object_key));
+  if (projectKey && !registeredKeys.has(projectKey)) {
+    const collision = await db.prepare(
+      "SELECT purpose, student_id, retention_enrolment_id, linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+    ).bind(projectKey).first();
+    if (collision && (
+      collision.purpose !== "submissions"
+      || collision.student_id !== candidate.student_id
+      || (collision.retention_enrolment_id && collision.retention_enrolment_id !== enrolmentId)
+      || (collision.linked_type && (
+        collision.linked_type !== "project_submission" || collision.linked_id !== enrolmentId
+      ))
+    )) {
+      return { ok: false, status: 409, message: "The submitted file is registered under a different owner or course. Resolve it before cleanup." };
+    }
+  }
+
+  const targets = registeredFiles.map((file) => file.object_key);
+  const isLegacyProjectFile = Boolean(projectKey && !registeredKeys.has(projectKey));
+  if (isLegacyProjectFile) targets.push(projectKey);
+  if (targets.length && (!bucket || typeof bucket.delete !== "function")) {
+    return { ok: false, status: 503, message: "R2 storage is unavailable. Try again later." };
+  }
+
+  const eligible = `EXISTS (
+    SELECT 1 FROM enrolments e
+    WHERE e.enrolment_id = ? AND e.status = 'completed'
+      AND date(e.completed_at, '+6 months') <= date('now')
+      AND NOT EXISTS (
+        SELECT 1 FROM retention_holds h
+        WHERE h.enrolment_id = e.enrolment_id AND h.released_at IS NULL
+      )
+  )`;
+  const prepareCleanup = registeredFiles.map((file) => db.prepare(
+      `UPDATE storage_objects
+       SET status = 'delete_pending', linked_type = NULL, linked_id = NULL,
+           retention_enrolment_id = ?, updated_at = datetime('now')
+       WHERE object_key = ? AND purpose = 'submissions' AND student_id = ?
+         AND status IN ('active', 'delete_pending')
+         AND (linked_type IS NULL OR (linked_type = 'project_submission' AND linked_id = ?))
+         AND (retention_enrolment_id IS NULL OR retention_enrolment_id = ?)
+         AND ${eligible}`,
+    ).bind(enrolmentId, file.object_key, candidate.student_id, enrolmentId, enrolmentId, enrolmentId));
+  if (isLegacyProjectFile) {
+    prepareCleanup.push(db.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes,
+        student_id, course_slug, retention_enrolment_id, status)
+       SELECT ?, 'submissions', 'student', ?, 'Legacy assignment file', 'application/octet-stream', 0, ?, ?, ?, 'delete_pending'
+       WHERE ${eligible}`,
+    ).bind(projectKey, candidate.student_id, candidate.student_id, candidate.course_slug, enrolmentId, enrolmentId));
+  }
+  if (projectKey) {
+    prepareCleanup.push(db.prepare(
+      `UPDATE project_submissions SET project_url = ''
+       WHERE enrolment_id = ? AND project_url IN (?, ?, ?)
+         AND ${eligible}`,
+    ).bind(
+      enrolmentId,
+      candidate.project_url,
+      `/api/portal/files/${encodeURIComponent(projectKey)}`,
+      `/api/portal/files/${projectKey}`,
+      enrolmentId,
+    ));
+  }
+  if (prepareCleanup.length) {
+    await db.batch(prepareCleanup);
+    const pendingRows = await db.prepare(
+      `SELECT object_key FROM storage_objects
+       WHERE purpose = 'submissions' AND student_id = ?
+         AND retention_enrolment_id = ? AND status = 'delete_pending'
+         AND object_key IN (${targets.map(() => "?").join(", ")})`,
+    ).bind(candidate.student_id, enrolmentId, ...targets).all();
+    const pendingKeys = new Set((pendingRows.results || []).map((file) => file.object_key));
+    if (targets.some((key) => !pendingKeys.has(key))) {
+      return { ok: false, status: 409, message: "A file or hold changed during cleanup. Refresh the list before trying again." };
+    }
+  }
+
+  let deletedFiles = 0;
+  let pendingFiles = 0;
+  for (const key of targets) {
+    try {
+      await bucket.delete(key);
+    } catch (error) {
+      console.error("Approved assignment retention deletion failed:", error);
+      pendingFiles += 1;
+      continue;
+    }
+
+    try {
+      await db.prepare(
+        `DELETE FROM storage_objects
+         WHERE object_key = ? AND purpose = 'submissions' AND student_id = ?
+           AND retention_enrolment_id = ? AND status = 'delete_pending'`,
+      ).bind(key, candidate.student_id, enrolmentId).run();
+      deletedFiles += 1;
+    } catch (error) {
+      console.error("Approved assignment retention registry cleanup failed:", error);
+      pendingFiles += 1;
+    }
+  }
+
+  const remaining = await db.prepare(
+    `SELECT object_key FROM storage_objects
+     WHERE purpose = 'submissions' AND student_id = ? AND retention_enrolment_id = ?
+       AND status IN ('active', 'delete_pending')`,
+  ).bind(candidate.student_id, enrolmentId).all();
+  const remainingProject = await db.prepare(
+    "SELECT project_url FROM project_submissions WHERE enrolment_id = ? LIMIT 1",
+  ).bind(enrolmentId).first();
+  const remainingProjectKey = submissionObjectKey(remainingProject?.project_url, candidate.student_id);
+  const remainingKeys = new Set((remaining.results || []).map((file) => file.object_key));
+  const hasLegacyFile = Boolean(remainingProjectKey && !remainingKeys.has(remainingProjectKey));
+
+  let topicTicksDeleted = 0;
+  let lmsTicksDeleted = 0;
+  if (!remainingKeys.size && !hasLegacyFile) {
+    const progressResults = await db.batch([
+      db.prepare(
+        `DELETE FROM topic_progress
+         WHERE enrolment_id = ?
+           AND EXISTS (
+             SELECT 1 FROM enrolments e
+             WHERE e.enrolment_id = ? AND e.status = 'completed'
+               AND date(e.completed_at, '+6 months') <= date('now')
+               AND NOT EXISTS (
+                 SELECT 1 FROM retention_holds h
+                 WHERE h.enrolment_id = e.enrolment_id AND h.released_at IS NULL
+               )
+           )`,
+      ).bind(enrolmentId, enrolmentId),
+      db.prepare(
+        `DELETE FROM lms_progress
+         WHERE account_id = (SELECT account_id FROM students WHERE student_id = ?)
+           AND lesson_id IN (
+             SELECT ll.id FROM lms_lessons ll
+             JOIN lms_modules lm ON lm.id = ll.module_id
+             WHERE lm.course_slug = ?
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM enrolments other
+             WHERE other.student_id = ? AND other.course_slug = ?
+               AND other.enrolment_id != ?
+           )
+           AND EXISTS (
+             SELECT 1 FROM enrolments e
+             WHERE e.enrolment_id = ? AND e.status = 'completed'
+               AND date(e.completed_at, '+6 months') <= date('now')
+               AND NOT EXISTS (
+                 SELECT 1 FROM retention_holds h
+                 WHERE h.enrolment_id = e.enrolment_id AND h.released_at IS NULL
+               )
+           )`,
+      ).bind(
+        candidate.student_id,
+        candidate.course_slug,
+        candidate.student_id,
+        candidate.course_slug,
+        enrolmentId,
+        enrolmentId,
+      ),
+    ]);
+    topicTicksDeleted = Number(progressResults?.[0]?.meta?.changes || 0);
+    lmsTicksDeleted = Number(progressResults?.[1]?.meta?.changes || 0);
+  }
+
+  const message = pendingFiles
+    ? `${pendingFiles} assignment file(s) could not be fully removed. Course progress was kept; approve cleanup again after the R2 issue is resolved.`
+    : `Retention cleanup finished. Removed ${deletedFiles} assignment file(s) and ${topicTicksDeleted + lmsTicksDeleted} course progress tick(s).`;
+  return {
+    ok: true,
+    message,
+    deleted_files: deletedFiles,
+    pending_files: pendingFiles,
+    topic_ticks_deleted: topicTicksDeleted,
+    lms_ticks_deleted: lmsTicksDeleted,
+  };
+}
+
 /** Resolve the session for a live lesson, creating one when a new time is given. */
 async function resolveLiveSession(db, slug, body, title, durationMinutes) {
   const sessionId = toInt(body.session_id, 0);
@@ -970,6 +1515,7 @@ export async function addLesson(db, body) {
 
   let resourceUrl = null;
   let sessionId = null;
+  let registeredFileKey = null;
   if (kind === "live") {
     const resolved = await resolveLiveSession(db, module.course_slug, body, title, duration);
     if (!resolved.ok) return { ok: false, status: resolved.status || 400, message: resolved.message };
@@ -978,6 +1524,11 @@ export async function addLesson(db, body) {
     const checked = validateResource(module.course_slug, kind, body.resource_url);
     if (!checked.ok) return { ok: false, status: 400, message: checked.message };
     resourceUrl = checked.value;
+    if (kind === "file") {
+      const file = await getRegisteredLessonFile(db, module.course_slug, resourceUrl);
+      if (!file.ok) return { ok: false, status: 400, message: file.message };
+      registeredFileKey = file.key;
+    }
   }
 
   const last = await db
@@ -985,16 +1536,24 @@ export async function addLesson(db, body) {
     .bind(module.id)
     .first();
   const position = Number(last?.pos || 0) + 1;
-  const inserted = await db
-    .prepare(
+  const statements = [
+    db.prepare(
       `INSERT INTO lms_lessons
          (module_id, title, kind, body, body_format, resource_url, session_id, duration_minutes, position, published)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(module.id, title, kind, text, bodyFormat, resourceUrl, sessionId, duration, position, published)
-    .run();
+      .bind(module.id, title, kind, text, bodyFormat, resourceUrl, sessionId, duration, position, published),
+  ];
+  if (registeredFileKey) {
+    statements.push(db.prepare(
+      `UPDATE storage_objects
+       SET linked_type = 'lms_lesson', linked_id = CAST(last_insert_rowid() AS TEXT), updated_at = datetime('now')
+       WHERE object_key = ? AND status = 'active'`,
+    ).bind(registeredFileKey));
+  }
+  const results = await db.batch(statements);
 
-  const lesson = await getLesson(db, Number(inserted?.meta?.last_row_id || 0));
+  const lesson = await getLesson(db, Number(results?.[0]?.meta?.last_row_id || 0));
   return {
     ok: true,
     message: published ? "Lesson added and published." : "Lesson added as a draft.",
@@ -1031,6 +1590,7 @@ export async function updateLesson(db, body) {
 
   let resourceUrl = lesson.resource_url || null;
   let sessionId = lesson.session_id || null;
+  let registeredFileKey = null;
   if (kind === "live") {
     const sessionChanged = body.session_id !== undefined || body.session_at !== undefined;
     if (sessionChanged || !sessionId) {
@@ -1046,16 +1606,34 @@ export async function updateLesson(db, body) {
       if (!checked.ok) return { ok: false, status: 400, message: checked.message };
       resourceUrl = checked.value;
     }
+    if (kind === "file") {
+      const file = await getRegisteredLessonFile(db, lesson.course_slug, resourceUrl, lesson.id);
+      if (!file.ok) return { ok: false, status: 400, message: file.message };
+      registeredFileKey = file.key;
+    }
   }
 
-  await db
-    .prepare(
+  const statements = [
+    db.prepare(
       `UPDATE lms_lessons
        SET title = ?, kind = ?, body = ?, body_format = ?, resource_url = ?, session_id = ?, duration_minutes = ?, published = ?
        WHERE id = ?`,
     )
-    .bind(title, kind, text, bodyFormat, resourceUrl, sessionId, duration, published, lesson.id)
-    .run();
+      .bind(title, kind, text, bodyFormat, resourceUrl, sessionId, duration, published, lesson.id),
+    db.prepare(
+      `UPDATE storage_objects
+       SET linked_type = NULL, linked_id = NULL, updated_at = datetime('now')
+       WHERE linked_type = 'lms_lesson' AND linked_id = ?`,
+    ).bind(String(lesson.id)),
+  ];
+  if (registeredFileKey) {
+    statements.push(db.prepare(
+      `UPDATE storage_objects
+       SET linked_type = 'lms_lesson', linked_id = ?, updated_at = datetime('now')
+       WHERE object_key = ? AND status = 'active'`,
+    ).bind(String(lesson.id), registeredFileKey));
+  }
+  await db.batch(statements);
 
   const updated = await getLesson(db, lesson.id);
   return { ok: true, message: "Lesson saved.", lesson: updated };
@@ -1110,6 +1688,11 @@ export async function deleteLesson(db, body) {
   if (!lesson) return { ok: false, status: 404, message: "Lesson not found." };
   await db.batch([
     db.prepare("DELETE FROM lms_progress WHERE lesson_id = ?").bind(lesson.id),
+    db.prepare(
+      `UPDATE storage_objects
+       SET linked_type = NULL, linked_id = NULL, updated_at = datetime('now')
+       WHERE linked_type = 'lms_lesson' AND linked_id = ?`,
+    ).bind(String(lesson.id)),
     db.prepare("DELETE FROM lms_lessons WHERE id = ?").bind(lesson.id),
   ]);
   return { ok: true, message: "Lesson deleted." };

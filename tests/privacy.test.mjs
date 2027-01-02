@@ -111,6 +111,7 @@ test("admin export-student and erase-student enforce NDPA rights while keeping l
       return { objects: [{ key: `${prefix}project.pdf`, size: 1024, uploaded: "2026-12-05T10:00:00Z" }] };
     },
     async delete(key) {
+      if (key.endsWith("pending.pdf")) throw new Error("temporary R2 failure");
       deletedR2Keys.push(key);
     },
   };
@@ -142,6 +143,16 @@ test("admin export-student and erase-student enforce NDPA rights while keeping l
     INSERT INTO project_submissions (student_id, enrolment_id, project_title, project_url)
     VALUES (?, ?, 'Storefront', ?)
   `).bind(studentId, enrolmentId, `/api/portal/files/${encodeURIComponent(`submissions/${studentId}/cap.pdf`)}`).run();
+  await env.DB.prepare(
+    `INSERT INTO storage_objects
+     (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, student_id)
+     VALUES (?, 'submissions', 'student', ?, 'cap.pdf', 'application/pdf', 1024, ?)`,
+  ).bind(`submissions/${studentId}/cap.pdf`, studentId, studentId).run();
+  await env.DB.prepare(
+    `INSERT INTO storage_objects
+     (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, student_id)
+     VALUES (?, 'submissions', 'student', ?, 'pending.pdf', 'application/pdf', 1024, ?)`,
+  ).bind(`submissions/${studentId}/pending.pdf`, studentId, studentId).run();
   await env.DB.prepare(`
     INSERT INTO certificates (code, student_id, enrolment_id, name, course, issued_on)
     VALUES (?, ?, ?, 'Ada Lovelace', 'Digital Marketing', '2026-12-05')
@@ -189,6 +200,11 @@ test("admin export-student and erase-student enforce NDPA rights while keeping l
   assert.equal(erased.ok, true);
   assert.ok(deletedR2Keys.includes(`submissions/${studentId}/project.pdf`));
   assert.ok(deletedR2Keys.includes(`submissions/${studentId}/cap.pdf`));
+  assert.equal(erased.r2DeletePending, 1);
+  const pendingFile = await env.DB.prepare(
+    "SELECT status FROM storage_objects WHERE object_key = ?",
+  ).bind(`submissions/${studentId}/pending.pdf`).first();
+  assert.equal(pendingFile.status, "delete_pending");
 
   const studentRow = await env.DB.prepare("SELECT name, phone, email, status FROM students WHERE student_id = ?").bind(studentId).first();
   assert.equal(studentRow.name, "Erased Student");

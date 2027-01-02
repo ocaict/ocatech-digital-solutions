@@ -87,10 +87,20 @@ function phoneVariants(phone) {
   return { local, e164Digits };
 }
 
-/** Delete any R2 objects belonging to a student's submissions. Non-fatal if BUCKET is absent. */
+/** Delete a student's submissions and retain registry rows when R2 deletion fails. */
 async function deleteStudentUploads(env, studentId, projectUrls = []) {
-  if (!env?.BUCKET) return 0;
+  if (!env?.BUCKET) return { deleted: 0, pending: 0 };
   const keys = new Set();
+  if (env.DB) {
+    try {
+      const { results } = await env.DB.prepare(
+        "SELECT object_key FROM storage_objects WHERE student_id = ?",
+      ).bind(studentId).all();
+      for (const row of results || []) if (row?.object_key) keys.add(row.object_key);
+    } catch (error) {
+      console.error("Student storage registry lookup failed:", error);
+    }
+  }
   for (const url of projectUrls) {
     if (typeof url === "string" && url.startsWith("/api/portal/files/")) {
       try {
@@ -101,20 +111,48 @@ async function deleteStudentUploads(env, studentId, projectUrls = []) {
   }
   if (typeof env.BUCKET.list === "function") {
     try {
-      const listed = await env.BUCKET.list({ prefix: `submissions/${studentId}/` });
-      for (const obj of listed?.objects || []) {
-        if (obj?.key) keys.add(obj.key);
-      }
-    } catch {}
+      let cursor;
+      do {
+        const listed = await env.BUCKET.list({ prefix: `submissions/${studentId}/`, cursor, limit: 1000 });
+        for (const obj of listed?.objects || []) if (obj?.key) keys.add(obj.key);
+        cursor = listed?.truncated ? listed.cursor : undefined;
+      } while (cursor);
+    } catch (error) {
+      console.error("Student R2 listing failed:", error);
+    }
   }
   let deleted = 0;
+  let pending = 0;
   for (const key of keys) {
+    if (!key.startsWith(`submissions/${studentId}/`)) continue;
     try {
       await env.BUCKET.delete(key);
       deleted += 1;
-    } catch {}
+      if (env.DB) {
+        try {
+          await env.DB.prepare("DELETE FROM storage_objects WHERE object_key = ? AND student_id = ?")
+            .bind(key, studentId).run();
+        } catch (error) {
+          console.error("Deleted R2 object registry cleanup failed:", error);
+        }
+      }
+    } catch (error) {
+      pending += 1;
+      console.error("Student R2 object deletion failed:", error);
+      if (env.DB) {
+        try {
+          await env.DB.prepare(
+            `UPDATE storage_objects
+             SET status = 'delete_pending', linked_type = NULL, linked_id = NULL, updated_at = datetime('now')
+             WHERE object_key = ? AND student_id = ?`,
+          ).bind(key, studentId).run();
+        } catch (registryError) {
+          console.error("Could not mark R2 object for deletion retry:", registryError);
+        }
+      }
+    }
   }
-  return deleted;
+  return { deleted, pending };
 }
 
 /** Record one staff action. Failures here must never break the action itself. */
@@ -799,7 +837,7 @@ export async function onRequestPost(context) {
       env.DB.prepare(`
         UPDATE enrolments
         SET batch_schedule = ?, total_fee_kobo = ?, status = ?,
-            completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, datetime('now')) ELSE completed_at END
+            completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, datetime('now')) ELSE NULL END
         WHERE enrolment_id = ?
       `).bind(
         batchSchedule || enrolment.batch_schedule,
@@ -1112,7 +1150,7 @@ export async function onRequestPost(context) {
     const { results: subs } = await env.DB.prepare(
       "SELECT project_url FROM project_submissions WHERE student_id = ?",
     ).bind(studentId).all();
-    const r2Deleted = await deleteStudentUploads(
+    const r2Cleanup = await deleteStudentUploads(
       env,
       studentId,
       (subs || []).map((s) => s.project_url),
@@ -1153,12 +1191,15 @@ export async function onRequestPost(context) {
       ).bind(placeholderPhone, studentId, local || "__none__", e164Digits || "__none__"),
     ]);
 
-    await audit(env, adminActor, "erase-student", studentId, { r2Deleted });
+    await audit(env, adminActor, "erase-student", studentId, r2Cleanup);
 
     return jsonResponse({
       ok: true,
-      message: `Personal data for ${studentId} erased. Required fee ledger rows were retained.`,
-      r2Deleted,
+      message: r2Cleanup.pending
+        ? `Personal data for ${studentId} erased. ${r2Cleanup.pending} uploaded file(s) could not be deleted and remain marked for cleanup.`
+        : `Personal data for ${studentId} erased. Required fee ledger rows were retained.`,
+      r2Deleted: r2Cleanup.deleted,
+      r2DeletePending: r2Cleanup.pending,
     });
   }
 

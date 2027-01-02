@@ -5,6 +5,7 @@ import {
   getCookie,
   getStudentFromSession,
 } from "./auth-helper.js";
+import { isRegisteredSubmission, submissionObjectKey } from "../../lib/storage.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -41,6 +42,15 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "Please provide a valid project URL (e.g. GitHub, Google Drive, Figma, or upload a project file)." }, 400);
   }
 
+  const fileKey = url.startsWith("/api/portal/files/")
+    ? submissionObjectKey(url, student.student_id)
+    : null;
+  if (url.startsWith("/api/portal/files/")) {
+    if (!fileKey) {
+      return jsonResponse({ ok: false, message: "Upload a project file to your account before submitting it." }, 400);
+    }
+  }
+
   // A capstone belongs to one course. Without a course, only a single active
   // enrolment is unambiguous.
   let enrolment = null;
@@ -72,17 +82,43 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, message: "This course is not active. Speak with the front desk." }, 400);
   }
 
+  if (fileKey) {
+    try {
+      if (!await isRegisteredSubmission(env.DB, fileKey, student.student_id, enrolment.enrolment_id)) {
+        return jsonResponse({ ok: false, message: "That project file is no longer available. Upload it again and resubmit." }, 400);
+      }
+    } catch (error) {
+      console.error("Project file registry lookup failed:", error);
+      return jsonResponse({ ok: false, message: "Could not verify the uploaded file. Please try again." }, 503);
+    }
+  }
+
   try {
-    await env.DB.prepare(`
-      INSERT INTO project_submissions (student_id, enrolment_id, project_title, project_url, notes, status, submitted_at)
-      VALUES (?, ?, ?, ?, ?, 'pending', datetime('now'))
-      ON CONFLICT(enrolment_id) DO UPDATE SET
-        project_title = excluded.project_title,
-        project_url = excluded.project_url,
-        notes = excluded.notes,
-        status = 'pending',
-        submitted_at = datetime('now')
-    `).bind(student.student_id, enrolment.enrolment_id, title, url, notes || null).run();
+    const statements = [
+      env.DB.prepare(`
+        INSERT INTO project_submissions (student_id, enrolment_id, project_title, project_url, notes, status, submitted_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', datetime('now'))
+        ON CONFLICT(enrolment_id) DO UPDATE SET
+          project_title = excluded.project_title,
+          project_url = excluded.project_url,
+          notes = excluded.notes,
+          status = 'pending',
+          submitted_at = datetime('now')
+      `).bind(student.student_id, enrolment.enrolment_id, title, url, notes || null),
+      env.DB.prepare(
+        `UPDATE storage_objects
+         SET linked_type = NULL, linked_id = NULL, updated_at = datetime('now')
+         WHERE linked_type = 'project_submission' AND linked_id = ?`,
+      ).bind(enrolment.enrolment_id),
+    ];
+    if (fileKey) {
+      statements.push(env.DB.prepare(
+        `UPDATE storage_objects
+         SET linked_type = 'project_submission', linked_id = ?, updated_at = datetime('now')
+         WHERE object_key = ? AND student_id = ? AND status = 'active'`,
+      ).bind(enrolment.enrolment_id, fileKey, student.student_id));
+    }
+    await env.DB.batch(statements);
 
     return jsonResponse({
       ok: true,

@@ -16,6 +16,48 @@ No new dependencies. No changes to the strict portal CSP. Every page must still 
 
 What is good and must stay: server-rendered HTML, access checks on every request, the no-JavaScript forms, the allowlist sanitizer for rich text, and the sequential lock.
 
+## Phase A enhancement (started 2 January 2027)
+
+- Keep the lesson title and course/module context together at the top.
+- Show lesson type, duration and lesson position in one compact meta row.
+- Keep Previous, Mark done and Next in one bottom action dock.
+- Keep the completed state as “Mark not done”; do not auto-advance.
+- At 560 px and below, collapse Previous/Next titles into 44 px icon buttons while keeping an accessible name.
+- Preserve the server form, JSON save, live-region status and no-JavaScript behaviour.
+
+## Phase B enhancement (started 2 January 2027)
+
+- Keep private lesson notes out of the normal reading flow.
+- Show a Notes button that opens an accessible right-side drawer.
+- Save and clear notes with fetch; keep the plain form fallback for no-JavaScript visitors.
+- The drawer has a live save status, character count and focus containment.
+- Escape closes the drawer and focus returns to the Notes button.
+- Keep the existing note privacy and server access checks unchanged.
+
+## Phase C enhancement (started 2 January 2027)
+
+- Add an in-lesson contents panel for rich-text H2 and H3 headings.
+- Assign safe heading IDs and keep the links within the lesson page.
+- Show reading progress for the lesson body.
+- Present file and link resources in a compact resource panel.
+- Keep native details and server-rendered links usable without JavaScript.
+
+## Phase E — Mobile and video polish (started 2 January 2027)
+
+- Add safe-area inset support to the learner top bar and lesson dock.
+- Keep lesson section headings clear of the sticky top bar.
+- Close the in-lesson contents panel after a mobile section link is used.
+- Keep video and resource elements within the mobile viewport.
+- Preserve reduced-motion behavior for drawers and sticky UI.
+
+## Phase D enhancement (started 2 January 2027)
+
+- Keep the current module open and close other modules when it changes.
+- Identify current and completed modules without relying on lesson state alone.
+- Preserve module keyboard navigation with Up, Down, Home, End, Left and Right.
+- Keep the current lesson visible when opening the mobile outline drawer.
+- Keep full server-rendered outline content available without JavaScript.
+
 ## Target layout
 
 ### Desktop lesson page

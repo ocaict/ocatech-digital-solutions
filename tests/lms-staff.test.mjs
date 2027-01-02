@@ -565,12 +565,215 @@ test("LMS lesson file uploads go under lms/<course>/ for owner and instructor on
   const data = await ok.json();
   assert.match(data.key, new RegExp(`^lms/${CERT}/`));
   assert.equal(stored[0].options.httpMetadata.contentType, "application/pdf");
+  const moduleResponse = await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Files" });
+  assert.equal(moduleResponse.status, 200);
+  const module = (await moduleResponse.json()).module;
+  const lessonResponse = await apiPost(env, "add-lesson", owner, {
+    module_id: module.id,
+    title: "Download the notes",
+    kind: "file",
+    resource_url: data.key,
+  });
+  assert.equal(lessonResponse.status, 200);
+  const lesson = (await lessonResponse.json()).lesson;
+  const linked = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(data.key).first();
+  assert.deepEqual(linked, { linked_type: "lms_lesson", linked_id: String(lesson.id) });
+
+  const titleUpdate = await apiPost(env, "update-lesson", owner, { id: lesson.id, title: "Updated notes" });
+  assert.equal(titleUpdate.status, 200);
+  const stillLinked = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(data.key).first();
+  assert.deepEqual(stillLinked, { linked_type: "lms_lesson", linked_id: String(lesson.id) });
+
+  const replace = await apiPost(env, "update-lesson", owner, {
+    id: lesson.id,
+    kind: "link",
+    resource_url: "https://example.com/notes",
+  });
+  assert.equal(replace.status, 200);
+  const unlinked = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(data.key).first();
+  assert.deepEqual(unlinked, { linked_type: null, linked_id: null });
+
+  const reattach = await apiPost(env, "update-lesson", owner, {
+    id: lesson.id,
+    kind: "file",
+    resource_url: data.key,
+  });
+  assert.equal(reattach.status, 200);
+  const deleteLesson = await apiPost(env, "delete-lesson", owner, { id: lesson.id });
+  assert.equal(deleteLesson.status, 200);
+  const afterDelete = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(data.key).first();
+  assert.deepEqual(afterDelete, { linked_type: null, linked_id: null });
 
   const deskUpload = await upload(desk, { purpose: "lms", course: CERT });
   assert.equal(deskUpload.status, 403);
 
   const badCourse = await upload(owner, { purpose: "lms", course: "not-a-course" });
   assert.equal(badCourse.status, 400);
+});
+
+test("staff file search scopes instructors to course files and hides learner uploads", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const instructor = await addStaff(env.DB, "STF-2", "Instructor One", "instructor");
+  const desk = await addStaff(env.DB, "STF-3", "Desk One", "desk");
+  const rows = [
+    ["lms/certificate-in-computer-application/guide.pdf", "lms", CERT, "Computer guide.pdf"],
+    ["lms/frontend-development/html.pdf", "lms", FRONT, "HTML notes.pdf"],
+    ["submissions/OCA-1/project.pdf", "submissions", null, "Project work.pdf"],
+  ];
+  for (const [key, purpose, course, name] of rows) {
+    await env.DB.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, student_id, course_slug)
+       VALUES (?, ?, 'admin', 'STF-1', ?, 'application/pdf', 100, NULL, ?)`,
+    ).bind(key, purpose, name, course).run();
+  }
+  await env.DB.prepare(
+    "INSERT INTO lms_courses (course_slug, title, is_custom, created_by_staff_id) VALUES ('custom-owned', 'Instructor Course', 1, 'STF-2'), ('custom-other', 'Other Course', 1, 'STF-1')",
+  ).run();
+  for (const [slug, name] of [["custom-owned", "Own course.pdf"], ["custom-other", "Other course.pdf"]]) {
+    await env.DB.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, course_slug)
+       VALUES (?, 'lms', 'admin', 'STF-1', ?, 'application/pdf', 100, ?)`,
+    ).bind(`lms/${slug}/file.pdf`, name, slug).run();
+  }
+  await env.DB.prepare(
+    "UPDATE storage_objects SET status = 'delete_pending' WHERE object_key = 'lms/custom-other/file.pdf'",
+  ).run();
+
+  const ownerRes = await apiGet(env, "files", owner);
+  assert.equal(ownerRes.status, 200);
+  const ownerData = await ownerRes.json();
+  assert.equal(ownerData.files.length, 5);
+
+  const invalidStatus = await apiGet(env, "files", owner, "&status=removed");
+  assert.equal(invalidStatus.status, 400);
+  const pendingOnly = await apiGet(env, "files", owner, "&status=delete_pending");
+  assert.equal((await pendingOnly.json()).files.length, 1);
+
+  const instructorRes = await apiGet(env, "files", instructor, "&q=html");
+  assert.equal(instructorRes.status, 200);
+  const instructorData = await instructorRes.json();
+  assert.equal(instructorData.files.length, 1);
+  assert.equal(instructorData.files[0].purpose, "lms");
+  assert.equal(instructorData.files[0].course_title, "Frontend Development");
+  const instructorAll = await (await apiGet(env, "files", instructor)).json();
+  assert.equal(instructorAll.files.length, 3);
+  assert.ok(instructorAll.files.some((file) => file.course_slug === "custom-owned"));
+  assert.ok(!instructorAll.files.some((file) => file.course_slug === "custom-other"));
+
+  const deskRes = await apiGet(env, "files", desk);
+  assert.equal(deskRes.status, 403);
+});
+
+test("staff file deletion refuses linked files and owner can retry pending cleanup", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  const instructor = await addStaff(env.DB, "STF-2", "Instructor One", "instructor");
+  const desk = await addStaff(env.DB, "STF-3", "Desk One", "desk");
+  const linkedKey = `lms/${CERT}/linked.pdf`;
+  const availableKey = `lms/${CERT}/available.pdf`;
+  const pendingKey = `lms/${CERT}/pending.pdf`;
+  for (const [key, name] of [
+    [linkedKey, "linked.pdf"],
+    [availableKey, "available.pdf"],
+    [pendingKey, "pending.pdf"],
+  ]) {
+    await env.DB.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, course_slug)
+       VALUES (?, 'lms', 'admin', 'STF-1', ?, 'application/pdf', 100, ?)`,
+    ).bind(key, name, CERT).run();
+  }
+  const moduleId = (await env.DB.prepare(
+    "INSERT INTO lms_modules (course_slug, title) VALUES (?, 'Files')",
+  ).bind(CERT).run()).meta.last_row_id;
+  await env.DB.prepare(
+    "INSERT INTO lms_lessons (module_id, title, kind, resource_url) VALUES (?, 'Linked file', 'file', ?)",
+  ).bind(moduleId, linkedKey).run();
+
+  let failPending = true;
+  const deleted = [];
+  env.BUCKET = {
+    async delete(key) {
+      if (key === pendingKey && failPending) throw new Error("temporary R2 failure");
+      deleted.push(key);
+    },
+  };
+  const remove = (cookie, key) => apiPost(env, "delete-file", cookie, { object_key: key });
+  const linked = await remove(instructor, linkedKey);
+  assert.equal(linked.status, 409);
+
+  const activeProjectUrl = `/api/portal/files/${encodeURIComponent(availableKey)}`;
+  await env.DB.prepare(
+    "INSERT INTO project_submissions (student_id, project_title, project_url) VALUES ('OCA-1', 'Project', ?)",
+  ).bind(activeProjectUrl).run();
+  const projectLinkedActive = await remove(instructor, availableKey);
+  assert.equal(projectLinkedActive.status, 409);
+  await env.DB.prepare("DELETE FROM project_submissions WHERE project_url = ?").bind(activeProjectUrl).run();
+
+  const removed = await remove(instructor, availableKey);
+  assert.equal(removed.status, 200);
+  assert.ok(deleted.includes(availableKey));
+  assert.equal(await env.DB.prepare("SELECT 1 FROM storage_objects WHERE object_key = ?").bind(availableKey).first(), null);
+
+  const failed = await remove(instructor, pendingKey);
+  assert.equal(failed.status, 502);
+  const pending = await env.DB.prepare("SELECT status FROM storage_objects WHERE object_key = ?").bind(pendingKey).first();
+  assert.equal(pending.status, "delete_pending");
+
+  const forbiddenRetry = await apiPost(env, "retry-file-deletion", instructor, { object_key: pendingKey });
+  assert.equal(forbiddenRetry.status, 403);
+  const forbiddenDesk = await remove(desk, availableKey);
+  assert.equal(forbiddenDesk.status, 403);
+
+  failPending = false;
+  await env.DB.prepare(
+    "INSERT INTO lms_lessons (module_id, title, kind, resource_url) VALUES (?, 'Pending linked file', 'file', ?)",
+  ).bind(moduleId, pendingKey).run();
+  const lessonLinked = await apiPost(env, "retry-file-deletion", owner, { object_key: pendingKey });
+  assert.equal(lessonLinked.status, 409);
+  await env.DB.prepare("DELETE FROM lms_lessons WHERE resource_url = ?").bind(pendingKey).run();
+
+  const projectUrl = `/api/portal/files/${encodeURIComponent(pendingKey)}`;
+  await env.DB.prepare(
+    "INSERT INTO project_submissions (student_id, project_title, project_url) VALUES ('OCA-1', 'Project', ?)",
+  ).bind(projectUrl).run();
+  const projectLinked = await apiPost(env, "retry-file-deletion", owner, { object_key: pendingKey });
+  assert.equal(projectLinked.status, 409);
+  await env.DB.prepare("DELETE FROM project_submissions WHERE project_url = ?").bind(projectUrl).run();
+
+  const retried = await apiPost(env, "retry-file-deletion", owner, { object_key: pendingKey });
+  assert.equal(retried.status, 200);
+  assert.ok(deleted.includes(pendingKey));
+  assert.equal(await env.DB.prepare("SELECT 1 FROM storage_objects WHERE object_key = ?").bind(pendingKey).first(), null);
+});
+
+test("staff file inventory caps large result sets at 100 entries", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+  for (let index = 0; index < 101; index += 1) {
+    const key = `lms/${CERT}/file-${String(index).padStart(3, "0")}.pdf`;
+    await env.DB.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, course_slug)
+       VALUES (?, 'lms', 'admin', 'STF-1', ?, 'application/pdf', 100, ?)`,
+    ).bind(key, `File ${index}.pdf`, CERT).run();
+  }
+  const response = await apiGet(env, "files", owner);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.files.length, 100);
+  assert.equal(data.has_more, true);
 });
 
 test("Staff LMS builder saves drip dates, project rubric, and announcements", async () => {

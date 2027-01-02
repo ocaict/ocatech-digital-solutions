@@ -15,6 +15,7 @@ import { createAdminSession, ADMIN_COOKIE_NAME } from "../functions/lib/auth.js"
 import { createAccountSession } from "../functions/lib/accounts.js";
 import { getCertificateEligibility } from "../functions/lib/lms-certificates.js";
 import { getCourseTree } from "../functions/lib/lms.js";
+import { onRequestPost as submitLmsProject } from "../functions/api/portal/lms-project.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -137,6 +138,42 @@ function insertProject(DB, { enrolmentId = "E-1", studentId = "OCA-1", title = "
        submitted_at = datetime('now')`,
   ).bind(studentId, enrolmentId, title, url, status).run();
 }
+
+test("no-JavaScript project form accepts and links only the learner's registered upload", async () => {
+  const env = freshEnv();
+  const cookie = await cookieFor(env.DB, 1);
+  const key = "submissions/OCA-1/final-project.pdf";
+  await env.DB.prepare(
+    `INSERT INTO storage_objects
+     (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, student_id)
+     VALUES (?, 'submissions', 'student', 'OCA-1', 'final-project.pdf', 'application/pdf', 10, 'OCA-1')`,
+  ).bind(key).run();
+
+  const form = new FormData();
+  form.set("project_title", "Customer record sheet");
+  form.set("project_url", `/api/portal/files/${encodeURIComponent(key)}`);
+  form.set("enrolment_id", "E-1");
+  const response = await submitLmsProject({
+    request: new Request(`${ORIGIN}/portal/courses/${CERT}/project`, {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: ORIGIN },
+      body: form,
+    }),
+    env,
+    params: { slug: CERT },
+  });
+  assert.equal(response.status, 303);
+  assert.match(response.headers.get("location"), /saved=project_saved/);
+
+  const project = await env.DB.prepare(
+    "SELECT project_url FROM project_submissions WHERE enrolment_id = 'E-1'",
+  ).first();
+  assert.equal(project.project_url, `/api/portal/files/${encodeURIComponent(key)}`);
+  const stored = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(key).first();
+  assert.deepEqual(stored, { linked_type: "project_submission", linked_id: "E-1" });
+});
 
 test("course settings validate project and certificate flags and return them to the builder", async () => {
   const env = freshEnv();

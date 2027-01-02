@@ -151,4 +151,50 @@ test("student uploads stop at 4 MB and refuse archives", async () => {
   const ok = await send("work.pdf", 10);
   assert.equal(ok.status, 200);
   assert.equal(puts, 1);
+  const uploaded = await ok.json();
+  const record = await env.DB.prepare(
+    "SELECT purpose, uploader_type, student_id, original_name, content_type, size_bytes, status FROM storage_objects WHERE object_key = ?",
+  ).bind(uploaded.key).first();
+  assert.deepEqual(record, {
+    purpose: "submissions",
+    uploader_type: "student",
+    student_id: "OCA-2026-001",
+    original_name: "work.pdf",
+    content_type: "application/pdf",
+    size_bytes: 10,
+    status: "active",
+  });
+});
+
+test("upload removes the R2 object if D1 cannot register it", async () => {
+  const { onRequestPost: upload } = await import("../functions/api/portal/upload.js");
+  const { createSession, createSessionCookie } = await import("../functions/lib/auth.js");
+  const env = freshEnv();
+  env.DB.exec("DROP TABLE storage_objects");
+  env.DB.prepare(
+    "INSERT INTO students (student_id, name, phone, email, password_hash, status) VALUES ('OCA-2026-002', 'Ada', '08012345678', 'ada@example.com', '', 'active')",
+  ).run();
+  const token = await createSession(env.DB, "OCA-2026-002");
+  let puts = 0;
+  const deleted = [];
+  env.BUCKET = {
+    async list() { return { objects: [], truncated: false }; },
+    async put() { puts += 1; },
+    async delete(key) { deleted.push(key); },
+  };
+  const form = new FormData();
+  form.append("file", new Blob(["hello"]), "project.pdf");
+  form.append("purpose", "submissions");
+  const response = await upload({
+    request: new Request("https://ict.ocatech.workers.dev/api/portal/upload", {
+      method: "POST",
+      headers: { Cookie: createSessionCookie(token) },
+      body: form,
+    }),
+    env,
+  });
+  assert.equal(response.status, 500);
+  assert.equal(puts, 1);
+  assert.equal(deleted.length, 1);
+  assert.match((await response.json()).message, /Could not save/);
 });

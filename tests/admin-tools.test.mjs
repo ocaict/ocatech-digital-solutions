@@ -142,6 +142,7 @@ test("desk payments reject bad channels and overpayment", async () => {
     amount_paid: 50000,
     channel: "cash_at_center",
   });
+
   assert.equal(walkin.status, 200, JSON.stringify(await walkin.clone().json()));
   const studentId = (await walkin.json()).student.student_id;
 
@@ -182,6 +183,35 @@ test("desk payments reject bad channels and overpayment", async () => {
   const receipt = (await paid.json()).receipt;
   assert.equal(receipt.enrolment_id, enrolmentId);
   assert.equal(receipt.balance_due, 40000);
+});
+
+test("reopening an enrolment resets the retention completion date", async () => {
+  const env = freshEnv();
+  const token = await createAdminSession(env.DB);
+  env.DB.prepare(
+    "INSERT INTO students (student_id, name, phone, email) VALUES ('OCA-RET', 'Retention Learner', '08012345678', 'retention@example.com')",
+  ).run();
+  env.DB.prepare(
+    `INSERT INTO enrolments
+     (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status, completed_at)
+     VALUES ('E-RET', 'OCA-RET', 'python-programming', 'Python Programming', 1000000, 'completed', datetime('now', '-7 months'))`,
+  ).run();
+
+  const reopened = await adminPostAction(env, token, "update-enrolment", {
+    enrolment_id: "E-RET", status: "active",
+  });
+  assert.equal(reopened.status, 200);
+  const active = await env.DB.prepare("SELECT completed_at FROM enrolments WHERE enrolment_id = 'E-RET'").first();
+  assert.equal(active.completed_at, null);
+
+  const completed = await adminPostAction(env, token, "update-enrolment", {
+    enrolment_id: "E-RET", status: "completed",
+  });
+  assert.equal(completed.status, 200);
+  const reCompleted = await env.DB.prepare("SELECT completed_at FROM enrolments WHERE enrolment_id = 'E-RET'").first();
+  assert.ok(reCompleted.completed_at);
+  const completedAtMs = new Date(`${reCompleted.completed_at.replace(" ", "T")}Z`).getTime();
+  assert.ok(Date.now() - completedAtMs < 60_000);
 });
 
 test("bundle enquiry is accepted in person, refused online, and not sent to Paystack", async () => {

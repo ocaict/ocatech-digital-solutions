@@ -20,6 +20,8 @@ const migration41Sql = fs.readFileSync(path.join(root, "db", "migrations", "041-
 const migration54Sql = fs.readFileSync(path.join(root, "db", "migrations", "054-lms-rich-text.sql"), "utf8");
 const migration55Sql = fs.readFileSync(path.join(root, "db", "migrations", "055-lms-activity.sql"), "utf8");
 const migration57Sql = fs.readFileSync(path.join(root, "db", "migrations", "057-lms-phase-d.sql"), "utf8");
+const migration58Sql = fs.readFileSync(path.join(root, "db", "migrations", "058-storage-registry.sql"), "utf8");
+const migration59Sql = fs.readFileSync(path.join(root, "db", "migrations", "059-retention-holds.sql"), "utf8");
 
 const LMS_TABLES = [
   "lms_courses",
@@ -57,7 +59,7 @@ test("fresh schema has all LMS tables and enrolments.group_id", () => {
   assert.ok(columns(DB, "enrolments").includes("group_id"));
 });
 
-test("migrations 034 to 041 add the same tables and columns as schema.sql", () => {
+test("incremental LMS and storage migrations match the fresh schema", () => {
   const migrated = createD1();
   migrated.exec(`
     CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT);
@@ -78,6 +80,8 @@ test("migrations 034 to 041 add the same tables and columns as schema.sql", () =
   migrated.exec(migration54Sql);
   migrated.exec(migration55Sql);
   migrated.exec(migration57Sql);
+  migrated.exec(migration58Sql);
+  migrated.exec(migration59Sql);
 
   const fresh = freshDb();
   for (const table of LMS_TABLES) {
@@ -86,6 +90,8 @@ test("migrations 034 to 041 add the same tables and columns as schema.sql", () =
   assert.ok(columns(migrated, "enrolments").includes("group_id"));
   assert.ok(columns(migrated, "lms_assessments").includes("position"));
   assert.ok(columns(migrated, "lms_attempts").includes("question_order_json"));
+  assert.deepEqual(columns(migrated, "storage_objects"), columns(fresh, "storage_objects"));
+  assert.deepEqual(columns(migrated, "retention_holds"), columns(fresh, "retention_holds"));
 });
 
 test("defaults and CHECK constraints hold", () => {

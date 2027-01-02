@@ -335,6 +335,55 @@ CREATE INDEX IF NOT EXISTS idx_project_enrolment ON project_submissions(enrolmen
 CREATE INDEX IF NOT EXISTS idx_project_student ON project_submissions(student_id);
 CREATE INDEX IF NOT EXISTS idx_topic_progress_enrolment ON topic_progress(enrolment_id);
 
+-- R2 object registry (migration 058). Bytes remain in R2; this table tracks
+-- ownership, course scope and links so cleanup does not depend on key parsing.
+CREATE TABLE IF NOT EXISTS storage_objects (
+  object_key TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL CHECK (purpose IN ('materials', 'submissions', 'receipts', 'lms')),
+  uploader_type TEXT NOT NULL CHECK (uploader_type IN ('student', 'admin')),
+  uploader_id TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0),
+  student_id TEXT,
+  course_slug TEXT,
+  linked_type TEXT CHECK (linked_type IS NULL OR linked_type IN ('project_submission', 'lms_lesson')),
+  linked_id TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'delete_pending')),
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  retention_enrolment_id TEXT,
+  CHECK (linked_type IS NOT NULL OR linked_id IS NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_storage_objects_student
+  ON storage_objects(student_id, uploaded_at);
+CREATE INDEX IF NOT EXISTS idx_storage_objects_course
+  ON storage_objects(course_slug, purpose, uploaded_at);
+CREATE INDEX IF NOT EXISTS idx_storage_objects_link
+  ON storage_objects(linked_type, linked_id);
+CREATE INDEX IF NOT EXISTS idx_storage_objects_retention_enrolment
+  ON storage_objects(retention_enrolment_id, status);
+
+-- Owner-managed exceptions to the assignment/progress retention schedule.
+CREATE TABLE IF NOT EXISTS retention_holds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  enrolment_id TEXT NOT NULL REFERENCES enrolments(enrolment_id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  held_by TEXT NOT NULL,
+  held_at TEXT NOT NULL DEFAULT (datetime('now')),
+  released_by TEXT,
+  released_at TEXT,
+  CHECK ((released_by IS NULL) = (released_at IS NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_retention_holds_active
+  ON retention_holds(enrolment_id)
+  WHERE released_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_retention_holds_enrolment
+  ON retention_holds(enrolment_id, held_at DESC);
+
 -- Email verification for seminars and tutorials (OCATECH Digital Online Classroom)
 -- Reuses the Google Apps Script Gmail relay for delivery; Cloudflare owns auth/verification.
 

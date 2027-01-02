@@ -62,7 +62,14 @@ function freshEnv() {
 }
 
 /** A pending intent row. It is the amount authority the webhook fulfils. */
-function createIntent(env, { reference, course = COURSE_A, amount, plan = "half" } = {}) {
+function createIntent(env, {
+  reference,
+  course = COURSE_A,
+  amount,
+  plan = "half",
+  phone = PHONE,
+  email = "ada@example.com",
+} = {}) {
   const amountPaid = Number.isFinite(amount)
     ? amount
     : Math.round(course.fee / 2);
@@ -71,10 +78,11 @@ function createIntent(env, { reference, course = COURSE_A, amount, plan = "half"
     INSERT INTO payments
       (reference, name, phone, email, course, course_slug, total_fee,
        amount_paid, balance_due, plan, status)
-    VALUES (?, 'Ada Lovelace', ?, 'ada@example.com', ?, ?, ?, ?, ?, ?, 'pending')
+    VALUES (?, 'Ada Lovelace', ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
   `).bind(
     reference,
-    PHONE,
+    phone,
+    email,
     course.title,
     course.slug,
     course.fee,
@@ -888,6 +896,58 @@ test("a project cannot be submitted against another student's course", async () 
 
   const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM project_submissions").first();
   assert.equal(count.total, 0);
+});
+
+test("project file submissions must be registered to the learner and become linked", async () => {
+  const env = freshEnv();
+  const owner = await payIntent(env, { reference: "OCA-PRJ-FILE-1", course: COURSE_A });
+  const other = await payIntent(env, {
+    reference: "OCA-PRJ-FILE-2",
+    course: COURSE_B,
+    phone: "08165321430",
+    email: "other@example.com",
+  });
+  const secondCourse = await payIntent(env, {
+    reference: "OCA-PRJ-FILE-3",
+    course: COURSE_B,
+  });
+  const sessionToken = await createSession(env.DB, owner.studentId);
+  const otherKey = `submissions/${other.studentId}/other.pdf`;
+  const ownKey = `submissions/${owner.studentId}/own.pdf`;
+  for (const [key, studentId] of [[otherKey, other.studentId], [ownKey, owner.studentId]]) {
+    await env.DB.prepare(
+      `INSERT INTO storage_objects
+       (object_key, purpose, uploader_type, uploader_id, original_name, content_type, size_bytes, student_id)
+       VALUES (?, 'submissions', 'student', ?, 'work.pdf', 'application/pdf', 10, ?)`,
+    ).bind(key, studentId, studentId).run();
+  }
+
+  const submitFile = (key, enrolmentId = owner.enrolmentId) => submitProject({
+    request: new Request("https://ict.ocatech.workers.dev/api/portal/submit-project", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: createSessionCookie(sessionToken),
+      },
+      body: JSON.stringify({
+        enrolment_id: enrolmentId,
+        project_title: "Portfolio",
+        project_url: `/api/portal/files/${encodeURIComponent(key)}`,
+      }),
+    }),
+    env,
+  });
+
+  const otherSubmit = await submitFile(otherKey);
+  assert.equal(otherSubmit.status, 400);
+  const own = await submitFile(ownKey);
+  assert.equal(own.status, 200, JSON.stringify(await own.clone().json()));
+  const linked = await env.DB.prepare(
+    "SELECT linked_type, linked_id FROM storage_objects WHERE object_key = ?",
+  ).bind(ownKey).first();
+  assert.deepEqual(linked, { linked_type: "project_submission", linked_id: owner.enrolmentId });
+  const reused = await submitFile(ownKey, secondCourse.enrolmentId);
+  assert.equal(reused.status, 400, "one upload cannot be linked to projects in two courses");
 });
 
 test("010 moves old attendance and projects onto the student's first course", async () => {

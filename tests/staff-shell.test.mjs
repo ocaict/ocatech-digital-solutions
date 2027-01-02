@@ -23,7 +23,7 @@ test("staff page uses the account shell with a sidebar and no public site header
 });
 
 test("sidebar links are real links and every menu item has a page", () => {
-  for (const name of ["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai", "email"]) {
+  for (const name of ["overview", "students", "courses", "files", "attendance", "projects", "enquiries", "staff", "retention", "ai", "email"]) {
     assert.match(adminHtml, new RegExp(`href="/staff/\\?page=${name}#admin-page-${name}" data-admin-page-link="${name}"`));
   }
   assert.match(adminHtml, /<a class="hidden" href="\/staff\/\?page=staff#admin-page-staff" data-admin-page-link="staff">/);
@@ -43,15 +43,18 @@ test("students and staff pages have tab links that work as URLs", () => {
 });
 
 test("role menus match the plan and keep legacy tab URLs working", () => {
-  assert.match(adminJs, /owner: \["overview", "students", "courses", "attendance", "projects", "enquiries", "staff", "ai", "email"\]/);
+  assert.match(adminJs, /owner: \["overview", "students", "courses", "files", "attendance", "projects", "enquiries", "staff", "retention", "ai", "email"\]/);
   assert.match(adminJs, /desk: \["overview", "students", "courses", "attendance", "projects", "enquiries"\]/);
-  assert.match(adminJs, /instructor: \["overview", "courses", "attendance", "projects"\]/);
+  assert.match(adminJs, /instructor: \["overview", "courses", "files", "attendance", "projects"\]/);
   assert.match(adminJs, /ROLE_HOME = \{ owner: "overview", desk: "overview", instructor: "courses" \}/);
   assert.match(adminJs, /classes: \{ page: "courses", tab: "classes" \}/);
   assert.match(adminJs, /live: \{ page: "courses", tab: "classes" \}/);
   assert.match(adminJs, /params\.get\("page"\)/);
   assert.match(adminJs, /data-admin-page-link/);
   assert.match(adminJs, /data-admin-subtab/);
+  assert.match(adminHtml, /id="admin-page-retention"[^>]*data-admin-page="retention"/);
+  assert.match(adminHtml, /id="retention-hold-reason"/);
+  assert.match(adminHtml, /id="retention-body"/);
 });
 
 test("course workspace tabs, lesson drawer and settings cards are built", () => {
