@@ -83,12 +83,15 @@
     const portalLink = actions?.querySelector(".nav-portal-link");
     if (!actions || !portalLink) return;
 
+    const staff = Boolean(data.staff);
+    const isOwner = staff && (data.role === "owner" || data.role === "admin");
+
     const details = document.createElement("details");
     details.className = "nav-group nav-account";
     const summary = document.createElement("summary");
     summary.className = "nav-trigger";
     const label = document.createElement("span");
-    label.textContent = "My account";
+    label.textContent = staff ? (isOwner ? "Admin" : "Staff") : "My account";
     summary.append(label);
     summary.insertAdjacentHTML("beforeend", '<svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>');
     details.append(summary);
@@ -101,12 +104,14 @@
     menu.append(nameEl);
 
     const path = location.pathname;
-    const links = [
-      ["My account", "/portal/", path === "/portal/" || path === "/portal"],
-      ["My courses", "/portal/courses/", path.startsWith("/portal/courses/")],
-      ["Live classes", "/portal/live/", path.startsWith("/portal/live/")],
-      ["Profile", "/portal/profile/", path.startsWith("/portal/profile/")],
-    ];
+    const links = staff
+      ? [[isOwner ? "Admin dashboard" : "Staff dashboard", "/staff/", path === "/staff/" || path === "/staff"]]
+      : [
+        ["My account", "/portal/", path === "/portal/" || path === "/portal"],
+        ["My courses", "/portal/courses/", path.startsWith("/portal/courses/")],
+        ["Live classes", "/portal/live/", path.startsWith("/portal/live/")],
+        ["Profile", "/portal/profile/", path.startsWith("/portal/profile/")],
+      ];
     links.forEach(([text, href, current]) => {
       const link = document.createElement("a");
       link.href = href;
@@ -117,7 +122,17 @@
 
     const form = document.createElement("form");
     form.method = "post";
-    form.action = "/portal/logout";
+    form.action = staff ? "/api/portal/admin?action=logout" : "/portal/logout";
+    if (staff) {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          await fetch("/api/portal/admin?action=logout", { method: "POST", credentials: "same-origin" });
+        } finally {
+          window.location.href = "/";
+        }
+      });
+    }
     const button = document.createElement("button");
     button.type = "submit";
     button.className = "nav-signout";

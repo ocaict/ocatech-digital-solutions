@@ -101,6 +101,7 @@ export function header(site, shared, assets, canonicalPath) {
 export function footer(site, shared) {
   const navLinks = [
     ...shared.nav.flatMap((group) => group.items || [[group.label, group.href]]),
+    ["Verify Certificate", "/verify/"],
   ];
   const links = navLinks
     .map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("");

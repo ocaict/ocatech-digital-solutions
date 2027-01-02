@@ -23,8 +23,8 @@ test("header has five clean top-level items in order", () => {
     "Courses",
     "Tutorials",
     "Services",
-    "Verify Certificate",
-    "About & Contact",
+    "About",
+    "Contact",
   ]);
 });
 
@@ -37,7 +37,7 @@ test("header dropdowns carry the expected high-intent links", () => {
   ]) {
     assert.ok(html.includes(`href="${href}"`), `header should link to ${href}`);
   }
-  assert.equal((html.match(/<details class="nav-group/g) || []).length, 3);
+  assert.equal((html.match(/<details class="nav-group/g) || []).length, 2);
 });
 
 test("header utility actions are Sign in and Apply, with WhatsApp only outside the nav", () => {

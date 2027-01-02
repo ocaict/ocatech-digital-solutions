@@ -132,7 +132,7 @@ for (const course of courses) {
   });
 }
 
-const expectedNavTop = ["Courses", "Tutorials", "Services", "Verify Certificate", "About & Contact"];
+const expectedNavTop = ["Courses", "Tutorials", "Services", "About", "Contact"];
 const requiredFooterLinks = [
   "/courses/", "/computer-skills-check/", "/tutorials/",
   "/services/", "/services/#quote", "/corporate-training/", "/verify/",

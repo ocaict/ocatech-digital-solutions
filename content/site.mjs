@@ -16,14 +16,8 @@ export const shared = {
         ["Corporate Training", "/corporate-training/"],
       ],
     },
-    { label: "Verify Certificate", href: "/verify/" },
-    {
-      label: "About & Contact",
-      items: [
-        ["About", "/about/"],
-        ["Contact", "/contact/"],
-      ],
-    },
+    { label: "About", href: "/about/" },
+    { label: "Contact", href: "/contact/" },
   ],
   legal: "OCATECH Digital Solutions. Registered business, BN 9677251.",
   buttons: {
