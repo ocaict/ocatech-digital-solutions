@@ -259,7 +259,10 @@ export function renderCertificatesPage({ items = [], account = null }) {
     let status = "";
     if (item.certificate) {
       status = `<p><strong>Certificate code:</strong> ${esc(item.certificate.code)} · Issued ${esc(item.certificate.issued_on || "")}</p>
-        <p><a class="button button-small" href="/verify/?code=${encodeURIComponent(item.certificate.code)}">View certificate</a></p>`;
+        <div class="lms-inline-actions">
+          <a class="button button-small" href="/verify/?code=${encodeURIComponent(item.certificate.code)}">View certificate</a>
+          <a class="button button-small button-outline" href="/portal/certificates/${encodeURIComponent(item.certificate.code)}/print" target="_blank" rel="noopener noreferrer">Print / Save PDF</a>
+        </div>`;
     } else if (item.eligible) {
       status = '<p><strong>Ready.</strong> Staff will issue your certificate from your record.</p>';
     } else if (item.missing?.length) {

@@ -876,3 +876,49 @@ test("R2 lms keys are readable only through an open lesson in an enrolled course
   env.DB.prepare("UPDATE lms_lessons SET published = 0 WHERE id = ?").bind(env.ids.l2).run();
   assert.equal(await canReadLmsKey(env.DB, accountA, l2Key), false);
 });
+
+test("Module drip schedules, course announcements, and project rubric render for learners", async () => {
+  const env = freshEnv();
+  const cookieA = await cookieFor(env.DB, 1);
+  env.DB.prepare("UPDATE lms_modules SET published = 1 WHERE id IN (1, 2)").run();
+
+  // Future unlock_at locks module 2 lessons.
+  env.DB.prepare("UPDATE lms_modules SET unlock_at = '2099-05-01' WHERE id = 2").run();
+  const courseRes = await fetchWorker(get(`/portal/courses/${CERT}/?tab=lessons`, cookieA), env);
+  assert.equal(courseRes.status, 200);
+  const courseHtml = await courseRes.text();
+  assert.match(courseHtml, /Unlocks on 1 May 2099/);
+  const lockedLesson = await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l3}/`, cookieA), env);
+  assert.equal(lockedLesson.status, 200);
+  assert.match(await lockedLesson.text(), /Unlocks on 1 May 2099/);
+
+  // Relative unlock_after_days locks while enrolment is recent, then opens when backdated.
+  env.DB.prepare("UPDATE lms_modules SET unlock_at = NULL, unlock_after_days = 7 WHERE id = 2").run();
+  env.DB.prepare("UPDATE enrolments SET enrolled_at = datetime('now') WHERE enrolment_id = 'E-1'").run();
+  const dayLockedHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=lessons`, cookieA), env)).text();
+  assert.match(dayLockedHtml, /Unlocks on /);
+
+  env.DB.prepare("UPDATE enrolments SET enrolled_at = datetime('now', '-10 days') WHERE enrolment_id = 'E-1'").run();
+  const dayOpenHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/lessons/${env.ids.l3}/`, cookieA), env)).text();
+  assert.doesNotMatch(dayOpenHtml, /This lesson is not open yet/);
+
+  // Announcements: global + matching group visible; other group hidden.
+  env.DB.prepare("INSERT INTO lms_groups (id, course_slug, name, status) VALUES (2, ?, 'Evening group', 'active')").bind(CERT).run();
+  env.DB.prepare("INSERT INTO lms_announcements (course_slug, group_id, title, body, author_name) VALUES (?, NULL, 'All hands', 'Bring your laptop.', 'Owner')").bind(CERT).run();
+  env.DB.prepare("INSERT INTO lms_announcements (course_slug, group_id, title, body, author_name) VALUES (?, 1, 'Morning update', 'Start at 9am.', 'Owner')").bind(CERT).run();
+  env.DB.prepare("INSERT INTO lms_announcements (course_slug, group_id, title, body, author_name) VALUES (?, 2, 'Evening only', 'Do not show to Morning.', 'Owner')").bind(CERT).run();
+
+  const annHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/`, cookieA), env)).text();
+  assert.ok(annHtml.includes("All hands"));
+  assert.ok(annHtml.includes("Morning update"));
+  assert.ok(!annHtml.includes("Evening only"));
+
+  // Project rubric checklist renders on Project tab.
+  env.DB.prepare(
+    "UPDATE lms_courses SET project_title = 'Portfolio site', project_instructions = 'Build one page.', project_rubric_json = ?, project_published = 1 WHERE course_slug = ?",
+  ).bind(JSON.stringify(["Clean HTML structure", "Readable on mobile"]), CERT).run();
+  const projectHtml = await (await fetchWorker(get(`/portal/courses/${CERT}/?tab=project`, cookieA), env)).text();
+  assert.ok(projectHtml.includes("Grading criteria"));
+  assert.ok(projectHtml.includes("Clean HTML structure"));
+  assert.ok(projectHtml.includes("Readable on mobile"));
+});

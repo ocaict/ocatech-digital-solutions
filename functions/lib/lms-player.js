@@ -2,7 +2,7 @@
 // Every value from the database or URL is escaped. No inline script or style,
 // so the page works under the strict portal Content-Security-Policy.
 
-import { CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS, ACCOUNT_JS } from "../generated/lms-shell.mjs";
+import { CSS, LMS_CSS, HEADER, FOOTER, MAIN, LMS_JS, LIVE_JS, ACCOUNT_JS } from "../generated/lms-shell.mjs";
 import { deliveryLabel, kindLabel, sessionView, youtubeVideoId } from "./lms.js";
 import { sanitizeRichHtml } from "./lms-html.js";
 import { projectStatusLabel } from "./lms-certificates.js";
@@ -170,6 +170,7 @@ export function layout({
 <link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
 <link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${CSS}">
+<link rel="stylesheet" href="${LMS_CSS}">
 ${extraHead}
 </head>
 <body class="lms-room-body" data-lms-room-shell>
@@ -194,6 +195,7 @@ ${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
 <link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
 <link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${CSS}">
+<link rel="stylesheet" href="${LMS_CSS}">
 ${extraHead}
 </head>
 <body>
@@ -222,6 +224,7 @@ ${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
 <link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
 <link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${CSS}">
+<link rel="stylesheet" href="${LMS_CSS}">
 ${extraHead}
 </head>
 <body class="lms-account-body lms-player-body" data-lms-player-shell${activityUrl ? ` data-lms-activity-url="${esc(activityUrl)}"` : ""}>
@@ -252,6 +255,7 @@ ${withLiveScript ? `<script src="${LIVE_JS}" defer></script>` : ""}
 <link rel="icon" href="/assets/img/favicon-192.png" sizes="192x192">
 <link rel="preload" href="/assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${CSS}">
+<link rel="stylesheet" href="${LMS_CSS}">
 ${extraHead}
 </head>
 <body class="lms-account-body" data-lms-account>
@@ -423,7 +427,7 @@ export function renderMessagePage({ heading, text, courseTitle = "", courseSlug 
 }
 
 /** Course overview page: progress, modules, lessons, live classes, project, certificate. */
-export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], quizzes = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null, account = null }) {
+export function renderCoursePage({ slug, title, summary = "", delivery, enrolment, modules, progress, states, liveClasses = [], quizzes = [], announcements = [], fee = null, certificateState = null, basePath = null, preview = false, notice = "", tab = "overview", continueUrl = null, account = null }) {
   const base = basePath || `/portal/courses/${encodeURIComponent(slug)}`;
   const group = enrolment?.group_name
     ? `<p class="text-muted">Class group: ${esc(enrolment.group_name)}</p>`
@@ -447,7 +451,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
                       <span class="lms-lesson-title">${esc(lesson.title)}</span>
                       <span class="lms-lesson-meta">${esc(meta)}</span>
                       <span class="lms-pill">Locked</span>
-                      <span class="lms-lock-note">Finish the earlier lessons first.</span>
+                      <span class="lms-lock-note">${esc(state.unlockNote || "Finish the earlier lessons first.")}</span>
                     </li>`;
                   }
                   const doneTag = state.complete ? '<span class="lms-pill lms-pill-done">Done</span>' : "";
@@ -583,6 +587,9 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     const instructionsHtml = projectSettings.instructions
       ? `<div class="lms-project-instructions">${renderLessonBody(projectSettings.instructions, projectSettings.instructions_format)}</div>`
       : "";
+    const rubricHtml = Array.isArray(projectSettings.rubric) && projectSettings.rubric.length
+      ? `<div class="lms-project-rubric"><h4 class="lms-subhead">Grading criteria</h4><ul class="lms-rubric-list">${projectSettings.rubric.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div>`
+      : "";
     let statusHtml = "";
     if (preview) {
       statusHtml = '<p class="text-muted">Preview: learner submissions, status and feedback show here.</p>';
@@ -637,6 +644,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     projectBlock = `<h3 class="lms-project-title">${esc(projectSettings.title)}</h3>
       ${dueHtml}
       ${instructionsHtml}
+      ${rubricHtml}
       ${statusHtml}
       ${submitForm}`;
   }
@@ -684,6 +692,17 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     .map(([key, label]) => `<a href="${base}/?tab=${key}"${key === currentTab ? ' class="is-active" aria-current="page"' : ""}>${esc(label)}</a>`)
     .join("");
 
+  const announcementsBlock = announcements.length
+    ? `<div class="portal-section-card lms-announcements-card">
+        <h2 class="portal-card-heading">Announcements</h2>
+        <ul class="lms-announcements-list">${announcements
+          .map((item) => `<li class="lms-announcement-item">
+            <p class="lms-announcement-title"><strong>${esc(item.title)}</strong>${item.created_at ? ` <span class="text-muted small-text">· ${esc(String(item.created_at).slice(0, 10))}</span>` : ""}</p>
+            <p class="lms-announcement-body">${esc(item.body)}</p>
+          </li>`)
+          .join("")}</ul>
+      </div>`
+    : "";
   const overviewPanel = `<div class="portal-section-card">
     <h2 class="portal-card-heading">Your progress</h2>
     ${summary ? `<p class="lms-course-summary">${esc(summary)}</p>` : ""}
@@ -699,7 +718,7 @@ export function renderCoursePage({ slug, title, summary = "", delivery, enrolmen
     </div>` : ""}
     <p class="text-muted">${esc(deliveryLabel(delivery))}</p>
     ${group}
-  </div>`;
+  </div>${announcementsBlock}`;
   const lessonsPanel = modules.length
     ? moduleCards
     : `<div class="portal-section-card"><h2 class="portal-card-heading">Lessons</h2><p class="text-muted">No lessons are published for this course yet.</p></div>`;
@@ -898,10 +917,14 @@ export function renderQuizQuestionPage({
   const quizUrl = `${base}/quizzes/${quiz.id}/`;
   const kindText = quizKindText(quiz.kind);
   const isLast = Number(index) >= Number(total) - 1;
+  const isMulti = question.kind === "multi";
+  const selectedSet = isMulti
+    ? new Set(Array.isArray(selected) ? selected.map(Number) : [])
+    : null;
   const options = (question.options || [])
     .map(
       (option, optionIndex) => `<label class="lms-quiz-option" for="quiz-choice-${optionIndex}">
-        <input type="radio" id="quiz-choice-${optionIndex}" name="choice" value="${optionIndex}"${Number(selected) === optionIndex ? " checked" : ""}>
+        <input type="${isMulti ? "checkbox" : "radio"}" id="quiz-choice-${optionIndex}" name="choice" value="${optionIndex}"${isMulti ? (selectedSet.has(optionIndex) ? " checked" : "") : (Number(selected) === optionIndex ? " checked" : "")}>
         <span>${esc(option)}</span>
       </label>`,
     )
@@ -943,7 +966,7 @@ export function renderQuizQuestionPage({
           <legend class="lms-quiz-prompt">${esc(question.prompt)}</legend>
           <div class="lms-quiz-options">${options}</div>
         </fieldset>
-        <p class="form-help">Choose one answer. You can skip a question and come back with Previous.</p>
+        <p class="form-help">${isMulti ? "Choose all answers that apply. You can skip a question and come back with Previous." : "Choose one answer. You can skip a question and come back with Previous."}</p>
         <div class="lms-quiz-nav">
           ${prevButton}
           ${nextButton}
@@ -983,8 +1006,14 @@ export function renderQuizResultPage({
     ? `<h2 class="portal-card-heading">Your answers</h2>
       <ol class="lms-quiz-review">${result.review
         .map((item, i) => {
-          const yourAnswer = item.response == null ? "Not answered" : item.options[item.response] ?? "Not answered";
-          const correctAnswer = item.options[item.correct] ?? "";
+          const formatAnswer = (val) => {
+            if (Array.isArray(val)) {
+              return val.length ? val.map((idx) => item.options[idx]).filter((v) => v !== undefined).join(", ") : "Not answered";
+            }
+            return val == null ? "Not answered" : item.options[val] ?? "Not answered";
+          };
+          const yourAnswer = formatAnswer(item.response);
+          const correctAnswer = formatAnswer(item.correct);
           return `<li class="lms-quiz-review-item">
             <p><strong>${Number(i) + 1}. ${esc(item.prompt)}</strong></p>
             <p>Your answer: ${esc(yourAnswer)}</p>
@@ -1081,7 +1110,12 @@ export function renderCourseOutline({ base = "", modules = [], states = new Map(
             .join("");
           const rows = lessonRows || quizRows ? `${lessonRows}${quizRows}` : '<li class="lms-outline-empty">No lessons in this module yet.</li>';
           const count = `${module.lessons.length} lesson${module.lessons.length === 1 ? "" : "s"}`;
-          return `<li class="lms-outline-module"><div class="lms-outline-module-head"><p class="lms-outline-module-title">${esc(module.title)}</p><span class="lms-outline-count">${count}</span></div><ol class="lms-outline-list" aria-label="${esc(module.title)}">${rows}</ol></li>`;
+          const hasCurrent = module.lessons.some((lesson) => Number(lesson.id) === Number(currentId));
+          const allDone =
+            module.lessons.length > 0 &&
+            module.lessons.every((lesson) => (states.get(lesson.id) || {}).complete);
+          const openAttr = hasCurrent || !allDone || !currentId ? " open" : "";
+          return `<li class="lms-outline-module"><details class="lms-outline-details"${openAttr}><summary class="lms-outline-module-head"><span class="lms-outline-module-title">${esc(module.title)}</span><span class="lms-outline-count">${count}${allDone ? " · Done" : ""}</span></summary><ol class="lms-outline-list" aria-label="${esc(module.title)}">${rows}</ol></details></li>`;
         })
         .join("")
     : '<li class="lms-outline-empty">No lessons are published for this course yet.</li>';
@@ -1108,6 +1142,7 @@ export function renderLessonPage({
   progress,
   isDone,
   locked = false,
+  unlockNote = "",
   prev = null,
   nextTarget = null,
   modules = [],
@@ -1168,7 +1203,7 @@ export function renderLessonPage({
   if (locked) {
     mainBlock = `<div class="portal-section-card">
       <h2 class="portal-card-heading">This lesson is locked</h2>
-      <p>Finish the earlier lessons first, then come back to this one.</p>
+      <p>${esc(unlockNote || "Finish the earlier lessons first, then come back to this one.")}</p>
       <p><a class="button button-small" href="${courseUrl}">Back to course</a></p>
     </div>`;
   } else {

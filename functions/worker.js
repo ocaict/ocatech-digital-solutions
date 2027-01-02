@@ -81,6 +81,7 @@ import {
   onRequestPostLogout as accountLogoutPost,
   onRequestPostProfile as accountProfilePost,
 } from "./api/portal/account-page.js";
+import { onRequestGet as certificatePrintGet } from "./api/portal/certificate-print.js";
 import { onRequestPost as lmsProjectPost } from "./api/portal/lms-project.js";
 import { onRequestGet as portalLmsQuizGet, onRequestPost as portalLmsQuizPost } from "./api/portal/lms-quiz.js";
 import { renderCoursePage } from "./lib/course-page.js";
@@ -631,6 +632,11 @@ export default {
     }
     if (pathname === "/portal/logout") {
       return postOnly(request, env, ctx, accountLogoutPost);
+    }
+
+    const certPrintMatch = pathname.match(/^\/portal\/certificates\/([A-Za-z0-9-]+)\/print$/);
+    if (certPrintMatch && (request.method === "GET" || request.method === "HEAD")) {
+      return secure(await certificatePrintGet({ request, env, ctx, params: { code: certPrintMatch[1] } }));
     }
 
     // Pay the full outstanding balance of one course (works without JS).

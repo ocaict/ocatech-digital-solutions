@@ -294,13 +294,17 @@ export async function onRequestPost(context) {
 
   const questionId = String(form.get("question_id") || "");
   const index = Math.max(0, Number.parseInt(String(form.get("index") || "0"), 10) || 0);
+  const targetQuestion = questions.find((q) => Number(q.id) === Number(questionId));
+  const rawChoices = targetQuestion?.kind === "multi"
+    ? form.getAll("choice").map((v) => String(v)).filter((v) => v !== "")
+    : null;
   const choice = form.get("choice");
-  if (choice !== null && String(choice) !== "") {
+  if (targetQuestion?.kind === "multi" ? rawChoices.length > 0 : (choice !== null && String(choice) !== "")) {
     const saved = await saveAttemptResponse(env.DB, {
       attempt: attemptRow,
       questions,
       questionId,
-      choice: String(choice),
+      choice: targetQuestion?.kind === "multi" ? rawChoices : String(choice),
     });
     if (!saved.ok) {
       return redirectResponse(`${attemptUrl}?q=${index}&error=${encodeURIComponent(saved.error || "bad_choice")}`, 303);

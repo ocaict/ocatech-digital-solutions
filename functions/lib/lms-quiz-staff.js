@@ -5,7 +5,7 @@ import { cleanRichField, cleanText, isKnownCourse, toInt } from "./lms-staff.js"
 import { SHOW_RESULT_OPTIONS, parseCorrect, parseOptions } from "./lms-quizzes.js";
 
 const KINDS = new Set(["quiz", "exam"]);
-const QUESTION_KINDS = new Set(["single", "truefalse"]);
+const QUESTION_KINDS = new Set(["single", "truefalse", "multi"]);
 
 function boolInt(value) {
   return value === true || value === 1 || value === "1" || value === "true" || value === "on" ? 1 : 0;
@@ -324,7 +324,7 @@ export async function saveQuestion(db, body) {
 
   const kind = body.kind === undefined ? existing?.kind || "single" : String(body.kind);
   if (!QUESTION_KINDS.has(kind)) {
-    return { ok: false, status: 400, message: "Choose Single choice or True/False." };
+    return { ok: false, status: 400, message: "Choose Single choice, Multiple answers, or True/False." };
   }
   const prompt = cleanText(body.prompt, 500);
   if (prompt.length < 2) {
@@ -343,6 +343,18 @@ export async function saveQuestion(db, body) {
     if (correct !== 0 && correct !== 1) {
       return { ok: false, status: 400, message: "Choose True or False as the correct answer." };
     }
+  } else if (kind === "multi") {
+    const rawOptions = Array.isArray(body.options) ? body.options : [];
+    options = rawOptions.map((item) => cleanText(item, 200)).filter((item) => item.length > 0).slice(0, 6);
+    if (options.length < 2) {
+      return { ok: false, status: 400, message: "Add at least two answer choices." };
+    }
+    const rawCorrect = Array.isArray(body.correct) ? body.correct : [];
+    const unique = [...new Set(rawCorrect.map((v) => toInt(v, -1)).filter((v) => Number.isInteger(v) && v >= 0 && v < options.length))].sort((a, b) => a - b);
+    if (unique.length < 1) {
+      return { ok: false, status: 400, message: "Select at least one correct answer." };
+    }
+    correct = unique;
   } else {
     const rawOptions = Array.isArray(body.options) ? body.options : [];
     options = rawOptions.map((item) => cleanText(item, 200)).filter((item) => item.length > 0).slice(0, 6);

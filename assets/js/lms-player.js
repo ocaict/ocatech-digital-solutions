@@ -63,6 +63,7 @@
         let shown = 0;
         modules.forEach((module) => {
           const title = module.querySelector(".lms-outline-module-title");
+          const details = module.querySelector(".lms-outline-details");
           const moduleMatch = Boolean(query) && title && title.textContent.toLowerCase().includes(query);
           let moduleShown = 0;
           module.querySelectorAll(".lms-outline-item").forEach((item) => {
@@ -71,6 +72,7 @@
             if (match) moduleShown += 1;
           });
           module.hidden = Boolean(query) && moduleShown === 0;
+          if (details && query && moduleShown > 0) details.open = true;
           shown += moduleShown;
         });
         if (status) status.textContent = query && shown === 0 ? "No lessons match." : "";
@@ -111,6 +113,35 @@
       if (document.visibilityState === "hidden") sendActivity();
     });
     window.addEventListener("pagehide", () => sendActivity());
+  }
+
+  // Player keyboard shortcuts: [ previous lesson, ] next lesson, / search outline.
+  if (shell) {
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
+      if (event.key === "/") {
+        const searchInput = shell.querySelector("[data-outline-search-input]");
+        if (searchInput) {
+          event.preventDefault();
+          searchInput.focus();
+        }
+      } else if (event.key === "[") {
+        const prevLink = document.querySelector('.lms-lesson-nav a.lms-nav-btn:not(.lms-nav-next)');
+        if (prevLink && prevLink.href) {
+          event.preventDefault();
+          window.location.href = prevLink.href;
+        }
+      } else if (event.key === "]") {
+        const nextLink = document.querySelector('[data-lms-next-link]');
+        if (nextLink && nextLink.href) {
+          event.preventDefault();
+          window.location.href = nextLink.href;
+        }
+      }
+    });
   }
 
   // Click-to-load YouTube player. No YouTube frame loads until the learner taps play.

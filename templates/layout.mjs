@@ -16,7 +16,7 @@ export function markExternalLinks(html) {
   });
 }
 
-export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraScripts = [], moduleScripts = [], chatSrc = "", extraHead = "", googleSiteVerification = "" }) {
+export function shell({ title, description, canonical, body, assets, jsonLd = [], noindex = false, bodyClass = "", extraStyles = [], extraScripts = [], moduleScripts = [], chatSrc = "", extraHead = "", googleSiteVerification = "" }) {
   const ld = jsonLd.map((item) => `<script type="application/ld+json">${json(item)}</script>`).join("\n");
   const robots = noindex ? "noindex, nofollow" : "index, follow";
   const verification = googleSiteVerification
@@ -48,6 +48,7 @@ ${verification}<meta name="chat-src" content="${esc(chatSrc)}">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preload" href="${assets.font}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets.css}">
+${extraStyles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 ${ld}
 ${extraHead}
 </head>
@@ -225,7 +226,7 @@ export function mobileActionBar(site, shared) {
 
 export function page(site, shared, assets, meta, inner, jsonLd = []) {
   if (meta.bare) {
-    return shell({ ...meta, assets, body: inner, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
+    return shell({ ...meta, assets, body: inner, jsonLd, extraStyles: meta.extraStyles || [], extraScripts: meta.extraScripts || [], chatSrc: "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
   }
   const canonicalPath = new URL(meta.canonical).pathname;
   const chatEnabled = Boolean(site.flags.enableChatbot);
@@ -236,5 +237,5 @@ ${inner}
 ${footer(site, shared)}
 ${chatEnabled ? chatButton(shared.chat) : ""}
 ${mobileActionBar(site, shared)}`;
-  return shell({ ...meta, assets, body, jsonLd, extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
+  return shell({ ...meta, assets, body, jsonLd, extraStyles: meta.extraStyles || [], extraScripts: meta.extraScripts || [], chatSrc: chatEnabled ? assets.chat : "", extraHead: meta.extraHead || "", googleSiteVerification: site.googleSiteVerification || "" });
 }

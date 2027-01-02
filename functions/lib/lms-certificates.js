@@ -18,13 +18,36 @@ export function projectStatusLabel(status) {
 const SETTINGS_COLUMNS = `course_slug, title, fee_kobo, level, duration, track, is_custom,
   delivery, sequential, certificate_rule, published, summary, updated_at,
   project_title, project_instructions, project_instructions_format, project_due_date, project_published,
-  require_lessons, require_project, require_exam, require_fees`;
+  project_rubric_json, require_lessons, require_project, require_exam, require_fees`;
+
+export function parseRubric(raw) {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
 
 export async function getCourseCertificateSettings(db, slug) {
-  return db
-    .prepare(`SELECT ${SETTINGS_COLUMNS} FROM lms_courses WHERE course_slug = ?`)
-    .bind(slug)
-    .first();
+  try {
+    return await db
+      .prepare(`SELECT ${SETTINGS_COLUMNS} FROM lms_courses WHERE course_slug = ?`)
+      .bind(slug)
+      .first();
+  } catch {
+    return db
+      .prepare(
+        `SELECT course_slug, title, fee_kobo, level, duration, track, is_custom,
+                delivery, sequential, certificate_rule, published, summary, updated_at,
+                project_title, project_instructions, project_instructions_format, project_due_date, project_published,
+                require_lessons, require_project, require_exam, require_fees
+         FROM lms_courses WHERE course_slug = ?`,
+      )
+      .bind(slug)
+      .first();
+  }
 }
 
 export async function getProjectSubmission(db, enrolmentId) {
@@ -92,6 +115,7 @@ export async function getCertificateEligibility(db, {
     instructions_format: courseSettings?.project_instructions_format === "html" ? "html" : "text",
     due_date: courseSettings?.project_due_date || "",
     published: flag(courseSettings?.project_published, 0) === 1,
+    rubric: parseRubric(courseSettings?.project_rubric_json),
   };
 
   let courseTree = tree;

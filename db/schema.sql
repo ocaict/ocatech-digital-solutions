@@ -538,7 +538,8 @@ CREATE TABLE IF NOT EXISTS lms_courses (
   track TEXT,
   is_custom INTEGER NOT NULL DEFAULT 0,
   created_by_staff_id TEXT,
-  project_instructions_format TEXT NOT NULL DEFAULT 'text'
+  project_instructions_format TEXT NOT NULL DEFAULT 'text',
+  project_rubric_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lms_modules (
@@ -547,7 +548,9 @@ CREATE TABLE IF NOT EXISTS lms_modules (
   title TEXT NOT NULL,
   position INTEGER NOT NULL DEFAULT 1,
   published INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  unlock_at TEXT,
+  unlock_after_days INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS lms_lessons (
@@ -636,7 +639,7 @@ CREATE TABLE IF NOT EXISTS lms_questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE CASCADE,
   kind TEXT NOT NULL DEFAULT 'single'
-    CHECK (kind IN ('single', 'truefalse')),
+    CHECK (kind IN ('single', 'truefalse', 'multi')),
   prompt TEXT NOT NULL,
   options_json TEXT,
   correct_json TEXT NOT NULL,
@@ -670,6 +673,16 @@ CREATE TABLE IF NOT EXISTS lms_answers (
   PRIMARY KEY (attempt_id, question_id)
 );
 
+CREATE TABLE IF NOT EXISTS lms_announcements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_slug TEXT NOT NULL,
+  group_id INTEGER REFERENCES lms_groups(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  author_name TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_lms_modules_course ON lms_modules(course_slug, position);
 CREATE INDEX IF NOT EXISTS idx_lms_lessons_module ON lms_lessons(module_id, position);
 CREATE INDEX IF NOT EXISTS idx_lms_lessons_session ON lms_lessons(session_id);
@@ -681,3 +694,4 @@ CREATE INDEX IF NOT EXISTS idx_lms_questions_assessment ON lms_questions(assessm
 CREATE INDEX IF NOT EXISTS idx_lms_attempts_assessment ON lms_attempts(assessment_id, account_id);
 CREATE INDEX IF NOT EXISTS idx_lms_attempts_account ON lms_attempts(account_id);
 CREATE INDEX IF NOT EXISTS idx_enrolments_group ON enrolments(group_id);
+CREATE INDEX IF NOT EXISTS idx_lms_announcements_course ON lms_announcements(course_slug, created_at DESC);

@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const adminHtml = fs.readFileSync(path.join(root, "dist", "staff", "index.html"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets", "js", "portal-admin.js"), "utf8");
-const styles = fs.readFileSync(path.join(root, "assets", "css", "styles.css"), "utf8");
+const styles = [
+  fs.readFileSync(path.join(root, "assets", "css", "styles.css"), "utf8"),
+  fs.readFileSync(path.join(root, "assets", "css", "lms.css"), "utf8"),
+].join("\n");
 
 test("staff page uses the account shell with a sidebar and no public site header", () => {
   assert.match(adminHtml, /data-lms-account/);

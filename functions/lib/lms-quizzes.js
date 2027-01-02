@@ -25,10 +25,27 @@ export function parseOptions(raw) {
 export function parseCorrect(raw) {
   try {
     const value = JSON.parse(raw || "null");
+    if (Array.isArray(value)) {
+      return [...new Set(value.map(Number).filter(Number.isInteger))].sort((a, b) => a - b);
+    }
     return Number.isInteger(value) ? value : Number.isInteger(Number(value)) ? Number(value) : null;
   } catch {
     return null;
   }
+}
+
+function normalizeMultiAnswer(raw, optionCount) {
+  if (!Array.isArray(raw)) return null;
+  const list = [...new Set(raw.map(Number).filter((v) => Number.isInteger(v) && v >= 0 && v < optionCount))].sort((a, b) => a - b);
+  return list.length ? list : null;
+}
+
+function isAnswerMatch(question, response) {
+  if (question.kind === "multi") {
+    const expected = Array.isArray(question.correct) ? [...question.correct].sort((a, b) => a - b) : [];
+    return Array.isArray(response) && expected.length > 0 && response.length === expected.length && response.every((v, i) => v === expected[i]);
+  }
+  return response !== null && response >= 0 && response < question.options.length && response === question.correct;
 }
 
 export function sqlUtcIso(value) {
@@ -343,13 +360,17 @@ export async function finalizeAttempt(db, { attempt, assessment }) {
     if (saved && saved.response_json != null) {
       try {
         const parsed = JSON.parse(saved.response_json);
-        response = Number.isInteger(parsed) ? parsed : null;
+        response = question.kind === "multi"
+          ? normalizeMultiAnswer(parsed, question.options.length)
+          : (Number.isInteger(parsed) ? parsed : null);
       } catch {
         response = null;
       }
     }
-    const isValid = response !== null && response >= 0 && response < question.options.length;
-    const correct = isValid && response === question.correct;
+    const isValid = question.kind === "multi"
+      ? Array.isArray(response) && response.length > 0
+      : response !== null && response >= 0 && response < question.options.length;
+    const correct = isValid && isAnswerMatch(question, response);
     const awarded = correct ? question.points : 0;
     scorePoints += awarded;
     await db
@@ -454,9 +475,20 @@ export async function saveAttemptResponse(db, { attempt, questions, questionId, 
   }
   const question = questions.find((item) => item.id === Number(questionId));
   if (!question) return { ok: false, status: 400, error: "bad_question", message: "Question not found." };
-  const value = Number(choice);
-  if (!Number.isInteger(value) || value < 0 || value >= question.options.length) {
-    return { ok: false, status: 400, error: "bad_choice", message: "Choose one of the given answers." };
+  let storedValue;
+  if (question.kind === "multi") {
+    const rawList = Array.isArray(choice) ? choice : [choice];
+    const clean = [...new Set(rawList.map(Number).filter((v) => Number.isInteger(v) && v >= 0 && v < question.options.length))].sort((a, b) => a - b);
+    if (!clean.length) {
+      return { ok: false, status: 400, error: "bad_choice", message: "Choose at least one answer." };
+    }
+    storedValue = clean;
+  } else {
+    const value = Number(choice);
+    if (!Number.isInteger(value) || value < 0 || value >= question.options.length) {
+      return { ok: false, status: 400, error: "bad_choice", message: "Choose one of the given answers." };
+    }
+    storedValue = value;
   }
   await db
     .prepare(
@@ -467,7 +499,7 @@ export async function saveAttemptResponse(db, { attempt, questions, questionId, 
          correct = NULL,
          awarded_points = NULL`,
     )
-    .bind(Number(attempt.id), question.id, JSON.stringify(value))
+    .bind(Number(attempt.id), question.id, JSON.stringify(storedValue))
     .run();
   return { ok: true };
 }
@@ -503,7 +535,10 @@ export async function getAttemptPageData(db, { account, quiz, attemptId, questio
   let selected = null;
   if (saved && saved.response_json != null) {
     try {
-      selected = Number(JSON.parse(saved.response_json));
+      const parsed = JSON.parse(saved.response_json);
+      selected = question.kind === "multi"
+        ? (Array.isArray(parsed) ? parsed.map(Number).filter(Number.isInteger) : [])
+        : Number(parsed);
     } catch {
       selected = null;
     }
@@ -538,20 +573,26 @@ export async function getAttemptResultData(db, { attempt, assessment }) {
         if (saved && saved.response_json != null) {
           try {
             const parsed = JSON.parse(saved.response_json);
-            response = Number.isInteger(parsed) ? parsed : null;
+            response = question.kind === "multi"
+              ? normalizeMultiAnswer(parsed, question.options.length)
+              : (Number.isInteger(parsed) ? parsed : null);
           } catch {
             response = null;
           }
         }
-        const valid = response !== null && response >= 0 && response < question.options.length;
+        const valid = question.kind === "multi"
+          ? Array.isArray(response) && response.length > 0
+          : response !== null && response >= 0 && response < question.options.length;
+        const ok = Boolean(valid && isAnswerMatch(question, response));
         return {
+          kind: question.kind,
           prompt: question.prompt,
           options: question.options,
           response: valid ? response : null,
           correct: question.correct,
-          is_correct: Boolean(valid && response === question.correct),
+          is_correct: ok,
           points: question.points,
-          awarded: valid && response === question.correct ? question.points : 0,
+          awarded: ok ? question.points : 0,
         };
       })
     : [];

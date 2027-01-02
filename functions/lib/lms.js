@@ -110,15 +110,27 @@ export async function hasPublishedContent(db, slug) {
 }
 
 export async function getCourseSettings(db, slug) {
-  return db
-    .prepare(
-      `SELECT course_slug, title, fee_kobo, is_custom, delivery, sequential, certificate_rule, published, summary,
-              project_title, project_instructions, project_instructions_format, project_due_date, project_published,
-              require_lessons, require_project, require_exam, require_fees
-       FROM lms_courses WHERE course_slug = ?`,
-    )
-    .bind(slug)
-    .first();
+  try {
+    return await db
+      .prepare(
+        `SELECT course_slug, title, fee_kobo, is_custom, delivery, sequential, certificate_rule, published, summary,
+                project_title, project_instructions, project_instructions_format, project_due_date, project_published,
+                project_rubric_json, require_lessons, require_project, require_exam, require_fees
+         FROM lms_courses WHERE course_slug = ?`,
+      )
+      .bind(slug)
+      .first();
+  } catch {
+    return db
+      .prepare(
+        `SELECT course_slug, title, fee_kobo, is_custom, delivery, sequential, certificate_rule, published, summary,
+                project_title, project_instructions, project_instructions_format, project_due_date, project_published,
+                require_lessons, require_project, require_exam, require_fees
+         FROM lms_courses WHERE course_slug = ?`,
+      )
+      .bind(slug)
+      .first();
+  }
 }
 
 /**
@@ -179,14 +191,28 @@ export function isLessonComplete(lesson, doneSet) {
 
 /** Published modules and lessons for a course, in learner order. */
 export async function getCourseTree(db, slug) {
-  const { results: moduleRows } = await db
-    .prepare(
-      `SELECT id, title, position FROM lms_modules
-       WHERE course_slug = ? AND published = 1
-       ORDER BY position ASC, id ASC`,
-    )
-    .bind(slug)
-    .all();
+  let moduleRows;
+  try {
+    const res = await db
+      .prepare(
+        `SELECT id, title, position, unlock_at, unlock_after_days FROM lms_modules
+         WHERE course_slug = ? AND published = 1
+         ORDER BY position ASC, id ASC`,
+      )
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  } catch {
+    const res = await db
+      .prepare(
+        `SELECT id, title, position FROM lms_modules
+         WHERE course_slug = ? AND published = 1
+         ORDER BY position ASC, id ASC`,
+      )
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  }
   const { results: lessonRows } = await db
     .prepare(
       `SELECT l.id, l.module_id, l.title, l.kind, l.resource_url, l.session_id,
@@ -277,20 +303,69 @@ export function progressSummary(tree, doneSet) {
   return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
+export function moduleDripLock(module, enrolment = null, now = Date.now()) {
+  if (!module) return "";
+  const rawDate = String(module.unlock_at || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    const unlockMs = Date.parse(`${rawDate}T00:00:00Z`);
+    if (Number.isFinite(unlockMs) && now < unlockMs) {
+      const label = new Date(unlockMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+      return `Unlocks on ${label}`;
+    }
+  }
+  const days = Number(module.unlock_after_days || 0);
+  if (Number.isInteger(days) && days > 0 && enrolment?.enrolled_at) {
+    const enrolledMs = Date.parse(toIsoUtc(enrolment.enrolled_at) || "");
+    if (Number.isFinite(enrolledMs)) {
+      const unlockMs = enrolledMs + days * 24 * 60 * 60 * 1000;
+      if (now < unlockMs) {
+        const label = new Date(unlockMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+        return `Unlocks on ${label}`;
+      }
+    }
+  }
+  return "";
+}
+
 /**
  * Lock state per lesson. When the course is sequential, a lesson opens only
- * after every earlier published lesson is complete.
+ * after every earlier published lesson is complete. Module drip dates or
+ * unlock-after-days also lock lessons until the unlock time arrives.
  */
-export function lessonStates(tree, doneSet, sequential) {
+export function lessonStates(tree, doneSet, sequential, { enrolment = null, now = Date.now() } = {}) {
   const states = new Map();
+  const dripByModule = new Map();
+  for (const module of tree.modules || []) {
+    dripByModule.set(Number(module.id), moduleDripLock(module, enrolment, now));
+  }
   let blocked = false;
   for (const lesson of tree.lessons) {
     const complete = isLessonComplete(lesson, doneSet);
-    const locked = Boolean(sequential) && blocked;
-    states.set(lesson.id, { locked, complete });
+    const unlockNote = dripByModule.get(Number(lesson.module_id)) || "";
+    const locked = Boolean(unlockNote) || (Boolean(sequential) && blocked);
+    states.set(lesson.id, { locked, complete, unlockNote });
     if (!complete) blocked = true;
   }
   return states;
+}
+
+/** Course and cohort announcements for learners, newest first. */
+export async function getCourseAnnouncements(db, slug, groupId = null) {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, course_slug, group_id, title, body, author_name, created_at
+         FROM lms_announcements
+         WHERE course_slug = ? AND (group_id IS NULL OR group_id = ?)
+         ORDER BY created_at DESC, id DESC
+         LIMIT 10`,
+      )
+      .bind(slug, groupId == null ? -1 : Number(groupId))
+      .all();
+    return results || [];
+  } catch {
+    return [];
+  }
 }
 
 export function neighbours(tree, lessonId, states) {

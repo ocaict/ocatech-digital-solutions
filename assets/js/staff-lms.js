@@ -615,6 +615,7 @@
       if (currentSlug === slug) setTabCount("builder", (data.modules || []).length);
       renderSettings(data.course);
       renderModules(data);
+      renderAnnouncements(data);
       renderPublishChecklist(data);
     } catch (error) {
       setMsg(error.message, "error");
@@ -700,6 +701,8 @@
       }
     }
     document.querySelector("#lms-project-due-date").value = course.project_due_date || "";
+    const projectRubric = document.querySelector("#lms-project-rubric");
+    if (projectRubric) projectRubric.value = Array.isArray(course.project_rubric) ? course.project_rubric.join("\n") : "";
     document.querySelector("#lms-project-published").checked = Boolean(course.project_published);
     setSettingsDirty(false);
   }
@@ -728,6 +731,7 @@
           project_title: document.querySelector("#lms-project-title").value,
           project_instructions: document.querySelector("#lms-project-instructions").value,
           project_instructions_format: document.querySelector("#lms-project-instructions")?._lmsRte ? "html" : "text",
+          project_rubric: document.querySelector("#lms-project-rubric")?.value || "",
           project_due_date: document.querySelector("#lms-project-due-date").value,
           project_published: document.querySelector("#lms-project-published").checked,
           require_lessons: document.querySelector("#lms-require-lessons").checked,
@@ -1009,6 +1013,14 @@
             <input type="text" id="lms-module-title-${module.id}" maxlength="160" value="${esc(module.title)}" data-module-title>
           </div>
           <div class="form-group">
+            <label for="lms-module-unlock-at-${module.id}">Unlock date (optional)</label>
+            <input type="date" id="lms-module-unlock-at-${module.id}" value="${esc(module.unlock_at || "")}" data-module-unlock-at>
+          </div>
+          <div class="form-group">
+            <label for="lms-module-unlock-days-${module.id}">Or unlock days after enrolment</label>
+            <input type="number" id="lms-module-unlock-days-${module.id}" min="0" max="3650" step="1" value="${module.unlock_after_days != null ? Number(module.unlock_after_days) : ""}" placeholder="Blank = open immediately" data-module-unlock-days>
+          </div>
+          <div class="form-group">
             <label class="lms-check-label"><input type="checkbox" data-module-published${module.published ? " checked" : ""}> Published</label>
           </div>
           <div class="form-group-btn">
@@ -1059,6 +1071,77 @@
         }
       }
     }
+  }
+
+  function renderAnnouncements(data) {
+    const groupSelect = document.querySelector("#lms-ann-group");
+    const listEl = document.querySelector("#lms-announcements-list");
+    if (groupSelect) {
+      const current = groupSelect.value;
+      const groups = data.groups || [];
+      groupSelect.innerHTML = '<option value="">All learners in course</option>' +
+        groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
+      if (current) groupSelect.value = current;
+    }
+    if (!listEl) return;
+    const rows = data.announcements || [];
+    if (!rows.length) {
+      listEl.innerHTML = '<p class="text-muted">No announcements posted yet.</p>';
+      return;
+    }
+    listEl.innerHTML = rows.map((row) => `<div class="lms-announcement-item" data-announcement-id="${row.id}">
+      <div class="lms-announcement-head">
+        <div>
+          <strong>${esc(row.title)}</strong>
+          <span class="lms-lesson-meta"> · ${esc(row.group_name || "All learners")}${row.author_name ? ` · ${esc(row.author_name)}` : ""} · ${esc(niceDate(row.created_at))}</span>
+        </div>
+        <button type="button" class="button button-small button-quiet" data-announcement-delete="${row.id}">Delete</button>
+      </div>
+      <p>${esc(row.body)}</p>
+    </div>`).join("");
+  }
+
+  const courseAnnouncementForm = document.querySelector("#lms-announcement-form");
+  const courseAnnouncementsList = document.querySelector("#lms-announcements-list");
+  if (courseAnnouncementForm) {
+    courseAnnouncementForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!currentSlug) return;
+      const btn = document.querySelector("#lms-ann-submit");
+      if (btn) btn.disabled = true;
+      try {
+        const data = await postJson("add-announcement", {
+          course_slug: currentSlug,
+          group_id: document.querySelector("#lms-ann-group")?.value || "",
+          title: document.querySelector("#lms-ann-title")?.value || "",
+          body: document.querySelector("#lms-ann-body")?.value || "",
+        });
+        courseAnnouncementForm.reset();
+        setMsg(data.message, "success");
+        await loadBuilder(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  if (courseAnnouncementsList) {
+    courseAnnouncementsList.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-announcement-delete]");
+      if (!btn || !currentSlug) return;
+      if (!window.confirm("Delete this announcement?")) return;
+      btn.disabled = true;
+      try {
+        const data = await postJson("delete-announcement", { id: Number(btn.getAttribute("data-announcement-delete")) });
+        setMsg(data.message, "success");
+        await loadBuilder(currentSlug);
+      } catch (error) {
+        setMsg(error.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   function lessonPayload(form) {
@@ -1243,11 +1326,13 @@
           } else if (moduleButton.hasAttribute("data-module-save")) {
             const title = moduleCard.querySelector("[data-module-title]")?.value.trim() || "";
             const published = Boolean(moduleCard.querySelector("[data-module-published]")?.checked);
+            const unlock_at = (moduleCard.querySelector("[data-module-unlock-at]")?.value || "").trim();
+            const unlock_after_days = (moduleCard.querySelector("[data-module-unlock-days]")?.value || "").trim();
             if (!title) {
               setMsg("Add a module title.", "error");
               return;
             }
-            const data = await postJson("update-module", { id, title, published });
+            const data = await postJson("update-module", { id, title, published, unlock_at, unlock_after_days });
             setMsg(data.message, "success");
             loadBuilder(currentSlug);
           } else if (moduleButton.hasAttribute("data-module-move")) {
@@ -2219,23 +2304,28 @@
   function renderQuestionForm(questions) {
     const editing = editingQuestionId ? questions.find((q) => Number(q.id) === Number(editingQuestionId)) : null;
     const kind = editing?.kind || "single";
-    const options = editing?.options && editing.kind === "single" ? editing.options : [];
-    const correct = editing ? Number(editing.correct) : 0;
+    const options = editing?.options && (editing.kind === "single" || editing.kind === "multi") ? editing.options : [];
+    const correct = editing && !Array.isArray(editing.correct) ? Number(editing.correct) : 0;
+    const correctMulti = new Set(Array.isArray(editing?.correct) ? editing.correct.map(Number) : []);
     const optionInputs = [0, 1, 2, 3]
       .map((i) => `<div class="form-group"><label for="lms-q-option-${i + 1}">Option ${i + 1}${i < 2 ? " *" : ""}</label><input type="text" id="lms-q-option-${i + 1}" data-quiz-option maxlength="200" value="${esc(options[i] || "")}"></div>`)
       .join("");
     const singleCorrect = [0, 1, 2, 3]
-      .map((i) => `<option value="${i + 1}"${editing && correct === i ? " selected" : ""}>Option ${i + 1}</option>`)
+      .map((i) => `<option value="${i + 1}"${editing && kind === "single" && correct === i ? " selected" : ""}>Option ${i + 1}</option>`)
+      .join("");
+    const multiCorrect = [0, 1, 2, 3]
+      .map((i) => `<label class="lms-check-label"><input type="checkbox" data-quiz-multi-correct value="${i}"${correctMulti.has(i) ? " checked" : ""}> Option ${i + 1}</label>`)
       .join("");
     const tfCorrect = `<option value="0"${editing && correct === 0 ? " selected" : ""}>True</option><option value="1"${editing && correct === 1 ? " selected" : ""}>False</option>`;
     return `<form id="lms-question-form" class="admin-form-grid" data-question-id="${editing?.id || ""}">
       <input type="hidden" name="id" value="${editing?.id || ""}">
-      <div class="form-group"><label for="lms-q-kind">Question kind</label><select id="lms-q-kind"><option value="single"${kind === "single" ? " selected" : ""}>Single choice (one correct answer)</option><option value="truefalse"${kind === "truefalse" ? " selected" : ""}>True or false</option></select></div>
+      <div class="form-group"><label for="lms-q-kind">Question kind</label><select id="lms-q-kind"><option value="single"${kind === "single" ? " selected" : ""}>Single choice (one correct answer)</option><option value="multi"${kind === "multi" ? " selected" : ""}>Multiple answers (tick all that apply)</option><option value="truefalse"${kind === "truefalse" ? " selected" : ""}>True or false</option></select></div>
       <div class="form-group"><label for="lms-q-points">Points</label><input type="number" id="lms-q-points" min="1" max="10" step="1" value="${Number(editing?.points || 1)}"></div>
       <div class="form-group form-col-full"><label for="lms-q-prompt">Question *</label><textarea id="lms-q-prompt" rows="2" maxlength="500" required>${esc(editing?.prompt || "")}</textarea></div>
-      <div class="form-col-full lms-question-kind-block${kind === "single" ? "" : " hidden"}" data-quiz-kind-block="single">
+      <div class="form-col-full lms-question-kind-block${kind === "single" || kind === "multi" ? "" : " hidden"}" data-quiz-kind-block="choices">
         <div class="admin-form-grid">${optionInputs}
-        <div class="form-group"><label for="lms-q-correct-single">Correct answer</label><select id="lms-q-correct-single">${singleCorrect}</select></div></div>
+        <div class="form-group${kind === "single" ? "" : " hidden"}" data-quiz-kind-block="single"><label for="lms-q-correct-single">Correct answer</label><select id="lms-q-correct-single">${singleCorrect}</select></div>
+        <div class="form-group form-col-full${kind === "multi" ? "" : " hidden"}" data-quiz-kind-block="multi"><span class="lms-field-label">Correct answers (tick one or more)</span><div class="lms-multi-correct-row">${multiCorrect}</div></div></div>
       </div>
       <div class="form-col-full lms-question-kind-block${kind === "truefalse" ? "" : " hidden"}" data-quiz-kind-block="truefalse">
         <div class="form-group"><label for="lms-q-correct-tf">Correct answer</label><select id="lms-q-correct-tf">${tfCorrect}</select></div>
@@ -2253,7 +2343,9 @@
     if (!kindSel) return;
     const kind = kindSel.value;
     quizEditor.querySelectorAll("[data-quiz-kind-block]").forEach((block) => {
-      block.classList.toggle("hidden", block.getAttribute("data-quiz-kind-block") !== kind);
+      const target = block.getAttribute("data-quiz-kind-block");
+      const show = target === "choices" ? (kind === "single" || kind === "multi") : target === kind;
+      block.classList.toggle("hidden", !show);
     });
   }
 
@@ -2285,16 +2377,22 @@
     if (!isNew) {
       const qList = questions.length
         ? `<div class="lms-module-card lms-quiz-question-list">${questions
-            .map((q) => `<div class="lms-project-review" data-question-id="${q.id}">
+            .map((q) => {
+              const kindLabel = q.kind === "truefalse" ? "True/False" : q.kind === "multi" ? "Multiple answers" : "Single choice";
+              const correctText = Array.isArray(q.correct)
+                ? q.correct.map((idx) => esc(q.options[idx] ?? "—")).join(", ")
+                : esc(q.options[q.correct] ?? "—");
+              return `<div class="lms-project-review" data-question-id="${q.id}">
               <p><strong>${esc(q.prompt)}</strong></p>
-              <p class="lms-lesson-meta">${q.kind === "truefalse" ? "True/False" : "Single choice"} · ${q.points} point${q.points === 1 ? "" : "s"}${q.kind === "single" ? ` · Options: ${q.options.map(esc).join(" / ")}` : ""} · Correct: ${esc(q.options[q.correct] ?? "—")}</p>
+              <p class="lms-lesson-meta">${kindLabel} · ${q.points} point${q.points === 1 ? "" : "s"}${q.kind === "single" || q.kind === "multi" ? ` · Options: ${q.options.map(esc).join(" / ")}` : ""} · Correct: ${correctText || "—"}</p>
               <div class="lms-inline-actions">
                 <button type="button" class="button button-small" data-lms-question-action="edit" data-id="${q.id}">Edit</button>
                 <button type="button" class="button button-small button-quiet" data-lms-question-action="up" data-id="${q.id}">Move up</button>
                 <button type="button" class="button button-small button-quiet" data-lms-question-action="down" data-id="${q.id}">Move down</button>
                 <button type="button" class="button button-small button-quiet" data-lms-question-action="delete" data-id="${q.id}">Delete</button>
               </div>
-            </div>`)
+            </div>`;
+            })
             .join("")}</div>`
         : '<p class="text-muted">No questions yet. Add at least one before publishing.</p>';
       questionsBlock = `<div class="portal-section-card">
@@ -2508,6 +2606,34 @@
         let correct = 0;
         if (kind === "truefalse") {
           correct = Number(form.querySelector("#lms-q-correct-tf")?.value || 0);
+        } else if (kind === "multi") {
+          const values = [1, 2, 3, 4].map((i) => (form.querySelector(`#lms-q-option-${i}`)?.value || "").trim());
+          const ticked = new Set(Array.from(form.querySelectorAll("[data-quiz-multi-correct]:checked")).map((el) => Number(el.value)));
+          const compact = [];
+          const compactCorrect = [];
+          let missingSelected = false;
+          values.forEach((text, i) => {
+            if (text) {
+              if (ticked.has(i)) compactCorrect.push(compact.length);
+              compact.push(text);
+            } else if (ticked.has(i)) {
+              missingSelected = true;
+            }
+          });
+          if (missingSelected) {
+            quizSetMsg("Every ticked correct answer must have option text.", "error");
+            return;
+          }
+          if (compact.length < 2) {
+            quizSetMsg("Add at least two answer choices.", "error");
+            return;
+          }
+          if (!compactCorrect.length) {
+            quizSetMsg("Tick at least one correct answer.", "error");
+            return;
+          }
+          options = compact;
+          correct = compactCorrect;
         } else {
           const values = [1, 2, 3, 4].map((i) => (form.querySelector(`#lms-q-option-${i}`)?.value || "").trim());
           const chosen = Number(form.querySelector("#lms-q-correct-single")?.value || 1) - 1;

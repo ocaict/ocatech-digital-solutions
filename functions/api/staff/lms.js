@@ -5,6 +5,7 @@
 
 import { verifyAdminSession, jsonResponse, isSameOrigin } from "../../lib/auth.js";
 import {
+  addAnnouncement,
   addLesson,
   addModule,
   assignGroup,
@@ -16,6 +17,7 @@ import {
   cleanText,
   courseReportCsv,
   createCourse,
+  deleteAnnouncement,
   deleteLesson,
   deleteModule,
   endClass,
@@ -69,6 +71,8 @@ const BUILDER_ACTIONS = new Set([
   "move-lesson",
   "reorder-lessons",
   "delete-lesson",
+  "add-announcement",
+  "delete-announcement",
   "schedule-class",
   "update-class",
   "cancel-class",
@@ -270,6 +274,14 @@ export async function onRequestPost(context) {
       case "delete-lesson":
         result = await deleteLesson(env.DB, body);
         if (result.ok) await audit(env, actor, "lms-delete-lesson", String(body.id));
+        break;
+      case "add-announcement":
+        result = await addAnnouncement(env.DB, body, session.name || session.actor || roleOf(session));
+        if (result.ok) await audit(env, actor, "lms-add-announcement", body.course_slug, { title: result.announcement.title });
+        break;
+      case "delete-announcement":
+        result = await deleteAnnouncement(env.DB, body);
+        if (result.ok) await audit(env, actor, "lms-delete-announcement", String(body.id));
         break;
       case "save-group":
         result = await saveGroup(env.DB, body);

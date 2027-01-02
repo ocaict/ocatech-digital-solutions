@@ -23,6 +23,7 @@ import {
   getCertificateEligibility,
   getCourseCertificateSettings,
   issueCertificate,
+  parseRubric,
   projectStatusLabel,
 } from "./lms-certificates.js";
 
@@ -256,10 +257,20 @@ export async function getCourseBuilder(db, slug, scope = {}) {
   const staffId = scope?.staffId || null;
   const settings = await getCourseCertificateSettings(db, slug);
 
-  const { results: moduleRows } = await db
-    .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
-    .bind(slug)
-    .all();
+  let moduleRows;
+  try {
+    const res = await db
+      .prepare("SELECT id, title, position, published, unlock_at, unlock_after_days FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  } catch {
+    const res = await db
+      .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  }
   const { results: lessonRows } = await db
     .prepare(
       `SELECT l.id, l.module_id, l.title, l.kind, l.body, l.body_format, l.resource_url, l.session_id,
@@ -281,6 +292,8 @@ export async function getCourseBuilder(db, slug, scope = {}) {
     title: row.title,
     position: Number(row.position || 0),
     published: Number(row.published || 0) === 1,
+    unlock_at: row.unlock_at || null,
+    unlock_after_days: row.unlock_after_days == null ? null : Number(row.unlock_after_days),
     lessons: [],
   }));
   const byId = new Map(modules.map((module) => [module.id, module]));
@@ -351,6 +364,22 @@ export async function getCourseBuilder(db, slug, scope = {}) {
     .prepare("SELECT staff_id, name, role FROM staff WHERE active = 1 AND role IN ('owner', 'instructor') ORDER BY name ASC")
     .all();
 
+  let announcements = [];
+  try {
+    const annRes = await db
+      .prepare(
+        `SELECT a.id, a.course_slug, a.group_id, a.title, a.body, a.author_name, a.created_at, g.name AS group_name
+         FROM lms_announcements a
+         LEFT JOIN lms_groups g ON g.id = a.group_id
+         WHERE a.course_slug = ?
+         ORDER BY a.created_at DESC, a.id DESC
+         LIMIT 20`,
+      )
+      .bind(slug)
+      .all();
+    announcements = annRes?.results || [];
+  } catch {}
+
   return {
     course: {
       slug,
@@ -372,6 +401,7 @@ export async function getCourseBuilder(db, slug, scope = {}) {
       project_instructions_format: settings?.project_instructions_format === "html" ? "html" : "text",
       project_due_date: settings?.project_due_date || "",
       project_published: Number(settings?.project_published || 0) === 1,
+      project_rubric: parseRubric(settings?.project_rubric_json),
       require_lessons: flagOr(settings?.require_lessons, 1) === 1,
       require_project: flagOr(settings?.require_project, 0) === 1,
       require_exam: flagOr(settings?.require_exam, 0) === 1,
@@ -393,6 +423,7 @@ export async function getCourseBuilder(db, slug, scope = {}) {
       scheduled_end_at: session.scheduled_end_at || null,
       when: formatWhen(session.scheduled_at),
     })),
+    announcements,
     instructors: instructors || [],
   };
 }
@@ -569,6 +600,11 @@ export async function saveCourse(db, body) {
   const requireProject = boolInt(body.require_project);
   const requireExam = boolInt(body.require_exam);
   const requireFees = boolInt(body.require_fees);
+  const rawRubric = Array.isArray(body.project_rubric)
+    ? body.project_rubric
+    : String(body.project_rubric || "").split(/\r?\n/);
+  const rubricList = rawRubric.map((s) => cleanText(s, 140)).filter(Boolean).slice(0, 6);
+  const projectRubricJson = rubricList.length ? JSON.stringify(rubricList) : null;
 
   if (requireProject && !projectTitle) {
     return { ok: false, status: 400, message: "Add a final project title before requiring the final project." };
@@ -590,9 +626,9 @@ export async function saveCourse(db, body) {
          course_slug, title, fee_kobo, level, duration, track, is_custom,
          delivery, sequential, certificate_rule, published, summary, updated_at,
          project_title, project_instructions, project_instructions_format, project_due_date, project_published,
-         require_lessons, require_project, require_exam, require_fees
+         project_rubric_json, require_lessons, require_project, require_exam, require_fees
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_slug) DO UPDATE SET
          title = excluded.title,
          fee_kobo = excluded.fee_kobo,
@@ -610,6 +646,7 @@ export async function saveCourse(db, body) {
          project_instructions_format = excluded.project_instructions_format,
          project_due_date = excluded.project_due_date,
          project_published = excluded.project_published,
+         project_rubric_json = excluded.project_rubric_json,
          require_lessons = excluded.require_lessons,
          require_project = excluded.require_project,
          require_exam = excluded.require_exam,
@@ -624,7 +661,7 @@ export async function saveCourse(db, body) {
       isCustom ? 1 : 0,
       delivery, sequential, certificateRule, published, summary,
       projectTitle, projectInstructions.value, projectInstructionsFormat, projectDueDate, projectPublished,
-      requireLessons, requireProject, requireExam, requireFees,
+      projectRubricJson, requireLessons, requireProject, requireExam, requireFees,
     )
     .run();
 
@@ -696,11 +733,68 @@ export async function updateModule(db, body) {
   const title = body.title === undefined ? module.title : cleanText(body.title, 160);
   if (title.length < 2) return { ok: false, status: 400, message: "Enter a module title." };
   const published = body.published === undefined ? Number(module.published || 0) : boolInt(body.published);
+  const rawUnlockAt = body.unlock_at === undefined ? (module.unlock_at || "") : cleanText(body.unlock_at, 20);
+  if (rawUnlockAt && !dateOnly(rawUnlockAt)) {
+    return { ok: false, status: 400, message: "Use a valid unlock date (YYYY-MM-DD)." };
+  }
+  const unlockAt = dateOnly(rawUnlockAt);
+  let unlockAfterDays = module.unlock_after_days ?? null;
+  if (body.unlock_after_days !== undefined) {
+    const rawDays = String(body.unlock_after_days ?? "").trim();
+    if (!rawDays) {
+      unlockAfterDays = null;
+    } else {
+      const parsedDays = toInt(rawDays, -1);
+      if (!Number.isInteger(parsedDays) || parsedDays < 0 || parsedDays > 365) {
+        return { ok: false, status: 400, message: "Unlock after days must be between 0 and 365." };
+      }
+      unlockAfterDays = parsedDays > 0 ? parsedDays : null;
+    }
+  }
   await db
-    .prepare("UPDATE lms_modules SET title = ?, published = ? WHERE id = ?")
-    .bind(title, published, module.id)
+    .prepare("UPDATE lms_modules SET title = ?, published = ?, unlock_at = ?, unlock_after_days = ? WHERE id = ?")
+    .bind(title, published, unlockAt, unlockAfterDays, module.id)
     .run();
-  return { ok: true, message: "Module saved.", module: { ...module, title, published: published === 1 } };
+  return {
+    ok: true,
+    message: "Module saved.",
+    module: { ...module, title, published: published === 1, unlock_at: unlockAt, unlock_after_days: unlockAfterDays },
+  };
+}
+
+export async function addAnnouncement(db, body, authorName = "") {
+  const slug = cleanText(body.course_slug, 80).toLowerCase();
+  if (!(await isKnownCourse(db, slug))) return { ok: false, status: 400, message: "Unknown course." };
+  const title = cleanText(body.title, 140);
+  if (title.length < 2) return { ok: false, status: 400, message: "Enter an announcement title." };
+  const text = cleanText(body.body, 1000);
+  if (text.length < 2) return { ok: false, status: 400, message: "Enter an announcement message." };
+  let groupId = null;
+  if (body.group_id !== undefined && body.group_id !== null && String(body.group_id).trim() !== "") {
+    groupId = toInt(body.group_id, 0);
+    const group = await db.prepare("SELECT id FROM lms_groups WHERE id = ? AND course_slug = ?").bind(groupId, slug).first();
+    if (!group) return { ok: false, status: 400, message: "Class group not found for this course." };
+  }
+  const inserted = await db
+    .prepare(
+      `INSERT INTO lms_announcements (course_slug, group_id, title, body, author_name)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .bind(slug, groupId, title, text, cleanText(authorName, 80) || null)
+    .run();
+  return {
+    ok: true,
+    message: "Announcement posted.",
+    announcement: { id: Number(inserted?.meta?.last_row_id || 0), course_slug: slug, group_id: groupId, title, body: text },
+  };
+}
+
+export async function deleteAnnouncement(db, body) {
+  const id = toInt(body.id, 0);
+  const existing = await db.prepare("SELECT id, course_slug FROM lms_announcements WHERE id = ?").bind(id).first();
+  if (!existing) return { ok: false, status: 404, message: "Announcement not found." };
+  await db.prepare("DELETE FROM lms_announcements WHERE id = ?").bind(id).run();
+  return { ok: true, message: "Announcement deleted.", course_slug: existing.course_slug };
 }
 
 export async function moveModule(db, body) {
@@ -1107,10 +1201,20 @@ export async function getGroupsView(db, slug, scope = {}) {
     )
     .bind(slug)
     .all();
-  const { results: moduleRows } = await db
-    .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
-    .bind(slug)
-    .all();
+  let moduleRows;
+  try {
+    const res = await db
+      .prepare("SELECT id, title, position, published, unlock_at, unlock_after_days FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  } catch {
+    const res = await db
+      .prepare("SELECT id, title, position, published FROM lms_modules WHERE course_slug = ? ORDER BY position ASC, id ASC")
+      .bind(slug)
+      .all();
+    moduleRows = res?.results || [];
+  }
 
   const liveClasses = [
     ...(liveLessons || []).map((lesson) => ({

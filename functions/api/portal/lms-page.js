@@ -3,6 +3,7 @@
 
 import {
   getActivityMap,
+  getCourseAnnouncements,
   getCourseLiveClasses,
   getCourseTree,
   getDoneSet,
@@ -93,7 +94,7 @@ export async function onRequestGet(context) {
   const tree = await getCourseTree(env.DB, slug);
   const doneSet = await getDoneSet(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
   const progress = progressSummary(tree, doneSet);
-  const states = lessonStates(tree, doneSet, access.course.sequential);
+  const states = lessonStates(tree, doneSet, access.course.sequential, { enrolment: access.enrolment });
 
   if (params?.lessonId) {
     const lesson = await getLessonDetail(env.DB, slug, Number(params.lessonId));
@@ -137,6 +138,7 @@ export async function onRequestGet(context) {
         progress,
         isDone: doneSet.has(Number(lesson.id)),
         locked: state.locked,
+        unlockNote: state.unlockNote || "",
         prev,
         nextTarget,
         modules: tree.modules,
@@ -175,6 +177,7 @@ export async function onRequestGet(context) {
   const notice = saved === "project_saved" ? noticeText(saved) : "";
   const banner = error ? errorText(error) : "";
   const activityMap = await getActivityMap(env.DB, account.id, tree.lessons.map((lesson) => lesson.id));
+  const announcements = await getCourseAnnouncements(env.DB, slug, access.enrolment?.group_id ?? null);
   const target = getResumeLesson(tree, states, activityMap);
   const continueUrl = target ? `/portal/courses/${slug}/lessons/${target.id}/` : null;
   return htmlResponse(
@@ -189,6 +192,7 @@ export async function onRequestGet(context) {
       states,
       liveClasses,
       quizzes,
+      announcements,
       fee,
       certificateState,
       tab,

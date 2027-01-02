@@ -12,8 +12,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Certificate sample and final wording.
 - [ ] Corporate pricing, invoicing/POs, certificate wording, attendance reports, coverage wording, client naming, form and nav sign-off.
 - [ ] Computer skills check review: questions, pass mark, time limit, bands, AI note and no-data policy.
-- [ ] Webinar recording/livestreaming entitlement.
-- [ ] Paid webinar payment wording and manual confirmation steps.
+- [ ] Webinar recording/livestreaming entitlement *(only if public webinars are restored)*.
 - [ ] Photo consent and any remaining photos.
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
 - [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.
@@ -78,8 +77,8 @@ Plan: [COURSE-PLAYER-PLAN.md](COURSE-PLAYER-PLAN.md). Decided 2 January 2027. Ph
 - Discount: 75% discount badge removed; current + strikethrough prices shown.
 - Privacy/retention: approved December 2026 and published. Enquiries 12 months, financial/certificate records 7 years, R2 uploads course + 6 months; analytics stays off.
 - Learner course player (2 January 2027): course outline sidebar replaces the account sidebar inside lessons; account links move to the top bar menu; video lessons use unlisted YouTube embeds; activity table stores last viewed lesson, time spent and video position; “Mark done” stays on the page and “Next” moves on.
-- Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/fees/` and receipt emails.
-- Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/fees/`.
+- Refund/deposit policy: tuition and ₦10,000 seat deposit are non-refundable after payment; refunds apply within 3–5 business days only if OCATECH cancels and does not reschedule. Published at `/refund-policy/` and linked from footer, `/courses/` and receipt emails.
+- Terms: missed classes cannot be redone; equipment must be handled with care; materials are for personal study only; certificate requires finishing classes, capstone defence and full tuition. Published at `/terms/` and linked from footer and `/courses/`.
 - Student sign-in: every enrolled student needs an email address; phone + PIN sign-in retired; students create an account at `/portal/register/` with email and password, then sign in at `/portal/login/`. Desk setup codes use `/portal/reset/`. The old `/portal/activate/` page is retired and redirects to `/portal/reset/`.
 - Corporate training at client premises: owner confirmed the team can travel to a client venue; no radius/travel fee published. `/corporate-training/` offers client venue, Onitsha lab and live online (`flags.showCorporateOnsite`).
 - Webinar host account: `ocatechskill@gmail.com` is the only account that may start or end a live webinar. Change with `WEBINAR_HOST_EMAIL`. The shared owner password cannot host.

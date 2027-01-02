@@ -523,3 +523,69 @@ test("exam attempt limit, extra attempt, reset, certificate rule and report pass
   assert.ok(auditRows.includes("lms-reset-attempts"));
   assert.ok(auditRows.includes("lms-save-quiz"));
 });
+
+test("LMS multi-answer questions render checkboxes and grade exact-set matches", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner", "owner");
+  const cookieA = await cookieFor(env.DB, 1);
+
+  const saved = await staffApiPost(env, "save-quiz", owner, {
+    course_slug: CERT,
+    title: "Web stack multi-check",
+    kind: "quiz",
+    pass_percent: 100,
+    show_result: "score_and_answers",
+    published: false,
+  });
+  assert.equal(saved.status, 200);
+  const quizId = (await saved.json()).quiz.id;
+
+  const qRes = await staffApiPost(env, "save-question", owner, {
+    assessment_id: quizId,
+    kind: "multi",
+    prompt: "Which two run in the browser?",
+    points: 2,
+    options: ["HTML", "CSS", "USB", "SQL"],
+    correct: [0, 1],
+  });
+  assert.equal(qRes.status, 200, JSON.stringify(await qRes.clone().json()));
+  const qId = (await qRes.json()).question.id;
+
+  const pubRes = await staffApiPost(env, "save-quiz", owner, { id: quizId, published: true });
+  assert.equal(pubRes.status, 200);
+
+  const quizUrl = `/portal/courses/${CERT}/quizzes/${quizId}/`;
+  // Attempt 1: partial answer (only 0) -> 0%.
+  const start1 = await fetchWorker(formPost(quizUrl, cookieA, { action: "start" }), env);
+  assert.equal(start1.status, 303);
+  const attempt1Url = locationPath(start1);
+  const page1 = await (await fetchWorker(get(attempt1Url, cookieA), env)).text();
+  assert.match(page1, /type="checkbox"[^>]*name="choice"/);
+  assert.match(page1, /Choose all answers that apply/);
+
+  const submitPartial = await fetchWorker(formPost(attempt1Url, cookieA, { question_id: String(qId), index: "0", choice: "0", go: "submit" }), env);
+  assert.equal(submitPartial.status, 303);
+  const res1Html = await (await fetchWorker(get(attempt1Url, cookieA), env)).text();
+  assert.ok(res1Html.includes("0%"));
+  assert.ok(!res1Html.includes("Passed"));
+
+  // Attempt 2: exact set [0, 1] using multi-value FormData -> 100% Passed.
+  const start2 = await fetchWorker(formPost(quizUrl, cookieA, { action: "start" }), env);
+  assert.equal(start2.status, 303);
+  const attempt2Url = locationPath(start2);
+  const multiForm = new FormData();
+  multiForm.set("question_id", String(qId));
+  multiForm.set("index", "0");
+  multiForm.append("choice", "0");
+  multiForm.append("choice", "1");
+  multiForm.set("go", "submit");
+  const submitExact = await fetchWorker(new Request(`${ORIGIN}${attempt2Url}`, {
+    method: "POST",
+    headers: { Cookie: cookieA, Origin: ORIGIN },
+    body: multiForm,
+  }), env);
+  assert.equal(submitExact.status, 303);
+  const res2Html = await (await fetchWorker(get(attempt2Url, cookieA), env)).text();
+  assert.ok(res2Html.includes("100%"));
+  assert.ok(res2Html.includes("HTML, CSS"));
+});

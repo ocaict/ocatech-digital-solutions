@@ -572,3 +572,52 @@ test("LMS lesson file uploads go under lms/<course>/ for owner and instructor on
   const badCourse = await upload(owner, { purpose: "lms", course: "not-a-course" });
   assert.equal(badCourse.status, 400);
 });
+
+test("Staff LMS builder saves drip dates, project rubric, and announcements", async () => {
+  const env = freshEnv();
+  const owner = await addStaff(env.DB, "STF-1", "Owner One", "owner");
+
+  const saveCourseRes = await apiPost(env, "save-course", owner, {
+    course_slug: CERT,
+    title: "Certificate in Computer Application",
+    pricing: "free",
+    delivery: "hybrid",
+    project_title: "Final workbook",
+    project_rubric: "Formulas work\nCharts labelled",
+    project_published: true,
+  });
+  assert.equal(saveCourseRes.status, 200);
+
+  const modAdded = await (await apiPost(env, "add-module", owner, { course_slug: CERT, title: "Week 1" })).json();
+  const modId = modAdded.module.id;
+  const builderBefore = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.deepEqual(builderBefore.course.project_rubric, ["Formulas work", "Charts labelled"]);
+
+  const modRes = await apiPost(env, "update-module", owner, {
+    id: modId,
+    title: builderBefore.modules[0].title,
+    published: true,
+    unlock_at: "2027-06-01",
+    unlock_after_days: "3",
+  });
+  assert.equal(modRes.status, 200);
+
+  const annRes = await apiPost(env, "add-announcement", owner, {
+    course_slug: CERT,
+    title: "Lab closed Friday",
+    body: "Join online at 10am instead.",
+  });
+  assert.equal(annRes.status, 200);
+  const annId = (await annRes.json()).announcement.id;
+
+  const builderAfter = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.equal(builderAfter.modules[0].unlock_at, "2027-06-01");
+  assert.equal(builderAfter.modules[0].unlock_after_days, 3);
+  assert.equal(builderAfter.announcements.length, 1);
+  assert.equal(builderAfter.announcements[0].title, "Lab closed Friday");
+
+  const delRes = await apiPost(env, "delete-announcement", owner, { id: annId });
+  assert.equal(delRes.status, 200);
+  const builderFinal = await (await apiGet(env, "course", owner, `&course=${CERT}`)).json();
+  assert.equal(builderFinal.announcements.length, 0);
+});
