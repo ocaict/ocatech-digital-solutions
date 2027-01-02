@@ -1118,6 +1118,21 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Done when:** all hand checks are ticked with date and name; build, check and tests pass after the last fix; and remaining open items are owner decisions only.
 
+### Phase 3.16 — Live-class media access and instructor controls
+
+**Current implementation.** Learners join a course class from the signed-in course room. Owners and instructors host from `/staff/live/{sessionId}/`. The host room already has participant count/list, mute/remove, raised hands, lower-all, mute-all, screen share, room lock/lobby, invitation links, elapsed time, and separate Leave / End actions. Participant mic/camera buttons are provided by the Jitsi room toolbar.
+
+- [x] Local patch: override the global deny-all mic/camera policy only on learner and host room pages, allowing the configured JaaS origin. Display capture and fullscreen are granted there for screen sharing; other pages keep the restrictive policy.
+- [x] Local patch: start learner and host audio muted and video off. Explain how to enable devices and respond to the browser permission prompt.
+- [x] Keep learner status checks running after the room opens, so the learner closes the Jitsi room and sees the ended state when the instructor ends class.
+- [ ] Deploy the media-access patch after browser checks.
+- [ ] Hand-check the learner and host flows with camera/mic allowed and denied; verify browser settings can recover a denied permission.
+- [ ] Add a host device check before class starts: preview camera, select available devices, test microphone, show a clear permission/error state, then let the instructor explicitly open the room.
+- [ ] Make host status more reliable and actionable: show participant camera/mic state, distinguish mute from request-to-unmute (never force-enable a participant’s mic), and make mute-all/lobby/lock state visible with clear failure feedback.
+- [ ] Review the mobile host layout: keep the call status and primary actions reachable, make participants a usable drawer, preserve 44 px targets and keyboard/screen-reader labels.
+- [ ] Browser-check host and learner at 360 px and desktop, including join/leave/end, screen share, lock/lobby, raised hands, and permission recovery. Recording and livestreaming stay off until the owner confirms the 8x8 entitlement.
+- **Scope confirmed:** improve course-linked live rooms only. Keep `/webinar/`, `/meet/` and `/instructor/dashboard/` retired; do not restore the public webinar flow as part of this phase.
+
 ## 7. Free-tier limits to respect in this plan
 
 Based on the values checked on 18 December 2026 (see `OWNER-ACTIONS.md`):

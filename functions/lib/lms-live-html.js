@@ -27,6 +27,18 @@ export function liveCsp(env = {}) {
   ].join("; ");
 }
 
+export function livePermissionsPolicy(env = {}) {
+  const domain = jaasConfig(env).domain.toLowerCase();
+  const validDomain = domain.length <= 253 && domain.split(".").every((label) =>
+    label.length > 0
+    && label.length <= 63
+    && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label)
+  );
+  const origin = validDomain ? `"https://${domain}"` : "";
+  const allowlist = origin ? `(${origin})` : "()";
+  return `accelerometer=(), camera=${allowlist}, display-capture=${allowlist}, fullscreen=${allowlist}, geolocation=(), microphone=${allowlist}, payment=(), usb=()`;
+}
+
 function jaasHead(env) {
   const cfg = jaasConfig(env);
   if (!cfg.domain || !cfg.appId) return { extraHead: "", scriptTags: "" };
@@ -193,7 +205,7 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
           <ul>
             <li>Keep this page open. It checks for the start and joins you at once.</li>
             <li>Use a modern browser such as Chrome, Edge, Firefox or Safari.</li>
-            <li>Allow your browser to use your microphone and camera. You can join with your camera off.</li>
+            <li>Your microphone starts muted and your camera off. Use the controls in the room to turn them on; your browser may ask for permission. You can join with your camera off.</li>
             <li>Use headphones to stop echo.</li>
             <li>If the room does not open, refresh the page and check your internet connection.</li>
             <li>Still stuck? <a class="text-link" href="/contact/">Contact us</a> and tell us the class name.</li>

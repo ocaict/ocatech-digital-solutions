@@ -15,6 +15,7 @@ import {
 } from "../../lib/lms-player.js";
 import {
   liveCsp,
+  livePermissionsPolicy,
   renderLiveListPage,
   renderRoomPage,
 } from "../../lib/lms-live-html.js";
@@ -124,7 +125,10 @@ export async function onRequestGetRoom(context) {
           account,
         }),
         200,
-        { "Content-Security-Policy": liveCsp(env) },
+        {
+          "Content-Security-Policy": liveCsp(env),
+          "Permissions-Policy": livePermissionsPolicy(env),
+        },
       );
     }
     return messageFor(access, { forRoom: true, account });
@@ -139,6 +143,9 @@ export async function onRequestGetRoom(context) {
       account,
     }),
     200,
-    { "Content-Security-Policy": liveCsp(env) },
+    {
+      "Content-Security-Policy": liveCsp(env),
+      "Permissions-Policy": livePermissionsPolicy(env),
+    },
   );
 }

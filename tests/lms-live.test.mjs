@@ -13,6 +13,7 @@ import worker from "../functions/worker.js";
 import { onRequestGet as lmsGet, onRequestPost as lmsPost } from "../functions/api/staff/lms.js";
 import { createAdminSession, ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
 import { createAccountSession } from "../functions/lib/accounts.js";
+import { livePermissionsPolicy } from "../functions/lib/lms-live-html.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
@@ -128,6 +129,20 @@ async function apiGet(env, action, cookie, extra = "") {
 async function apiPost(env, action, cookie, body) {
   return lmsPost({ request: staffPost(action, cookie, body), env });
 }
+
+test("live rooms grant media permissions only to the configured JaaS origin", () => {
+  const allowed = livePermissionsPolicy({ JAAS_DOMAIN: "8x8.vc" });
+  assert.match(allowed, /camera=\("https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /microphone=\("https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /display-capture=\("https:\/\/8x8\.vc"\)/);
+
+  const unavailable = livePermissionsPolicy({});
+  assert.match(unavailable, /camera=\(\)/);
+  assert.match(unavailable, /microphone=\(\)/);
+
+  const malformed = livePermissionsPolicy({ JAAS_DOMAIN: "8x8.vc; camera=*" });
+  assert.match(malformed, /camera=\(\)/);
+});
 
 async function joinLive(env, cookie, course, session) {
   return fetchWorker(
@@ -366,7 +381,12 @@ test("host room starts a class for owner or instructor, blocks a second live cla
 
   const hostPage = await fetchWorker(get("/staff/live/1/", owner), env);
   assert.equal(hostPage.status, 200);
-  assert.match(await hostPage.text(), /data-mode="host"/);
+  const hostHtml = await hostPage.text();
+  assert.match(hostHtml, /data-mode="host"/);
+  const mediaPolicy = hostPage.headers.get("Permissions-Policy");
+  assert.match(mediaPolicy, /camera=\("https:\/\/8x8\.vc"\)/);
+  assert.match(mediaPolicy, /microphone=\("https:\/\/8x8\.vc"\)/);
+  assert.match(mediaPolicy, /display-capture=\("https:\/\/8x8\.vc"\)/);
   const deskPage = await fetchWorker(
     get("/staff/live/1/", await addStaff(env.DB, "STF-2", "Desk One", "desk")),
     env,
@@ -402,6 +422,12 @@ test("host room starts a class for owner or instructor, blocks a second live cla
   assert.equal(ended.status, 200);
   const afterEnd = await env.DB.prepare("SELECT status FROM webinar_sessions WHERE id = 1").first();
   assert.equal(afterEnd.status, "ended");
+  const learnerPoll = await fetchWorker(
+    get(`/api/portal/lms/live?course=${CERT}&session=1`, await cookieFor(env.DB, 1)),
+    env,
+  );
+  assert.equal(learnerPoll.status, 200);
+  assert.equal((await learnerPoll.json()).status, "ended");
   assert.equal((await apiPost(env, "host-class", owner, { session_id: 1 })).status, 409);
 
   // A cancelled class cannot start.
@@ -491,6 +517,8 @@ test("attendance, report and pages work for extra classes and the room page", as
   assert.equal(scheduledHtml.includes("every 20 seconds"), true);
   assert.ok(scheduledHtml.includes("external_api.js"));
   assert.ok(scheduled.headers.get("Content-Security-Policy").includes("https://8x8.vc"));
+  assert.match(scheduled.headers.get("Permissions-Policy"), /camera=\("https:\/\/8x8\.vc"\)/);
+  assert.match(scheduled.headers.get("Permissions-Policy"), /microphone=\("https:\/\/8x8\.vc"\)/);
   assert.ok(!/\sstyle="/.test(scheduledHtml));
 
   // Live class cannot be opened through another course or by a learner not in the group.

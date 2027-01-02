@@ -13,6 +13,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Corporate pricing, invoicing/POs, certificate wording, attendance reports, coverage wording, client naming, form and nav sign-off.
 - [ ] Computer skills check review: questions, pass mark, time limit, bands, AI note and no-data policy.
 - [ ] Webinar recording/livestreaming entitlement *(only if public webinars are restored)*.
+- [x] Live-class host surface: keep public `/webinar/`, `/meet/` and `/instructor/dashboard/` retired; improve course live rooms only for now.
 - [ ] Photo consent and any remaining photos.
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
 - [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.

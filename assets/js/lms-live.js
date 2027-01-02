@@ -544,7 +544,7 @@
           subject: classTitle,
           prejoinConfig: { enabled: false },
           prejoinPageEnabled: false,
-          startWithAudioMuted: !isHost,
+          startWithAudioMuted: true,
           startWithVideoMuted: true,
           disableDeepLinking: true,
           disableThirdPartyRequests: true,
@@ -648,7 +648,6 @@
     opening = true;
     failed = false;
     setMsg("");
-    stopPolling();
     stopCountdown();
     setPill(isHost ? "Starting…" : "Opening…", false);
     setPanel({
@@ -737,7 +736,6 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) return;
       if (data.status === "live" && state !== "live") {
-        stopPolling();
         setState("live");
         await openRoom();
         return;
@@ -817,6 +815,7 @@
   } else if (isHost) {
     openRoom();
   } else if (state === "live") {
+    startPolling();
     openRoom();
   } else if (state === "scheduled") {
     updateControls();

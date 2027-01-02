@@ -11,7 +11,7 @@ import {
   redirectResponse,
   renderMessagePage,
 } from "../../lib/lms-player.js";
-import { liveCsp, renderStaffRoomPage } from "../../lib/lms-live-html.js";
+import { liveCsp, livePermissionsPolicy, renderStaffRoomPage } from "../../lib/lms-live-html.js";
 
 export async function onRequestGet(context) {
   const { request, env, params } = context;
@@ -66,6 +66,9 @@ export async function onRequestGet(context) {
       env,
     }),
     200,
-    { "Content-Security-Policy": liveCsp(env) },
+    {
+      "Content-Security-Policy": liveCsp(env),
+      "Permissions-Policy": livePermissionsPolicy(env),
+    },
   );
 }
