@@ -49,7 +49,7 @@ function liveStateText(state, when) {
 }
 
 function liveStateNote(state) {
-  if (state === "scheduled") return "The room opens when the class starts. Keep this page open; it checks again every 20 seconds.";
+  if (state === "scheduled") return "The room opens when the instructor starts the class. Keep this page open. We check every 20 seconds and join you when it starts.";
   if (state === "live") return "Join with your OCATECH account. The room opens in this page.";
   if (state === "cancelled") return "Check the course page for the next class.";
   return "Go back to the course page to see your lessons and other classes.";
@@ -113,7 +113,7 @@ function roomStateLabel(state) {
   return "Ended";
 }
 
-function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, state, backHref = "", backLabel = "" }) {
+function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, startAt = "", state, backHref = "", backLabel = "" }) {
   const isHost = mode === "host";
   const active = state === "live" || state === "scheduled";
   const joinLabel = isHost ? "Open host room" : "Join class";
@@ -123,11 +123,18 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
   const initialNote = isHost
     ? (active ? "Only the owner or an instructor can open the host room. Only one live class can run at a time." : liveStateNote(state))
     : liveStateNote(state);
+  const initialHeading = isHost && active
+    ? "Starting the class"
+    : state === "scheduled"
+      ? "Waiting for the class"
+      : state === "live"
+        ? (isHost ? "Live class" : "Joining the class")
+        : (state === "cancelled" ? "Class cancelled" : "Class ended");
   const meta = [course, when].filter(Boolean).join(" · ");
   const scheduleHref = courseSlug
     ? `/staff/?page=courses&course=${encodeURIComponent(courseSlug)}&view=classes`
     : "";
-  return `<div class="lms-room" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}" data-title="${esc(title)}" data-course-title="${esc(course)}" data-when="${esc(when)}">
+  return `<div class="lms-room" data-lms-live data-mode="${esc(mode)}" data-course="${esc(courseSlug)}" data-session="${Number(sessionId)}" data-state="${esc(state)}" data-title="${esc(title)}" data-course-title="${esc(course)}" data-when="${esc(when)}" data-start="${esc(startAt)}">
   <header class="lms-room-bar">
     <div class="lms-room-bar-lead">
       <a class="lms-room-brand" href="/" aria-label="OCATECH Digital Solutions home">
@@ -143,7 +150,6 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
       <span class="room-pill${state === "live" ? " is-live" : ""}" data-live-pill>${esc(isHost && active ? "Starting…" : roomStateLabel(state))}</span>
       <span class="room-pill room-pill-timer" data-live-timer hidden>00:00</span>
       <button type="button" class="button button-small" data-live-join hidden>${esc(joinLabel)}</button>
-      ${isHost ? "" : '<button type="button" class="button button-small button-outline" data-live-check hidden>Check again</button>'}
       ${isHost ? `<div class="lms-room-tools" data-live-host-tools hidden>
         <button type="button" class="button button-small button-quiet" data-live-people aria-expanded="false" aria-controls="lms-room-sidebar">People (<span data-live-people-count>0</span>)</button>
         <details class="lms-room-menu">
@@ -173,13 +179,26 @@ function roomCard({ mode, course = "", courseSlug = "", sessionId, title, when, 
   <div class="lms-room-workspace">
     <div class="lms-room-panel" data-live-panel>
       <div class="lms-room-panel-card">
-        <h2 class="lms-room-panel-title" data-live-heading>${esc(isHost && active ? "Starting the class" : roomStateLabel(state))}</h2>
+        <h2 class="lms-room-panel-title" data-live-heading>${esc(initialHeading)}</h2>
         <p class="lms-room-status" data-live-status role="status" aria-live="polite">${esc(initialStatus)}</p>
+        <p class="lms-room-countdown" data-live-countdown hidden></p>
         <p class="lms-room-note" data-live-note>${esc(initialNote)}</p>
         <p class="lms-room-panel-actions">
+          ${isHost ? "" : '<button type="button" class="button button-small button-outline" data-live-check hidden>Check again</button>'}
           <button type="button" class="button button-small" data-live-retry hidden>Retry</button>
           ${isHost && scheduleHref ? `<a class="button button-small button-outline" href="${esc(scheduleHref)}" data-live-schedule hidden>Schedule another class</a>` : ""}
         </p>
+        ${isHost ? "" : `<details class="lms-room-help">
+          <summary>Need help joining?</summary>
+          <ul>
+            <li>Keep this page open. It checks for the start and joins you at once.</li>
+            <li>Use a modern browser such as Chrome, Edge, Firefox or Safari.</li>
+            <li>Allow your browser to use your microphone and camera. You can join with your camera off.</li>
+            <li>Use headphones to stop echo.</li>
+            <li>If the room does not open, refresh the page and check your internet connection.</li>
+            <li>Still stuck? <a class="text-link" href="/contact/">Contact us</a> and tell us the class name.</li>
+          </ul>
+        </details>`}
         <noscript><p class="text-muted">${isHost ? "JavaScript is off. Turn on JavaScript in your browser to host the class." : "JavaScript is off. Refresh this page to check the class again. To join the room, turn on JavaScript in your browser."}</p></noscript>
       </div>
     </div>
@@ -257,6 +276,7 @@ export function renderRoomPage({ slug, courseTitle, liveClass, env, account = nu
     sessionId: liveClass.session_id,
     title: liveClass.title,
     when: liveClass.when,
+    startAt: liveClass.session_scheduled_at || "",
     state,
     backHref: `/portal/courses/${encodeURIComponent(slug)}/`,
     backLabel: "Back to course",

@@ -16,9 +16,11 @@
   const classTitle = root.getAttribute("data-title") || "Live class";
   const courseTitle = root.getAttribute("data-course-title") || "";
   const whenText = root.getAttribute("data-when") || "";
+  const startAt = root.getAttribute("data-start") || "";
   const panelEl = root.querySelector("[data-live-panel]");
   const headingEl = root.querySelector("[data-live-heading]");
   const statusEl = root.querySelector("[data-live-status]");
+  const countdownEl = root.querySelector("[data-live-countdown]");
   const noteEl = root.querySelector("[data-live-note]");
   const msgEl = root.querySelector("[data-live-msg]");
   const joinBtn = root.querySelector("[data-live-join]");
@@ -63,6 +65,9 @@
   let pollTimer = null;
   let timerStart = null;
   let timerInterval = null;
+  let countdownTimer = null;
+  let countdownStart = null;
+  let countdownHitZero = false;
   const participants = new Map();
   let peakConcurrent = 0;
   let roomLocked = false;
@@ -144,6 +149,58 @@
       timerInterval = null;
     }
     if (timerEl) timerEl.hidden = true;
+  }
+
+  function formatCountdown(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    if (days > 0) return `Starts in ${count(days, "day")}, ${count(hours, "hour")}`;
+    if (hours > 0) return `Starts in ${count(hours, "hour")}, ${count(mins, "minute")}`;
+    if (mins > 0) return `Starts in ${count(mins, "minute")}`;
+    if (secs > 0) return `Starts in ${count(secs, "second")}`;
+    return "Starting now…";
+  }
+
+  function tickCountdown() {
+    if (!countdownEl || !countdownStart) return;
+    const diff = countdownStart.getTime() - Date.now();
+    if (diff <= 0) {
+      countdownEl.textContent = "The start time has passed. Waiting for the instructor to open the room.";
+      if (!countdownHitZero) {
+        countdownHitZero = true;
+        if (!isHost && state === "scheduled") checkState();
+      }
+      return;
+    }
+    countdownEl.textContent = formatCountdown(diff);
+  }
+
+  function startCountdown() {
+    if (!countdownEl || isHost || state !== "scheduled") return;
+    countdownStart = parseUtc(startAt);
+    if (!countdownStart) {
+      countdownEl.hidden = true;
+      return;
+    }
+    countdownHitZero = false;
+    countdownEl.hidden = false;
+    tickCountdown();
+    if (!countdownTimer) countdownTimer = setInterval(tickCountdown, 1000);
+  }
+
+  function stopCountdown() {
+    if (countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    if (countdownEl) {
+      countdownEl.hidden = true;
+      countdownEl.textContent = "";
+    }
   }
 
   function joinLabel() {
@@ -415,6 +472,7 @@
       failed = false;
       stopPolling();
       stopTimer();
+      stopCountdown();
       setPill(next === "cancelled" ? "Cancelled" : "Ended", false);
       setPanel({
         heading: next === "cancelled" ? "Class cancelled" : "Class ended",
@@ -432,18 +490,22 @@
     if (next === "scheduled") {
       setPill("Scheduled", false);
       setPanel({
-        heading: "Class scheduled",
+        heading: isHost ? "Class scheduled" : "Waiting for the class",
         status: when ? `Scheduled for ${when}.` : "The date is not set yet.",
         note: isHost
           ? "Press Open host room to start the class. Only one live class can run at a time."
-          : "The room opens when the class starts. Keep this page open; it checks again every 20 seconds.",
+          : "The room opens when the instructor starts the class. Keep this page open. We check every 20 seconds and join you when it starts.",
       });
       showPanel();
       setMsg("");
       updateControls();
-      if (!isHost) startPolling();
+      if (!isHost) {
+        startCountdown();
+        startPolling();
+      }
       return;
     }
+    stopCountdown();
     setPill("Live", true);
     updateControls();
   }
@@ -587,6 +649,7 @@
     failed = false;
     setMsg("");
     stopPolling();
+    stopCountdown();
     setPill(isHost ? "Starting…" : "Opening…", false);
     setPanel({
       heading: isHost ? "Starting the class" : "Joining the class",
@@ -757,6 +820,7 @@
     openRoom();
   } else if (state === "scheduled") {
     updateControls();
+    startCountdown();
     startPolling();
   }
 })();
