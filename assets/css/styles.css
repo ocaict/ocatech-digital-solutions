@@ -917,6 +917,10 @@ button, input, select, textarea { font: inherit; }
 .steps li::before { content: counter(step); position: absolute; left: 1rem; top: 1rem; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--orange); color: var(--navy-text); font-weight: 700; }
 .steps strong { color: var(--text); }
 
+@media (min-width: 860px) {
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .gallery { display: grid; gap: 1rem; }
 .gallery figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .gallery img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
@@ -3001,9 +3005,12 @@ p.about-reg {
 
 .legal-links {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
   align-items: center;
 }
+
+.site-footer .legal-links a { white-space: nowrap; }
 
 .site-footer .legal-links a {
   font-size: .82rem;
@@ -3213,6 +3220,11 @@ p.about-reg {
 @media (min-width: 1024px) {
   .lead-grid, .course-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Course rows wrap and center, so two courses do not leave an empty column. */
+.course-grid { display: flex; flex-wrap: wrap; justify-content: center; }
+.course-grid > .course-card { flex: 1 1 260px; max-width: 420px; }
+.course-grid > .alert-box { flex: 1 0 100%; }
 
 @media (min-width: 760px) {
   .gallery { grid-template-columns: repeat(2, 1fr); }

@@ -24,7 +24,11 @@
         note.className = "alert-box alert-info";
         note.setAttribute("role", "status");
         note.dataset.homeEmpty = "";
-        note.textContent = "No course matches that search. Try another word or use the full course list.";
+        note.append(
+          document.createTextNode("No course matches that search. Try another word or "),
+          Object.assign(document.createElement("a"), { href: "/courses/", textContent: "see all courses" }),
+          document.createTextNode("."),
+        );
         grid.append(note);
       }
     } else if (note) {
