@@ -25,10 +25,10 @@
   // Already signed in? Go straight to the dashboard.
   (async () => {
     try {
-      const res = await fetch("/api/portal/me", { credentials: "same-origin" });
+      const res = await fetch("/api/portal/session", { credentials: "same-origin" });
       if (res.ok) {
         const data = await res.json();
-        if (data.ok && (data.student || data.account)) {
+        if (data.ok && data.signedIn && (!data.staff || nextUrl.startsWith("/staff"))) {
           setTimeout(() => { window.location.href = nextUrl; }, 100);
         }
       }
