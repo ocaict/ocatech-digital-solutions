@@ -227,7 +227,7 @@ CREATE INDEX IF NOT EXISTS idx_email_change_tokens_hash ON email_change_tokens(t
 CREATE TABLE IF NOT EXISTS students (
   student_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  phone TEXT NOT NULL UNIQUE,
+  phone TEXT UNIQUE,
   email TEXT,
   password_hash TEXT NOT NULL DEFAULT '',
   email_verified_at TEXT,

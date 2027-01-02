@@ -15,6 +15,10 @@ import { config } from "../functions/generated/chat-facts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const schemaSql = fs.readFileSync(path.join(root, "db", "schema.sql"), "utf8");
+const optionalPhoneMigrationSql = fs.readFileSync(
+  path.join(root, "db", "migrations", "060-optional-student-phone.sql"),
+  "utf8",
+);
 const distDir = path.join(root, "dist");
 
 function freshEnv() {
@@ -96,6 +100,57 @@ async function seedVerifiedAccount(env, { email, name, phone = null, needsComple
   return Number(result.meta?.last_row_id || 0);
 }
 
+test("optional student phone migration preserves student data and sessions", async () => {
+  const DB = createD1();
+  try {
+    DB.exec("PRAGMA foreign_keys = ON;");
+    DB.exec(`
+      CREATE TABLE accounts (id INTEGER PRIMARY KEY);
+      CREATE TABLE students (
+        student_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL UNIQUE,
+        email TEXT,
+        password_hash TEXT NOT NULL DEFAULT '',
+        email_verified_at TEXT,
+        email_verified_by TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+        notes TEXT,
+        account_id INTEGER REFERENCES accounts(id),
+        needs_completion INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX idx_students_phone ON students(phone);
+      CREATE UNIQUE INDEX idx_students_account ON students(account_id) WHERE account_id IS NOT NULL;
+      CREATE UNIQUE INDEX idx_students_email
+        ON students(lower(trim(email))) WHERE email IS NOT NULL AND trim(email) != '';
+      CREATE TABLE portal_sessions (
+        token TEXT PRIMARY KEY,
+        student_id TEXT NOT NULL REFERENCES students(student_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        expires_at TEXT NOT NULL
+      );
+      INSERT INTO accounts (id) VALUES (1);
+      INSERT INTO students (student_id, name, phone, email, account_id)
+        VALUES ('OCA-MIG', 'Existing Learner', '08030000001', 'existing@example.com', 1);
+      INSERT INTO portal_sessions (token, student_id, expires_at)
+        VALUES ('session-token', 'OCA-MIG', '2099-01-01');
+    `);
+
+    DB.exec(optionalPhoneMigrationSql);
+
+    const student = await DB.prepare("SELECT name, phone, account_id FROM students WHERE student_id = 'OCA-MIG'").first();
+    assert.deepEqual(student, { name: "Existing Learner", phone: "08030000001", account_id: 1 });
+    const session = await DB.prepare("SELECT student_id FROM portal_sessions WHERE token = 'session-token'").first();
+    assert.deepEqual(session, { student_id: "OCA-MIG" });
+    DB.prepare("INSERT INTO students (student_id, name, phone) VALUES ('OCA-NOPHONE-1', 'No Phone One', NULL)").run();
+    DB.prepare("INSERT INTO students (student_id, name, phone) VALUES ('OCA-NOPHONE-2', 'No Phone Two', NULL)").run();
+    assert.deepEqual((await DB.prepare("PRAGMA foreign_key_check").all()).results, []);
+  } finally {
+    DB.close();
+  }
+});
+
 test("staff can assign a verified account and record payment against its course", async () => {
   const env = freshEnv();
   await seedPublishedCourse(env, {
@@ -121,27 +176,27 @@ test("staff can assign a verified account and record payment against its course"
   assert.ok(!options.accounts.some((account) => account.id === pendingId));
   assert.ok(options.courses.some((course) => course.slug === "registered-account-course"));
 
-  const missingPhone = await adminPostAction(env, token, "assign-account-course", {
+  const invalidPhone = await adminPostAction(env, token, "assign-account-course", {
     account_id: accountId,
     course_slug: "registered-account-course",
+    phone: "not-a-number",
   });
-  assert.equal(missingPhone.status, 400);
-  assert.match((await missingPhone.json()).message, /phone number/i);
+  assert.equal(invalidPhone.status, 400);
 
   const assigned = await adminPostAction(env, token, "assign-account-course", {
     account_id: accountId,
     course_slug: "registered-account-course",
-    phone: "08031234567",
   });
   assert.equal(assigned.status, 200, JSON.stringify(await assigned.clone().json()));
   const assignment = await assigned.json();
   const student = await env.DB.prepare(
-    "SELECT student_id, account_id, email, email_verified_at FROM students WHERE account_id = ?",
+    "SELECT student_id, account_id, email, email_verified_at, phone FROM students WHERE account_id = ?",
   ).bind(accountId).first();
   assert.ok(student);
   assert.equal(student.student_id, assignment.student_id);
   assert.equal(Number(student.account_id), accountId);
   assert.ok(student.email_verified_at);
+  assert.equal(student.phone, null);
 
   const charge = await env.DB.prepare(
     "SELECT amount_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'charge'",
@@ -156,6 +211,7 @@ test("staff can assign a verified account and record payment against its course"
   });
   assert.equal(payment.status, 200, JSON.stringify(await payment.clone().json()));
   assert.equal((await payment.json()).receipt.balance_due, 20000);
+  assert.equal((await env.DB.prepare("SELECT phone FROM payments WHERE enrolment_id = ?").bind(assignment.enrolment_id).first()).phone, "");
 
   const accountToken = await createAccountSession(env.DB, accountId);
   const portalResponse = await portalMe({
@@ -463,6 +519,7 @@ test("built apply and admin pages expose the new controls", () => {
   assert.match(adminHtml, /id="deskpay-course"/);
   assert.match(adminHtml, /id="account-enrolment-card"/);
   assert.match(adminHtml, /id="account-enrolment-account"/);
+  assert.match(adminHtml, /Phone number \(optional\)/);
 
   const adminJs = fs.readFileSync(path.join(root, "assets", "js", "portal-admin.js"), "utf8");
   assert.doesNotMatch(adminJs, /Record Desk Payment for/);

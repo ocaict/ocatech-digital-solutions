@@ -2924,9 +2924,9 @@ function renderPortalAdmin() {
               </select>
             </div>
             <div class="form-group">
-              <label for="account-enrolment-phone">Phone number</label>
+              <label for="account-enrolment-phone">Phone number (optional)</label>
               <input type="tel" id="account-enrolment-phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="08012345678">
-              <small class="form-help" id="account-enrolment-phone-help">Only needed if the account has no phone and no matching student record.</small>
+              <small class="form-help">Add a Nigerian phone number if available.</small>
             </div>
             <p class="text-muted form-col-full" id="account-enrolment-course-fee"></p>
             <div class="form-group" id="account-enrolment-payment-fields">

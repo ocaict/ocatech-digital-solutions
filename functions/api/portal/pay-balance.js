@@ -21,6 +21,7 @@ export async function createBalanceCheckout(env, student, enrolment) {
   const courseSlug = enrolment.course_slug;
   const courseTitle = enrolment.course_title;
   const totalFee = Math.round(Number(enrolment.total_fee_kobo || 0) / 100);
+  const phone = String(student.phone || "");
   const secretKey = (env.PAYSTACK_SECRET_KEY || "").trim();
   if (!secretKey) {
     return {
@@ -42,7 +43,7 @@ export async function createBalanceCheckout(env, student, enrolment) {
     `).bind(
       reference,
       student.name,
-      student.phone,
+      phone,
       student.email || null,
       courseTitle,
       courseSlug,
@@ -56,7 +57,7 @@ export async function createBalanceCheckout(env, student, enrolment) {
     return { ok: false, status: 503, message: "Could not start the payment. Please try again." };
   }
 
-  const cleanPhone = String(student.phone || "").replace(/\D/g, "");
+  const cleanPhone = phone.replace(/\D/g, "");
   if (!student.email) {
     console.warn("payments: no-email", { reference, route: "portal/pay-balance", studentId: student.student_id });
   }
@@ -79,7 +80,7 @@ export async function createBalanceCheckout(env, student, enrolment) {
           student_id: student.student_id,
           enrolment_id: enrolment.enrolment_id,
           name: student.name,
-          phone: student.phone,
+          phone,
           course: courseTitle,
           plan: "balance_clearance",
           amountPaid: balance,

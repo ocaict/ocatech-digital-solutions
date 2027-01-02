@@ -555,7 +555,11 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, message: "This email is already linked to a different student record." }, 409);
     }
 
-    const phone = normalizePhone(clean(body.phone, 30) || account.phone || "");
+    const phoneInput = clean(body.phone, 30) || clean(account.phone, 30);
+    const phone = normalizePhone(phoneInput);
+    if (phoneInput && !/^0[789]\d{9}$/.test(phone)) {
+      return jsonResponse({ ok: false, message: "Enter a valid Nigerian phone number, or leave it blank." }, 400);
+    }
     if (!emailStudent && phone) {
       const phoneStudent = await env.DB.prepare(
         "SELECT student_id, account_id, email FROM students WHERE phone = ?",
@@ -568,7 +572,7 @@ export async function onRequestPost(context) {
       }
     }
 
-    const ensured = await ensureStudentForAccount(env.DB, account, phone);
+    const ensured = await ensureStudentForAccount(env.DB, account, phone, { allowMissingPhone: true });
     if (!ensured.ok) {
       const status = ["email_taken", "phone_taken"].includes(ensured.error) ? 409 : 400;
       return jsonResponse({ ok: false, message: ensured.message || "Could not link this account to a student record." }, status);
@@ -713,7 +717,7 @@ export async function onRequestPost(context) {
       `).bind(
         ref,
         student.name,
-        student.phone,
+        student.phone || "",
         student.email,
         courseTitle,
         courseSlug,
@@ -751,7 +755,7 @@ export async function onRequestPost(context) {
         student_id: student.student_id,
         enrolment_id: enrolmentId,
         name: student.name,
-        phone: student.phone,
+        phone: student.phone || "",
         course: courseTitle,
         amount_paid: amount,
         balance_due: newBalance,
@@ -2055,11 +2059,7 @@ export async function onRequestGet(context) {
   if (action === "account-enrolment-options") {
     const [accountsResult, courses] = await Promise.all([
       env.DB.prepare(`
-        SELECT a.id, a.name, a.email,
-               CASE WHEN trim(COALESCE(a.phone, '')) = '' AND NOT EXISTS (
-                 SELECT 1 FROM students s
-                 WHERE lower(trim(COALESCE(s.email, ''))) = lower(trim(a.email))
-               ) THEN 1 ELSE 0 END AS needs_phone
+        SELECT a.id, a.name, a.email
         FROM accounts a
         WHERE a.status = 'active'
           AND a.email_verified_at IS NOT NULL
@@ -2085,7 +2085,6 @@ export async function onRequestGet(context) {
         id: Number(account.id),
         name: account.name || "",
         email: account.email,
-        needs_phone: Number(account.needs_phone) === 1,
       })),
       courses: courses.map((course) => ({
         slug: course.slug,

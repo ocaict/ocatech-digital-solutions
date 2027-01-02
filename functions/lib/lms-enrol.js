@@ -55,9 +55,9 @@ export async function getAnyEnrolment(db, studentId, slug) {
 
 /**
  * Find or create the student record linked to this account.
- * A valid phone number is required when there is no student row yet.
+ * A valid phone number is required for self-enrolment when there is no student row.
  */
-export async function ensureStudentForAccount(db, account, rawPhone = "") {
+export async function ensureStudentForAccount(db, account, rawPhone = "", { allowMissingPhone = false } = {}) {
   const linked = await db
     .prepare("SELECT * FROM students WHERE account_id = ? LIMIT 1")
     .bind(account.id)
@@ -82,12 +82,15 @@ export async function ensureStudentForAccount(db, account, rawPhone = "") {
     }
   }
 
-  const phone = normalizePhone(rawPhone || account.phone || "");
-  if (!/^0[789]\d{9}$/.test(phone)) {
+  const phoneInput = String(rawPhone || account.phone || "").trim();
+  const phone = normalizePhone(phoneInput);
+  if ((phoneInput && !/^0[789]\d{9}$/.test(phone)) || (!phone && !allowMissingPhone)) {
     return { ok: false, error: "phone", message: "Enter a valid Nigerian phone number, for example 08012345678." };
   }
 
-  const byPhone = await db.prepare("SELECT * FROM students WHERE phone = ? LIMIT 1").bind(phone).first();
+  const byPhone = phone
+    ? await db.prepare("SELECT * FROM students WHERE phone = ? LIMIT 1").bind(phone).first()
+    : null;
   if (byPhone) {
     if (byPhone.account_id && Number(byPhone.account_id) !== Number(account.id)) {
       return { ok: false, error: "phone_taken", message: "That phone number is already on another student record." };
@@ -108,7 +111,7 @@ export async function ensureStudentForAccount(db, account, rawPhone = "") {
            (student_id, name, phone, email, password_hash, email_verified_at, status, account_id)
          VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
       )
-      .bind(studentId, name, phone, email || null, account.password_hash || "", account.email_verified_at || null, account.id)
+      .bind(studentId, name, phone || null, email || null, account.password_hash || "", account.email_verified_at || null, account.id)
       .run();
   } catch (error) {
     const raced = await db.prepare("SELECT * FROM students WHERE account_id = ? LIMIT 1").bind(account.id).first();
@@ -184,7 +187,8 @@ export async function startPaidEnrolment(env, account, course, rawPhone = "") {
 
   const reference = `OCA-ENR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const email = isValidEmail(normalizeEmail(account.email)) ? normalizeEmail(account.email) : "";
-  const customerEmail = email || `${String(student.phone).replace(/\D/g, "")}@student.ocatech.workers.dev`;
+  const phone = String(student.phone || "");
+  const customerEmail = email || `${phone.replace(/\D/g, "")}@student.ocatech.workers.dev`;
 
   try {
     await db
@@ -193,7 +197,7 @@ export async function startPaidEnrolment(env, account, course, rawPhone = "") {
            (reference, name, phone, email, course, course_slug, total_fee, amount_paid, balance_due, plan, status, student_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'full', 'pending', ?)`,
       )
-      .bind(reference, student.name, student.phone, email || null, course.title, course.slug, feeNaira, feeNaira, student.student_id)
+      .bind(reference, student.name, phone, email || null, course.title, course.slug, feeNaira, feeNaira, student.student_id)
       .run();
   } catch (error) {
     console.error("enrol: could not create payment intent", error);
@@ -215,7 +219,7 @@ export async function startPaidEnrolment(env, account, course, rawPhone = "") {
         metadata: {
           student_id: student.student_id,
           name: student.name,
-          phone: student.phone,
+          phone,
           course: course.title,
           course_slug: course.slug,
           plan: "full",

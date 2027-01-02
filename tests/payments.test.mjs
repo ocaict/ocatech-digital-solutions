@@ -342,6 +342,57 @@ test("pay/init rejects missing or invalid email with 400 and writes nothing", as
   assert.equal(payCount.total, 0);
 });
 
+test("a student without a phone can start a balance payment", async () => {
+  const env = freshEnv();
+  env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
+  await env.DB.prepare(`
+    INSERT INTO students (student_id, name, phone, email, status)
+    VALUES ('OCA-NOPHONE', 'No Phone Learner', NULL, 'no-phone@example.com', 'active')
+  `).run();
+  await env.DB.prepare(`
+    INSERT INTO enrolments (enrolment_id, student_id, course_slug, course_title, total_fee_kobo, status)
+    VALUES ('OCA-NOPHONE-DIG', 'OCA-NOPHONE', 'digital-marketing', 'Digital Marketing', 10000000, 'active')
+  `).run();
+  await env.DB.prepare(`
+    INSERT INTO ledger_entries (student_id, enrolment_id, kind, reference, amount_kobo, note)
+    VALUES ('OCA-NOPHONE', 'OCA-NOPHONE-DIG', 'charge', 'enrol:OCA-NOPHONE-DIG', 10000000, 'Course fee'),
+           ('OCA-NOPHONE', 'OCA-NOPHONE-DIG', 'payment', 'OCA-NOPHONE-P1', 5000000, 'Part payment')
+  `).run();
+
+  const originalFetch = globalThis.fetch;
+  let paystackBody;
+  globalThis.fetch = async (_url, init) => {
+    paystackBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      status: true,
+      data: { authorization_url: "https://checkout.paystack.com/test", access_code: "acc", reference: "ref" },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const token = await createSession(env.DB, "OCA-NOPHONE");
+    const response = await payBalancePost({
+      request: new Request("https://ict.ocatech.workers.dev/api/portal/pay-balance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://ict.ocatech.workers.dev",
+          Cookie: `${COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({ enrolment_id: "OCA-NOPHONE-DIG" }),
+      }),
+      env,
+    });
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    const intent = await env.DB.prepare("SELECT phone FROM payments WHERE reference = ?").bind(result.reference).first();
+    assert.equal(intent.phone, "");
+    assert.equal(paystackBody.email, "no-phone@example.com");
+    assert.equal(paystackBody.metadata.phone, "");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("pay-balance logs payments: no-email for a legacy student with no email", async () => {
   const env = freshEnv();
   const warnings = [];

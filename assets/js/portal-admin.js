@@ -53,7 +53,6 @@
   const accountEnrolmentAccount = document.querySelector("#account-enrolment-account");
   const accountEnrolmentCourse = document.querySelector("#account-enrolment-course");
   const accountEnrolmentPhone = document.querySelector("#account-enrolment-phone");
-  const accountEnrolmentPhoneHelp = document.querySelector("#account-enrolment-phone-help");
   const accountEnrolmentCourseFee = document.querySelector("#account-enrolment-course-fee");
   const accountEnrolmentPaid = document.querySelector("#account-enrolment-paid");
   const accountEnrolmentPaymentFields = document.querySelector("#account-enrolment-payment-fields");
@@ -583,14 +582,7 @@
   }
 
   function updateAccountEnrolmentFields() {
-    const account = accountEnrolmentAccounts.find((item) => String(item.id) === accountEnrolmentAccount?.value);
     const course = accountEnrolmentCourses.find((item) => item.slug === accountEnrolmentCourse?.value);
-    if (accountEnrolmentPhone) accountEnrolmentPhone.required = Boolean(account?.needs_phone);
-    if (accountEnrolmentPhoneHelp) {
-      accountEnrolmentPhoneHelp.textContent = account?.needs_phone
-        ? "Enter a valid Nigerian phone number to create the student record."
-        : "Only needed if the account has no phone and no matching student record.";
-    }
 
     const fee = Math.max(0, Math.round(Number(course?.fee_naira || 0)));
     if (accountEnrolmentCourseFee) {
