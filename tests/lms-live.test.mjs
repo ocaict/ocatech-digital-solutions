@@ -132,9 +132,9 @@ async function apiPost(env, action, cookie, body) {
 
 test("live rooms grant media permissions only to the configured JaaS origin", () => {
   const allowed = livePermissionsPolicy({ JAAS_DOMAIN: "8x8.vc" });
-  assert.match(allowed, /camera=\("https:\/\/8x8\.vc"\)/);
-  assert.match(allowed, /microphone=\("https:\/\/8x8\.vc"\)/);
-  assert.match(allowed, /display-capture=\("https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /camera=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /microphone=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /display-capture=\(self "https:\/\/8x8\.vc"\)/);
 
   const unavailable = livePermissionsPolicy({});
   assert.match(unavailable, /camera=\(\)/);
@@ -384,9 +384,9 @@ test("host room starts a class for owner or instructor, blocks a second live cla
   const hostHtml = await hostPage.text();
   assert.match(hostHtml, /data-mode="host"/);
   const mediaPolicy = hostPage.headers.get("Permissions-Policy");
-  assert.match(mediaPolicy, /camera=\("https:\/\/8x8\.vc"\)/);
-  assert.match(mediaPolicy, /microphone=\("https:\/\/8x8\.vc"\)/);
-  assert.match(mediaPolicy, /display-capture=\("https:\/\/8x8\.vc"\)/);
+  assert.match(mediaPolicy, /camera=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(mediaPolicy, /microphone=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(mediaPolicy, /display-capture=\(self "https:\/\/8x8\.vc"\)/);
   const deskPage = await fetchWorker(
     get("/staff/live/1/", await addStaff(env.DB, "STF-2", "Desk One", "desk")),
     env,
@@ -517,8 +517,8 @@ test("attendance, report and pages work for extra classes and the room page", as
   assert.equal(scheduledHtml.includes("every 20 seconds"), true);
   assert.ok(scheduledHtml.includes("external_api.js"));
   assert.ok(scheduled.headers.get("Content-Security-Policy").includes("https://8x8.vc"));
-  assert.match(scheduled.headers.get("Permissions-Policy"), /camera=\("https:\/\/8x8\.vc"\)/);
-  assert.match(scheduled.headers.get("Permissions-Policy"), /microphone=\("https:\/\/8x8\.vc"\)/);
+  assert.match(scheduled.headers.get("Permissions-Policy"), /camera=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(scheduled.headers.get("Permissions-Policy"), /microphone=\(self "https:\/\/8x8\.vc"\)/);
   assert.ok(!/\sstyle="/.test(scheduledHtml));
 
   // Live class cannot be opened through another course or by a learner not in the group.

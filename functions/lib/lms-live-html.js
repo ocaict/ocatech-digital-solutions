@@ -34,8 +34,7 @@ export function livePermissionsPolicy(env = {}) {
     && label.length <= 63
     && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label)
   );
-  const origin = validDomain ? `"https://${domain}"` : "";
-  const allowlist = origin ? `(${origin})` : "()";
+  const allowlist = validDomain ? `(self "https://${domain}")` : "()";
   return `accelerometer=(), camera=${allowlist}, display-capture=${allowlist}, fullscreen=${allowlist}, geolocation=(), microphone=${allowlist}, payment=(), usb=()`;
 }
 

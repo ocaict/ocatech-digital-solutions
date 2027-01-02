@@ -1122,7 +1122,7 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 **Current implementation.** Learners join a course class from the signed-in course room. Owners and instructors host from `/staff/live/{sessionId}/`. The host room already has participant count/list, mute/remove, raised hands, lower-all, mute-all, screen share, room lock/lobby, invitation links, elapsed time, and separate Leave / End actions. Participant mic/camera buttons are provided by the Jitsi room toolbar.
 
-- [x] Local patch: override the global deny-all mic/camera policy only on learner and host room pages, allowing the configured JaaS origin. Display capture and fullscreen are granted there for screen sharing; other pages keep the restrictive policy.
+- [x] Local patch: override the global deny-all mic/camera policy only on learner and host room pages, allowing the site and configured JaaS origin to match the static policy. Display capture and fullscreen are granted there for screen sharing; other pages keep the restrictive policy.
 - [x] Local patch: start learner and host audio muted and video off. Explain how to enable devices and respond to the browser permission prompt.
 - [x] Keep learner status checks running after the room opens, so the learner closes the Jitsi room and sees the ended state when the instructor ends class.
 - [ ] Deploy the media-access patch after browser checks.
