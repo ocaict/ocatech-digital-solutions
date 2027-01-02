@@ -68,7 +68,7 @@ export async function onRequestGet(context) {
     200,
     {
       "Content-Security-Policy": liveCsp(env),
-      "Permissions-Policy": livePermissionsPolicy(env),
+      "Permissions-Policy": livePermissionsPolicy(env, { allowDisplayCapture: true }),
     },
   );
 }

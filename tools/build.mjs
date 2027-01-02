@@ -2901,6 +2901,51 @@ function renderPortalAdmin() {
       </div>
 
       <div id="admin-page-courses" class="admin-page" data-admin-page="courses">
+        <section class="portal-section-card" id="account-enrolment-card">
+          <div class="portal-card-header-flex">
+            <div>
+              <h2 class="portal-card-heading">Assign a course to a registered account</h2>
+              <p class="text-muted">Choose an active, verified account that is not linked to a student record yet. Instructors can assign only to their groups or courses they created. Payment recording stays with the owner and front desk.</p>
+            </div>
+            <button type="button" class="button button-small button-outline" id="account-enrolment-refresh">Refresh accounts</button>
+          </div>
+          <div id="account-enrolment-msg" class="alert-box hidden" role="status"></div>
+          <form id="account-enrolment-form" class="admin-form-grid">
+            <div class="form-group">
+              <label for="account-enrolment-account">Verified account *</label>
+              <select id="account-enrolment-account" required>
+                <option value="">Loading verified accounts…</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="account-enrolment-course">Published course *</label>
+              <select id="account-enrolment-course" required>
+                <option value="">Loading courses…</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="account-enrolment-phone">Phone number</label>
+              <input type="tel" id="account-enrolment-phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="08012345678">
+              <small class="form-help" id="account-enrolment-phone-help">Only needed if the account has no phone and no matching student record.</small>
+            </div>
+            <p class="text-muted form-col-full" id="account-enrolment-course-fee"></p>
+            <div class="form-group" id="account-enrolment-payment-fields">
+              <label for="account-enrolment-paid">Amount paid today (₦)</label>
+              <input type="number" id="account-enrolment-paid" min="0" step="1" value="0">
+            </div>
+            <div class="form-group" id="account-enrolment-channel-field">
+              <label for="account-enrolment-channel">Payment method</label>
+              <select id="account-enrolment-channel">
+                <option value="cash_at_center">Cash at centre</option>
+                <option value="pos_at_center">POS</option>
+                <option value="bank_transfer">Bank transfer</option>
+              </select>
+            </div>
+            <div class="form-group-btn">
+              <button type="submit" class="button" id="account-enrolment-submit">Assign course</button>
+            </div>
+          </form>
+        </section>
         <div id="lms-list-view">
         <div class="portal-section-card hidden" id="lms-new-course-card">
           <h3 class="portal-card-heading">Create a new course</h3>

@@ -14,6 +14,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 - [ ] Computer skills check review: questions, pass mark, time limit, bands, AI note and no-data policy.
 - [ ] Webinar recording/livestreaming entitlement *(only if public webinars are restored)*.
 - [x] Live-class host surface: keep public `/webinar/`, `/meet/` and `/instructor/dashboard/` retired; improve course live rooms only for now.
+- [x] Course live-class access: enrolled users qualify regardless of course fee; free and paid courses follow the same rule (confirmed 2 January 2027).
 - [ ] Photo consent and any remaining photos.
 - [ ] Account sign-up: confirm open sign-up, optional phone, and the account email sender.
 - [ ] Legacy completion: choose Option A (email a 6-digit code) or Option B (remove the code) in `docs/COMPLETE-REGISTRATION-EMAIL-CODE-PLAN.md`.
@@ -42,6 +43,7 @@ Engineering plan: [docs/LMS-MIGRATION-PLAN.md](docs/LMS-MIGRATION-PLAN.md).
 | Skills check privacy | Confirm storing no result/name/phone/per-question answer is intended | Nothing is saved (no lead, score or analytics) |
 | Skills check instructor note | Review one AI note and fallback wording before wider promotion | Groq writes 70–110 words from topic counts only; written fallback used if Groq is slow/down/timeout |
 | Webinar recording | Is recording/livestreaming included in the 8x8 plan? | Not confirmed. Tokens request `false` for recording, livestreaming, transcription and outbound calls. Enable only after 8x8 confirms the entitlement |
+| Course live-class access | Confirmed 2 January 2027: only users enrolled in the course may access its live classes, regardless of fee | Current app checks account, enrolment, course/session, group and sequential lesson access. Active and completed enrolment records both qualify |
 | Paid webinar payment | Confirm the WhatsApp wording (“I have paid… please confirm my seat”) and how people pay before the host marks them as paid | Free and paid webinars both work. The paid page shows the host-set price and a WhatsApp link; unpaid visitors cannot enter until the host clicks **Mark as Paid**. No bank details, card form, gateway, webhook or refund flow is shown |
 | Photo consent | Confirmation that everyone pictured agreed to appear on the website | Supplied photos are used with factual alt text only |
 | Account sign-up | Confirm open sign-up for everyone, phone optional, and that a verified email sender (Resend domain or Apps Script relay) is acceptable | Built 28 Dec 2026: anyone can create one account with name, email and password; a 6-digit email code confirms it. Sign-up is closed while no email sender works. Existing students were copied into accounts |

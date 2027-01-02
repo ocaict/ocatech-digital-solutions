@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 
 import { createD1 } from "./helpers/d1.mjs";
 import { onRequestGet as adminGet, onRequestPost as adminPost } from "../functions/api/portal/admin.js";
+import { onRequestGet as portalMe } from "../functions/api/portal/me.js";
 import { onRequestPost as applyPost } from "../functions/api/apply.js";
 import { onRequestPost as payInitPost } from "../functions/api/pay/init.js";
-import { createAdminSession, ADMIN_COOKIE_NAME } from "../functions/lib/auth.js";
+import { createAdminSession, ADMIN_COOKIE_NAME, COOKIE_NAME } from "../functions/lib/auth.js";
+import { createAccountSession } from "../functions/lib/accounts.js";
 import { config } from "../functions/generated/chat-facts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -68,6 +70,170 @@ async function seedLead(env, { type = "learn", name, phone, email = null, course
   `).bind(type, name, phone, email, course, service, message, status).run();
   return Number(result.meta?.last_row_id || 0);
 }
+
+async function seedPublishedCourse(env, { slug, title, feeKobo = 0, staffId = null }) {
+  await env.DB.prepare(`
+    INSERT INTO lms_courses
+      (course_slug, title, fee_kobo, delivery, published, is_custom, created_by_staff_id)
+    VALUES (?, ?, ?, 'self_paced', 1, 1, ?)
+  `).bind(slug, title, feeKobo, staffId).run();
+  const module = await env.DB.prepare(`
+    INSERT INTO lms_modules (course_slug, title, position, published)
+    VALUES (?, 'Start here', 1, 1)
+  `).bind(slug).run();
+  await env.DB.prepare(`
+    INSERT INTO lms_lessons (module_id, title, kind, body, position, published)
+    VALUES (?, 'Introduction', 'text', 'Welcome.', 1, 1)
+  `).bind(Number(module.meta?.last_row_id || 0)).run();
+}
+
+async function seedVerifiedAccount(env, { email, name, phone = null, needsCompletion = 0 }) {
+  const result = await env.DB.prepare(`
+    INSERT INTO accounts
+      (email, name, phone, password_hash, email_verified_at, status, needs_completion)
+    VALUES (?, ?, ?, 'test-password-hash', ?, 'active', ?)
+  `).bind(email, name, phone, needsCompletion ? null : "2027-01-02 12:00:00", needsCompletion).run();
+  return Number(result.meta?.last_row_id || 0);
+}
+
+test("staff can assign a verified account and record payment against its course", async () => {
+  const env = freshEnv();
+  await seedPublishedCourse(env, {
+    slug: "registered-account-course",
+    title: "Registered Account Course",
+    feeKobo: 3000000,
+  });
+  const accountId = await seedVerifiedAccount(env, {
+    email: "registered@example.com",
+    name: "Registered Learner",
+  });
+  const pendingId = await seedVerifiedAccount(env, {
+    email: "pending@example.com",
+    name: "Pending Learner",
+    needsCompletion: 1,
+  });
+  const token = await createAdminSession(env.DB);
+
+  const optionsResponse = await adminGetAction(env, token, "account-enrolment-options");
+  assert.equal(optionsResponse.status, 200);
+  const options = await optionsResponse.json();
+  assert.ok(options.accounts.some((account) => account.id === accountId));
+  assert.ok(!options.accounts.some((account) => account.id === pendingId));
+  assert.ok(options.courses.some((course) => course.slug === "registered-account-course"));
+
+  const missingPhone = await adminPostAction(env, token, "assign-account-course", {
+    account_id: accountId,
+    course_slug: "registered-account-course",
+  });
+  assert.equal(missingPhone.status, 400);
+  assert.match((await missingPhone.json()).message, /phone number/i);
+
+  const assigned = await adminPostAction(env, token, "assign-account-course", {
+    account_id: accountId,
+    course_slug: "registered-account-course",
+    phone: "08031234567",
+  });
+  assert.equal(assigned.status, 200, JSON.stringify(await assigned.clone().json()));
+  const assignment = await assigned.json();
+  const student = await env.DB.prepare(
+    "SELECT student_id, account_id, email, email_verified_at FROM students WHERE account_id = ?",
+  ).bind(accountId).first();
+  assert.ok(student);
+  assert.equal(student.student_id, assignment.student_id);
+  assert.equal(Number(student.account_id), accountId);
+  assert.ok(student.email_verified_at);
+
+  const charge = await env.DB.prepare(
+    "SELECT amount_kobo FROM ledger_entries WHERE enrolment_id = ? AND kind = 'charge'",
+  ).bind(assignment.enrolment_id).first();
+  assert.equal(charge.amount_kobo, 3000000);
+
+  const payment = await adminPostAction(env, token, "record-payment", {
+    student_id: assignment.student_id,
+    enrolment_id: assignment.enrolment_id,
+    amount: 10000,
+    channel: "bank_transfer",
+  });
+  assert.equal(payment.status, 200, JSON.stringify(await payment.clone().json()));
+  assert.equal((await payment.json()).receipt.balance_due, 20000);
+
+  const accountToken = await createAccountSession(env.DB, accountId);
+  const portalResponse = await portalMe({
+    request: new Request("https://ict.ocatech.workers.dev/api/portal/me", {
+      headers: { Cookie: `${COOKIE_NAME}=${accountToken}` },
+    }),
+    env,
+  });
+  const portal = await portalResponse.json();
+  assert.equal(portalResponse.status, 200);
+  assert.equal(portal.student.enrolments[0].course_slug, "registered-account-course");
+
+  const refreshed = await adminGetAction(env, token, "account-enrolment-options");
+  assert.ok(!(await refreshed.json()).accounts.some((account) => account.id === accountId));
+});
+
+test("instructors can assign only to their course groups and cannot record payment", async () => {
+  const env = freshEnv();
+  await env.DB.prepare(`
+    INSERT INTO staff (staff_id, name, email, role, password_hash, active)
+    VALUES ('STF-ASSIGN', 'Instructor One', 'instructor@example.com', 'instructor', 'test-hash', 1)
+  `).run();
+  await seedPublishedCourse(env, {
+    slug: "instructor-group-course",
+    title: "Instructor Group Course",
+    feeKobo: 2000000,
+  });
+  await seedPublishedCourse(env, {
+    slug: "instructor-owned-course",
+    title: "Instructor Owned Course",
+    staffId: "STF-ASSIGN",
+  });
+  await seedPublishedCourse(env, {
+    slug: "unassigned-course",
+    title: "Unassigned Course",
+    feeKobo: 1000000,
+  });
+  await env.DB.prepare(`
+    INSERT INTO lms_groups (course_slug, name, instructor_staff_id, status)
+    VALUES ('instructor-group-course', 'Instructor group', 'STF-ASSIGN', 'active')
+  `).run();
+  const accountId = await seedVerifiedAccount(env, {
+    email: "instructor-assignee@example.com",
+    name: "Instructor Assignee",
+    phone: "08031234568",
+  });
+  const token = await createAdminSession(env.DB, {
+    role: "instructor",
+    staffId: "STF-ASSIGN",
+  });
+
+  const optionsResponse = await adminGetAction(env, token, "account-enrolment-options");
+  assert.equal(optionsResponse.status, 200);
+  const options = await optionsResponse.json();
+  assert.ok(options.accounts.some((account) => account.id === accountId));
+  assert.ok(options.courses.some((course) => course.slug === "instructor-group-course"));
+  assert.ok(options.courses.some((course) => course.slug === "instructor-owned-course"));
+  assert.ok(!options.courses.some((course) => course.slug === "unassigned-course"));
+
+  const denied = await adminPostAction(env, token, "assign-account-course", {
+    account_id: accountId,
+    course_slug: "unassigned-course",
+  });
+  assert.equal(denied.status, 403);
+
+  const assigned = await adminPostAction(env, token, "assign-account-course", {
+    account_id: accountId,
+    course_slug: "instructor-group-course",
+  });
+  assert.equal(assigned.status, 200);
+
+  const payment = await adminPostAction(env, token, "record-payment", {
+    student_id: (await assigned.json()).student_id,
+    amount: 1000,
+    channel: "cash_at_center",
+  });
+  assert.equal(payment.status, 403);
+});
 
 test("leads inbox requires staff sign-in and returns filtered leads with counts", async () => {
   const env = freshEnv();
@@ -295,9 +461,12 @@ test("built apply and admin pages expose the new controls", () => {
   assert.match(adminHtml, /id="leads-table-body"/);
   assert.match(adminHtml, /id="deskpay-modal"/);
   assert.match(adminHtml, /id="deskpay-course"/);
+  assert.match(adminHtml, /id="account-enrolment-card"/);
+  assert.match(adminHtml, /id="account-enrolment-account"/);
 
   const adminJs = fs.readFileSync(path.join(root, "assets", "js", "portal-admin.js"), "utf8");
   assert.doesNotMatch(adminJs, /Record Desk Payment for/);
   assert.doesNotMatch(adminJs, /Payment Channel:/);
   assert.match(adminJs, /enrolment_id: enrolmentId/);
+  assert.match(adminJs, /assign-account-course/);
 });

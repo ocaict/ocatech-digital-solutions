@@ -134,13 +134,14 @@ Get short answers before building:
 
 **First slice built 28 December 2026** (not deployed yet):
 - One `/staff/` page holds the records tools and a **Live classes** tab (the old host dashboard). `/portal/admin/` and `/instructor/dashboard/` now redirect to `/staff/` (the host link goes to `/staff/?tab=live`). The old staff sign-in card is gone; signed-out visitors go to `/portal/login/`.
-- New `instructor` role (migration `033-staff-invites.sql`). Instructors see the Live classes tab by default and cannot take payments, edit enquiries or change student records.
+- New `instructor` role (migration `033-staff-invites.sql`). Instructors see the Live classes tab by default and cannot take payments or edit enquiries. Course assignment is limited to their assigned groups and custom courses they created.
 - Staff invite by email: owner fills name, email and role on the Staff tab; the invitee sets a password on `/staff/accept/` and then signs in on the main sign-in page. Invites expire in 7 days, work once, and are revoked on disable or resend. If email is not set up, the owner gets a link to copy.
-- Still open in 3.1: enrol a student by account email; remove the shared `ADMIN_PASSWORD` path once a named owner signs in; retire the desk activation flow and redirect `/portal/activate/`.
+- **Verified account enrolment implemented 2 January 2027:** Staff can assign a published course to an active, verified account from `/staff/?page=courses`. The flow links an existing same-email student row or creates a linked student record. Instructors are limited to their assigned groups and custom courses they created; payment recording remains with the owner and front desk.
+- Still open in 3.1: remove the shared `ADMIN_PASSWORD` path once a named owner signs in; retire the desk activation flow and redirect `/portal/activate/`.
 
 - Merge `/portal/admin/` and `/instructor/dashboard/` into one `/staff/` area with tabs by role: owner, desk, instructor. Keep old URLs redirecting.
 - Staff create an account invite by email (same token system as reset codes) and choose the role in the `staff` table.
-- Staff can enrol a student by account email. If the email has no account, send an invite. The learner signs up, confirms, and the enrolment links to the account.
+- Account enrolment is available only after the learner completes registration and verifies the email. Payment records are separate and instructors cannot create them.
 - Remove the staff sign-in card, then the shared password path, then desk activation codes.
 - Keep `/portal/activate/` redirecting to `/portal/login/` for old links until owner confirms it can go.
 
@@ -1120,18 +1121,42 @@ Built in this slice: builder Free/Paid choice with one whole-naira price; free s
 
 ### Phase 3.16 — Live-class media access and instructor controls
 
-**Current implementation.** Learners join a course class from the signed-in course room. Owners and instructors host from `/staff/live/{sessionId}/`. The host room already has participant count/list, mute/remove, raised hands, lower-all, mute-all, screen share, room lock/lobby, invitation links, elapsed time, and separate Leave / End actions. Participant mic/camera buttons are provided by the Jitsi room toolbar.
+**Current implementation.** Learners join a course class from the signed-in course room. Owners and instructors host from `/staff/live/{sessionId}/`. The host room already has participant count/list, mute/remove, raised hands, lower-all, mute-all, screen share, room lock/lobby, invitation links, elapsed time, and separate Leave / End actions. Learners keep mic, camera, chat, raise hand, participants, settings, fullscreen and leave controls; learner invite and screen-share controls are hidden.
 
-- [x] Local patch: override the global deny-all mic/camera policy only on learner and host room pages, allowing the site and configured JaaS origin to match the static policy. Display capture and fullscreen are granted there for screen sharing; other pages keep the restrictive policy.
-- [x] Local patch: start learner and host audio muted and video off. Explain how to enable devices and respond to the browser permission prompt.
+- [x] Deployed room-only mic/camera policy for the site and configured JaaS origin; other pages remain restrictive. Display capture is allowed only on host room pages.
+- [x] Learner and host audio start muted and video starts off; learner guidance explains the browser permission prompt.
 - [x] Keep learner status checks running after the room opens, so the learner closes the Jitsi room and sees the ended state when the instructor ends class.
-- [ ] Deploy the media-access patch after browser checks.
-- [ ] Hand-check the learner and host flows with camera/mic allowed and denied; verify browser settings can recover a denied permission.
+- [x] Owner confirmed on 2 January 2027 that mic and camera now work in the production room.
+- [ ] Hand-check permission denial and recovery, mobile layout, and host/learner flows at 360 px and desktop.
 - [ ] Add a host device check before class starts: preview camera, select available devices, test microphone, show a clear permission/error state, then let the instructor explicitly open the room.
 - [ ] Make host status more reliable and actionable: show participant camera/mic state, distinguish mute from request-to-unmute (never force-enable a participant’s mic), and make mute-all/lobby/lock state visible with clear failure feedback.
 - [ ] Review the mobile host layout: keep the call status and primary actions reachable, make participants a usable drawer, preserve 44 px targets and keyboard/screen-reader labels.
 - [ ] Browser-check host and learner at 360 px and desktop, including join/leave/end, screen share, lock/lobby, raised hands, and permission recovery. Recording and livestreaming stay off until the owner confirms the 8x8 entitlement.
 - **Scope confirmed:** improve course-linked live rooms only. Keep `/webinar/`, `/meet/` and `/instructor/dashboard/` retired; do not restore the public webinar flow as part of this phase.
+
+### Phase 3.17 — Course-enrolment access and participant controls (planned)
+
+**Review (2 January 2027).**
+
+- **Confirmed rule:** live classes in course modules are for an account enrolled in that course, regardless of whether the course is free or paid. The page, status API and join-token API call `getLiveSessionAccess()` → `getLmsAccess()` before returning a room or token. Access also requires a published course and the requested session to belong to that course. Group-specific extra classes are filtered by the learner’s enrolment group, and sequential lesson locks apply.
+- Enrolment records with status `active` **and** `completed` qualify. If “enrolled” should mean active only, that needs a separate owner decision.
+- Existing tests cover signed-out, not-enrolled, disabled-account, cross-course, wrong-group and sequential-lock cases. A test explicitly confirms course live joins need no webinar booking or payment rows.
+- The host-only “Copy learner link” and “Copy invitation text” controls copy the course room URL, not a join token. Learners can copy or share the page URL manually; the app still checks their account and enrolment. Removing a copy button cannot prevent URL sharing.
+- Learner invite and screen-share controls are omitted from the Jitsi toolbar, and the learner response denies display capture. Mic/camera, chat and raise hand remain available; the host retains screen sharing.
+- JaaS JWTs currently use `room: "*"` and a four-hour lifetime, and the configured room name is shared across course sessions. The browser must receive the JWT to join, so a learner can inspect and share it. The app’s enrollment check runs when a token is issued; it cannot re-check a copied token at JaaS.
+- The host “End class” action updates the LMS session and closes the host’s local iframe. Learners close their iframe when the status poll sees the ended state. The code does not currently request JaaS to terminate the conference or revoke already-issued tokens.
+
+**Recommended implementation order.**
+
+1. **Keep the server-side enrolment gate as the authority.** Make sure every room page, status poll and token-issuing join path continues to use the same course/session/group/sequence check. The copied course URL should remain safe to share because it is not an access token.
+2. **Scope tokens to one class.** Give each course session a distinct JaaS room name and issue an exact-room JWT instead of `room: "*"`. Keep tokens out of URLs and shorten expiry to the class window plus a small reconnection grace period. Confirm JaaS requires JWTs for direct room joins and verify room-claim/expiry behavior before changing the shared JWT helper.
+3. **Reduce student-side sharing controls where supported.** Implemented locally: hide learner invite and screen-share, deny learner display capture, and retain mic/camera, chat and raise hand. Preserve host screen-share, participant management and room controls. Verify the JaaS toolbar and browser policy in a live learner/host test; toolbar hiding is UX, not authorization.
+4. **End the provider room, not only the LMS record.** Check the supported JaaS host command/API for ending a conference and removing participants. If available, trigger it when the instructor ends class; retain the status poll as a fallback. Verify that old tokens cannot rejoin after the class ends.
+5. **Add focused checks.** Test active and completed enrolments; free and paid courses; signed-out, unenrolled, disabled-account, cross-course, wrong-group and sequential-lock cases; token scope/expiry; and host/learner end behavior. A shared URL must never mint a token for the wrong account/course.
+
+**Limitations.** No web app can prevent someone from copying a normal URL, taking a screenshot, or sharing account credentials. The important distinction is that a URL is not a credential: every app join must re-check account and course enrolment, and JaaS must require a short-lived token scoped to that class. Concurrent-session limits and attendance alerts can discourage account sharing, but cannot eliminate it and should be a later, owner-approved measure.
+
+**JaaS references checked 2 January 2027:** [8x8 JaaS IFrame API overview](https://developer.8x8.com/jaas/docs/iframe-api-overview) and [Jitsi IFrame API options](https://jitsi.github.io/handbook/docs/dev-guide/dev-guide-iframe/). The latter documents `configOverwrite` and `interfaceConfigOverwrite`; validate the exact options supported by the current JaaS deployment before implementation.
 
 ## 7. Free-tier limits to respect in this plan
 

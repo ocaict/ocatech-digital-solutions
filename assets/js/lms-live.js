@@ -11,6 +11,16 @@
 
   const mode = root.getAttribute("data-mode") || "learner";
   const isHost = mode === "host";
+  const learnerToolbarButtons = [
+    "microphone",
+    "camera",
+    "chat",
+    "raisehand",
+    "participants-pane",
+    "settings",
+    "fullscreen",
+    "hangup",
+  ];
   const course = root.getAttribute("data-course") || "";
   const sessionId = Number(root.getAttribute("data-session") || 0);
   const classTitle = root.getAttribute("data-title") || "Live class";
@@ -534,21 +544,23 @@
     const room = data.room || document.querySelector('meta[name="jaas-room"]')?.getAttribute("content") || "";
     try {
       const API = await waitForApi();
+      const configOverwrite = {
+        subject: classTitle,
+        prejoinConfig: { enabled: false },
+        prejoinPageEnabled: false,
+        startWithAudioMuted: true,
+        startWithVideoMuted: true,
+        disableDeepLinking: true,
+        disableThirdPartyRequests: true,
+      };
+      if (!isHost) configOverwrite.toolbarButtons = learnerToolbarButtons;
       api = new API(domain, {
         roomName: `${appId}/${room}`,
         parentNode: container,
         width: "100%",
         height: "100%",
         jwt: data.token,
-        configOverwrite: {
-          subject: classTitle,
-          prejoinConfig: { enabled: false },
-          prejoinPageEnabled: false,
-          startWithAudioMuted: true,
-          startWithVideoMuted: true,
-          disableDeepLinking: true,
-          disableThirdPartyRequests: true,
-        },
+        configOverwrite,
         interfaceConfigOverwrite: {
           SHOW_JITSI_WATERMARK: false,
           DEFAULT_BACKGROUND: "#071125",

@@ -51,6 +51,8 @@ import {
   revokeAccountSessions,
 } from "../../lib/accounts.js";
 import { checkLmsGraduateGate } from "../../lib/lms-certificates.js";
+import { ensureStudentForAccount } from "../../lib/lms-enrol.js";
+import { listVisibleCourses } from "../../lib/public-courses.js";
 
 const encoder = new TextEncoder();
 const OWNER_ONLY_POST = new Set([
@@ -65,7 +67,7 @@ const LEAD_UPDATE_STATUSES = new Set(["new", "contacted", "enrolled"]);
 const DESK_PAYMENT_CHANNELS = new Set(["cash_at_center", "pos_at_center", "bank_transfer"]);
 const isOwnerRole = (session) => session?.role === "owner" || session?.role === "admin";
 const roleOf = (session) => (isOwnerRole(session) ? "owner" : (session?.role === "instructor" ? "instructor" : "desk"));
-// Instructors teach: they cannot take money, edit enquiries or change students' records.
+// Instructors can assign only to their own course scope; other student and payment actions stay desk/owner-only.
 const INSTRUCTOR_BLOCKED_POST = new Set([
   "update-lead", "new-student", "record-payment", "add-enrolment", "update-enrolment",
   "withdraw-enrolment", "reset-pin", "reset-password", "graduate",
@@ -85,6 +87,27 @@ function phoneVariants(phone) {
   const local = normalizePhone(phone);
   const e164Digits = local.startsWith("0") ? `234${local.slice(1)}` : local;
   return { local, e164Digits };
+}
+
+async function accountAssignmentCourses(db, session) {
+  const courses = await listVisibleCourses(db);
+  if (roleOf(session) !== "instructor") return courses;
+
+  const staffId = String(session?.staff_id || "");
+  if (!staffId) return [];
+  const [ownedResult, groupResult] = await Promise.all([
+    db.prepare(
+      "SELECT course_slug FROM lms_courses WHERE is_custom = 1 AND created_by_staff_id = ?",
+    ).bind(staffId).all(),
+    db.prepare(
+      "SELECT DISTINCT course_slug FROM lms_groups WHERE instructor_staff_id = ? AND status IN ('planned', 'active')",
+    ).bind(staffId).all(),
+  ]);
+  const allowed = new Set([
+    ...(ownedResult.results || []).map((row) => row.course_slug),
+    ...(groupResult.results || []).map((row) => row.course_slug),
+  ]);
+  return courses.filter((course) => allowed.has(course.slug));
 }
 
 /** Delete a student's submissions and retain registry rows when R2 deletion fails. */
@@ -502,6 +525,126 @@ export async function onRequestPost(context) {
   }
 
   // 4. Record a desk payment (cash, POS or bank transfer)
+  if (action === "assign-account-course") {
+    const accountId = Number(body.account_id);
+    const courseSlug = clean(body.course_slug, 80).toLowerCase();
+    const batchSchedule = clean(body.batch_schedule, 80) || null;
+    if (!Number.isSafeInteger(accountId) || accountId <= 0 || !courseSlug) {
+      return jsonResponse({ ok: false, message: "Choose a verified account and course." }, 400);
+    }
+
+    const account = await env.DB.prepare(`
+      SELECT id, email, name, phone, password_hash, email_verified_at, status, needs_completion
+      FROM accounts WHERE id = ?
+    `).bind(accountId).first();
+    if (!account || account.status !== "active" || !account.email_verified_at || Number(account.needs_completion) === 1) {
+      return jsonResponse({ ok: false, message: "Choose an active, verified account that has completed registration." }, 409);
+    }
+
+    const courses = await accountAssignmentCourses(env.DB, isAdmin);
+    const course = courses.find((item) => item.slug === courseSlug);
+    if (!course) {
+      return jsonResponse({ ok: false, message: "That course is not available for assignment." }, 403);
+    }
+
+    const email = normalizeEmail(account.email);
+    const emailStudent = await env.DB.prepare(
+      "SELECT student_id, account_id FROM students WHERE lower(trim(email)) = ?",
+    ).bind(email).first();
+    if (emailStudent?.account_id && Number(emailStudent.account_id) !== accountId) {
+      return jsonResponse({ ok: false, message: "This email is already linked to a different student record." }, 409);
+    }
+
+    const phone = normalizePhone(clean(body.phone, 30) || account.phone || "");
+    if (!emailStudent && phone) {
+      const phoneStudent = await env.DB.prepare(
+        "SELECT student_id, account_id, email FROM students WHERE phone = ?",
+      ).bind(phone).first();
+      if (phoneStudent && Number(phoneStudent.account_id || 0) !== accountId) {
+        return jsonResponse({
+          ok: false,
+          message: "That phone number is already on another student record. Check the student details before assigning this course.",
+        }, 409);
+      }
+    }
+
+    const ensured = await ensureStudentForAccount(env.DB, account, phone);
+    if (!ensured.ok) {
+      const status = ["email_taken", "phone_taken"].includes(ensured.error) ? 409 : 400;
+      return jsonResponse({ ok: false, message: ensured.message || "Could not link this account to a student record." }, status);
+    }
+    const student = ensured.student;
+    await env.DB.prepare(`
+      UPDATE students
+      SET password_hash = ?,
+          email_verified_at = COALESCE(email_verified_at, ?),
+          email_verified_by = COALESCE(email_verified_by, 'self'),
+          needs_completion = 0
+      WHERE student_id = ? AND account_id = ?
+    `).bind(account.password_hash || "", account.email_verified_at, student.student_id, accountId).run();
+
+    const existing = await env.DB.prepare(
+      "SELECT enrolment_id, status FROM enrolments WHERE student_id = ? AND course_slug = ? LIMIT 1",
+    ).bind(student.student_id, courseSlug).first();
+    if (existing) {
+      return jsonResponse({
+        ok: true,
+        alreadyEnrolled: true,
+        message: `${student.name} is already enrolled on ${course.title}.`,
+        student_id: student.student_id,
+        enrolment_id: existing.enrolment_id,
+      });
+    }
+
+    const totalFee = Math.max(0, Math.round(Number(course.fee_naira || 0)));
+    const enrolmentId = enrolmentIdFor(student.student_id, courseSlug);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO enrolments
+            (enrolment_id, student_id, course_slug, course_title, batch_schedule, total_fee_kobo)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).bind(enrolmentId, student.student_id, courseSlug, course.title, batchSchedule, totalFee * 100),
+        env.DB.prepare(`
+          INSERT OR IGNORE INTO ledger_entries
+            (student_id, enrolment_id, kind, reference, amount_kobo, note)
+          VALUES (?, ?, 'charge', ?, ?, 'Course fee')
+        `).bind(student.student_id, enrolmentId, `enrol:${enrolmentId}`, totalFee * 100),
+      ]);
+    } catch (error) {
+      const raced = await env.DB.prepare(
+        "SELECT enrolment_id FROM enrolments WHERE student_id = ? AND course_slug = ? LIMIT 1",
+      ).bind(student.student_id, courseSlug).first();
+      if (raced) {
+        return jsonResponse({
+          ok: true,
+          alreadyEnrolled: true,
+          message: `${student.name} is already enrolled on ${course.title}.`,
+          student_id: student.student_id,
+          enrolment_id: raced.enrolment_id,
+        });
+      }
+      console.error("account course assignment failed:", error);
+      return jsonResponse({ ok: false, message: "Could not assign this course. Please try again." }, 409);
+    }
+
+    const balance = await recomputeEnrolmentBalance(env.DB, enrolmentId);
+    await audit(env, adminActor, "assign-account-course", student.student_id, {
+      account_id: accountId,
+      enrolment_id: enrolmentId,
+      course: courseSlug,
+      total_fee: totalFee,
+    });
+    return jsonResponse({
+      ok: true,
+      message: `${student.name} added to ${course.title}.`,
+      student_id: student.student_id,
+      enrolment_id: enrolmentId,
+      total_fee: totalFee,
+      balance_due: Math.round(balance.balanceKobo / 100),
+    });
+  }
+
   if (action === "record-payment") {
     const studentId = clean(body.student_id, 40);
     const amount = Number(body.amount) || 0;
@@ -1906,6 +2049,49 @@ export async function onRequestGet(context) {
       total: Number(row?.total || 0),
       unverified: Number(row?.unverified || 0),
       no_email: Number(row?.no_email || 0),
+    });
+  }
+
+  if (action === "account-enrolment-options") {
+    const [accountsResult, courses] = await Promise.all([
+      env.DB.prepare(`
+        SELECT a.id, a.name, a.email,
+               CASE WHEN trim(COALESCE(a.phone, '')) = '' AND NOT EXISTS (
+                 SELECT 1 FROM students s
+                 WHERE lower(trim(COALESCE(s.email, ''))) = lower(trim(a.email))
+               ) THEN 1 ELSE 0 END AS needs_phone
+        FROM accounts a
+        WHERE a.status = 'active'
+          AND a.email_verified_at IS NOT NULL
+          AND COALESCE(a.needs_completion, 0) = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM students s WHERE s.account_id = a.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM students s
+            WHERE lower(trim(COALESCE(s.email, ''))) = lower(trim(a.email))
+              AND s.account_id IS NOT NULL
+              AND s.account_id != a.id
+          )
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT 200
+      `).all(),
+      accountAssignmentCourses(env.DB, isAdmin),
+    ]);
+
+    return jsonResponse({
+      ok: true,
+      accounts: (accountsResult.results || []).map((account) => ({
+        id: Number(account.id),
+        name: account.name || "",
+        email: account.email,
+        needs_phone: Number(account.needs_phone) === 1,
+      })),
+      courses: courses.map((course) => ({
+        slug: course.slug,
+        title: course.title,
+        fee_naira: Number(course.fee_naira || 0),
+      })),
     });
   }
 

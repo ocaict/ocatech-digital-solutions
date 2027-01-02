@@ -48,6 +48,22 @@
   const walkinForm = document.querySelector("#walkin-form");
   const walkinMsg = document.querySelector("#walkin-msg");
   const walkinSubmitBtn = document.querySelector("#walkin-submit-btn");
+  const accountEnrolmentCard = document.querySelector("#account-enrolment-card");
+  const accountEnrolmentForm = document.querySelector("#account-enrolment-form");
+  const accountEnrolmentAccount = document.querySelector("#account-enrolment-account");
+  const accountEnrolmentCourse = document.querySelector("#account-enrolment-course");
+  const accountEnrolmentPhone = document.querySelector("#account-enrolment-phone");
+  const accountEnrolmentPhoneHelp = document.querySelector("#account-enrolment-phone-help");
+  const accountEnrolmentCourseFee = document.querySelector("#account-enrolment-course-fee");
+  const accountEnrolmentPaid = document.querySelector("#account-enrolment-paid");
+  const accountEnrolmentPaymentFields = document.querySelector("#account-enrolment-payment-fields");
+  const accountEnrolmentChannelField = document.querySelector("#account-enrolment-channel-field");
+  const accountEnrolmentChannel = document.querySelector("#account-enrolment-channel");
+  const accountEnrolmentMsg = document.querySelector("#account-enrolment-msg");
+  const accountEnrolmentSubmit = document.querySelector("#account-enrolment-submit");
+  const accountEnrolmentRefresh = document.querySelector("#account-enrolment-refresh");
+  let accountEnrolmentAccounts = [];
+  let accountEnrolmentCourses = [];
 
 
   // Receipt & Statement Elements
@@ -399,6 +415,7 @@
       loadAiSettings();
       loadEmailSettings();
     }
+    if (allowed.includes("courses")) loadAccountEnrolmentOptions();
   }
 
   async function checkAuth() {
@@ -562,6 +579,81 @@
       renderStudents(allStudents);
     } catch (err) {
       console.error(err);
+    }
+  }
+
+  function updateAccountEnrolmentFields() {
+    const account = accountEnrolmentAccounts.find((item) => String(item.id) === accountEnrolmentAccount?.value);
+    const course = accountEnrolmentCourses.find((item) => item.slug === accountEnrolmentCourse?.value);
+    if (accountEnrolmentPhone) accountEnrolmentPhone.required = Boolean(account?.needs_phone);
+    if (accountEnrolmentPhoneHelp) {
+      accountEnrolmentPhoneHelp.textContent = account?.needs_phone
+        ? "Enter a valid Nigerian phone number to create the student record."
+        : "Only needed if the account has no phone and no matching student record.";
+    }
+
+    const fee = Math.max(0, Math.round(Number(course?.fee_naira || 0)));
+    if (accountEnrolmentCourseFee) {
+      accountEnrolmentCourseFee.textContent = course
+        ? fee > 0
+          ? `Course fee: ₦${fee.toLocaleString("en-NG")}. Any amount paid now is recorded against this course.`
+          : "This course is free. No payment is needed."
+        : "";
+    }
+    const showPayment = Boolean(course && fee > 0 && currentStaff?.role !== "instructor");
+    accountEnrolmentPaymentFields?.classList.toggle("hidden", !showPayment);
+    accountEnrolmentChannelField?.classList.toggle("hidden", !showPayment);
+    if (accountEnrolmentPaid) {
+      accountEnrolmentPaid.max = String(fee);
+      if (!fee) accountEnrolmentPaid.value = "0";
+    }
+  }
+
+  async function loadAccountEnrolmentOptions({ quiet = false } = {}) {
+    if (!accountEnrolmentCard) return;
+    if (!quiet) setMsg(accountEnrolmentMsg, "Loading verified accounts and available courses…", "info");
+    try {
+      const res = await fetch("/api/portal/admin?action=account-enrolment-options", {
+        credentials: "same-origin",
+      });
+      if (res.status === 401) {
+        showLogin();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.message || "Could not load account enrolment options.");
+
+      accountEnrolmentAccounts = data.accounts || [];
+      accountEnrolmentCourses = data.courses || [];
+      if (accountEnrolmentAccount) {
+        accountEnrolmentAccount.innerHTML = `<option value="">Choose a verified account</option>${accountEnrolmentAccounts
+          .map((account) => `<option value="${escapeHtml(account.id)}">${escapeHtml(account.name || account.email)} — ${escapeHtml(account.email)}</option>`)
+          .join("")}`;
+        accountEnrolmentAccount.disabled = accountEnrolmentAccounts.length === 0;
+      }
+      if (accountEnrolmentCourse) {
+        accountEnrolmentCourse.innerHTML = `<option value="">Choose a published course</option>${accountEnrolmentCourses
+          .map((course) => {
+            const fee = Math.max(0, Math.round(Number(course.fee_naira || 0)));
+            return `<option value="${escapeHtml(course.slug)}" data-fee-naira="${fee}">${escapeHtml(course.title)} — ${fee > 0 ? `₦${fee.toLocaleString("en-NG")}` : "Free"}</option>`;
+          })
+          .join("")}`;
+        accountEnrolmentCourse.disabled = accountEnrolmentCourses.length === 0;
+      }
+      if (accountEnrolmentSubmit) {
+        accountEnrolmentSubmit.disabled = accountEnrolmentAccounts.length === 0 || accountEnrolmentCourses.length === 0;
+      }
+      updateAccountEnrolmentFields();
+      if (!quiet) {
+        const message = accountEnrolmentAccounts.length === 0
+          ? "No verified accounts are waiting for course assignment."
+          : accountEnrolmentCourses.length === 0
+            ? "No published courses are available for assignment."
+            : `${accountEnrolmentAccounts.length} verified account${accountEnrolmentAccounts.length === 1 ? "" : "s"} ready for assignment.`;
+        setMsg(accountEnrolmentMsg, message, "info");
+      }
+    } catch (error) {
+      setMsg(accountEnrolmentMsg, error.message || "Could not load account enrolment options.", "error");
     }
   }
 
@@ -1813,6 +1905,93 @@
         if (walkinSubmitBtn) {
           walkinSubmitBtn.disabled = false;
           walkinSubmitBtn.textContent = "Register Walk-In Student";
+        }
+      }
+    });
+  }
+
+  accountEnrolmentAccount?.addEventListener("change", updateAccountEnrolmentFields);
+  accountEnrolmentCourse?.addEventListener("change", updateAccountEnrolmentFields);
+  accountEnrolmentRefresh?.addEventListener("click", () => loadAccountEnrolmentOptions());
+
+  if (accountEnrolmentForm) {
+    accountEnrolmentForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const accountId = Number(accountEnrolmentAccount?.value);
+      const courseSlug = accountEnrolmentCourse?.value || "";
+      const phone = accountEnrolmentPhone?.value.trim() || "";
+      const selectedCourse = accountEnrolmentCourses.find((course) => course.slug === courseSlug);
+      const fee = Math.max(0, Math.round(Number(selectedCourse?.fee_naira || 0)));
+      const amountPaid = currentStaff?.role === "instructor"
+        ? 0
+        : Math.round(Number(accountEnrolmentPaid?.value || 0));
+      if (!accountId || !courseSlug || !selectedCourse) {
+        setMsg(accountEnrolmentMsg, "Choose a verified account and a published course.", "error");
+        return;
+      }
+      if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > fee) {
+        setMsg(accountEnrolmentMsg, "Enter an amount from ₦0 up to the course fee.", "error");
+        return;
+      }
+
+      if (accountEnrolmentSubmit) {
+        accountEnrolmentSubmit.disabled = true;
+        accountEnrolmentSubmit.textContent = "Assigning…";
+      }
+      if (accountEnrolmentMsg) {
+        accountEnrolmentMsg.textContent = "";
+        accountEnrolmentMsg.className = "alert-box hidden";
+      }
+      try {
+        const response = await fetch("/api/portal/admin?action=assign-account-course", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            account_id: accountId,
+            course_slug: courseSlug,
+            phone,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.message || "Could not assign this course.");
+
+        let message = data.message;
+        let messageType = "success";
+        if (amountPaid > 0) {
+          const paymentResponse = await fetch("/api/portal/admin?action=record-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              student_id: data.student_id,
+              enrolment_id: data.enrolment_id,
+              amount: amountPaid,
+              channel: accountEnrolmentChannel?.value || "cash_at_center",
+            }),
+          });
+          const paymentData = await paymentResponse.json().catch(() => ({}));
+          if (!paymentResponse.ok || !paymentData.ok) {
+            message = `Course assigned. Payment was not recorded: ${paymentData.message || "Use Students to record it."}`;
+            messageType = "error";
+          } else {
+            message = `${data.message} ${paymentData.message}`;
+          }
+        }
+
+        accountEnrolmentForm.reset();
+        await loadAccountEnrolmentOptions({ quiet: true });
+        if (currentStaff?.role !== "instructor") {
+          await loadStudents(searchInput ? searchInput.value.trim() : "");
+        }
+        setMsg(accountEnrolmentMsg, message, messageType);
+      } catch (error) {
+        setMsg(accountEnrolmentMsg, error.message || "Could not assign this course.", "error");
+      } finally {
+        updateAccountEnrolmentFields();
+        if (accountEnrolmentSubmit) {
+          accountEnrolmentSubmit.disabled = false;
+          accountEnrolmentSubmit.textContent = "Assign course";
         }
       }
     });

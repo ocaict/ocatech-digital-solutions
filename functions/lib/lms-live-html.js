@@ -27,7 +27,7 @@ export function liveCsp(env = {}) {
   ].join("; ");
 }
 
-export function livePermissionsPolicy(env = {}) {
+export function livePermissionsPolicy(env = {}, { allowDisplayCapture = false } = {}) {
   const domain = jaasConfig(env).domain.toLowerCase();
   const validDomain = domain.length <= 253 && domain.split(".").every((label) =>
     label.length > 0
@@ -35,7 +35,8 @@ export function livePermissionsPolicy(env = {}) {
     && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label)
   );
   const allowlist = validDomain ? `(self "https://${domain}")` : "()";
-  return `accelerometer=(), camera=${allowlist}, display-capture=${allowlist}, fullscreen=${allowlist}, geolocation=(), microphone=${allowlist}, payment=(), usb=()`;
+  const displayCapture = allowDisplayCapture ? allowlist : "()";
+  return `accelerometer=(), camera=${allowlist}, display-capture=${displayCapture}, fullscreen=${allowlist}, geolocation=(), microphone=${allowlist}, payment=(), usb=()`;
 }
 
 function jaasHead(env) {

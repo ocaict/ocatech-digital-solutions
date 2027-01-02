@@ -130,11 +130,17 @@ async function apiPost(env, action, cookie, body) {
   return lmsPost({ request: staffPost(action, cookie, body), env });
 }
 
-test("live rooms grant media permissions only to the configured JaaS origin", () => {
+test("live rooms limit display capture to hosts and allow mic and camera for JaaS", () => {
   const allowed = livePermissionsPolicy({ JAAS_DOMAIN: "8x8.vc" });
   assert.match(allowed, /camera=\(self "https:\/\/8x8\.vc"\)/);
   assert.match(allowed, /microphone=\(self "https:\/\/8x8\.vc"\)/);
-  assert.match(allowed, /display-capture=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(allowed, /display-capture=\(\)/);
+
+  const hostAllowed = livePermissionsPolicy(
+    { JAAS_DOMAIN: "8x8.vc" },
+    { allowDisplayCapture: true },
+  );
+  assert.match(hostAllowed, /display-capture=\(self "https:\/\/8x8\.vc"\)/);
 
   const unavailable = livePermissionsPolicy({});
   assert.match(unavailable, /camera=\(\)/);
@@ -519,6 +525,7 @@ test("attendance, report and pages work for extra classes and the room page", as
   assert.ok(scheduled.headers.get("Content-Security-Policy").includes("https://8x8.vc"));
   assert.match(scheduled.headers.get("Permissions-Policy"), /camera=\(self "https:\/\/8x8\.vc"\)/);
   assert.match(scheduled.headers.get("Permissions-Policy"), /microphone=\(self "https:\/\/8x8\.vc"\)/);
+  assert.match(scheduled.headers.get("Permissions-Policy"), /display-capture=\(\)/);
   assert.ok(!/\sstyle="/.test(scheduledHtml));
 
   // Live class cannot be opened through another course or by a learner not in the group.
